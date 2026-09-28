@@ -1,0 +1,189 @@
+# -*- coding: utf-8 -*-
+# Petit atelier de dessin pour les chara-designs HD (48x60 et 64x80).
+#
+# On décrit un perso en FORMES dans un repère de 48 x 60 unités (x vers la
+# droite, y vers le bas), de l'arrière vers l'avant. Chaque forme porte une
+# matière (or, acier, cape…). Le moteur :
+#   1. pixelise les formes à la résolution voulue (centre des pixels) ;
+#   2. ombre chaque matière, lumière en haut à gauche : la position d'un pixel
+#      dans sa zone (gauche/droite, haut/bas) donne sa teinte sur 4 tons ;
+#   3. trace les séparations (ce qui est derrière s'assombrit au contact de ce
+#      qui est devant) et, en version « contour », un liseré extérieur sombre,
+#      plus clair côté lumière (sel-out) ;
+#   4. applique les retouches à la main, pixel par pixel, par résolution.
+import math
+
+TONS = ('hi', 'base', 'shade', 'deep', 'out')
+
+
+class Dessin:
+    def __init__(self, materiaux):
+        self.mat = materiaux          # nom -> {hi, base, shade, deep, out, [seuils], [poids]}
+        self.formes = []              # (test(x, y) -> bool, matiere ou fonction, tonForce, calque)
+        self.retouches = {}           # L -> [(x, y, 'mat:ton' ou '.')]
+
+    # ---- les formes (unités de dessin) ------------------------------------
+    def _ajoute(self, test, mat, bbox):
+        self.formes.append((test, mat, bbox))
+
+    def poly(self, pts, mat):
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        def test(x, y, pts=pts):
+            dedans = False
+            n = len(pts)
+            for i in range(n):
+                x1, y1 = pts[i]; x2, y2 = pts[(i + 1) % n]
+                if (y1 > y) != (y2 > y):
+                    xi = x1 + (y - y1) * (x2 - x1) / (y2 - y1)
+                    if x < xi: dedans = not dedans
+            return dedans
+        self._ajoute(test, mat, (min(xs), min(ys), max(xs), max(ys)))
+
+    def ellipse(self, cx, cy, rx, ry, mat):
+        self._ajoute(lambda x, y: ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1, mat, (cx - rx, cy - ry, cx + rx, cy + ry))
+
+    def rect(self, x0, y0, x1, y1, mat):
+        self._ajoute(lambda x, y: x0 <= x <= x1 and y0 <= y <= y1, mat, (x0, y0, x1, y1))
+
+    def trait(self, pts, e, mat):
+        # une ligne brisée d'épaisseur e (capsules)
+        r = e / 2
+        segs = list(zip(pts, pts[1:]))
+        def test(x, y):
+            for (ax, ay), (bx, by) in segs:
+                dx, dy = bx - ax, by - ay
+                L2 = dx * dx + dy * dy or 1e-9
+                t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / L2))
+                if (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2 <= r * r: return True
+            return False
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        self._ajoute(test, mat, (min(xs) - r, min(ys) - r, max(xs) + r, max(ys) + r))
+
+    def px(self, L, liste):
+        # retouches à la main pour une résolution : [(x, y, 'mat:ton')]
+        self.retouches.setdefault(L, []).extend(liste)
+
+    def motif(self, L, x0, y0, lignes, cles):
+        # un petit bloc dessiné en lettres : cles = {'a': 'or:hi', ...}, ' ' = rien
+        for j, r in enumerate(lignes):
+            for i, ch in enumerate(r):
+                if ch != ' ': self.px(L, [(x0 + i, y0 + j, cles.get(ch, ch))])
+
+    # ---- le rendu -----------------------------------------------------------
+    def rendre(self, L, H, contour=True, interdites=None):
+        s = L / 48.0
+        M = [[None] * L for _ in range(H)]     # (matiere, tonForce ou None, calque)
+        for k, (test, mat, (bx0, by0, bx1, by1)) in enumerate(self.formes):
+            x0 = max(0, int(bx0 * s) - 1); x1 = min(L - 1, int(bx1 * s) + 1)
+            y0 = max(0, int(by0 * s) - 1); y1 = min(H - 1, int(by1 * s) + 1)
+            for y in range(y0, y1 + 1):
+                for x in range(x0, x1 + 1):
+                    u, v = (x + .5) / s, (y + .5) / s
+                    if test(u, v):
+                        m = mat(u, v) if callable(mat) else mat
+                        if m is None: continue
+                        if m == '.': M[y][x] = None; continue
+                        nom, _, ton = m.partition(':')
+                        M[y][x] = (nom, ton or None, k)
+        nomDe = lambda x, y: (M[y][x][0] if 0 <= x < L and 0 <= y < H and M[y][x] else None)
+        calqueDe = lambda x, y: (M[y][x][2] if 0 <= x < L and 0 <= y < H and M[y][x] else -1)
+        T = [[None] * L for _ in range(H)]
+        # 2. le modelé
+        for y in range(H):
+            for x in range(L):
+                c = M[y][x]
+                if not c: continue
+                nom, force, _ = c
+                if force: T[y][x] = force; continue
+                P = self.mat[nom]
+                g = x
+                while nomDe(g - 1, y) == nom: g -= 1
+                d = x
+                while nomDe(d + 1, y) == nom: d += 1
+                h = y
+                while nomDe(x, h - 1) == nom: h -= 1
+                b = y
+                while nomDe(x, b + 1) == nom: b += 1
+                tx = (x - g + .5) / (d - g + 1)
+                ty = (y - h + .5) / (b - h + 1)
+                wx, wy = P.get('poids', (.62, .38))
+                t = wx * tx + wy * ty
+                seuils = P.get('seuils', (.2, .62, .86))
+                if t < seuils[0] and (d - g + 1) >= 4 * s: ton = 'hi'
+                elif t < seuils[1]: ton = 'base'
+                elif t < seuils[2]: ton = 'shade'
+                else: ton = 'deep'
+                T[y][x] = ton
+        # 3a. nettoyage : un pixel isolé prend le ton de ses voisins
+        for _ in range(2):
+            for y in range(H):
+                for x in range(L):
+                    c = M[y][x]
+                    if not c or c[1]: continue
+                    vois = [T[y + dy][x + dx] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                            if 0 <= x + dx < L and 0 <= y + dy < H and M[y + dy][x + dx] and M[y + dy][x + dx][0] == c[0] and not M[y + dy][x + dx][1]]
+                    if len(vois) >= 3 and T[y][x] not in vois:
+                        T[y][x] = max(set(vois), key=vois.count)
+        # 3b. séparations : ce qui est derrière s'assombrit au contact de l'avant
+        T2 = [r[:] for r in T]
+        for y in range(H):
+            for x in range(L):
+                c = M[y][x]
+                if not c or c[1] == 'out': continue
+                nom, _, k = c
+                devant = []
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    n = nomDe(x + dx, y + dy)
+                    if n and n != nom and calqueDe(x + dx, y + dy) > k and self.mat[nom].get('separe', True) and self.mat[n].get('separe', True):
+                        devant.append((dx, dy))
+                if not devant: continue
+                if contour:
+                    T2[y][x] = 'deep'
+                elif any(d in ((-1, 0), (0, -1)) for d in devant):
+                    # sans contour : seulement l'ombre portée (lumière en haut à gauche)
+                    T2[y][x] = 'deep' if T[y][x] in ('shade', 'deep') else 'shade'
+        T = T2
+        # 3c. le contour extérieur
+        if contour:
+            T2 = [r[:] for r in T]
+            for y in range(H):
+                for x in range(L):
+                    if not M[y][x]: continue
+                    vide = [(dx, dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if not nomDe(x + dx, y + dy)]
+                    if not vide: continue
+                    cote_ombre = any(d in ((1, 0), (0, 1)) for d in vide)
+                    T2[y][x] = 'out' if cote_ombre else ('deep' if T[y][x] in ('shade', 'deep') else 'shade')
+            T = T2
+        # 4. les retouches
+        G = [[(M[y][x][0], T[y][x]) if M[y][x] else None for x in range(L)] for y in range(H)]
+        for (x, y, v) in self.retouches.get(L, []):
+            if not (0 <= x < L and 0 <= y < H): continue
+            if v == '.': G[y][x] = None; continue
+            nom, _, ton = v.partition(':')
+            if not contour and ton == 'out':
+                ton = 'deep'
+            G[y][x] = (nom, ton or 'base')
+        if interdites:
+            for y in range(H):
+                for x in range(L - interdites, L): G[y][x] = None
+        return G
+
+    # ---- vers les lignes du mockup -----------------------------------------
+    def lignes(self, G):
+        lettres = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+        # Une lettre par COULEUR : des matières qui partagent leurs teintes
+        # (les pièces d'acier) partagent aussi leurs lettres.
+        couleur = lambda c: self.mat[c[0]][c[1]].lower()
+        rang = {}
+        for r in G:
+            for c in r:
+                if c:
+                    k = couleur(c)
+                    cle = (list(self.mat).index(c[0]), TONS.index(c[1]))
+                    rang[k] = min(rang.get(k, cle), cle)
+        ordre = sorted(rang, key=lambda k: rang[k])
+        assert len(ordre) <= len(lettres), len(ordre)
+        let = {k: lettres[i] for i, k in enumerate(ordre)}
+        pal = {let[k]: k for k in ordre}
+        rows = [''.join(let[couleur(c)] if c else '.' for c in r) for r in G]
+        return rows, pal
