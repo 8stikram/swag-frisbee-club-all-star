@@ -60,9 +60,11 @@ MAT = {
 def dessin():
     D = Dessin(MAT)
     # ---- 1. les pans du bandeau, qui flottent derrière (à gauche)
+    D.calque('Pans du bandeau', 'Tête')
     D.trait([(15.8, 11.8), (11.8, 11), (8, 12.2), (4.6, 11.2)], 1.7, 'cloth')
     D.trait([(15.8, 13), (12.2, 14.6), (8.8, 16.8), (5.6, 16.6)], 1.5, 'cloth')
     # ---- 2. la tignasse, derrière le visage : environ 1,5 fois sa largeur
+    D.calque('Cheveux', 'Tête')
     D.poly([(16.4, 15.6), (12.6, 13.8), (15, 12.2), (12.2, 9.6), (15, 8.8), (13.6, 4.8), (17.4, 5.8), (17.4, 1.6),
             (20.6, 4.2), (23, .8), (24.8, 3.8), (28, 1.4), (28.4, 5), (32.2, 4), (30.8, 7.4), (33.6, 8.4),
             (31.2, 10.4), (32.4, 12.6), (30.4, 12.4), (30.2, 14.6)], 'hair')
@@ -72,38 +74,59 @@ def dessin():
     D.trait([(19.8, 5.2), (18.8, 2.8)], .7, 'hair:hi', res=(80,))
     D.trait([(22.6, 4.4), (23, 2)], .7, 'hair:hi', res=(80,))
     # ---- 3. l'oreille et le visage
+    D.calque('Oreille', 'Tête')
     D.ellipse(16.9, 16.3, 1.4, 1.9, 'ear')
+    D.calque('Visage', 'Tête')
     D.poly([(17, 12.2), (30, 12), (31, 15), (30.6, 18.2), (28.6, 20.4), (25.6, 21.6), (22, 21.6),
             (19, 20.4), (17.4, 17.8), (16.8, 14.6)], 'skin')
     # ---- 4. le bandeau et sa plaque
+    D.calque('Bandeau', 'Tête')
     D.poly([(15.6, 10.2), (31.6, 10.2), (31.6, 13.5), (15.6, 13.5)], 'cloth')
+    D.calque('Plaque', 'Tête')
     D.poly([(18.9, 10.2), (29, 10.2), (29, 13.35), (18.9, 13.35)], 'plate')
     # des mèches qui retombent sur le haut du bandeau, et les favoris
+    D.calque('Mèches', 'Tête')
     D.poly([(19.2, 9.4), (22.2, 9.6), (20.4, 11.6)], 'bang')
     D.poly([(24.4, 9.4), (27.4, 9.6), (26.2, 11.4)], 'bang')
+    D.calque('Favoris', 'Tête')
     D.poly([(15.9, 12.9), (18.4, 13.5), (18, 18.4), (16.8, 16.2)], 'lock')
     D.poly([(31.6, 12.8), (29.8, 13.4), (30.2, 17.2), (31.2, 15.4)], 'lock')
     # ---- 5. le col montant et la veste (une seule famille : pas de trait dedans)
+    D.calque('Col', 'Haut')
     D.poly([(19.6, 20.6), (27.8, 20.6), (28.4, 23.8), (19, 23.8)], 'collar')
     # le torse s'affine des épaules à la taille : le ventre ne déborde plus
+    D.calque('Veste noire', 'Haut')
     D.poly([(14.2, 23), (33.2, 23), (34, 26.6), (32.4, 31), (31.2, 35.2), (17, 35.2), (15.8, 31), (13.4, 26.6)], 'jacketK')
+    D.calque('Veste orange', 'Haut')
     D.poly([(15.2, 28.8), (33, 28.4), (32.2, 31.4), (31.1, 34.8), (17.1, 34.8), (16, 31.4)], 'jacketO')
+    D.calque('Bande', 'Haut')
     D.poly([(24.4, 23.2), (26.6, 23.2), (26.6, 35), (24.4, 35)], 'band')
+    D.calque('Fermeture', 'Haut')
     D.trait([(24.2, 20.8), (24.2, 35)], .7, 'zip')
+    D.calque('Ourlet', 'Haut')
     D.poly([(16.8, 34.4), (31.4, 34.4), (31.6, 36.4), (16.6, 36.4)], 'belt')
     # plis de la veste, seulement là où il y a la place
+    D.calque('Plis de la veste', 'Haut')
     D.trait([(18.4, 30.6), (21.4, 33)], .7, 'jacketO:shade', res=(80,))
     D.trait([(29.4, 30.2), (30.8, 32.8)], .7, 'jacketO:shade', res=(80,))
     # ---- 6. le pantalon retroussé, jambes écartées
+    D.calque('Jambe gauche', 'Jambes')
     D.poly([(16.4, 36), (23.2, 36), (22.4, 40.4), (19.8, 44.6), (17.6, 51), (12.6, 51), (12.8, 45.6), (14.6, 40.6)], 'pants')
+    D.calque('Jambe droite', 'Jambes')
     D.poly([(24, 36), (31.6, 36), (33, 40.6), (35, 45.6), (35.6, 51), (30.4, 51), (29, 45.6), (25.4, 40.4)], 'pants2')
+    D.calque('Jambe gauche', 'Jambes')
     D.trait([(19.8, 37.8), (16.8, 47)], .7, 'pants:shade')
+    D.calque('Jambe droite', 'Jambes')
     D.trait([(28.8, 37.8), (32.2, 47)], .7, 'pants2:shade')
+    D.calque('Jambe gauche', 'Jambes')
     D.trait([(12.8, 49.6), (17.6, 49.6)], .7, 'pants:deep', res=(80,))
+    D.calque('Jambe droite', 'Jambes')
     D.trait([(30.4, 49.6), (35.4, 49.6)], .7, 'pants2:deep', res=(80,))
     # bandage et étui sur la cuisse (à gauche à l'écran)
+    D.calque('Bandage', 'Jambes')
     D.poly([(14.2, 40.2), (22, 40.2), (21.2, 43.2), (13.6, 43.2)], 'bandage')
     D.trait([(13.9, 41.8), (21.5, 41.8)], .8, 'navy')
+    D.calque('Étui', 'Jambes')
     D.poly([(12, 40.6), (14.6, 40.6), (14.4, 46.2), (12.2, 46.2)], 'navy')
     # ---- 7. jambières et sandales ouvertes
     # Jambes écartées : chaque pied pointe VERS L'EXTÉRIEUR (le gauche à
@@ -126,42 +149,63 @@ def dessin():
         for x in (4.4, 5.4):
             D.trait(P([(x, 1.3), (x, 2.2)]), .45, 'toes:shade', res=(80,))
         D.trait(P([(5, 1.5), (5, 2.2)]), .5, 'toes:shade', res=(64,))
-    for ax, sens in ((15, -1), (32.8, 1)):
+    for ax, sens, cote in ((15, -1, 'gauche'), (32.8, 1, 'droit')):
         dx = ax - 15
+        D.calque('Jambière ' + ('gauche' if cote == 'gauche' else 'droite'), 'Pieds')
         D.poly([(12.8 + dx, 50.4), (17.4 + dx, 50.4), (17 + dx, 54.4), (16.6 + dx, 56), (13.4 + dx, 56), (13.2 + dx, 54.4)], 'wrap')
         for y in (51.8, 53.4):
             D.trait([(13 + dx, y), (17.1 + dx, y + .4)], .7, 'wrap:deep')
+        D.calque('Pied ' + cote, 'Pieds')
         pied(ax, 55.8, sens)
     # ---- 8. les bras en garde
     # bras arrière : coude dehors, poing devant le ventre
+    D.calque('Manche', 'Bras arrière')
     D.trait([(14.6, 24.2), (11.6, 30.6)], 4.4, 'sleeve')
+    D.calque('Avant-bras', 'Bras arrière')
     D.trait([(11.6, 30.6), (16.4, 32.6)], 3.8, 'sleeve2')
+    D.calque('Poing', 'Bras arrière')
     D.ellipse(17.8, 32.4, 2.3, 2.2, 'fist')
     # bras avant : poing levé, la spirale sur l'épaule
+    D.calque('Manche', 'Bras avant')
     D.trait([(32.8, 24.4), (35.6, 30.4)], 4.4, 'sleeve')
+    D.calque('Avant-bras', 'Bras avant')
     D.trait([(35.6, 30.4), (37.4, 26.6)], 3.8, 'sleeve2')
+    D.calque('Poing', 'Bras avant')
     D.ellipse(37.9, 25, 2.3, 2.3, 'fist')
+    D.calque('Écusson', 'Bras avant')
     D.ellipse(33.2, 25.4, 2.25, 2.25, 'patch')
     # les jointures des poings
+    D.calque('Poing', 'Bras arrière')
     D.trait([(19, 31.2), (19, 33.6)], .75, 'fist:shade')
+    D.calque('Poing', 'Bras avant')
     D.trait([(38.9, 23.8), (38.9, 26.2)], .75, 'fist:shade')
     # ---- 9. le visage et la feuille, à la main, par résolution
     CLES = {'L': 'lid', 'W': 'eyeW', 'i': 'iris:hi', 'I': 'iris', 'd': 'iris:deep', 'p': 'iris:out',
             'w': 'whisk', 'm': 'mouth', 'l': 'leaf', 's': 'skin:shade', 'k': 'fist:shade', 'r': 'swirl'}
     # 64x80 : yeux 4x3, deux moustaches par joue, sourire en coin
+    D.calque('Yeux', 'Tête')
     for x0 in (28, 35):
         D.motif(64, x0, 20, ["LLLL", "WIpd", "WiII"], CLES)
+    D.calque('Moustaches', 'Tête')
     D.motif(64, 25, 23, ["www", "   ", "www"], CLES)
     D.motif(64, 38, 23, ["ww", "  ", "ww"], CLES)
+    D.calque('Bouche', 'Tête')
     D.motif(64, 32, 24, ["   m", "mmm "], CLES)
+    D.calque('Feuille', 'Tête')
     D.motif(64, 29, 14, [" lll ", "l l l", " ll  "], CLES)
+    D.calque('Spirale', 'Bras avant')
     D.motif(64, 42, 32, [" rrr ", "r   r", "r r r", "r  r ", " rr  "], CLES)
     # 80x100 : yeux 5x4 avec pupille et reflet, trois moustaches par joue
+    D.calque('Yeux', 'Tête')
     for x0 in (36, 44):
         D.motif(80, x0, 25, ["LLLLL", "WIpWI", "WIppd", " iII "], CLES)
+    D.calque('Moustaches', 'Tête')
     D.motif(80, 32, 28, [" www", "    ", "wwww", "    ", " www"], CLES)
     D.motif(80, 48, 28, ["ww ", "   ", "www", "   ", "ww "], CLES)
+    D.calque('Bouche', 'Tête')
     D.motif(80, 40, 30, ["    m", "mmmm "], CLES)
+    D.calque('Feuille', 'Tête')
     D.motif(80, 37, 18, [" llll ", "l  l l", "l ll  ", " l    "], CLES)
+    D.calque('Spirale', 'Bras avant')
     D.motif(80, 53, 39, [" rrrr ", "r    r", "r rr r", "r r  r", "r  rr ", " rr   "], CLES)
     return D

@@ -17,6 +17,10 @@
 #        'silhouette' trait d'encre autour du perso seulement ;
 #        'sans'       aucun trait, juste les ombres portées ;
 #   4. applique les retouches à la main, pixel par pixel, par résolution.
+# Chaque forme et chaque retouche appartient à une PIÈCE (un calque), rangée
+# dans un dossier par partie du corps : D.calque('Cheveux', 'Tête') vaut pour
+# tout ce qu'on dessine ensuite. Le rendu dit, pour chaque pixel, de quelle
+# pièce il vient : c'est ce qui donne les calques du mockup.
 import math
 
 TONS = ('hi', 'base', 'shade', 'deep', 'out')
@@ -26,12 +30,16 @@ class Dessin:
     def __init__(self, materiaux):
         self.mat = materiaux          # nom -> {hi, base, shade, deep, out, [seuils], [poids]}
         self.formes = []              # (test(x, y) -> bool, matiere ou fonction, tonForce, calque)
-        self.retouches = {}           # L -> [(x, y, 'mat:ton' ou '.')]
+        self.retouches = {}           # L -> [(x, y, 'mat:ton' ou '.', calque)]
+        self.courant = ('Dessin', '')  # la pièce en cours : (nom, dossier)
+
+    def calque(self, nom, dossier=''):
+        self.courant = (nom, dossier)
 
     # ---- les formes (unités de dessin) ------------------------------------
     def _ajoute(self, test, mat, bbox, res=None):
         # res : les largeurs (48, 64, 80…) où la forme existe ; None = partout
-        self.formes.append((test, mat, bbox, res))
+        self.formes.append((test, mat, bbox, res, self.courant))
 
     def poly(self, pts, mat, res=None):
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
@@ -68,7 +76,7 @@ class Dessin:
 
     def px(self, L, liste):
         # retouches à la main pour une résolution : [(x, y, 'mat:ton')]
-        self.retouches.setdefault(L, []).extend(liste)
+        self.retouches.setdefault(L, []).extend((x, y, v, self.courant) for x, y, v in liste)
 
     def motif(self, L, x0, y0, lignes, cles):
         # un petit bloc dessiné en lettres : cles = {'a': 'or:hi', ...}, ' ' = rien
@@ -83,7 +91,8 @@ class Dessin:
         encre = style in ('anime', 'silhouette')
         s = L / 48.0
         M = [[None] * L for _ in range(H)]     # (matiere, tonForce ou None, calque)
-        for k, (test, mat, (bx0, by0, bx1, by1), res) in enumerate(self.formes):
+        self.pieces = [[None] * L for _ in range(H)]   # la pièce de chaque pixel
+        for k, (test, mat, (bx0, by0, bx1, by1), res, piece) in enumerate(self.formes):
             if res and L not in res: continue
             x0 = max(0, int(bx0 * s) - 1); x1 = min(L - 1, int(bx1 * s) + 1)
             y0 = max(0, int(by0 * s) - 1); y1 = min(H - 1, int(by1 * s) + 1)
@@ -93,9 +102,10 @@ class Dessin:
                     if test(u, v):
                         m = mat(u, v) if callable(mat) else mat
                         if m is None: continue
-                        if m == '.': M[y][x] = None; continue
+                        if m == '.': M[y][x] = None; self.pieces[y][x] = None; continue
                         nom, _, ton = m.partition(':')
                         M[y][x] = (nom, ton or None, k)
+                        self.pieces[y][x] = piece
         nomDe = lambda x, y: (M[y][x][0] if 0 <= x < L and 0 <= y < H and M[y][x] else None)
         calqueDe = lambda x, y: (M[y][x][2] if 0 <= x < L and 0 <= y < H and M[y][x] else -1)
         T = [[None] * L for _ in range(H)]
@@ -174,9 +184,10 @@ class Dessin:
         # 4. les retouches
         G = [[(('encre', 'base') if T[y][x] == 'encre' else (M[y][x][0], T[y][x])) if M[y][x] else None
               for x in range(L)] for y in range(H)]
-        for (x, y, v) in self.retouches.get(L, []):
+        for (x, y, v, piece) in self.retouches.get(L, []):
             if not (0 <= x < L and 0 <= y < H): continue
-            if v == '.': G[y][x] = None; continue
+            if v == '.': G[y][x] = None; self.pieces[y][x] = None; continue
+            self.pieces[y][x] = piece
             nom, _, ton = v.partition(':')
             if ton == 'out' and style != 'jingle':
                 # un pixel de contour posé à la main suit le style
@@ -184,8 +195,25 @@ class Dessin:
             G[y][x] = (nom, ton or 'base')
         if interdites:
             for y in range(H):
-                for x in range(L - interdites, L): G[y][x] = None
+                for x in range(L - interdites, L): G[y][x] = None; self.pieces[y][x] = None
         return G
+
+    def calques(self, G):
+        # Les pièces dans l'ordre où on les dessine (de l'arrière vers l'avant),
+        # et la carte qui dit, lettre par lettre, à quelle pièce va chaque pixel.
+        ordre = []
+        for (_, _, _, _, piece) in self.formes:
+            if piece not in ordre: ordre.append(piece)
+        for L_, liste in self.retouches.items():
+            for (_, _, _, piece) in liste:
+                if piece not in ordre: ordre.append(piece)
+        presentes = {self.pieces[y][x] for y in range(len(G)) for x in range(len(G[0])) if G[y][x]}
+        ordre = [p for p in ordre if p in presentes]
+        lettres = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+        assert len(ordre) <= len(lettres), len(ordre)
+        idx = {p: lettres[i] for i, p in enumerate(ordre)}
+        carte = [''.join(idx[self.pieces[y][x]] if G[y][x] else '.' for x in range(len(G[0]))) for y in range(len(G))]
+        return [{'nom': n, 'dossier': d} for n, d in ordre], carte
 
     # ---- vers les lignes du mockup -----------------------------------------
     def lignes(self, G):

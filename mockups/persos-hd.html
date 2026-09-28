@@ -63,6 +63,32 @@
   .grand figure{margin:0;text-align:center;font:11px Consolas,monospace;color:var(--doux)}
   .grand canvas{display:block;border-radius:10px;border:1px solid var(--edge);image-rendering:pixelated;margin-bottom:4px}
   .fenetre.large{width:min(1180px,96vw)}
+  /* les calques */
+  .barreCq{display:flex;gap:6px;margin-bottom:7px}
+  #calques{border:1px solid var(--edge);border-radius:9px;max-height:42vh;overflow:auto;background:#0a1710;user-select:none}
+  .cq{display:flex;align-items:center;gap:6px;padding:3px 8px;font-size:12px;cursor:pointer;border-bottom:1px solid #12241a;white-space:nowrap}
+  .cq:hover{background:#15291c}
+  .cq.on{background:#1f4a30;box-shadow:inset 3px 0 0 var(--or)}
+  .cq.grp{background:#0f2016}
+  .cq.grp.contient .nom{color:var(--or)}
+  .cq .oeil,.cq .cad{width:18px;text-align:center;cursor:pointer;flex:0 0 auto;font-size:12px}
+  .cq .cad{opacity:.45;font-size:11px}
+  .cq.verrou .cad{opacity:1}
+  .cq.cache .nom{opacity:.4;text-decoration:line-through}
+  .cq .fl{width:12px;color:var(--pale);flex:0 0 auto;text-align:center}
+  .cq .ic{width:14px;flex:0 0 auto;font-size:11px}
+  .cq.grp .nom{font-weight:600;color:var(--ink)}
+  .cq .nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--doux)}
+  .cq .nom small{color:var(--pale);font-size:10px;font-weight:normal}
+  .cq .nb{color:var(--pale);font:10px Consolas,monospace;flex:0 0 auto}
+  .cq.glisse{opacity:.45}
+  .cq.dropHaut{box-shadow:inset 0 2px 0 var(--or)}
+  .cq.dropBas{box-shadow:inset 0 -2px 0 var(--or)}
+  .cq.dropDans{box-shadow:inset 0 0 0 2px var(--or)}
+  .renomme{flex:1;min-width:0;background:#02080a;border:1px solid var(--or);border-radius:5px;color:var(--ink);font-size:12px;padding:1px 5px;outline:none}
+  details.autres{margin:4px 0 2px}
+  details.autres summary{cursor:pointer;font-size:10.5px;color:var(--pale);padding:4px 6px;letter-spacing:.3px}
+  details.autres summary:hover{color:var(--doux)}
   .tenue .nom{font-size:12px;letter-spacing:.3px;line-height:1.25}
   .tenue .nom small{display:block;color:var(--pale);font-size:10px}
   .tenue .point{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--or);display:none;flex:0 0 auto}
@@ -202,6 +228,14 @@
   </section>
 
   <aside id="droite">
+    <h3>Calques <span id="nbCalques"></span></h3>
+    <div class="barreCq">
+      <button class="petit" id="cqAjout" title="Un calque vide au-dessus du calque actif">+ calque</button>
+      <button class="petit" id="cqDup" title="Copie du calque actif">Dupliquer</button>
+      <button class="petit" id="cqSuppr" title="Supprime le calque actif (Ctrl+Z pour revenir)">Supprimer</button>
+    </div>
+    <div id="calques"></div>
+
     <h3>Couleurs <span id="nbCouleurs"></span></h3>
     <div id="palette"></div>
     <div id="edite">
@@ -234,6 +268,7 @@
 
 <footer id="bas">
   <span>outil <b id="sOutil"></b></span>
+  <span>calque <b id="sCalque">—</b></span>
   <span>case <b id="sCase">—</b></span>
   <span>couleur <b id="sLettre">—</b></span>
   <span>modifiés <b id="sTotal">0</b></span>
@@ -322,7 +357,8 @@ try {
         nom: `${L}×${H}` + (v === 'jeu' ? ' · le jeu' : ''),
         sous: v === 'jeu' ? 'référence' : VARIANTES[v] + ' · ' + L * H + ' px',
         court: `${L}×${H}` + (COURT[v] || ''),
-        rows0: d.rows.map(r => (r + '.'.repeat(L)).slice(0, L)), pal0: { ...d.pal }, jeu });
+        rows0: d.rows.map(r => (r + '.'.repeat(L)).slice(0, L)), pal0: { ...d.pal }, jeu,
+        calques0: d.calques || null, carte0: d.carte || null });
   }
   if (!TENUES.length) throw new Error('aucun dessin');
 } catch (e) {
@@ -331,27 +367,64 @@ try {
   throw e;
 }
 const PAR_CLE = Object.fromEntries(TENUES.map(t => [t.cle, t]));
+// « On garde un seul format » : le 64×80. Lui seul a ses calques par pièce,
+// les autres tailles restent dans la liste, repliées, pour comparer.
+const FORMAT = 64;
 
 // La dernière colonne du 16×20 reste vide (le jeu retourne le sprite en
 // c -> 15-c) ; à plus grande taille, ce sont les colonnes qui la recouvrent.
 const nbInterdites = t => Math.max(1, Math.floor(t.L / 16));
 const estInterdite = x => x >= L - nbInterdites(T);
 
-// ---- 2. Les retouches ------------------------------------------------------
-const RET = lireLS(CLE, {});
-for (const k of Object.keys(RET)) if (!PAR_CLE[k]) delete RET[k];
-const HIST = {};
-
-const lignesDe = t => (RET[t.cle] ? RET[t.cle].rows : t.rows0);
-const paletteDe = t => (RET[t.cle] ? RET[t.cle].pal : t.pal0);
-function diffPalette(t) {
-  const p = paletteDe(t), d = {};
-  for (const [k, v] of Object.entries(p)) if (t.pal0[k] !== v) d[k] = v;
-  return d;
+// ---- 2. Les calques et les retouches ---------------------------------------
+// L'état d'un dessin : ses calques (de l'arrière vers l'avant), l'état de ses
+// dossiers et sa palette. Les 64×80 — le format retenu — arrivent avec un
+// calque par pièce, rangé dans un dossier par partie du corps ; les autres
+// tailles n'ont qu'un calque. Dans le navigateur, un calque ne garde que ses
+// lignes non vides : un 64×80 à quarante calques tiendrait mal sinon.
+const vide = t => '.'.repeat(t.L);
+function etatInitial(t) {
+  if (!t.calques0) return { calques: [{ id: 1, nom: 'Dessin', dossier: '', vis: true, verrou: false, px: t.rows0.slice() }], dossiers: {}, pal: { ...t.pal0 } };
+  const calques = t.calques0.map((c, i) => {
+    const k = LETTRES[i];
+    return { id: i + 1, nom: c.nom, dossier: c.dossier || '', vis: true, verrou: false,
+      px: t.rows0.map((r, y) => [...r].map((l, x) => (t.carte0[y][x] === k ? l : '.')).join('')) };
+  });
+  const dossiers = {};
+  for (const c of calques) if (c.dossier) dossiers[c.dossier] = { vis: true };
+  return { calques, dossiers, pal: { ...t.pal0 } };
 }
+function compacter(e, t) {
+  return { calques: e.calques.map(c => {
+    const px = {};
+    c.px.forEach((r, y) => { if (r !== vide(t)) px[y] = r; });
+    return { id: c.id, nom: c.nom, dossier: c.dossier, vis: c.vis, verrou: c.verrou, px };
+  }), dossiers: e.dossiers, pal: e.pal };
+}
+function deplier(s, t) {
+  return { calques: s.calques.map(c => ({ ...c, px: Array.from({ length: t.H }, (_, y) => (c.px[y] || vide(t))) })),
+    dossiers: JSON.parse(JSON.stringify(s.dossiers || {})), pal: { ...s.pal } };
+}
+const visibleDans = (e, c) => c.vis && (!c.dossier || !e.dossiers[c.dossier] || e.dossiers[c.dossier].vis);
+function composer(e, t) {
+  const out = Array.from({ length: t.H }, () => Array(t.L).fill('.'));
+  for (const c of e.calques) {
+    if (!visibleDans(e, c)) continue;
+    c.px.forEach((r, y) => { for (let x = 0; x < t.L; x++) if (r[x] !== '.') out[y][x] = r[x]; });
+  }
+  return out.map(r => r.join(''));
+}
+
+const RET = lireLS(CLE, {});
+for (const k of Object.keys(RET)) if (!PAR_CLE[k] || !RET[k].calques) delete RET[k];
+const HIST = {};
+for (const t of TENUES) t.sig0 = JSON.stringify(compacter(etatInitial(t), t));
+
+const etatDe = t => (RET[t.cle] ? deplier(RET[t.cle], t) : etatInitial(t));
+const lignesDe = t => composer(etatDe(t), t);
+const paletteDe = t => (RET[t.cle] ? RET[t.cle].pal : t.pal0);
 function estRetouchee(t) {
-  if (!RET[t.cle]) return false;
-  return RET[t.cle].rows.join() !== t.rows0.join() || Object.keys(diffPalette(t)).length > 0;
+  return !!RET[t.cle] && JSON.stringify(RET[t.cle]) !== t.sig0;
 }
 function sauver() {
   for (const k of Object.keys(RET)) if (!estRetouchee(PAR_CLE[k])) delete RET[k];
@@ -360,47 +433,78 @@ function sauver() {
 
 // ---- 3. L'état de l'éditeur ------------------------------------------------
 const UI = Object.assign({ tenue: 'naruto:64x80:anime', outil: 'pinceau', taille: 1, rectPlein: false, contigu: true,
-  grille: true, fantome: false, marques: false, symetrie: false, axeDecal: 0, fond: 0, terrain: 0 }, lireLS(CLE_UI, {}));
+  grille: true, fantome: false, marques: false, symetrie: false, axeDecal: 0, fond: 0, terrain: 0, estomper: false }, lireLS(CLE_UI, {}));
 if (!PAR_CLE[UI.tenue]) UI.tenue = PAR_CLE['naruto:64x80:anime'] ? 'naruto:64x80:anime' : TENUES[0].cle;
 const garderUI = () => ecrireLS(CLE_UI, UI);
 
 let T = PAR_CLE[UI.tenue];
 let L = T.L, H = T.H;
-let G = [];
+let CQ = [];                  // les calques du dessin ouvert, de l'arrière vers l'avant ; px[y][x] = lettre
+let DOSS = {};                // l'état des dossiers : { nom: { vis } }
+let ACTIF = null;             // l'id du calque où l'on peint
+let G = [];                   // l'image vue : les calques visibles empilés
+let GL = [];                  // pour chaque pixel vu, l'indice du calque qui le donne (-1 : vide)
 let PAL = {};
 let c1 = null, c2 = '.';
 
 let survol = null, trace = null, selection = null, flottant = null, presse = null, pressePapier = null;
-let voirOriginal = false, altPipette = false;
+let voirOriginal = false, altPipette = false, averti = false;
+
+const visible = c => visibleDans({ dossiers: DOSS }, c);
+const calqueActif = () => CQ.find(c => c.id === ACTIF) || null;
+function recomposer() {
+  G = Array.from({ length: H }, () => Array(L).fill('.'));
+  GL = Array.from({ length: H }, () => Array(L).fill(-1));
+  CQ.forEach((c, i) => {
+    if (!visible(c)) return;
+    for (let y = 0; y < H; y++) for (let x = 0; x < L; x++) if (c.px[y][x] !== '.') { G[y][x] = c.px[y][x]; GL[y][x] = i; }
+  });
+}
+function recomposerPixel(x, y) {
+  G[y][x] = '.'; GL[y][x] = -1;
+  for (let i = CQ.length - 1; i >= 0; i--) {
+    const c = CQ[i];
+    if (visible(c) && c.px[y][x] !== '.') { G[y][x] = c.px[y][x]; GL[y][x] = i; return; }
+  }
+}
 
 function ouvrir(cle) {
   if (flottant) poserFlottant();
   selection = null;
   T = PAR_CLE[cle]; UI.tenue = cle; garderUI();
   L = T.L; H = T.H;
-  G = lignesDe(T).map(r => [...r]);
-  PAL = { ...paletteDe(T) };
+  restaurer(Object.assign(etatDe(T), { actif: null }));
   const utilisees = compter();
   if (!c1 || !(c1 in PAL)) c1 = Object.keys(utilisees).sort((a, b) => utilisees[b] - utilisees[a])[0] || '.';
   if (c2 !== '.' && !(c2 in PAL)) c2 = '.';
   if (!HIST[cle]) HIST[cle] = { passe: [], futur: [] };
+  plis = new Set(Object.keys(DOSS));
   document.querySelectorAll('.tenue').forEach(el => el.classList.toggle('on', el.dataset.cle === cle));
   const el = document.querySelector(`.tenue[data-cle="${cle}"]`);
-  if (el) el.scrollIntoView({ block: 'nearest' });
+  if (el) { const d = el.closest('details'); if (d) d.open = true; el.scrollIntoView({ block: 'nearest' }); }
   vueZ.zoom = 1; vueZ.px = 0; vueZ.py = 0;
   caler();
   toutRedessiner();
 }
 
-// ---- 4. Écrire dans la grille ---------------------------------------------
-function instantane() { return { rows: G.map(r => r.join('')), pal: { ...PAL } }; }
+// ---- 4. Écrire dans les calques --------------------------------------------
+function instantane() {
+  return { calques: CQ.map(c => ({ id: c.id, nom: c.nom, dossier: c.dossier, vis: c.vis, verrou: c.verrou, px: c.px.map(r => r.join('')) })),
+    dossiers: JSON.parse(JSON.stringify(DOSS)), pal: { ...PAL }, actif: ACTIF };
+}
 function memoriser() {
   const h = HIST[T.cle];
   h.passe.push(instantane());
-  if (h.passe.length > 200) h.passe.shift();
+  if (h.passe.length > 120) h.passe.shift();
   h.futur.length = 0;
 }
-function restaurer(e) { G = e.rows.map(r => [...r]); PAL = { ...e.pal }; }
+function restaurer(e) {
+  CQ = e.calques.map(c => ({ ...c, px: c.px.map(r => [...r]) }));
+  DOSS = JSON.parse(JSON.stringify(e.dossiers || {}));
+  PAL = { ...e.pal };
+  ACTIF = CQ.some(c => c.id === e.actif) ? e.actif : (CQ.length ? CQ[CQ.length - 1].id : null);
+  recomposer();
+}
 function annuler() {
   if (flottant) { annulerFlottant(); return; }
   const h = HIST[T.cle]; if (!h.passe.length) { toast('Rien à annuler'); return; }
@@ -410,19 +514,32 @@ function retablir() {
   const h = HIST[T.cle]; if (!h.futur.length) { toast('Rien à rétablir'); return; }
   h.passe.push(instantane()); restaurer(h.futur.pop()); valider();
 }
-function valider() {
-  RET[T.cle] = instantane();
+function enregistrer() {
+  const e = instantane();
+  RET[T.cle] = compacter(e, T);
   sauver();
+}
+function valider() {
+  enregistrer();
   toutRedessiner();
 }
 
 const dedans = (x, y) => x >= 0 && x < L && y >= 0 && y < H;
 const axe = () => L - nbInterdites(T) - 1 - UI.axeDecal;
 function miroirX(x) { return axe() - x; }
+// On ne peint que dans le calque actif, et jamais dans un calque verrouillé
+// ou masqué : on ne verrait pas ce qu'on fait.
+function calquePeignable() {
+  const c = calqueActif();
+  const refus = !c ? 'Choisis d\'abord un calque' : c.verrou ? `« ${c.nom} » est verrouillé` : !visible(c) ? `« ${c.nom} » est masqué` : null;
+  if (refus) { if (!averti) { toast(refus); averti = true; } return null; }
+  return c;
+}
 function poser(x, y, l) {
+  const c = calquePeignable(); if (!c) return;
   const pts = [[x, y]];
   if (UI.symetrie) pts.push([miroirX(x), y]);
-  for (const [px, py] of pts) if (dedans(px, py) && !estInterdite(px)) G[py][px] = l;
+  for (const [px, py] of pts) if (dedans(px, py) && !estInterdite(px)) { c.px[py][px] = l; recomposerPixel(px, py); }
 }
 function tampon(x, y, l) {
   const n = UI.taille, o = Math.floor((n - 1) / 2);
@@ -444,18 +561,21 @@ function rectangle(x0, y0, x1, y1, plein, f) {
   for (let y = c; y <= d; y++) for (let x = a; x <= b; x++)
     if (plein || y === c || y === d || x === a || x === b) f(x, y);
 }
+// Le pot de peinture remplit dans le calque actif, selon ce que ce calque
+// contient — comme Photoshop, calque par calque.
 function remplir(x, y, l) {
-  const cible = G[y][x];
+  const c = calquePeignable(); if (!c) return;
+  const cible = c.px[y][x];
   if (cible === l) return;
   if (!UI.contigu) {
-    for (let j = 0; j < H; j++) for (let i = 0; i < L; i++) if (G[j][i] === cible) poser(i, j, l);
+    for (let j = 0; j < H; j++) for (let i = 0; i < L; i++) if (c.px[j][i] === cible) poser(i, j, l);
     return;
   }
   const pile = [[x, y]], vu = new Set();
   while (pile.length) {
     const [i, j] = pile.pop();
     const k = j * L + i;
-    if (!dedans(i, j) || vu.has(k) || G[j][i] !== cible || estInterdite(i)) continue;
+    if (!dedans(i, j) || vu.has(k) || c.px[j][i] !== cible || estInterdite(i)) continue;
     vu.add(k);
     poser(i, j, l);
     pile.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
@@ -470,27 +590,31 @@ function contraindre(x0, y0, x1, y1, outil) {
   const m = Math.max(ax, ay); return [x0 + Math.sign(dx) * m, y0 + Math.sign(dy) * m];
 }
 
-// ---- 5. La sélection et les pixels flottants -------------------------------
+// ---- 5. La sélection et les pixels flottants (dans le calque actif) --------
 function souleverSelection(copie) {
   if (!selection) return;
+  const c = calquePeignable(); if (!c) return;
   const { x, y, w, h } = selection, px = [];
   memoriser();
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    px.push(G[y + j][x + i]);
-    if (!copie) G[y + j][x + i] = '.';
+    px.push(c.px[y + j][x + i]);
+    if (!copie) c.px[y + j][x + i] = '.';
   }
-  flottant = { x, y, w, h, px };
+  recomposer();
+  flottant = { x, y, w, h, px, calque: c.id };
 }
 function poserFlottant() {
   if (!flottant) return;
   const { x, y, w, h, px } = flottant;
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+  const c = CQ.find(q => q.id === flottant.calque) || calqueActif();
+  if (c) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const l = px[j * w + i], X = x + i, Y = y + j;
-    if (l !== '.' && dedans(X, Y) && !estInterdite(X)) G[Y][X] = l;
+    if (l !== '.' && dedans(X, Y) && !estInterdite(X)) c.px[Y][X] = l;
   }
   selection = { x: Math.max(0, x), y: Math.max(0, y), w, h };
   selection.w = Math.min(w, L - selection.x); selection.h = Math.min(h, H - selection.y);
   flottant = null; presse = null;
+  recomposer();
   valider();
 }
 function annulerFlottant() {
@@ -498,41 +622,51 @@ function annulerFlottant() {
   if (h.passe.length) restaurer(h.passe.pop());
   flottant = null; presse = null; toutRedessiner();
 }
+// Retourner ou décaler SANS sélection agit sur tout le dessin, tous calques
+// confondus ; avec une sélection, sur le calque actif.
+function pourTousLesCalques(f) { for (const c of CQ) c.px = f(c.px); recomposer(); }
 function retournerSelection() {
   if (flottant) {
     const { w, h, px } = flottant, n = [];
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) n.push(px[j * w + (w - 1 - i)]);
     flottant.px = n; dessiner(); return;
   }
-  if (selection) { souleverSelection(false); retournerSelection(); poserFlottant(); toast('Sélection retournée'); return; }
+  if (selection) { souleverSelection(false); if (flottant) { retournerSelection(); poserFlottant(); toast('Sélection retournée'); } return; }
   memoriser();
   const u = L - nbInterdites(T);
-  G = G.map(r => { const n = [...r]; for (let x = 0; x < u; x++) n[x] = r[u - 1 - x]; return n; });
+  pourTousLesCalques(px => px.map(r => { const n = [...r]; for (let x = 0; x < u; x++) n[x] = r[u - 1 - x]; return n; }));
   valider(); toast('Dessin retourné');
 }
 function viderSelection() {
   if (flottant) { flottant = null; presse = null; valider(); return; }
   if (!selection) return;
+  const c = calquePeignable(); if (!c) return;
   memoriser();
   const { x, y, w, h } = selection;
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) G[y + j][x + i] = '.';
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) c.px[y + j][x + i] = '.';
+  recomposer();
   valider();
 }
 function decaler(dx, dy) {
   if (flottant) { flottant.x += dx; flottant.y += dy; dessiner(); return; }
   if (selection) {
-    souleverSelection(false); flottant.x += dx; flottant.y += dy; poserFlottant();
+    souleverSelection(false); if (!flottant) return;
+    flottant.x += dx; flottant.y += dy; poserFlottant();
     return;
   }
   memoriser();
   const u = L - nbInterdites(T);
-  const n = Array.from({ length: H }, () => Array(L).fill('.'));
-  for (let y = 0; y < H; y++) for (let x = 0; x < u; x++) {
-    const X = x + dx, Y = y + dy;
-    if (G[y][x] !== '.' && X >= 0 && X < u && Y >= 0 && Y < H) n[Y][X] = G[y][x];
-  }
-  const perdus = G.flat().filter(l => l !== '.').length - n.flat().filter(l => l !== '.').length;
-  G = n; valider();
+  const avant = G.flat().filter(l => l !== '.').length;
+  pourTousLesCalques(px => {
+    const n = Array.from({ length: H }, () => Array(L).fill('.'));
+    for (let y = 0; y < H; y++) for (let x = 0; x < u; x++) {
+      const X = x + dx, Y = y + dy;
+      if (px[y][x] !== '.' && X >= 0 && X < u && Y >= 0 && Y < H) n[Y][X] = px[y][x];
+    }
+    return n;
+  });
+  const perdus = avant - G.flat().filter(l => l !== '.').length;
+  valider();
   if (perdus > 0) toast(perdus + ' pixel' + (perdus > 1 ? 's sortent' : ' sort') + ' du cadre — Ctrl+Z pour revenir');
 }
 
@@ -603,9 +737,12 @@ function dessiner() {
     }
     g.globalAlpha = 1;
   }
+  const iActif = CQ.findIndex(c => c.id === ACTIF);
   for (let y = 0; y < H; y++) for (let x = 0; x < L; x++) {
     const l = vue[y][x]; if (l === '.') continue;
     if (UI.fantome && !voirOriginal) g.globalAlpha = .82;
+    // « Estomper » : seul le calque actif reste franc, les autres pâlissent
+    if (UI.estomper && !voirOriginal && GL[y] && GL[y][x] !== iActif) g.globalAlpha = .22;
     g.fillStyle = palVue[l] || '#ff00ff'; g.fillRect(ox + x * z, oy + y * z, z, z);
     g.globalAlpha = 1;
   }
@@ -692,11 +829,14 @@ function dessiner() {
 }
 function apercuGeste() {
   if (!trace || !['ligne', 'rect'].includes(trace.outil)) return G;
-  const sauve = G; G = G.map(r => [...r]);
-  const l = trace.bouton === 2 ? c2 : c1;
-  if (trace.outil === 'ligne') segment(trace.x0, trace.y0, trace.x1, trace.y1, (x, y) => poser(x, y, l));
-  else rectangle(trace.x0, trace.y0, trace.x1, trace.y1, UI.rectPlein, (x, y) => poser(x, y, l));
-  const vue = G; G = sauve; return vue;
+  const v = G.map(r => [...r]), l = trace.bouton === 2 ? c2 : c1;
+  const pose = (x, y) => {
+    for (const [px, py] of UI.symetrie ? [[x, y], [miroirX(x), y]] : [[x, y]])
+      if (dedans(px, py) && !estInterdite(px)) v[py][px] = l;
+  };
+  if (trace.outil === 'ligne') segment(trace.x0, trace.y0, trace.x1, trace.y1, pose);
+  else rectangle(trace.x0, trace.y0, trace.x1, trace.y1, UI.rectPlein, pose);
+  return v;
 }
 setInterval(() => { if (selection || flottant) { fourmis = (fourmis + 1) % 9; dessiner(); } }, 90);
 
@@ -713,6 +853,12 @@ toile.addEventListener('mousedown', e => {
   if (e.button === 1) { e.preventDefault(); glisse = { x: e.clientX, y: e.clientY, px: vueZ.px, py: vueZ.py }; toile.style.cursor = 'grabbing'; return; }
   const p = caseSous(e), o = outilActif(), bouton = e.button === 2 ? 2 : 1;
   if (voirOriginal) return;
+  averti = false;
+  // Ctrl + clic (hors sélection) : le calque du pixel visé devient actif
+  if ((e.ctrlKey || e.metaKey) && o !== 'selection') {
+    if (dedans(p.x, p.y) && GL[p.y][p.x] >= 0) { const c = CQ[GL[p.y][p.x]]; choisirCalque(c.id); toast('Calque « ' + c.nom + ' »'); }
+    return;
+  }
   if (o === 'selection') {
     const dansSel = s => s && p.x >= s.x && p.x < s.x + s.w && p.y >= s.y && p.y < s.y + s.h;
     if (flottant && dansSel(flottant)) { presse = { dx: p.x - flottant.x, dy: p.y - flottant.y }; return; }
@@ -834,6 +980,7 @@ function majOutils() {
     `<span class="bascule ${UI.grille ? 'on' : ''}" data-b="grille">Grille <kbd>Q</kbd></span>` +
     `<span class="bascule ${UI.fantome ? 'on' : ''}" data-b="fantome" title="Le 16×20 du jeu, étiré sous ton dessin">Calque 16×20 <kbd>O</kbd></span>` +
     `<span class="bascule ${UI.marques ? 'on' : ''}" data-b="marques">Pixels changés <kbd>D</kbd></span>` +
+    `<span class="bascule ${UI.estomper ? 'on' : ''}" data-b="estomper" title="Seul le calque actif reste net">Estomper les autres <kbd>J</kbd></span>` +
     `<span class="bascule" data-b="fond">Fond ${FONDS[UI.fond].nom} <kbd>F</kbd></span>`;
   $('options').innerHTML = html;
   $('options').querySelectorAll('.seg[data-g]').forEach(s => s.querySelectorAll('button').forEach(b => b.onclick = () => {
@@ -900,7 +1047,7 @@ function changerTeinte(v) {
   if (c1 === '.' || !HEX.test(v)) return;
   if (!teinteEnCours) { memoriser(); teinteEnCours = true; }
   PAL[c1] = v.toLowerCase();
-  RET[T.cle] = instantane(); sauver();
+  enregistrer();
   dessiner(); majApercus(); majPalette(); majEtat(); majMinis();
 }
 $('picker').addEventListener('input', e => changerTeinte(e.target.value));
@@ -997,19 +1144,29 @@ function peindreMini(k, t) {
 function construireListe() {
   const box = $('liste'); box.innerHTML = '';
   const q = $('cherche').value.trim().toLowerCase();
+  const tuile = t => {
+    const el = document.createElement('div');
+    el.className = 'tenue' + (t.cle === T.cle ? ' on' : '') + (estRetouchee(t) ? ' retouchee' : '');
+    el.dataset.cle = t.cle;
+    el.innerHTML = `<canvas></canvas><div class="nom">${t.nom}<small>${t.sous}${t.calques0 ? ' · ' + t.calques0.length + ' calques' : ''}</small></div><div class="point" title="Modifié"></div>`;
+    peindreMini(el.querySelector('canvas'), t);
+    el.onclick = () => ouvrir(t.cle);
+    return el;
+  };
   for (const [ck, perso] of PERSOS) {
-    const ts = TENUES.filter(t => t.ck === ck && (!q || (t.perso + ' ' + t.nom + ' ' + ck).toLowerCase().includes(q)));
+    const ts = TENUES.filter(t => t.ck === ck && (!q || (t.perso + ' ' + t.nom + ' ' + t.sous + ' ' + ck).toLowerCase().includes(q)));
     if (!ts.length) continue;
     const d = document.createElement('div'); d.className = 'perso';
-    d.innerHTML = `<h4>${perso}<span>${TENUES.filter(t => t.ck === ck).length} dessins</span></h4>`;
-    for (const t of ts) {
-      const el = document.createElement('div');
-      el.className = 'tenue' + (t.cle === T.cle ? ' on' : '') + (estRetouchee(t) ? ' retouchee' : '');
-      el.dataset.cle = t.cle;
-      el.innerHTML = `<canvas></canvas><div class="nom">${t.nom}<small>${t.sous}</small></div><div class="point" title="Modifié"></div>`;
-      peindreMini(el.querySelector('canvas'), t);
-      el.onclick = () => ouvrir(t.cle);
-      d.appendChild(el);
+    const retenus = ts.filter(t => t.L === FORMAT), autres = ts.filter(t => t.L !== FORMAT);
+    d.innerHTML = `<h4>${perso}<span>${FORMAT}×${FORMAT * 5 / 4} · ${retenus.length} version${retenus.length > 1 ? 's' : ''}</span></h4>`;
+    for (const t of retenus) d.appendChild(tuile(t));
+    if (autres.length) {
+      // Les autres tailles restent là pour comparer, repliées.
+      const det = document.createElement('details'); det.className = 'autres';
+      det.innerHTML = `<summary>Autres tailles, pour comparer · ${autres.length}</summary>`;
+      if (q || autres.includes(T)) det.open = true;
+      for (const t of autres) det.appendChild(tuile(t));
+      d.appendChild(det);
     }
     box.appendChild(d);
   }
@@ -1024,14 +1181,21 @@ $('suiv').onclick = () => voisine(1);
 
 // ---- 12. Export / import ----------------------------------------------------
 // Un dessin sort en entier : toutes ses lignes et toute la palette qu'il utilise.
+// Un dessin sort en entier : l'image vue (ce qui part dans le jeu), sa palette
+// et, s'il en a plusieurs, ses calques — seulement leurs lignes non vides.
 function blocTenue(t) {
-  const r = RET[t.cle];
-  const rows = r ? r.rows : t.rows0, pal = r ? r.pal : t.pal0;
-  const utilisees = new Set(rows.join('').replace(/\./g, ''));
+  const e = t === T ? deplier(compacter(instantane(), t), t) : etatDe(t);
+  const rows = composer(e, t), pal = e.pal;
+  const utilisees = new Set(e.calques.flatMap(c => c.px).join('').replace(/\./g, ''));
   const couleurs = Object.fromEntries(Object.entries(pal).filter(([k]) => utilisees.has(k)));
   const ligne = a => '[\n' + a.map(x => '        ' + JSON.stringify(x)).join(',\n') + '\n      ]';
-  return `    ${JSON.stringify(t.cle)}: {\n      "perso": ${JSON.stringify(t.perso)}, "dessin": ${JSON.stringify(t.court)},\n` +
-    `      "lignes": ${ligne(rows)},\n      "couleurs": ${JSON.stringify(couleurs)}\n    }`;
+  let s = `    ${JSON.stringify(t.cle)}: {\n      "perso": ${JSON.stringify(t.perso)}, "dessin": ${JSON.stringify(t.court)},\n` +
+    `      "lignes": ${ligne(rows)},\n      "couleurs": ${JSON.stringify(couleurs)}`;
+  if (e.calques.length > 1) {
+    const cq = compacter(e, t).calques.map(c => ({ nom: c.nom, dossier: c.dossier, visible: c.vis, lignes: c.px }));
+    s += ',\n      "calques": [\n' + cq.map(c => '        ' + JSON.stringify(c)).join(',\n') + '\n      ]';
+  }
+  return s + '\n    }';
 }
 function exporter(liste) {
   return '{\n  "atelier": "persos-hd",\n  "dessins": {\n' + liste.map(blocTenue).join(',\n') + '\n  }\n}';
@@ -1062,8 +1226,15 @@ $('appliquer').onclick = () => {
     const t = PAR_CLE[cle]; if (!t || !v || !Array.isArray(v.lignes)) continue;
     if (v.lignes.length !== t.H) continue;
     if (!HIST[cle]) HIST[cle] = { passe: [], futur: [] };
-    HIST[cle].passe.push({ rows: lignesDe(t).slice(), pal: { ...paletteDe(t) } });
-    RET[cle] = { rows: v.lignes.map(r => (r + '.'.repeat(t.L)).slice(0, t.L)), pal: { ...t.pal0, ...(v.couleurs || {}) } };
+    const avant = etatDe(t);
+    HIST[cle].passe.push({ calques: avant.calques, dossiers: avant.dossiers, pal: avant.pal, actif: null });
+    const pal = { ...t.pal0, ...(v.couleurs || {}) };
+    // Avec ses calques s'il en a ; sinon l'image entière dans un seul calque.
+    const calques = Array.isArray(v.calques) && v.calques.length
+      ? v.calques.map((c, i) => ({ id: i + 1, nom: c.nom || 'Calque ' + (i + 1), dossier: c.dossier || '', vis: c.visible !== false, verrou: false, px: c.lignes || {} }))
+      : [{ id: 1, nom: 'Dessin', dossier: '', vis: true, verrou: false, px: Object.fromEntries(v.lignes.map((r, y) => [y, (r + '.'.repeat(t.L)).slice(0, t.L)])) }];
+    const dossiers = {}; for (const c of calques) if (c.dossier) dossiers[c.dossier] = { vis: true };
+    RET[cle] = { calques, dossiers, pal };
     n++;
   }
   sauver(); fermerFenetres(); construireListe(); ouvrir(T.cle);
@@ -1081,7 +1252,7 @@ document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
   if (a === 'copierTenue') copier(exporter([T]), 'Dessin copié');
   if (a === 'reset') {
     if (!estRetouchee(T)) { toast('Ce dessin est déjà celui de départ'); return; }
-    memoriser(); G = T.rows0.map(r => [...r]); PAL = { ...T.pal0 }; valider(); toast('Dessin de départ rétabli — Ctrl+Z pour revenir');
+    memoriser(); restaurer(Object.assign(etatInitial(T), { actif: ACTIF })); valider(); toast('Dessin de départ rétabli — Ctrl+Z pour revenir');
   }
 });
 
@@ -1091,7 +1262,9 @@ const RACCOURCIS = [
   ['Alt maintenu', 'Pipette temporaire'], ['1 · 2 · 3 · 4', 'Taille du pinceau'],
   ['Couleurs'], ['Clic gauche', 'Couleur 1'], ['Clic droit', 'Couleur 2 (transparent au départ)'], ['X', 'Échanger 1 et 2'],
   ['Affichage'], ['Molette', 'Zoomer sous le curseur'], ['Clic du milieu', 'Déplacer la vue'], ['+ · − · 0', 'Zoomer · dézoomer · tout voir'],
-  ['Espace maintenu', 'Voir mon dessin de départ'], ['O', 'Calque 16×20 du jeu'], ['D', 'Marquer les pixels changés'], ['Q', 'Grille'], ['F', 'Fond suivant'], ['S', 'Symétrie'], ['C', 'Comparer en grand'],
+  ['Espace maintenu', 'Voir mon dessin de départ'],
+  ['Calques'], ['Ctrl + clic', 'Choisir le calque du pixel visé'], ['J', 'Estomper les autres calques'], ['Double-clic sur un nom', 'Renommer'],
+  ['Glisser un calque', 'Devant / derrière, ou dans un dossier'], ['Glisser un dossier', 'Tout son bloc'], ['O', 'Calque 16×20 du jeu'], ['D', 'Marquer les pixels changés'], ['Q', 'Grille'], ['F', 'Fond suivant'], ['S', 'Symétrie'], ['C', 'Comparer en grand'],
   ['Sélection'], ['Glisser dedans', 'Déplacer'], ['Alt + glisser', 'Déplacer une copie'], ['Flèches', 'Déplacer d\'1 px'], ['Ctrl+C / Ctrl+V', 'Copier / coller'],
   ['H', 'Retourner (ou tout le dessin)'], ['Suppr', 'Vider'], ['Entrée', 'Poser'], ['Échap', 'Désélectionner'],
   ['Dessin'], ['Shift + flèches', 'Décaler tout le dessin'], ['Ctrl+Z / Ctrl+Y', 'Annuler / rétablir'], ['[ et ]', 'Dessin précédent / suivant'], ['?', 'Cette aide']
@@ -1147,6 +1320,7 @@ addEventListener('keydown', e => {
   if (lettre === 'h') { retournerSelection(); return; }
   if (lettre === 'o') { basculer('fantome'); return; }
   if (lettre === 'd') { basculer('marques'); return; }
+  if (lettre === 'j') { basculer('estomper'); return; }
   if (lettre === 'q') { basculer('grille'); return; }
   if (lettre === 'f') { basculer('fond'); return; }
   if (lettre === 's') { basculer('symetrie'); return; }
@@ -1177,12 +1351,200 @@ function majEtat() {
   $('sTotal').textContent = n + ' dessin' + (n > 1 ? 's' : '');
   $('btnExport').textContent = 'Copier mes dessins' + (n ? ` (${n})` : '');
 }
-function toutRedessiner() { majOutils(); majPalette(); dessiner(); majApercus(); majEtat(); majMinis(); statut(); }
+function toutRedessiner() { majOutils(); majPalette(); construireCalques(); dessiner(); majApercus(); majEtat(); majMinis(); statut(); }
 let minuteur;
 function toast(m) {
   const t = $('toast'); t.textContent = m; t.classList.add('vu');
   clearTimeout(minuteur); minuteur = setTimeout(() => t.classList.remove('vu'), 1900);
 }
+
+// ---- 17. Les calques --------------------------------------------------------
+// Une pièce = un calque ; les calques sont rangés en dossiers par partie du
+// corps, repliés au départ. Comme Photoshop : le calque du dessus en haut de
+// la liste, on peint dans le calque actif, Ctrl + clic sur le dessin choisit
+// le calque du pixel visé. Glisser un calque le fait passer devant ou
+// derrière (et entrer dans le dossier où on le lâche) ; glisser un dossier
+// déplace tous ses calques d'un bloc.
+let plis = new Set();
+let glisseCq = null, dernierClic = null;
+const nomsDossiers = () => { const v = []; for (const c of CQ) if (c.dossier && !v.includes(c.dossier)) v.push(c.dossier); return v; };
+const zDossier = d => Math.max(-1, ...CQ.map((c, i) => (c.dossier === d ? i : -1)));
+function construireCalques() {
+  const h = $('calques'), haut = h.scrollTop; h.innerHTML = '';
+  // Les entrées, de l'avant vers l'arrière : un calque hors dossier, ou un
+  // dossier placé à la hauteur de son calque le plus en avant.
+  const entrees = [];
+  const vus = new Set();
+  for (let i = CQ.length - 1; i >= 0; i--) {
+    const c = CQ[i];
+    if (!c.dossier) entrees.push({ calque: c });
+    else if (!vus.has(c.dossier)) { vus.add(c.dossier); entrees.push({ dossier: c.dossier }); }
+  }
+  const ligne = (cls, html, data) => {
+    const d = document.createElement('div'); d.className = 'cq ' + cls; d.innerHTML = html;
+    Object.assign(d.dataset, data); h.append(d); return d;
+  };
+  const ligneCalque = (c, prof) => {
+    const i = CQ.indexOf(c);
+    const d = ligne((c.id === ACTIF ? ' on' : '') + (c.vis ? '' : ' cache') + (c.verrou ? ' verrou' : ''),
+      `<span class="oeil" title="Masquer / afficher">${c.vis ? '👁' : '·'}</span>` +
+      `<span class="cad" title="Verrouiller">${c.verrou ? '🔒' : '🔓'}</span>` +
+      `<span class="nom">${echapper(c.nom)}</span><span class="nb">${compterCalque(c) || ''}</span>`, { id: c.id });
+    d.style.paddingLeft = (6 + prof * 16) + 'px';
+    d.querySelector('.oeil').onclick = e => { e.stopPropagation(); memoriser(); c.vis = !c.vis; recomposer(); valider(); };
+    d.querySelector('.cad').onclick = e => { e.stopPropagation(); memoriser(); c.verrou = !c.verrou; valider(); };
+    d.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('.oeil, .cad, input')) return;
+      glisseCq = { type: 'calque', id: c.id, y0: e.clientY, actif: false, cible: null };
+    });
+    return i;
+  };
+  for (const en of entrees) {
+    if (en.calque) { ligneCalque(en.calque, 0); continue; }
+    const nom = en.dossier, st = DOSS[nom] || (DOSS[nom] = { vis: true });
+    const dedansCq = CQ.filter(c => c.dossier === nom);
+    const actifDedans = dedansCq.some(c => c.id === ACTIF);
+    const d = ligne('grp' + (st.vis ? '' : ' cache') + (actifDedans ? ' contient' : ''),
+      `<span class="oeil" title="Masquer / afficher le dossier">${st.vis ? '👁' : '·'}</span>` +
+      `<span class="fl">${plis.has(nom) ? '▸' : '▾'}</span><span class="ic">📁</span>` +
+      `<span class="nom">${echapper(nom)} <small>${dedansCq.length}</small></span>`, { dossier: nom });
+    d.querySelector('.oeil').onclick = e => { e.stopPropagation(); memoriser(); st.vis = !st.vis; recomposer(); valider(); };
+    d.renommer = () => {
+      renommer(d.querySelector('.nom'), nom, n => {
+        if (n === nom) return;
+        if (nomsDossiers().includes(n)) { toast('Un dossier porte déjà ce nom'); return; }
+        memoriser(); for (const c of dedansCq) c.dossier = n; DOSS[n] = DOSS[nom]; delete DOSS[nom];
+        if (plis.has(nom)) { plis.delete(nom); plis.add(n); }
+        valider();
+      });
+    };
+    d.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('.oeil, input')) return;
+      glisseCq = { type: 'dossier', id: nom, y0: e.clientY, actif: false, cible: null };
+    });
+    if (!plis.has(nom)) for (let i = CQ.length - 1; i >= 0; i--) if (CQ[i].dossier === nom) ligneCalque(CQ[i], 1);
+  }
+  $('nbCalques').textContent = CQ.length + ' calque' + (CQ.length > 1 ? 's' : '') + (nomsDossiers().length ? ' · ' + nomsDossiers().length + ' dossiers' : '');
+  const a = calqueActif();
+  $('sCalque').textContent = a ? (a.dossier ? a.dossier + ' › ' : '') + a.nom : '—';
+  h.scrollTop = haut;
+}
+const echapper = s => s.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+function compterCalque(c) { let n = 0; for (const r of c.px) for (const l of r) if (l !== '.') n++; return n; }
+function renommer(el, ancien, fin) {
+  const inp = document.createElement('input'); inp.className = 'renomme'; inp.value = ancien;
+  el.replaceWith(inp); inp.focus(); inp.select();
+  let fait = false;
+  const clore = ok => { if (fait) return; fait = true; const v = inp.value.trim(); if (ok && v && v !== ancien) fin(v); else construireCalques(); };
+  inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') clore(true); if (e.key === 'Escape') clore(false); };
+  inp.onblur = () => clore(true);
+}
+function choisirCalque(id) {
+  if (flottant) poserFlottant();
+  ACTIF = id;
+  const c = calqueActif();
+  if (c && c.dossier) plis.delete(c.dossier);
+  construireCalques(); dessiner();
+  const el = document.querySelector('.cq.on'); if (el) el.scrollIntoView({ block: 'nearest' });
+}
+const nettoyerCq = () => document.querySelectorAll('.cq.dropHaut, .cq.dropBas, .cq.dropDans, .cq.glisse').forEach(r => r.classList.remove('dropHaut', 'dropBas', 'dropDans', 'glisse'));
+addEventListener('pointermove', e => {
+  if (!glisseCq) return;
+  if (!glisseCq.actif) {
+    if (Math.abs(e.clientY - glisseCq.y0) < 5) return;
+    glisseCq.actif = true;
+    const src = document.querySelector(glisseCq.type === 'calque' ? `.cq[data-id="${glisseCq.id}"]` : `.cq[data-dossier="${CSS.escape(glisseCq.id)}"]`);
+    if (src) src.classList.add('glisse');
+  }
+  document.querySelectorAll('.cq.dropHaut, .cq.dropBas, .cq.dropDans').forEach(r => r.classList.remove('dropHaut', 'dropBas', 'dropDans'));
+  const row = document.elementFromPoint(e.clientX, e.clientY)?.closest('.cq');
+  glisseCq.cible = null;
+  if (row) {
+    const r = row.getBoundingClientRect(), dessus = e.clientY < r.top + r.height / 2;
+    // Lâcher un calque sur un dossier le range dedans, tout en haut.
+    const dans = glisseCq.type === 'calque' && row.dataset.dossier !== undefined && e.clientY > r.top + r.height * .25 && e.clientY < r.bottom - r.height * .25;
+    row.classList.add(dans ? 'dropDans' : dessus ? 'dropHaut' : 'dropBas');
+    glisseCq.cible = { row, dessus, dans };
+  }
+  const lst = $('calques'), lr = lst.getBoundingClientRect();
+  if (e.clientY < lr.top + 18) lst.scrollTop -= 8; else if (e.clientY > lr.bottom - 18) lst.scrollTop += 8;
+});
+addEventListener('pointerup', () => {
+  if (!glisseCq) return;
+  const gq = glisseCq; glisseCq = null; nettoyerCq();
+  if (!gq.actif) {
+    // Deux clics rapprochés sur le même nom : on le renomme. (Le premier clic
+    // reconstruit la liste, un vrai dblclick n'arriverait jamais.)
+    const maintenant = performance.now(), double = dernierClic && dernierClic.id === gq.id && maintenant - dernierClic.t < 420;
+    dernierClic = double ? null : { id: gq.id, t: maintenant };
+    if (gq.type === 'calque') {
+      choisirCalque(gq.id);
+      if (double) {
+        const c = CQ.find(q => q.id === gq.id), el = document.querySelector(`.cq[data-id="${gq.id}"] .nom`);
+        if (c && el) renommer(el, c.nom, n => { memoriser(); c.nom = n; valider(); });
+      }
+    } else if (double) {
+      plis.has(gq.id) ? plis.delete(gq.id) : plis.add(gq.id);   // le premier clic l'avait déjà ouvert ou fermé
+      construireCalques();
+      const el = document.querySelector(`.cq[data-dossier="${CSS.escape(gq.id)}"]`); if (el && el.renommer) el.renommer();
+    } else { plis.has(gq.id) ? plis.delete(gq.id) : plis.add(gq.id); construireCalques(); }
+    return;
+  }
+  if (gq.cible) deposer(gq, gq.cible);
+});
+// L'ordre de dessin, de l'arrière vers l'avant, est l'ordre de CQ.
+function deposer(gq, { row, dessus, dans }) {
+  const bloc = gq.type === 'calque' ? CQ.filter(c => c.id === gq.id) : CQ.filter(c => c.dossier === gq.id);
+  if (!bloc.length) return;
+  const reste = CQ.filter(c => !bloc.includes(c));
+  let cibles, dossierArrivee;
+  if (row.dataset.id !== undefined) {
+    const cib = CQ.find(c => c.id === +row.dataset.id);
+    if (!cib || bloc.includes(cib)) return;
+    cibles = [cib]; dossierArrivee = cib.dossier;
+  } else {
+    const nom = row.dataset.dossier;
+    if (gq.type === 'dossier' && nom === gq.id) return;
+    cibles = reste.filter(c => c.dossier === nom); dossierArrivee = nom;
+    if (dans) { dessus = true; }
+  }
+  if (!cibles.length) return;
+  memoriser();
+  // Un calque prend le dossier où on le lâche ; un dossier garde le sien.
+  if (gq.type === 'calque') for (const c of bloc) c.dossier = dossierArrivee;
+  if (gq.type === 'dossier' && row.dataset.id !== undefined && cibles[0].dossier) {
+    // lâché sur un calque d'un autre dossier : on se place contre ce dossier entier
+    cibles = reste.filter(c => c.dossier === cibles[0].dossier);
+  }
+  // Au-dessus dans la liste = devant sur le dessin.
+  const pos = dessus ? reste.indexOf(cibles[cibles.length - 1]) + 1 : reste.indexOf(cibles[0]);
+  CQ = [...reste.slice(0, pos), ...bloc, ...reste.slice(pos)];
+  recomposer(); valider();
+  const nomBloc = gq.type === 'calque' ? bloc[0].nom : gq.id;
+  toast(nomBloc + (dans ? ' rangé dans ' + dossierArrivee : dessus ? ' passe devant' : ' passe derrière'));
+}
+const nouvelId = () => Math.max(0, ...CQ.map(c => c.id)) + 1;
+$('cqAjout').onclick = () => {
+  const a = calqueActif(); memoriser();
+  const c = { id: nouvelId(), nom: 'Calque ' + (CQ.length + 1), dossier: a ? a.dossier : '', vis: true, verrou: false,
+    px: Array.from({ length: H }, () => Array(L).fill('.')) };
+  CQ.splice(a ? CQ.indexOf(a) + 1 : CQ.length, 0, c);
+  ACTIF = c.id; valider(); toast('Nouveau calque vide — double-clic sur son nom pour le renommer');
+};
+$('cqDup').onclick = () => {
+  const a = calqueActif(); if (!a) return; memoriser();
+  const c = { ...a, id: nouvelId(), nom: a.nom + ' copie', verrou: false, px: a.px.map(r => [...r]) };
+  CQ.splice(CQ.indexOf(a) + 1, 0, c);
+  ACTIF = c.id; recomposer(); valider(); toast('« ' + a.nom + ' » dupliqué');
+};
+$('cqSuppr').onclick = () => {
+  const a = calqueActif(); if (!a) return;
+  if (CQ.length === 1) { toast('Il faut garder au moins un calque'); return; }
+  memoriser();
+  const i = CQ.indexOf(a); CQ.splice(i, 1);
+  ACTIF = (CQ[Math.min(i, CQ.length - 1)] || {}).id;
+  recomposer(); valider(); toast('« ' + a.nom + ' » supprimé — Ctrl+Z pour revenir');
+};
 
 // ---- 16. Démarrage -----------------------------------------------------------
 barreOutils();
@@ -1190,7 +1552,7 @@ majTerrains();
 construireListe();
 new ResizeObserver(() => { caler(); dessiner(); }).observe($('scene'));
 ouvrir(UI.tenue);
-window.__hd = { TENUES, RET, get G() { return G; }, get PAL() { return PAL; }, get geo() { return geo; }, ouvrir, majComparer };
+window.__hd = { TENUES, RET, get G() { return G; }, get CQ() { return CQ; }, get ACTIF() { return ACTIF; }, get PAL() { return PAL; }, get geo() { return geo; }, ouvrir, majComparer, choisirCalque };
 </script>
 </body>
 </html>

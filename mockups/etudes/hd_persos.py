@@ -123,10 +123,19 @@ def ecrire(sortie):
         assert not manque, (cle, manque)
         pal = {k: v for k, v in d['pal'].items() if k in utilisees}
         lignes.append(f'  {json.dumps(cle)}: {{')
-        lignes.append('    pal: ' + json.dumps(pal) + ',')
+        lignes.append('    pal: ' + json.dumps(pal, ensure_ascii=False) + ',')
         lignes.append('    rows: [')
         lignes += ['      ' + json.dumps(r) + ',' for r in d['rows']]
-        lignes.append('    ]')
+        lignes.append('    ],')
+        if d.get('calques'):
+            # une pièce = un calque, rangé dans un dossier par partie du corps ;
+            # la carte dit, lettre par lettre, à quelle pièce va chaque pixel
+            lignes.append('    calques: [')
+            lignes += ['      ' + json.dumps(c, ensure_ascii=False) + ',' for c in d['calques']]
+            lignes.append('    ],')
+            lignes.append('    carte: [')
+            lignes += ['      ' + json.dumps(r) + ',' for r in d['carte']]
+            lignes.append('    ],')
         lignes.append('  },')
     lignes.append('};')
     io.open(os.path.join(REPO, 'mockups', 'persos-hd.dessins.js'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lignes) + '\n')
@@ -136,6 +145,9 @@ def ecrire(sortie):
 # Jingle : l'utilisateur garde le 64x80 avec contour comme référence.
 # Naruto v2 : 64x80 et 80x100 (le plus fin que le canvas du jeu affiche
 # encore à peu près pixel pour pixel), dans les trois styles de contour.
+# Le format retenu (« on garde un seul format ») : lui seul a ses calques par
+# pièce, rangés en dossiers par partie du corps.
+FORMAT = 64
 RENDUS = {
     'jingle': [(48, 60, True), (48, 60, False), (64, 80, True), (64, 80, False)],
     'naruto': [(64, 80, 'anime'), (64, 80, 'silhouette'), (64, 80, 'jingle'),
@@ -167,5 +179,8 @@ if __name__ == '__main__':
             rows, pal = D.lignes(G)
             nom = {True: 'contour', False: 'sans'}.get(style, style)
             sortie[f'{ck}:{L}x{H}:{nom}'] = {'rows': rows, 'pal': pal}
+            if L == FORMAT:
+                calques, carte = D.calques(G)
+                sortie[f'{ck}:{L}x{H}:{nom}'].update(calques=calques, carte=carte)
     ecrire(sortie)
     print(json.dumps({k: (len(v['rows'][0]), len(v['rows']), len(v['pal'])) for k, v in sortie.items()}))
