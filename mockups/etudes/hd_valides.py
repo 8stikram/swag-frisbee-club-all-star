@@ -190,8 +190,20 @@ def corriger_jingle_v2(d):
     return d
 
 
+# ---------------------------------------------------------------------------
+# JINGLE BELLS, version 3 — le 29/09/2026 : « retire la cape tout court, elle
+# sert à rien en vrai ». Le calque Cape disparaît (avec les quelques pixels
+# égarés qu'il cachait sous le plastron).
+# ---------------------------------------------------------------------------
+def corriger_jingle_v3(d):
+    d = corriger_jingle_v2(d)
+    d['calques'] = [c for c in d['calques'] if c['nom'] != 'Cape']
+    d['lignes'] = composer(d, L_, H_)
+    return d
+
+
 CORRECTIONS = {
-    'jingle:64x80:contour': corriger_jingle_v2,
+    'jingle:64x80:contour': corriger_jingle_v3,
 }
 
 
