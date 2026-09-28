@@ -138,8 +138,9 @@ def ecrire(sortie):
             lignes.append('    ],')
         elif d.get('calques'):
             # un dessin validé : ses calques tels qu'il les a faits, lignes non
-            # vides seulement (ils peuvent se chevaucher)
-            lignes.append('    valide: true,')
+            # vides seulement (ils peuvent se chevaucher) ; une proposition
+            # (Leon) arrive sous la même forme, sans la marque « validé »
+            if d.get('valide', True): lignes.append('    valide: true,')
             lignes.append('    calques: [')
             lignes += ['      ' + json.dumps(c, ensure_ascii=False) + ',' for c in d['calques']]
             lignes.append('    ],')
@@ -200,5 +201,10 @@ if __name__ == '__main__':
     for cle, d in hd_valides.charger().items():
         sortie[cle] = d
         print('validé :', cle)
+    # Leon : trois propositions sur la base de son Naruto validé (hd_leon.py)
+    import hd_leon
+    for cle, d in hd_leon.tous().items():
+        sortie[cle] = d
+        print('proposition :', cle)
     ecrire(sortie)
     print(json.dumps({k: (len(v['rows'][0]), len(v['rows']), len(v['pal'])) for k, v in sortie.items()}))

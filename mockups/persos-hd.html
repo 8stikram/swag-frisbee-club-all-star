@@ -411,10 +411,12 @@ const ecrireLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); }
 // 24×30 et 32×40 le redessinent ; 48×60 et 64×80 sont des chara-designs
 // refaits de zéro, Jingle avec et sans contour, Naruto (v2, jusqu'au 80×100)
 // dans trois styles de contour.
-const PERSOS = [['naruto', 'NARUTO'], ['jingle', 'JINGLE BELLS']];
-const VARIANTES = { '': 'redessin', contour: 'contour', sans: 'sans contour', anime: 'trait anime', silhouette: 'silhouette', jingle: 'contour façon Jingle' };
-const ORDRE = ['jeu', '', 'contour', 'anime', 'silhouette', 'jingle', 'sans'];
-const COURT = { contour: ' contour', sans: ' sans', anime: ' anime', silhouette: ' silhouette', jingle: ' Jingle' };
+const PERSOS = [['naruto', 'NARUTO'], ['jingle', 'JINGLE BELLS'], ['leon', 'LEON']];
+const VARIANTES = { '': 'redessin', contour: 'contour', sans: 'sans contour', anime: 'trait anime', silhouette: 'silhouette', jingle: 'contour façon Jingle',
+  garde: 'A · poing de garde', pistolet: 'B · pistolet levé', torche: 'C · lampe torche' };
+const ORDRE = ['jeu', '', 'contour', 'anime', 'silhouette', 'jingle', 'sans', 'garde', 'pistolet', 'torche'];
+const COURT = { contour: ' contour', sans: ' sans', anime: ' anime', silhouette: ' silhouette', jingle: ' Jingle',
+  garde: ' A', pistolet: ' B', torche: ' C' };
 const TENUES = [];            // { cle, ck, perso, L, H, nom, sous, court, rows0, pal0, jeu }
 try {
   for (const [ck, perso] of PERSOS) {

@@ -27,6 +27,13 @@ JEU = {
                  "..rRRlsSlRRr....", "...RRRllRRR.....", "...SS....SS.....", "...SS....SS.....", "..GSS....SSG...."],
         'pal': {"G": "#f5c542", "g": "#c9992a", "W": "#ffe9a0", "d": "#8a6a15", "R": "#a8232f", "r": "#7a1620", "V": "#1f5c3a",
                 "v": "#143f28", "l": "#3fae70", "S": "#b9c0cb", "s": "#7e8794", "K": "#241318"}}}},
+    'leon': {'frames': {'idle': {
+        'rows': ["....lLLLLl......", "...LLLLLLLL.....", "..LLLLLLLLLL....", "..LLLLllLLLL....", "..LLSSSSSSLL....",
+                 "..LSSSSSSSSL....", "..SSSESSSSES....", "..SSSSSSSSSS....", "...SSSSSSSS.....", "....JJJJJJ......",
+                 "..KKKKKKKKKB....", ".VKKKKKKKKKKV...", ".VKKWKWKWKKKV...", ".SKKKKKKKKKKS...", "..JJJJJJJJJJ....",
+                 "..KKKKVKKKKK....", "...DD....DD.....", "...KK....KK.....", "...DD....DD.....", "..KKK....KKK...."],
+        'pal': {"L": "#7a4f2c", "l": "#4e2f18", "S": "#f0c090", "s": "#cf9660", "E": "#2c2a26", "J": "#42537d", "j": "#26314d",
+                "V": "#b3bac6", "B": "#e8b83a", "W": "#eef1f6", "D": "#2f3b59", "K": "#1b1f2a"}}}},
 }
 
 
