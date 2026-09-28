@@ -1,0 +1,51 @@
+# -*- coding: utf-8 -*-
+# Fabrique une version AUTONOME de mockups/persos-hd.html : un seul fichier
+# HTML, sans serveur, qu'on peut ouvrir d'un double-clic ou recevoir tel quel.
+# L'utilisateur n'arrive pas à ouvrir les liens localhost : c'est cette
+# version qu'on lui envoie.
+#
+# Lancer : py mockups/etudes/hd_autonome.py [fichier de sortie]
+# Les deux sprites 16x20 du jeu (la référence) sont recopiés ici tels que le
+# jeu les construit — à relever de nouveau si Naruto ou Jingle changent en jeu.
+import io, os, sys, json
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+MOCKUPS = os.path.join(REPO, 'mockups')
+
+JEU = {
+    'naruto': {'frames': {'idle': {
+        'rows': ["...hH.HH.Hh.....", "..HHHHHHHHHH....", ".hHHHHHHHHHHh...", "..hHHHHHHHHh....", "..KKKKKKKKKK....",
+                 "..KKMMMMMMKK....", "..SSSSSSSSSS....", "..SSSESSSSES....", "..swSSSSSSws....", "...SSSSSSSS.....",
+                 "....KKKKKK......", "..KKKKKKKKKK....", ".SKKKKKKKKKKS...", ".SOOOOKKOOOOS...", "..OOOOKKOOOO....",
+                 "..KKKKKKKKKK....", "...PP....PP.....", "...WW....PP.....", "..PPP....PPP....", "..KKK....KKK...."],
+        'pal': {"H": "#ffd23e", "h": "#e2a71c", "M": "#d9dfe8", "S": "#f8c890", "s": "#d99a63", "w": "#c08050", "E": "#173e8f",
+                "O": "#ff8c1a", "o": "#d96b08", "W": "#f2f2f5", "K": "#131315", "P": "#e5730f"}}}},
+    'jingle': {'frames': {'idle': {
+        'rows': ["......WG........", ".....WgGg.......", ".....WGGg.......", "....WGGGgg......", "....WGGGgd......",
+                 "...WGGGGggd.....", "...WGGGGggd.....", "..gWGGGGgggd....", "..dgGGGgggdg....", "..RVRVRVRVRV....",
+                 "....rvrvrv......", "..SVvVVVVvVS....", ".SSVvVVVVvVSS...", ".SSlvVVVVvlSS...", ".SrrlSssSlrrS...",
+                 "..rRRlsSlRRr....", "...RRRllRRR.....", "...SS....SS.....", "...SS....SS.....", "..GSS....SSG...."],
+        'pal': {"G": "#f5c542", "g": "#c9992a", "W": "#ffe9a0", "d": "#8a6a15", "R": "#a8232f", "r": "#7a1620", "V": "#1f5c3a",
+                "v": "#143f28", "l": "#3fae70", "S": "#b9c0cb", "s": "#7e8794", "K": "#241318"}}}},
+}
+
+
+def fabriquer(sortie):
+    html = io.open(os.path.join(MOCKUPS, 'persos-hd.html'), encoding='utf-8').read()
+    dessins = io.open(os.path.join(MOCKUPS, 'persos-hd.dessins.js'), encoding='utf-8').read()
+    a = "import { CHARS } from '../js/data/characters.js';"
+    b = "import { DESSINS } from './persos-hd.dessins.js';"
+    assert html.count(a) == 1 and html.count(b) == 1, 'les imports du mockup ont changé'
+    assert dessins.count('export const DESSINS') == 1
+    html = html.replace(a, '// Version autonome : les deux sprites du jeu, recopiés.\nconst CHARS = ' + json.dumps(JEU) + ';')
+    html = html.replace(b, dessins.replace('export const DESSINS', 'const DESSINS'))
+    html = html.replace('<title>Persos HD</title>', '<title>Persos HD (autonome)</title>')
+    # plus aucun chargement de fichier local : le fichier doit vivre seul
+    assert "from '" not in html.split('<script type="module">', 1)[1], 'il reste un import'
+    io.open(sortie, 'w', encoding='utf-8', newline='\n').write(html)
+    return len(html)
+
+
+if __name__ == '__main__':
+    sortie = sys.argv[1] if len(sys.argv) > 1 else os.path.join(MOCKUPS, 'persos-hd-autonome.html')
+    print(sortie, fabriquer(sortie), 'caractères')
