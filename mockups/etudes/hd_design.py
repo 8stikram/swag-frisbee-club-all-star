@@ -74,15 +74,17 @@ class Dessin:
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
         self._ajoute(test, mat, (min(xs) - r, min(ys) - r, max(xs) + r, max(ys) + r), res)
 
-    def px(self, L, liste):
-        # retouches à la main pour une résolution : [(x, y, 'mat:ton')]
-        self.retouches.setdefault(L, []).extend((x, y, v, self.courant) for x, y, v in liste)
+    def px(self, L, liste, sur=None):
+        # retouches à la main pour une résolution : [(x, y, 'mat:ton')]. `sur` :
+        # les matières où elles ont le droit de tomber (un trait de moustache ne
+        # déborde jamais du visage si sa forme change).
+        self.retouches.setdefault(L, []).extend((x, y, v, self.courant, sur) for x, y, v in liste)
 
-    def motif(self, L, x0, y0, lignes, cles):
+    def motif(self, L, x0, y0, lignes, cles, sur=None):
         # un petit bloc dessiné en lettres : cles = {'a': 'or:hi', ...}, ' ' = rien
         for j, r in enumerate(lignes):
             for i, ch in enumerate(r):
-                if ch != ' ': self.px(L, [(x0 + i, y0 + j, cles.get(ch, ch))])
+                if ch != ' ': self.px(L, [(x0 + i, y0 + j, cles.get(ch, ch))], sur)
 
     # ---- le rendu -----------------------------------------------------------
     def rendre(self, L, H, contour=True, interdites=None):
@@ -184,8 +186,9 @@ class Dessin:
         # 4. les retouches
         G = [[(('encre', 'base') if T[y][x] == 'encre' else (M[y][x][0], T[y][x])) if M[y][x] else None
               for x in range(L)] for y in range(H)]
-        for (x, y, v, piece) in self.retouches.get(L, []):
+        for (x, y, v, piece, sur) in self.retouches.get(L, []):
             if not (0 <= x < L and 0 <= y < H): continue
+            if sur and not (G[y][x] and G[y][x][0] in sur): continue
             if v == '.': G[y][x] = None; self.pieces[y][x] = None; continue
             self.pieces[y][x] = piece
             nom, _, ton = v.partition(':')
@@ -205,7 +208,7 @@ class Dessin:
         for (_, _, _, _, piece) in self.formes:
             if piece not in ordre: ordre.append(piece)
         for L_, liste in self.retouches.items():
-            for (_, _, _, piece) in liste:
+            for (_, _, _, piece, _) in liste:
                 if piece not in ordre: ordre.append(piece)
         presentes = {self.pieces[y][x] for y in range(len(G)) for x in range(len(G[0])) if G[y][x]}
         ordre = [p for p in ordre if p in presentes]

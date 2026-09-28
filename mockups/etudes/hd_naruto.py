@@ -73,12 +73,19 @@ def dessin():
         D.trait(pts, .7, 'hair:shade')
     D.trait([(19.8, 5.2), (18.8, 2.8)], .7, 'hair:hi', res=(80,))
     D.trait([(22.6, 4.4), (23, 2)], .7, 'hair:hi', res=(80,))
-    # ---- 3. l'oreille et le visage
+    # ---- 3. le col, l'oreille et le visage
+    # Le col passe AVANT le visage : le menton vient se poser dessus.
+    D.calque('Col', 'Haut')
+    D.poly([(19.6, 20.6), (27.8, 20.6), (28.4, 23.8), (19, 23.8)], 'collar')
     D.calque('Oreille', 'Tête')
     D.ellipse(16.9, 16.3, 1.4, 1.9, 'ear')
+    # Un visage d'anime, pas un carré : joue arrondie derrière, pommette
+    # devant, et la mâchoire qui s'effile jusqu'au menton, un peu à droite
+    # puisqu'il regarde à droite.
     D.calque('Visage', 'Tête')
-    D.poly([(17, 12.2), (30, 12), (31, 15), (30.6, 18.2), (28.6, 20.4), (25.6, 21.6), (22, 21.6),
-            (19, 20.4), (17.4, 17.8), (16.8, 14.6)], 'skin')
+    D.poly([(17, 12.2), (30.4, 12.2), (30.9, 13.6), (31, 15), (30.8, 16.4), (30.2, 17.8), (29.2, 19),
+            (28, 20.1), (26.8, 21.1), (25.6, 21.9), (24.6, 22.2), (23.6, 22), (22.2, 21.4), (20.8, 20.6),
+            (19.4, 19.6), (18.3, 18.5), (17.5, 17.2), (17, 15.6), (16.8, 14)], 'skin')
     # ---- 4. le bandeau et sa plaque
     D.calque('Bandeau', 'Tête')
     D.poly([(15.6, 10.2), (31.6, 10.2), (31.6, 13.5), (15.6, 13.5)], 'cloth')
@@ -91,9 +98,7 @@ def dessin():
     D.calque('Favoris', 'Tête')
     D.poly([(15.9, 12.9), (18.4, 13.5), (18, 18.4), (16.8, 16.2)], 'lock')
     D.poly([(31.6, 12.8), (29.8, 13.4), (30.2, 17.2), (31.2, 15.4)], 'lock')
-    # ---- 5. le col montant et la veste (une seule famille : pas de trait dedans)
-    D.calque('Col', 'Haut')
-    D.poly([(19.6, 20.6), (27.8, 20.6), (28.4, 23.8), (19, 23.8)], 'collar')
+    # ---- 5. la veste (une seule famille avec le col : pas de trait dedans)
     # le torse s'affine des épaules à la taille : le ventre ne déborde plus
     D.calque('Veste noire', 'Haut')
     D.poly([(14.2, 23), (33.2, 23), (34, 26.6), (32.4, 31), (31.2, 35.2), (17, 35.2), (15.8, 31), (13.4, 26.6)], 'jacketK')
@@ -102,7 +107,7 @@ def dessin():
     D.calque('Bande', 'Haut')
     D.poly([(24.4, 23.2), (26.6, 23.2), (26.6, 35), (24.4, 35)], 'band')
     D.calque('Fermeture', 'Haut')
-    D.trait([(24.2, 20.8), (24.2, 35)], .7, 'zip')
+    D.trait([(24.2, 22.8), (24.2, 35)], .7, 'zip')   # sous le menton, qui repose sur le col
     D.calque('Ourlet', 'Haut')
     D.poly([(16.8, 34.4), (31.4, 34.4), (31.6, 36.4), (16.6, 36.4)], 'belt')
     # plis de la veste, seulement là où il y a la place
@@ -187,10 +192,11 @@ def dessin():
     for x0 in (28, 35):
         D.motif(64, x0, 20, ["LLLL", "WIpd", "WiII"], CLES)
     D.calque('Moustaches', 'Tête')
-    D.motif(64, 25, 23, ["www", "   ", "www"], CLES)
-    D.motif(64, 38, 23, ["ww", "  ", "ww"], CLES)
+    PEAU_SEULE = ('skin',)
+    D.motif(64, 25, 23, ["www", "   ", "www"], CLES, PEAU_SEULE)
+    D.motif(64, 37, 23, [" ww", "   ", "ww "], CLES, PEAU_SEULE)
     D.calque('Bouche', 'Tête')
-    D.motif(64, 32, 24, ["   m", "mmm "], CLES)
+    D.motif(64, 32, 25, ["   m", "mmm "], CLES, PEAU_SEULE)
     D.calque('Feuille', 'Tête')
     D.motif(64, 29, 14, [" lll ", "l l l", " ll  "], CLES)
     D.calque('Spirale', 'Bras avant')
@@ -200,10 +206,10 @@ def dessin():
     for x0 in (36, 44):
         D.motif(80, x0, 25, ["LLLLL", "WIpWI", "WIppd", " iII "], CLES)
     D.calque('Moustaches', 'Tête')
-    D.motif(80, 32, 28, [" www", "    ", "wwww", "    ", " www"], CLES)
-    D.motif(80, 48, 28, ["ww ", "   ", "www", "   ", "ww "], CLES)
+    D.motif(80, 32, 28, [" www", "    ", "wwww", "    ", " www"], CLES, PEAU_SEULE)
+    D.motif(80, 46, 28, ["  ww", "    ", " www", "    ", "ww  "], CLES, PEAU_SEULE)
     D.calque('Bouche', 'Tête')
-    D.motif(80, 40, 30, ["    m", "mmmm "], CLES)
+    D.motif(80, 40, 32, ["    m", "mmmm "], CLES, PEAU_SEULE)
     D.calque('Feuille', 'Tête')
     D.motif(80, 37, 18, [" llll ", "l  l l", "l ll  ", " l    "], CLES)
     D.calque('Spirale', 'Bras avant')
