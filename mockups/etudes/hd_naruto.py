@@ -43,7 +43,8 @@ MAT = {
     'bandage': ton('#ffffff', '#eceef3', '#c4c7d2', '#9699a6', '#4e505a'),
     'navy':    ton('#4a5a8a', '#2c3a66', '#1e2848', '#141b31', '#0a0d18'),
     'wrap':    ton('#6d6a62', '#4a4740', '#36342e', '#25231f', '#121110', groupe='sandale'),
-    'sole':    ton('#6d6a62', '#4a4740', '#36342e', '#25231f', '#121110', groupe='sandale'),
+    'sandal':  ton('#6d6a62', '#4a4740', '#36342e', '#25231f', '#121110', seuils=(.24, .6, .86), groupe='sandale'),
+    'sole':    ton('#4a4842', '#34322d', '#26241f', '#1b1a17', '#0c0b0a', groupe='sandale'),
     'toes':    ton(*PEAU),
     'zip':     uni('#aeb4c0'),
     'swirl':   uni('#e04a36'),
@@ -84,19 +85,20 @@ def dessin():
     D.poly([(31.6, 12.8), (29.8, 13.4), (30.2, 17.2), (31.2, 15.4)], 'lock')
     # ---- 5. le col montant et la veste (une seule famille : pas de trait dedans)
     D.poly([(19.6, 20.6), (27.8, 20.6), (28.4, 23.8), (19, 23.8)], 'collar')
-    D.poly([(14.2, 23), (33.2, 23), (34, 27), (33.2, 33), (32.4, 36.2), (15.4, 36.2), (14.4, 33), (13.4, 27)], 'jacketK')
-    D.poly([(14.5, 28.8), (33.1, 28.4), (32.9, 33), (32.4, 35.8), (15.4, 35.8), (14.7, 33)], 'jacketO')
-    D.poly([(24.4, 23.2), (26.6, 23.2), (26.6, 36), (24.4, 36)], 'band')
-    D.trait([(24.2, 20.8), (24.2, 36)], .7, 'zip')
-    D.poly([(15.2, 35.4), (32.6, 35.4), (32.6, 37.6), (15.4, 37.6)], 'belt')
+    # le torse s'affine des épaules à la taille : le ventre ne déborde plus
+    D.poly([(14.2, 23), (33.2, 23), (34, 26.6), (32.4, 31), (31.2, 35.2), (17, 35.2), (15.8, 31), (13.4, 26.6)], 'jacketK')
+    D.poly([(15.2, 28.8), (33, 28.4), (32.2, 31.4), (31.1, 34.8), (17.1, 34.8), (16, 31.4)], 'jacketO')
+    D.poly([(24.4, 23.2), (26.6, 23.2), (26.6, 35), (24.4, 35)], 'band')
+    D.trait([(24.2, 20.8), (24.2, 35)], .7, 'zip')
+    D.poly([(16.8, 34.4), (31.4, 34.4), (31.6, 36.4), (16.6, 36.4)], 'belt')
     # plis de la veste, seulement là où il y a la place
-    D.trait([(17.6, 31), (21.4, 33.6)], .7, 'jacketO:shade', res=(80,))
-    D.trait([(29.4, 30.4), (31.6, 33.4)], .7, 'jacketO:shade', res=(80,))
+    D.trait([(18.4, 30.6), (21.4, 33)], .7, 'jacketO:shade', res=(80,))
+    D.trait([(29.4, 30.2), (30.8, 32.8)], .7, 'jacketO:shade', res=(80,))
     # ---- 6. le pantalon retroussé, jambes écartées
-    D.poly([(15.4, 37.2), (23, 37.2), (22.2, 40.6), (19.6, 44.6), (17.6, 51), (12.6, 51), (12.8, 45.6), (14.2, 41)], 'pants')
-    D.poly([(24.2, 37.2), (32.6, 37.2), (33.4, 41), (35, 45.6), (35.6, 51), (30.4, 51), (29, 45.6), (25.6, 41)], 'pants2')
-    D.trait([(19.4, 38.6), (16.8, 47)], .7, 'pants:shade')
-    D.trait([(29.2, 38.6), (32.2, 47)], .7, 'pants2:shade')
+    D.poly([(16.4, 36), (23.2, 36), (22.4, 40.4), (19.8, 44.6), (17.6, 51), (12.6, 51), (12.8, 45.6), (14.6, 40.6)], 'pants')
+    D.poly([(24, 36), (31.6, 36), (33, 40.6), (35, 45.6), (35.6, 51), (30.4, 51), (29, 45.6), (25.4, 40.4)], 'pants2')
+    D.trait([(19.8, 37.8), (16.8, 47)], .7, 'pants:shade')
+    D.trait([(28.8, 37.8), (32.2, 47)], .7, 'pants2:shade')
     D.trait([(12.8, 49.6), (17.6, 49.6)], .7, 'pants:deep', res=(80,))
     D.trait([(30.4, 49.6), (35.4, 49.6)], .7, 'pants2:deep', res=(80,))
     # bandage et étui sur la cuisse (à gauche à l'écran)
@@ -104,15 +106,32 @@ def dessin():
     D.trait([(13.9, 41.8), (21.5, 41.8)], .8, 'navy')
     D.poly([(12, 40.6), (14.6, 40.6), (14.4, 46.2), (12.2, 46.2)], 'navy')
     # ---- 7. jambières et sandales ouvertes
-    D.poly([(12.8, 50.4), (17.4, 50.4), (17.2, 56.2), (13.2, 56.2)], 'wrap')
-    D.poly([(30.6, 50.4), (35.4, 50.4), (35.6, 56.2), (31, 56.2)], 'wrap')
-    for y in (52.2, 54.2):
-        D.trait([(13, y), (17.2, y + .4)], .7, 'wrap:deep')
-        D.trait([(30.8, y), (35.4, y + .4)], .7, 'wrap:deep')
-    D.poly([(11.6, 56), (17.4, 56), (19.8, 57.2), (20.2, 59.6), (11.4, 59.6)], 'sole')
-    D.poly([(29.4, 56), (35.6, 56), (38.2, 57.2), (38.6, 59.6), (29.2, 59.6)], 'sole')
-    D.ellipse(18.6, 57.6, 1.7, 1.3, 'toes')
-    D.ellipse(36.9, 57.6, 1.7, 1.3, 'toes')
+    # Jambes écartées : chaque pied pointe VERS L'EXTÉRIEUR (le gauche à
+    # gauche, le droit à droite) et bascule un peu, talon levé, le poids sur
+    # l'avant du pied comme en garde. Un pied à plat et tourné du même côté
+    # que l'autre faisait « chaussure posée », pas « appui ».
+    import math
+    def pied(ax, ay, sens, angle=8):
+        t = math.radians(angle) * sens
+        c, si = math.cos(t), math.sin(t)
+        def P(pts):
+            return [(ax + (sens * x) * c - y * si, ay + (sens * x) * si + y * c) for x, y in pts]
+        # Sandale ninja ouverte, comme sur ses images : le dessus du pied et
+        # les orteils sont nus ; seuls le talon, une bride et la semelle fine
+        # sont sombres. Repère : la cheville en (0, 0), orteils vers +x.
+        D.poly(P([(-3.2, 2.3), (6.6, 2.3), (6.6, 3.1), (-3.2, 3.1)]), 'sole')
+        D.poly(P([(-1.6, -.1), (1.6, -.3), (3.8, .3), (5.6, .9), (6.5, 1.6), (6.5, 2.4), (-2.4, 2.4), (-2.6, 1.2)]), 'toes')
+        D.poly(P([(-2.8, -.3), (-.4, -.3), (.2, 2.4), (-3, 2.4), (-3.2, 1)]), 'sandal')
+        D.trait(P([(1.4, 0), (2.6, 2.3)]), 1.1, 'sandal')
+        for x in (4.4, 5.4):
+            D.trait(P([(x, 1.3), (x, 2.2)]), .45, 'toes:shade', res=(80,))
+        D.trait(P([(5, 1.5), (5, 2.2)]), .5, 'toes:shade', res=(64,))
+    for ax, sens in ((15, -1), (32.8, 1)):
+        dx = ax - 15
+        D.poly([(12.8 + dx, 50.4), (17.4 + dx, 50.4), (17 + dx, 54.4), (16.6 + dx, 56), (13.4 + dx, 56), (13.2 + dx, 54.4)], 'wrap')
+        for y in (51.8, 53.4):
+            D.trait([(13 + dx, y), (17.1 + dx, y + .4)], .7, 'wrap:deep')
+        pied(ax, 55.8, sens)
     # ---- 8. les bras en garde
     # bras arrière : coude dehors, poing devant le ventre
     D.trait([(14.6, 24.2), (11.6, 30.6)], 4.4, 'sleeve')
@@ -122,7 +141,7 @@ def dessin():
     D.trait([(32.8, 24.4), (35.6, 30.4)], 4.4, 'sleeve')
     D.trait([(35.6, 30.4), (37.4, 26.6)], 3.8, 'sleeve2')
     D.ellipse(37.9, 25, 2.3, 2.3, 'fist')
-    D.ellipse(33.4, 25.4, 1.9, 1.9, 'patch')
+    D.ellipse(33.2, 25.4, 2.25, 2.25, 'patch')
     # les jointures des poings
     D.trait([(19, 31.2), (19, 33.6)], .75, 'fist:shade')
     D.trait([(38.9, 23.8), (38.9, 26.2)], .75, 'fist:shade')
@@ -136,7 +155,7 @@ def dessin():
     D.motif(64, 38, 23, ["ww", "  ", "ww"], CLES)
     D.motif(64, 32, 24, ["   m", "mmm "], CLES)
     D.motif(64, 29, 14, [" lll ", "l l l", " ll  "], CLES)
-    D.motif(64, 43, 32, [" rr ", "r  r", "r r ", " rr "], CLES)
+    D.motif(64, 42, 32, [" rrr ", "r   r", "r r r", "r  r ", " rr  "], CLES)
     # 80x100 : yeux 5x4 avec pupille et reflet, trois moustaches par joue
     for x0 in (36, 44):
         D.motif(80, x0, 25, ["LLLLL", "WIpWI", "WIppd", " iII "], CLES)
@@ -144,5 +163,5 @@ def dessin():
     D.motif(80, 48, 28, ["ww ", "   ", "www", "   ", "ww "], CLES)
     D.motif(80, 40, 30, ["    m", "mmmm "], CLES)
     D.motif(80, 37, 18, [" llll ", "l  l l", "l ll  ", " l    "], CLES)
-    D.motif(80, 53, 40, [" rrr ", "r   r", "r r r", "r rr ", " r   "], CLES)
+    D.motif(80, 53, 39, [" rrrr ", "r    r", "r rr r", "r r  r", "r  rr ", " rr   "], CLES)
     return D

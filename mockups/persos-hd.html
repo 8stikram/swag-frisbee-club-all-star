@@ -197,7 +197,7 @@
     <div id="options"></div>
     <div id="scene">
       <canvas id="toile"></canvas>
-      <div id="astuce">Clic gauche : couleur 1 · clic droit : couleur 2 · Alt : pipette · Espace maintenu : voir mon dessin de départ</div>
+      <div id="astuce">Clic gauche : couleur 1 · clic droit : couleur 2 · Alt : pipette · molette : zoom · clic du milieu : déplacer · Espace : dessin de départ</div>
     </div>
   </section>
 
@@ -387,6 +387,7 @@ function ouvrir(cle) {
   document.querySelectorAll('.tenue').forEach(el => el.classList.toggle('on', el.dataset.cle === cle));
   const el = document.querySelector(`.tenue[data-cle="${cle}"]`);
   if (el) el.scrollIntoView({ block: 'nearest' });
+  vueZ.zoom = 1; vueZ.px = 0; vueZ.py = 0;
   caler();
   toutRedessiner();
 }
@@ -544,14 +545,32 @@ const FONDS = [
   { nom: 'terrain', a: '#1d2440', b: '#1d2440', trait: 'rgba(255,255,255,.07)', fort: 'rgba(245,197,66,.5)' }
 ];
 let geo = { z: 20, ox: 0, oy: 0 };
+// Le zoom : 1 = le dessin tient dans la zone ; au-delà, on grossit autour du
+// curseur (molette) et on se déplace au clic du milieu.
+const vueZ = { zoom: 1, px: 0, py: 0 };
 function caler() {
   const r = toile.getBoundingClientRect(), dpr = devicePixelRatio || 1;
   toile.width = Math.round(r.width * dpr); toile.height = Math.round(r.height * dpr);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const marge = 40;
-  const z = Math.max(3, Math.floor(Math.min((r.width - marge * 2) / L, (r.height - marge * 2) / H)));
-  geo = { z, ox: Math.round((r.width - z * L) / 2) + 10, oy: Math.round((r.height - z * H) / 2), w: r.width, h: r.height };
+  const ajuste = Math.max(3, Math.floor(Math.min((r.width - marge * 2) / L, (r.height - marge * 2) / H)));
+  const z = Math.max(3, Math.round(ajuste * vueZ.zoom));
+  geo = { z, ajuste, ox: Math.round((r.width - z * L) / 2) + 10 + vueZ.px, oy: Math.round((r.height - z * H) / 2) + vueZ.py, w: r.width, h: r.height };
 }
+// Zoomer en gardant la case sous le curseur à sa place.
+function zoomer(facteur, mx, my) {
+  if (mx === undefined) { mx = geo.w / 2; my = geo.h / 2; }
+  const cx = (mx - geo.ox) / geo.z, cy = (my - geo.oy) / geo.z;
+  vueZ.zoom = Math.max(1, Math.min(16, vueZ.zoom * facteur));
+  if (vueZ.zoom === 1) { vueZ.px = 0; vueZ.py = 0; caler(); }
+  else {
+    caler();
+    vueZ.px += Math.round(mx - (geo.ox + cx * geo.z)); vueZ.py += Math.round(my - (geo.oy + cy * geo.z));
+    caler();
+  }
+  majOutils(); dessiner();
+}
+function ajuster() { vueZ.zoom = 1; vueZ.px = 0; vueZ.py = 0; caler(); majOutils(); dessiner(); }
 function caseSous(e) {
   const r = toile.getBoundingClientRect();
   return { x: Math.floor((e.clientX - r.left - geo.ox) / geo.z), y: Math.floor((e.clientY - r.top - geo.oy) / geo.z) };
@@ -684,7 +703,14 @@ setInterval(() => { if (selection || flottant) { fourmis = (fourmis + 1) % 9; de
 // ---- 7. La souris ----------------------------------------------------------
 const outilActif = () => (altPipette ? 'pipette' : UI.outil);
 toile.addEventListener('contextmenu', e => e.preventDefault());
+toile.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = toile.getBoundingClientRect();
+  zoomer(e.deltaY < 0 ? 1.25 : .8, e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+let glisse = null;               // déplacement de la vue au clic du milieu
 toile.addEventListener('mousedown', e => {
+  if (e.button === 1) { e.preventDefault(); glisse = { x: e.clientX, y: e.clientY, px: vueZ.px, py: vueZ.py }; toile.style.cursor = 'grabbing'; return; }
   const p = caseSous(e), o = outilActif(), bouton = e.button === 2 ? 2 : 1;
   if (voirOriginal) return;
   if (o === 'selection') {
@@ -710,6 +736,10 @@ toile.addEventListener('mousedown', e => {
 });
 const clampX = x => Math.max(0, Math.min(L - 1, x)), clampY = y => Math.max(0, Math.min(H - 1, y));
 addEventListener('mousemove', e => {
+  if (glisse) {
+    vueZ.px = glisse.px + e.clientX - glisse.x; vueZ.py = glisse.py + e.clientY - glisse.y;
+    caler(); dessiner(); return;
+  }
   const p = caseSous(e);
   const avant = survol;
   survol = (dedans(p.x, p.y) && (e.target === toile || trace || presse)) ? p : null;
@@ -732,6 +762,7 @@ addEventListener('mousemove', e => {
   if (e.target === toile && (!avant || !survol || avant.x !== survol.x || avant.y !== survol.y)) { dessiner(); statut(); }
 });
 addEventListener('mouseup', () => {
+  if (glisse) { glisse = null; toile.style.cursor = ''; return; }
   if (presse) { presse = null; dessiner(); return; }
   if (!trace) return;
   const t = trace; trace = null;
@@ -799,17 +830,21 @@ function majOutils() {
   if (UI.outil === 'pipette') html += '<span>Clic gauche : couleur 1 · clic droit : couleur 2 · Alt avec n\'importe quel outil</span>';
   if (UI.outil === 'selection') html += '<span>Glisser : sélectionner · glisser dedans : déplacer (Alt : une copie) · flèches : 1 px · H : retourner · Suppr : vider · Entrée : poser</span>';
   html += '<span class="espace" style="flex:1"></span>' +
+    `<span class="seg" id="segZoom"><button data-z="moins" title="Dézoomer  −">−</button><button data-z="ajuste" title="Tout voir  0">${Math.round(geo.z / (geo.ajuste || geo.z) * 100)} %</button><button data-z="plus" title="Zoomer  +">+</button></span>` +
     `<span class="bascule ${UI.grille ? 'on' : ''}" data-b="grille">Grille <kbd>Q</kbd></span>` +
     `<span class="bascule ${UI.fantome ? 'on' : ''}" data-b="fantome" title="Le 16×20 du jeu, étiré sous ton dessin">Calque 16×20 <kbd>O</kbd></span>` +
     `<span class="bascule ${UI.marques ? 'on' : ''}" data-b="marques">Pixels changés <kbd>D</kbd></span>` +
     `<span class="bascule" data-b="fond">Fond ${FONDS[UI.fond].nom} <kbd>F</kbd></span>`;
   $('options').innerHTML = html;
-  $('options').querySelectorAll('.seg').forEach(s => s.querySelectorAll('button').forEach(b => b.onclick = () => {
+  $('options').querySelectorAll('.seg[data-g]').forEach(s => s.querySelectorAll('button').forEach(b => b.onclick = () => {
     const k = s.dataset.g, v = +b.dataset.v;
     UI[k] = (k === 'rectPlein' || k === 'contigu') ? !!v : v;
     garderUI(); majOutils(); dessiner();
   }));
   $('options').querySelectorAll('.bascule').forEach(b => b.onclick = () => basculer(b.dataset.b));
+  $('options').querySelectorAll('[data-z]').forEach(b => b.onclick = () => {
+    if (b.dataset.z === 'plus') zoomer(1.25); else if (b.dataset.z === 'moins') zoomer(.8); else ajuster();
+  });
   $('sOutil').textContent = o.nom;
 }
 function basculer(k) {
@@ -1055,7 +1090,8 @@ const RACCOURCIS = [
   ['Outils'], ['B', 'Pinceau'], ['E', 'Gomme'], ['I', 'Pipette'], ['G', 'Pot de peinture'], ['L', 'Ligne'], ['U', 'Rectangle'], ['M', 'Sélection'],
   ['Alt maintenu', 'Pipette temporaire'], ['1 · 2 · 3 · 4', 'Taille du pinceau'],
   ['Couleurs'], ['Clic gauche', 'Couleur 1'], ['Clic droit', 'Couleur 2 (transparent au départ)'], ['X', 'Échanger 1 et 2'],
-  ['Affichage'], ['Espace maintenu', 'Voir mon dessin de départ'], ['O', 'Calque 16×20 du jeu'], ['D', 'Marquer les pixels changés'], ['Q', 'Grille'], ['F', 'Fond suivant'], ['S', 'Symétrie'], ['C', 'Comparer en grand'],
+  ['Affichage'], ['Molette', 'Zoomer sous le curseur'], ['Clic du milieu', 'Déplacer la vue'], ['+ · − · 0', 'Zoomer · dézoomer · tout voir'],
+  ['Espace maintenu', 'Voir mon dessin de départ'], ['O', 'Calque 16×20 du jeu'], ['D', 'Marquer les pixels changés'], ['Q', 'Grille'], ['F', 'Fond suivant'], ['S', 'Symétrie'], ['C', 'Comparer en grand'],
   ['Sélection'], ['Glisser dedans', 'Déplacer'], ['Alt + glisser', 'Déplacer une copie'], ['Flèches', 'Déplacer d\'1 px'], ['Ctrl+C / Ctrl+V', 'Copier / coller'],
   ['H', 'Retourner (ou tout le dessin)'], ['Suppr', 'Vider'], ['Entrée', 'Poser'], ['Échap', 'Désélectionner'],
   ['Dessin'], ['Shift + flèches', 'Décaler tout le dessin'], ['Ctrl+Z / Ctrl+Y', 'Annuler / rétablir'], ['[ et ]', 'Dessin précédent / suivant'], ['?', 'Cette aide']
@@ -1104,6 +1140,9 @@ addEventListener('keydown', e => {
   const o = OUTILS.find(x => x.touche.toLowerCase() === lettre);
   if (o) { choisirOutil(o.id); return; }
   if (['1', '2', '3', '4'].includes(k)) { UI.taille = +k; garderUI(); majOutils(); dessiner(); return; }
+  if (k === '+' || k === '=') { zoomer(1.25); return; }
+  if (k === '-' || k === '_') { zoomer(.8); return; }
+  if (k === '0') { ajuster(); return; }
   if (lettre === 'x') { echanger(); return; }
   if (lettre === 'h') { retournerSelection(); return; }
   if (lettre === 'o') { basculer('fantome'); return; }
@@ -1117,7 +1156,7 @@ addEventListener('keyup', e => {
   if (e.key === 'Alt') { altPipette = false; dessiner(); }
   if (e.key === ' ') { voirOriginal = false; dessiner(); }
 });
-addEventListener('blur', () => { altPipette = false; voirOriginal = false; trace = null; presse = null; dessiner(); });
+addEventListener('blur', () => { altPipette = false; voirOriginal = false; trace = null; presse = null; glisse = null; toile.style.cursor = ''; dessiner(); });
 
 // ---- 15. L'état ------------------------------------------------------------
 function statut() {
