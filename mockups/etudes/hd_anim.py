@@ -72,6 +72,11 @@ PIECES = [
 ]
 # Le bassin n'a pas de pixels : c'est la racine, entre le torse et les jambes.
 RACINE = ('bassin', (32.0, 48.0))
+# La tête reste DROITE tant qu'elle ne penche que de quelques degrés : une
+# petite rotation rééchantillonne le visage et un œil « saute » d'un pixel (il
+# l'a vu en course, le 29/09). Au-delà de ce seuil (lancer, plongeon…), la
+# bascule est franche et se lit comme voulue.
+REDRESSER = {'tete': 12}
 
 
 def decouper():
@@ -206,12 +211,18 @@ def matrices(pieces, pose):
     parents = {p['nom']: p['parent'] for p in pieces}
     pivots = {p['nom']: p['pivot'] for p in pieces}
     decal = pose.get('decal', {})
+    miroir = pose.get('miroir', ())
     def de(nom):
         if nom in M: return M[nom]
         par = de(parents[nom])
         px, py = pivots[nom]
         dx, dy = decal.get(nom, (0, 0))
-        M[nom] = mul(mul(par, [1, 0, 0, 1, dx, dy]), autour(px, py, ang.get(nom, 0)))
+        sx = -1 if nom in miroir else 1
+        a = ang.get(nom, 0)
+        if nom in REDRESSER:
+            haut = math.atan2(par[1], par[0])            # la bascule de ce qui la porte
+            if abs(haut + a) < math.radians(REDRESSER[nom]): a = -haut
+        M[nom] = mul(mul(par, [1, 0, 0, 1, dx, dy]), autour(px, py, a, sx))
         return M[nom]
     for p in pieces: de(p['nom'])
     # Chaque pièce est recalée au pixel entier : son pivot ne se déplace, par
@@ -317,6 +328,9 @@ def course(phi, tenir=False):
     rot = 6
     pose = {
         'y': 3 * abs(s) - 1, 'rot': rot,
+        # SON dessin a les pieds ouverts vers l'extérieur (sa garde) ; en
+        # courant, les deux pointent vers l'avant : le pied proche se retourne.
+        'miroir': ['pied_p'],
         'angles': {
             'cuisse_p': a_p, 'tibia_p': t_p, 'pied_p': -.8 * (rot + a_p + t_p),
             'cuisse_l': a_l, 'tibia_l': t_l, 'pied_l': -.8 * (rot + a_l + t_l),
@@ -331,9 +345,10 @@ def course(phi, tenir=False):
     return pose
 
 
-# Le disque tenu : le jeu le dessine 20 unités devant lui, à hauteur de
-# ceinture — la main de garde va le chercher là.
-TENIR = {'bras_l_haut': -62, 'bras_l_avant': 118}
+# Le disque tenu : bras le long du corps, avant-bras à l'horizontale, le
+# poing devant la hanche. Le mockup dessine le disque AU POING (voir `mains`
+# dans l'export) : il suit la main, quelle que soit la pose.
+TENIR = {'bras_l_haut': 11, 'bras_l_avant': 51}
 
 ATTENTE = [
     (0, {}),
@@ -363,7 +378,7 @@ ANIMS = {
     'charge': {'type': 'progres', 'tete': [(0, 'normale'), (.45, 'effort')], 'cles': [
         (0, {'angles': dict(TENIR)}),
         (1, {'y': 2, 'rot': -4, 'x': -1,
-             'angles': {'torse': -9, 'tete': -5, 'bras_l_haut': -52, 'bras_l_avant': 112,
+             'angles': {'torse': -9, 'tete': 13, 'bras_l_haut': -52, 'bras_l_avant': 112,
                         'bras_p_haut': 42, 'bras_p_avant': -48,
                         'cuisse_p': 8, 'tibia_p': 16, 'pied_p': -12, 'cuisse_l': -10, 'tibia_l': 20, 'pied_l': -8,
                         'pan_haut': 6, 'pan_bas': 4}}),
@@ -382,18 +397,25 @@ ANIMS = {
                          'pan_haut': 10, 'pan_bas': 8}}),
         (1, {}),
     ], 'images': [0, .3, .65]},
-    # le dash vers l'avant : 0 -> 1 sur la durée du dash
+    # le dash vers l'avant, façon « Naruto run » (demandé le 29/09) : le buste
+    # couché vers l'avant, les deux bras tendus droit derrière lui.
+    # Bras : monde = repos + bascule + torse + angle ; repos 126° (proche) et
+    # 69° (garde) pour le haut, 22° et -66° pour l'avant-bras. Le proche vise
+    # 175° (droit derrière), le lointain 158°, juste dessous. De trois quarts,
+    # l'épaule lointaine est à l'AVANT du buste : on la glisse vers le dos
+    # (decal) pour que ce bras-là dépasse aussi derrière lui.
     'dash': {'type': 'progres', 'tete': [(0, 'effort')], 'cles': [
-        (0, {'y': 2, 'sx': 1.08, 'sy': .92, 'angles': {'torse': 10, 'bras_p_haut': 20, 'bras_l_haut': 30}}),
-        (.3, {'rot': 16, 'x': 2,
-              'angles': {'torse': 10, 'tete': -12, 'cuisse_p': 30, 'tibia_p': 18, 'pied_p': -22,
-                         'cuisse_l': -42, 'tibia_l': 50, 'pied_l': -20,
-                         'bras_p_haut': 62, 'bras_p_avant': -10, 'bras_l_haut': 58, 'bras_l_avant': 40,
+        (0, {'y': 2, 'sx': 1.08, 'sy': .92, 'miroir': ['pied_p'],
+             'angles': {'torse': 12, 'tete': -6, 'bras_p_haut': 10, 'bras_p_avant': 60, 'bras_l_haut': 50, 'bras_l_avant': 110}}),
+        (.3, {'rot': 18, 'x': 2, 'miroir': ['pied_p'], 'decal': {'bras_l_haut': (-15, 1)},
+              'angles': {'torse': 17, 'tete': -22, 'cuisse_p': 26, 'tibia_p': 22, 'pied_p': -24,
+                         'cuisse_l': -40, 'tibia_l': 48, 'pied_l': -22,
+                         'bras_p_haut': 14, 'bras_p_avant': 104, 'bras_l_haut': 54, 'bras_l_avant': 135,
                          'pan_haut': 24, 'pan_bas': 28}}),
-        (1, {'rot': 14, 'x': 2,
-             'angles': {'torse': 8, 'tete': -10, 'cuisse_p': 28, 'tibia_p': 16, 'pied_p': -20,
-                        'cuisse_l': -38, 'tibia_l': 44, 'pied_l': -18,
-                        'bras_p_haut': 55, 'bras_p_avant': -10, 'bras_l_haut': 50, 'bras_l_avant': 40,
+        (1, {'rot': 16, 'x': 2, 'miroir': ['pied_p'], 'decal': {'bras_l_haut': (-15, 1)},
+             'angles': {'torse': 16, 'tete': -20, 'cuisse_p': 24, 'tibia_p': 18, 'pied_p': -20,
+                        'cuisse_l': -36, 'tibia_l': 42, 'pied_l': -18,
+                        'bras_p_haut': 17, 'bras_p_avant': 104, 'bras_l_haut': 57, 'bras_l_avant': 135,
                         'pan_haut': 20, 'pan_bas': 24}}),
     ], 'images': [0, .3]},
     # le dash vers l'arrière : il recule en se protégeant
@@ -442,10 +464,10 @@ ANIMS = {
     ], 'images': [0, .7]},
     # sonné : il tangue, la tête roule, les bras pendent
     'etourdi': {'type': 'boucle', 'duree': .9, 'tete': [(0, 'etourdi')], 'cles': [
-        (0, {'x': -1,
+        (0, {'x': -1, 'decal': {'tete': (-1, 0)},
              'angles': {'torse': -6, 'tete': -9, 'bras_p_haut': -30, 'bras_p_avant': 40, 'bras_l_haut': 30, 'bras_l_avant': 70,
                         'tibia_p': 8, 'tibia_l': 4, 'pan_haut': -8, 'pan_bas': -10}}),
-        (.5, {'x': 1,
+        (.5, {'x': 1, 'decal': {'tete': (1, 1)},
               'angles': {'torse': 6, 'tete': 9, 'bras_p_haut': -40, 'bras_p_avant': 30, 'bras_l_haut': 14, 'bras_l_avant': 60,
                          'tibia_p': 4, 'tibia_l': 10, 'pan_haut': 4, 'pan_bas': 2}}),
     ], 'images': 4},
@@ -470,6 +492,7 @@ def melanger(a, b, k):
     for n in noms:
         (ax, ay), (bx, by) = a.get('decal', {}).get(n, (0, 0)), b.get('decal', {}).get(n, (0, 0))
         out['decal'][n] = (ax + (bx - ax) * k, ay + (by - ay) * k)
+    out['miroir'] = list((b if k >= .5 else a).get('miroir', ()))
     return out
 
 
@@ -552,8 +575,8 @@ def instants_b(anim):
 # ---------------------------------------------------------------------------
 # LES IMAGES DESSINÉES : ce qu'un dessinateur ferait après avoir posé son
 # pantin — nettoyer les pixels orphelins et les trous d'un pixel que laisse la
-# rotation, puis ajouter ce que des pièces rigides ne savent pas faire : la
-# traînée du bras qui lance, les filets de vitesse du dash et du plongeon.
+# rotation. (Les traînées et filets de vitesse blancs du premier jet ont été
+# retirés à sa demande, le 29/09.)
 # ---------------------------------------------------------------------------
 def nettoyer(g):
     g = [list(r) for r in g]
@@ -575,62 +598,30 @@ def point_monde(pieces, pose, nom, x, y):
     return m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]
 
 
-def trainee(g, pts, epaisseur=2, tons='hPO'):
-    """Une traînée le long de pts (du plus ancien au plus récent), posée
-    DERRIÈRE le perso (sur le vide seulement), du plus pâle au plus franc."""
-    g = [list(r) for r in g]
-    n = len(pts)
-    for i in range(n - 1):
-        (x0, y0), (x1, y1) = pts[i], pts[i + 1]
-        pas = max(1, int(max(abs(x1 - x0), abs(y1 - y0)) * 2))
-        for j in range(pas + 1):
-            k = j / pas
-            x, y = x0 + (x1 - x0) * k, y0 + (y1 - y0) * k
-            av = (i + k) / (n - 1)                   # 0 au début de la traînée, 1 à la main
-            ton = tons[min(len(tons) - 1, int(av * len(tons)))]
-            e = max(1, round(epaisseur * (.4 + .6 * av)))
-            for dy in range(-(e // 2), e - e // 2):
-                for dx in range(-(e // 2), e - e // 2):
-                    X, Y = int(math.floor(x + dx)), int(math.floor(y + dy))
-                    if 0 <= X < BL and 0 <= Y < BH and g[Y][X] == '.': g[Y][X] = ton
-    return [''.join(r) for r in g]
+POING = (50.5, 33.5)   # le milieu du poing de garde, au repos (pièce bras_l_avant)
+MAIN_P = (23.5, 43.0)  # la main posée sur la hanche, au repos (pièce bras_p_avant)
 
 
-def filets(g, rangs, longueur, ton='h', dx=-1):
-    """Filets de vitesse : de courts traits horizontaux qui partent du dos."""
-    g = [list(r) for r in g]
-    for y, l in zip(rangs, longueur):
-        xs = [x for x in range(BL) if g[y][x] != '.']
-        if not xs: continue
-        x0 = min(xs) - 3 if dx < 0 else max(xs) + 3
-        for i in range(l):
-            X = x0 + dx * i
-            if 0 <= X < BL and g[y][X] == '.': g[y][X] = ton if i < l - 2 else 'P'
-    return [''.join(r) for r in g]
-
-
-POING = (51.0, 32.0)   # le poing de garde, au repos
+def disque_dans(nom):
+    """La main qui tient le disque et le décalage du disque (vers l'avant, en
+    pixels) : le poing de garde, disque un peu devant ; mais au dash, bras
+    tendus derrière façon Naruto run, c'est la main proche, disque derrière."""
+    if nom.startswith('dash'): return 'bras_p_avant', MAIN_P, -4
+    return 'bras_l_avant', POING, 5
 
 
 def image_b(nom, anim, t):
     pose = en_radians(pose_a(anim, t))
     pieces = rig_pour(tete_a(anim, t))
-    g = nettoyer(poser(pieces, pose))
-    if nom == 'lancer' and t == 0:
-        # la traînée du bras qui lance : du poing armé (fin de charge) au poing lâché
-        avant = en_radians(pose_a(ANIMS['charge'], 1))
-        pts = [point_monde(pieces, melanger(avant, pose, k), 'bras_l_avant', *POING) for k in (0, .35, .65, 1)]
-        g = trainee(g, pts, epaisseur=4)
-    if nom == 'lancer' and t == .3:
-        avant = en_radians(pose_a(anim, 0))
-        pts = [point_monde(pieces, melanger(avant, pose, k), 'bras_l_avant', *POING) for k in (0, .5, 1)]
-        g = trainee(g, pts, epaisseur=3, tons='hP')
-    if nom in ('dash', 'plongeon') and t > 0:
-        base = OY + (38 if nom == 'dash' else 44)
-        g = filets(g, [base - 12, base - 4, base + 5, base + 13], [9, 14, 11, 7])
-    if nom == 'dash_arriere' and t > 0:
-        g = filets(g, [OY + 30, OY + 42, OY + 54], [8, 12, 8], dx=1)
-    return g
+    return nettoyer(poser(pieces, pose))
+
+
+def main_b(nom, anim, t):
+    """Où dessiner le disque tenu, dans la boîte de sortie."""
+    pose = en_radians(pose_a(anim, t))
+    piece, pt, dx = disque_dans(nom)
+    x, y = point_monde(rig_pour(tete_a(anim, t)), pose, piece, *pt)
+    return [round(x + dx, 1), round(y, 1)]
 
 
 def rogner(g):
@@ -657,7 +648,9 @@ def exporter():
         'anims': {n: {'type': a['type'], 'duree': a.get('duree'), 'cles': a['cles'], 'tete': a.get('tete', []),
                       'images': [t for t, _ in instants_b(a)]}
                   for n, a in ANIMS.items()},
-        'images': {n: [rogner(image_b(n, a, t)) for t, _ in instants_b(a)] for n, a in ANIMS.items()},
+        'images': {n: [dict(rogner(image_b(n, a, t)), main=main_b(n, a, t)) for t, _ in instants_b(a)]
+                   for n, a in ANIMS.items()},
+        'mains': {'bras_l_avant': POING, 'bras_p_avant': MAIN_P},
     }
     js = ('// FICHIER FABRIQUÉ par mockups/etudes/hd_anim.py — ne pas retoucher à la main.\n'
           '// Naruto HD découpé en pièces (d\'après SON dessin validé), ses poses clés,\n'

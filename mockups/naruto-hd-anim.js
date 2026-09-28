@@ -17,10 +17,14 @@
 // window.__HD.fantome() pour les images fantômes du dash. Rien dans le jeu
 // lui-même ne connaît ce fichier.
 import { NARUTO_HD as D } from './naruto-hd-anim.donnees.js';
-import { DASH_TIME, DIVE_TIME, DIVE_WHIFF_DOWN } from '../js/core/constants.js';
+import { DASH_TIME, DASH_GAP, DIVE_TIME, DIVE_WHIFF_DOWN } from '../js/core/constants.js';
 
 const SCALE = 1.6;                 // celui de render.js
-const K = 48 * SCALE / 64;         // un pixel du 64x80 en unités du canevas : 1,2
+// La taille des persos sur le terrain : +25 % (demandé le 29/09), pour lui
+// comme pour son adversaire (voir window.__TAILLE dans hd_match.py). Les pieds
+// restent au même endroit, tout grandit vers le haut.
+const TAILLE = 1.25;
+const K = 48 * SCALE / 64 * TAILLE; // un pixel du 64x80 en unités du canevas : 1,5 (un motif régulier 1-2)
 const { l: BL, h: BH, ox: OX, oy: OY } = D.boite;
 const LANCER_T = .28;              // p.throwPoseT au lâcher (actions.js)
 const FOULEE = 100;                // unités parcourues par cycle de course (deux pas)
@@ -80,17 +84,26 @@ function autour(px, py, a, sx = 1, sy = 1) {
   return mul(mul([1, 0, 0, 1, px, py], [co * sx, si * sx, -si * sy, co * sy, 0, 0]), [1, 0, 0, 1, -px, -py]);
 }
 const RAD = Math.PI / 180;
+// La tête reste droite tant qu'elle ne penche que de quelques degrés (même
+// règle que REDRESSER dans hd_anim.py) : sinon un œil « saute » d'un pixel.
+const REDRESSER = { tete: 12 * RAD };
 function matrices(pose) {
   const M = {};
   const [rx, ry] = D.racine.pivot;
   M[D.racine.nom] = mul([1, 0, 0, 1, OX + (pose.x || 0), OY + (pose.y || 0)],
     autour(rx, ry, (pose.rot || 0) * RAD, pose.sx ?? 1, pose.sy ?? 1));
-  const ang = pose.angles || {}, decal = pose.decal || {};
+  const ang = pose.angles || {}, decal = pose.decal || {}, miroir = pose.miroir || [];
   const de = p => {
     if (M[p.nom]) return M[p.nom];
     const par = M[p.parent] || de(PIECES.find(q => q.nom === p.parent));
     const [dx, dy] = decal[p.nom] || [0, 0];
-    return (M[p.nom] = mul(mul(par, [1, 0, 0, 1, dx, dy]), autour(p.pivot[0], p.pivot[1], (ang[p.nom] || 0) * RAD)));
+    const sx = miroir.includes(p.nom) ? -1 : 1;     // le pied proche retourné pour courir
+    let a = (ang[p.nom] || 0) * RAD;
+    if (REDRESSER[p.nom] !== undefined) {
+      const haut = Math.atan2(par[1], par[0]);         // la bascule de ce qui la porte
+      if (Math.abs(haut + a) < REDRESSER[p.nom]) a = -haut;
+    }
+    return (M[p.nom] = mul(mul(par, [1, 0, 0, 1, dx, dy]), autour(p.pivot[0], p.pivot[1], a, sx)));
   };
   for (const p of PIECES) de(p);
   // recalage au pixel entier : un pivot ne bouge que de pixels entiers
@@ -102,7 +115,7 @@ function matrices(pose) {
   return M;
 }
 
-// Pose -> grille d'indices BL x BH
+// Pose -> grille d'indices BL x BH ; renvoie les matrices (pour trouver la main)
 function poser(pose, tete, out) {
   out.fill(0);
   const M = matrices(pose);
@@ -130,7 +143,15 @@ function poser(pose, tete, out) {
       }
     }
   }
-  return out;
+  return M;
+}
+// Où dessiner le disque tenu, dans la boîte de sortie (même règle que
+// disque_dans() dans hd_anim.py) : devant le poing de garde ; au dash, bras
+// tendus derrière, dans la main proche et derrière elle.
+function disqueDe(M, nom) {
+  const [piece, dx] = nom.startsWith('dash') ? ['bras_p_avant', -4] : ['bras_l_avant', 5];
+  const m = M[piece], [x, y] = D.mains[piece];
+  return [m[0] * x + m[2] * y + m[4] + dx, m[1] * x + m[3] * y + m[5]];
 }
 
 // ---- L'interpolation des poses (même logique que hd_anim.py) ----
@@ -147,6 +168,7 @@ function melanger(a, b, k) {
     const [ax, ay] = ad[n] || [0, 0], [bx, by] = bd[n] || [0, 0];
     o.decal[n] = [ax + (bx - ax) * k, ay + (by - ay) * k];
   }
+  o.miroir = ((k >= .5 ? b : a).miroir || []).slice();
   return o;
 }
 const enBoucle = a => a.type === 'boucle' || a.type === 'foulee';
@@ -190,10 +212,11 @@ function peindre(t, grille) {
 }
 const IMAGES = {};
 for (const [nom, liste] of Object.entries(D.images)) {
-  IMAGES[nom] = liste.map(({ x, y, l }) => {
+  IMAGES[nom] = liste.map(({ x, y, l, main }) => {
     const grille = new Uint8Array(BL * BH);
     l.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] !== '.') grille[(y + j) * BL + x + i] = IDX[r[i]]; });
     const t = toile(BL, BH); peindre(t, grille);
+    t.c.main = main;
     return t.c;
   });
 }
@@ -218,21 +241,44 @@ const ETATS = new WeakMap();
 function etat(p) {
   let st = ETATS.get(p);
   if (!st) {
-    st = { phase: 0, derT: null, nom: null, pose: null, depart: null, fondu: 0, grille: new Uint8Array(BL * BH), toile: toile(BL, BH), dernier: null };
+    st = { phase: 0, derT: null, nom: null, pose: null, depart: null, fondu: 0, grille: new Uint8Array(BL * BH), toile: toile(BL, BH),
+      dernier: null, cle: null, main: null };
     ETATS.set(p, st);
   }
   return st;
 }
 
-export const REGLAGES = { technique: 'A' };
+export const REGLAGES = { technique: 'B' };   // il préfère les images dessinées (29/09)
 
 function actif(p, G) {
   return REGLAGES.technique !== 'jeu' && p === G.p1 && p.ck === 'naruto' && !(p.sixT > 0);
 }
 
-// Calcule l'image du joueur pour cette frame et la renvoie (un canvas BL x BH).
+// La pose que le jeu choisirait (même logique que drawPlayer dans render.js) :
+// le disque se dessine parfois AVANT son porteur, il faut connaître sa main
+// sans attendre que le jeu le dessine.
+function frDe(p) {
+  if (p.forceFr) return p.forceFr;
+  if (p.viseT > 0) return 'throw';
+  if (p.diveT > 0 || p.diveDown > 0) return 'dive';
+  if (p.dashT > 0 || p.dashGap > DASH_GAP - .28) return 'dash';
+  if (p.holding && (p.charging || p.throwPoseT > 0)) return 'throw';
+  if (p.moving) return (Math.floor(p.walk) % 2) ? 'run1' : 'run2';
+  return 'idle';
+}
+
+// L'image du joueur pour cette frame (un canvas BL x BH), calculée une seule
+// fois par instant du jeu : la main du disque et le dessin la partagent.
 function imageDe(p, fr, G) {
   const st = etat(p);
+  const cle = G.now + '|' + REGLAGES.technique;
+  if (st.cle === cle && st.dernier) return st.dernier;
+  st.cle = cle;
+  st.dernier = calculer(p, fr, G, st);
+  return st.dernier;
+}
+
+function calculer(p, fr, G, st) {
   const now = G.now;
   let dt = st.derT === null || now < st.derT ? 0 : Math.min(.1, now - st.derT);
   st.derT = now;
@@ -244,7 +290,9 @@ function imageDe(p, fr, G) {
   const anim = D.anims[nom];
   if (REGLAGES.technique === 'B') {
     st.nom = nom; st.pose = null;
-    return IMAGES[nom][imageB(anim, t)];
+    const img = IMAGES[nom][imageB(anim, t)];
+    st.main = img.main;
+    return img;
   }
   // A : la pose interpolée, les pans qui flottent, et un fondu entre deux animations
   let pose = poseA(anim, t);
@@ -260,7 +308,7 @@ function imageDe(p, fr, G) {
     pose = melanger(st.depart, pose, adoucir(1 - st.fondu / FONDU));
   }
   st.pose = pose;
-  poser(pose, teteA(anim, t), st.grille);
+  st.main = disqueDe(poser(pose, teteA(anim, t), st.grille), nom);
   peindre(st.toile, st.grille);
   return st.toile.c;
 }
@@ -277,15 +325,26 @@ function cale(g, v, axe) {
 function dessiner(g, p, fr, G) {
   if (!actif(p, G)) return false;
   const img = imageDe(p, fr, G);
-  const st = etat(p); st.dernier = img;
   g.save();
-  g.translate(cale(g, p.x, 'x'), cale(g, p.y - 30 * SCALE, 'y'));
+  // l'origine aux pieds : le sol du dessin (sa ligne 80) tombe sur p.y + 30*SCALE
+  g.translate(cale(g, p.x, 'x'), cale(g, p.y + 30 * SCALE, 'y'));
   if (p.face < 0) g.scale(-1, 1);
   if (p.charging && p.charge > 0 && !G.replay) g.translate(gauss() * p.charge * 2.4, gauss() * p.charge * 2.4);
   g.imageSmoothingEnabled = false;
-  g.drawImage(img, -24 * SCALE - OX * K, -OY * K, BL * K, BH * K);
+  g.drawImage(img, -(OX + 32) * K, -(OY + 80) * K, BL * K, BH * K);
   g.restore();
   return true;
+}
+
+// Où dessiner le disque qu'il tient, en coordonnées du terrain (voir
+// disqueDe). null si ce n'est pas lui.
+function mainDisque(p, G) {
+  if (!actif(p, G)) return null;
+  imageDe(p, frDe(p), G);
+  const st = etat(p);
+  if (!st.main) return null;
+  const [bx, by] = st.main;
+  return { x: p.x + p.face * (bx - OX - 32) * K, y: p.y + 30 * SCALE + (by - OY - 80) * K };
 }
 
 // Les fantômes du dash reprennent l'image du moment, pas le sprite 16x20.
@@ -296,10 +355,10 @@ function fantome(g, p, gh, G) {
   const k = Math.min(1, Math.max(0, gh.life / .55));
   g.save();
   g.globalAlpha = k * k * k * .22;
-  g.translate(gh.x, gh.y - 30 * SCALE);
+  g.translate(gh.x, gh.y + 30 * SCALE);
   if (gh.face < 0) g.scale(-1, 1);
   g.imageSmoothingEnabled = false;
-  g.drawImage(st.dernier, -24 * SCALE - OX * K, -OY * K, BL * K, BH * K);
+  g.drawImage(st.dernier, -(OX + 32) * K, -(OY + 80) * K, BL * K, BH * K);
   g.restore();
   return true;
 }
@@ -308,6 +367,7 @@ export function installer(G) {
   window.__HD = {
     dessiner: (g, p, fr) => dessiner(g, p, fr, G),
     fantome: (g, p, gh) => fantome(g, p, gh, G),
+    main: p => mainDisque(p, G),
     reglages: REGLAGES,
   };
 }

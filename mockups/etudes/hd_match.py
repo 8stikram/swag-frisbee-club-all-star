@@ -10,13 +10,40 @@ import io, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import jeu_autonome as J
 
+# Les persos grandissent de 25 % sur le terrain (demandé le 29/09) : le
+# DESSIN seulement, la zone d'attrapé et tout le gameplay restent les mêmes.
+# Tout grandit depuis les pieds (p.y + 30*SCALE) ; ce qui se place par rapport
+# au sprite (ombre, étiquette P1, orbes, pistolet, disque tenu) suit.
+PIEDS = "ctx.translate(0, 60 * SCALE); ctx.scale(TAILLE_(), TAILLE_()); ctx.translate(0, -60 * SCALE);"
+
 RUSTINES = {
     # 1. Le sprite du joueur : si le module HD le prend en charge, il le
     #    dessine lui-même (avec ses propres bascules de plongeon, etc.).
     'js/render/render.js': [
+        ("const SCALE = 1.6;", "const SCALE = 1.6;\nconst TAILLE_ = () => window.__TAILLE || 1;"),
         ("  const img = jeu[fr] || c.frames[fr];\n  ctx.save();\n  ctx.translate(p.x, p.y - 30 * SCALE);",
          "  const img = jeu[fr] || c.frames[fr];\n  if (window.__HD && window.__HD.dessiner(ctx, p, fr)) { } else {\n"
-         "  ctx.save();\n  ctx.translate(p.x, p.y - 30 * SCALE);"),
+         "  ctx.save();\n  ctx.translate(p.x, p.y - 30 * SCALE);\n  " + PIEDS),
+        ("  drawShadow(p.x, p.y, 17 * SCALE * (",
+         "  drawShadow(p.x, p.y - (TAILLE_() - 1) * 22, TAILLE_() * 17 * SCALE * ("),
+        ("    ctx.translate(g.x, g.y - 30 * SCALE);", "    ctx.translate(g.x, g.y - 30 * SCALE);\n    " + PIEDS),
+        ("texteMonde(etiquetteJoueur(p), p.x, p.y - 48 * SCALE);",
+         "texteMonde(etiquetteJoueur(p), p.x, p.y - 48 * SCALE - (TAILLE_() - 1) * 96);"),
+        ("  const y = p.y - 52 * SCALE;", "  const y = p.y - 52 * SCALE - (TAILLE_() - 1) * 96;"),
+        ("  const cy = p.y - 30 * SCALE + 13 * 3 * SCALE;", "  const cy = p.y + 30 * SCALE - TAILLE_() * 21 * SCALE;"),
+        ("    const l = 8 * 3 * SCALE, h = 8 * 3 * SCALE;\n    ctx.save();\n    ctx.translate(p.x + p.face * 20 * SCALE, p.y + 5 * SCALE);",
+         "    const l = 8 * 3 * SCALE * TAILLE_(), h = 8 * 3 * SCALE * TAILLE_();\n    ctx.save();\n"
+         "    ctx.translate(p.x + p.face * 20 * SCALE * TAILLE_(), p.y + 30 * SCALE - 25 * SCALE * TAILLE_());"),
+        # Le disque tenu se DESSINE dans la main (window.__disqueTenu) ; sa
+        # position de jeu ne change pas. Il se range avec les joueurs selon
+        # cette place dessinée.
+        ("    let drewDisc = false;\n    for (const p of ps) {\n      if (!drewDisc && G.disc.y < p.y) { drawDisc(); drewDisc = true; }",
+         "    let drewDisc = false;\n"
+         "    const dv = window.__disqueTenu ? window.__disqueTenu(G.disc) : null;\n"
+         "    const drawDiscVu = () => { if (!dv) return drawDisc(); const x = G.disc.x, y = G.disc.y;"
+         " G.disc.x = dv.x; G.disc.y = dv.y; drawDisc(); G.disc.x = x; G.disc.y = y; };\n"
+         "    for (const p of ps) {\n      if (!drewDisc && (dv ? dv.y : G.disc.y) < p.y) { drawDiscVu(); drewDisc = true; }"),
+        ("    if (!drewDisc) drawDisc();\n    // Le Brasier de Donald", "    if (!drewDisc) drawDiscVu();\n    // Le Brasier de Donald"),
         ("  ctx.restore();\n  // Le pistolet, posé au bout du bras tendu",
          "  ctx.restore();\n  }\n  // Le pistolet, posé au bout du bras tendu"),
         # 2. Les fantômes du dash
@@ -45,6 +72,24 @@ import { installer, REGLAGES } from './mockups/naruto-hd-anim.js';
 
 installer(G);
 const $ = id => document.getElementById(id);
+
+// --- les persos +25 % (le dessin seulement) et le disque tenu dans la main
+window.__TAILLE = 1.25;
+window.__disqueTenu = d => {
+  const h = d.heldBy;
+  if (!h) return null;
+  // ce que le jeu ajoute à la place « tenue » : le flottement, et la feinte
+  const bob = Math.sin(G.now * 6) * 2;
+  const ex = d.x - (h.x + h.face * 20), ey = d.y - h.y - bob;
+  // À l'engagement, le jeu tient le disque ailleurs : on le laisse où il est.
+  if (Math.abs(ex) > 80 || Math.abs(ey) > 80) return null;
+  const fx = h.feintT > 0 ? ex : 0, fy = h.feintT > 0 ? ey : 0;
+  const m = window.__HD.main(h);
+  // Naruto HD : dans sa main, sans flotter
+  if (m) return { x: m.x + fx, y: m.y + fy };
+  // les persos 16x20 : leurs mains tombent sur la rangée 12-13 du sprite
+  return { x: h.x + h.face * 27 + fx, y: h.y + 3 + bob + fy };
+};
 const cv = $('game');
 
 // --- le canevas : 960x600 comme le jeu, ou à la résolution de l'écran
@@ -102,8 +147,8 @@ $('hdRegarder2').onclick = regarder;
 $('hdReplier').onclick = () => $('hdPanneau').classList.toggle('replie');
 // En plein match (souris capturée), les touches 1 à 5 suffisent.
 window.addEventListener('keydown', e => {
-  if (e.code === 'Digit1') technique('A');
-  else if (e.code === 'Digit2') technique('B');
+  if (e.code === 'Digit1') technique('B');
+  else if (e.code === 'Digit2') technique('A');
   else if (e.code === 'Digit3') technique('jeu');
   else if (e.code === 'Digit4') { REGLAGES.canevas = REGLAGES.canevas === 'net' ? 'jeu' : 'net'; resolution(); maj(); }
   else if (e.code === 'Digit5') { ralenti = (ralenti + 1) % RALENTIS.length; maj(); }
@@ -146,8 +191,8 @@ PANNEAU = r"""
   <div class="corps">
     <div class="lbl">Technique d'animation</div>
     <div class="seg">
-      <button data-tech="A">Pièces articulées<small>touche 1</small></button>
-      <button data-tech="B">Images dessinées<small>touche 2</small></button>
+      <button data-tech="B">Images dessinées<small>touche 1</small></button>
+      <button data-tech="A">Pièces articulées<small>touche 2</small></button>
       <button data-tech="jeu">Jeu actuel<small>touche 3</small></button>
     </div>
     <div class="lbl">Canevas du jeu</div>
@@ -169,7 +214,7 @@ PANNEAU = r"""
 """
 
 INVITE = r"""<div id="hdInvite"><div style="font-size:28px;color:#ffd83a">NARUTO HD — FAUX MATCH</div>
-<p>Le vrai jeu, avec ton Naruto 64×80 animé. Change de technique en plein match avec les touches 1, 2 et 3 pour comparer.</p>
+<p>Le vrai jeu, avec ton Naruto 64×80 animé, les persos 25 % plus grands. Touche 1 : images dessinées ; 2 : pièces articulées ; 3 : le jeu actuel.</p>
 <div style="display:flex;gap:14px"><button id="hdJouer">JOUER</button><button id="hdRegarder" style="background:#2f6bff;color:#fff;box-shadow:0 6px 0 #1a3a99">REGARDER L'IA</button></div></div>"""
 
 
