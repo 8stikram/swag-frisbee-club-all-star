@@ -296,7 +296,11 @@ def dessin(prop):
 
 
 def tous():
-    return {'leon:64x80:' + p: dessin(p) for p in PROPOSITIONS}
+    """Ce que l'éditeur montre pour Leon. Après sa retouche de A (29/09) : sa
+    version telle quelle, et la version debout qui en repart (hd_leon_debout).
+    Les trois premières propositions (dessin(p)) restent recalculables."""
+    import hd_leon_debout as D
+    return {'leon:64x80:garde': D.sa_version(), 'leon:64x80:debout': D.debout()}
 
 
 if __name__ == '__main__':
