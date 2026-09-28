@@ -86,8 +86,112 @@ def corriger_jingle(d):
     return d
 
 
+# corriger_jingle visait sa version du 28/09 (drapé rouge Y/Z/a/b). Sa
+# version suivante redessine la taille en acier : cette correction ne
+# s'applique plus, elle reste ici pour mémoire.
+
+
+# ---------------------------------------------------------------------------
+# JINGLE BELLS 64x80, version 2 — demandé le 29/09/2026 sur sa version
+# redessinée : « améliore la ceinture verte et l'armure pour qu'elle soit
+# plus accurate à une vraie armure et qu'elle se détache plus des mains ».
+# Ses choix : plates lisses classiques ; ceinturon de cuir + écharpe nouée ;
+# gantelets en acier sombre.
+# ---------------------------------------------------------------------------
+NOUVELLES_COULEURS = {
+    # l'acier bleui des gantelets, du reflet au trait
+    '1': '#8a98c4', '2': '#515e8c', '3': '#363f66', '4': '#232a45', '5': '#10142a',
+    # le cuir du ceinturon
+    '6': '#8a5a32', '7': '#6a4222', '8': '#3e2512',
+}
+# Le plastron, peint en ENTIER dans le calque Torse, même derrière les bras :
+# quand les bras bougeront, il faut qu'il soit là. Bombé, arête centrale
+# (colonne 30) éclairée à gauche, puis deux lames de ventre articulées qui
+# s'évasent sur les hanches.
+PLASTRON = {
+    29: (23, "JIIIIIIIIIIIIIIIJ"),
+    30: (23, "JGGFFFGFHHHHHHIIJ"),
+    31: (23, "JGGFFFGFHHHHHHIIJ"),
+    32: (23, "JGFFFGGFHHHHHIIIJ"),
+    33: (23, "JGFFGGGFHHHHHIIIJ"),
+    34: (24, "JGFFGGFHHHHIIIJ"),
+    35: (24, "JGGFGGFHHHHIIIJ"),
+    36: (24, "JGGGGGFHHHIIIIJ"),
+    37: (25, "JGGGGFHHHIIIJ"),
+    38: (25, "JIIIIIIIIIIIJ"),
+    39: (20, "JGGGGGGGGGGGHHHHIIJ"),
+    40: (20, "JIIIIIIIIIIIIIIIIIJ"),
+    41: (20, "JGGGGGGGGGGGHHHHIIJ"),
+    42: (20, "JIIIIIIIIIIIIIIIIIJ"),
+    # le ceinturon de cuir et sa boucle d'or
+    43: (20, "88866666utsu66666778"),
+    44: (20, "88877777uvvu77777888"),
+    # l'écharpe verte serrée dessous
+    45: (20, "ccccdddddddddddddef"),
+    46: (20, "ddddeeeeeeeeeeeeffg"),
+}
+# Le nœud de l'écharpe, un peu à gauche, et le pan court qui tombe sur la
+# cuisse ; le long pan qu'il avait dessiné (au centre, jusqu'aux genoux) reste.
+NOEUD_V2 = {
+    45: (22, "gccdcg"),
+    46: (22, "gcdcdg"),
+    47: (22, "gdddeg"),
+    48: (23, "gdeg"),
+    49: (22, "gcdg"),
+    50: (22, "gddg"),
+    51: (22, "gdeg"),
+    52: (23, "gdg"),
+    53: (24, "g"),
+}
+ACIER_SOMBRE = {'F': '1', 'G': '2', 'H': '3', 'I': '4', 'J': '5'}
+
+
+def corriger_jingle_v2(d):
+    L, H = L_, H_
+    d['couleurs'].update(NOUVELLES_COULEURS)
+    cq = {c['nom']: c for c in d['calques']}
+    g = {n: grille(c, L, H) for n, c in cq.items()}
+    # 0. chaque morceau dans son calque, pour les animations
+    for y in (20, 21):                       # le battant, sous la cloche
+        for x in range(L):
+            if g['Pieds'][y][x] != '.': g['Cloche'][y][x] = g['Pieds'][y][x]; g['Pieds'][y][x] = '.'
+    for y in range(H):                       # l'acier égaré dans l'écharpe
+        for x in range(L):
+            if g['Écharpe'][y][x] == 'G': g['Écharpe'][y][x] = '.'
+    # 1. le plastron, les lames, le ceinturon, l'écharpe, le nœud
+    T = g['Torse']
+    for y in range(29, 47):
+        for x in range(18, 43): T[y][x] = '.'
+    for bloc in (PLASTRON, NOEUD_V2):
+        for y, (x0, motif) in bloc.items():
+            for i, ch in enumerate(motif):
+                if ch != ' ': T[y][x0 + i] = ch
+    # 2. les gantelets en acier sombre : l'avant-bras et la main de chaque bras
+    B = g['Bras']
+    gant = lambda x, y: B[y][x] != '.' and ((y >= 42 and x >= 34) or (x < 34 and (y >= 36 or x >= 20)))
+    avant = [r[:] for r in B]
+    for y in range(H):
+        for x in range(L):
+            if gant(x, y) and avant[y][x] in ACIER_SOMBRE:
+                B[y][x] = ACIER_SOMBRE[avant[y][x]]
+    # le liseré d'or au poignet du gantelet, là où il rejoint le bras clair
+    for y in range(H):
+        for x in range(L):
+            if not gant(x, y) or B[y][x] == '5': continue
+            if any(0 <= y + dy < H and 0 <= x + dx < L and avant[y + dy][x + dx] != '.' and not gant(x + dx, y + dy)
+                   for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                B[y][x] = 'u'
+    # 3. l'épaulière avant en lames : une ligne d'articulation
+    for x in range(36, 48):
+        if B[28][x] in ('F', 'G', 'H'): B[28][x] = 'I'
+    for n, c in cq.items():
+        c['lignes'] = replier(g[n])
+    d['lignes'] = composer(d, L, H)
+    return d
+
+
 CORRECTIONS = {
-    'jingle:64x80:contour': corriger_jingle,
+    'jingle:64x80:contour': corriger_jingle_v2,
 }
 
 
