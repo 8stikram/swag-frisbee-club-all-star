@@ -298,9 +298,12 @@ const ecrireLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); }
 // ---- 1. Les dessins --------------------------------------------------------
 // Un dessin = un perso à une taille. Le 16×20 est celui du jeu, tel quel ;
 // 24×30 et 32×40 le redessinent ; 48×60 et 64×80 sont des chara-designs
-// refaits de zéro, chacun avec et sans contour.
+// refaits de zéro, Jingle avec et sans contour, Naruto (v2, jusqu'au 80×100)
+// dans trois styles de contour.
 const PERSOS = [['naruto', 'NARUTO'], ['jingle', 'JINGLE BELLS']];
-const VARIANTES = { '': 'redessin', contour: 'contour', sans: 'sans contour' };
+const VARIANTES = { '': 'redessin', contour: 'contour', sans: 'sans contour', anime: 'trait anime', silhouette: 'silhouette', jingle: 'contour façon Jingle' };
+const ORDRE = ['jeu', '', 'contour', 'anime', 'silhouette', 'jingle', 'sans'];
+const COURT = { contour: ' contour', sans: ' sans', anime: ' anime', silhouette: ' silhouette', jingle: ' Jingle' };
 const TENUES = [];            // { cle, ck, perso, L, H, nom, sous, court, rows0, pal0, jeu }
 try {
   for (const [ck, perso] of PERSOS) {
@@ -313,12 +316,12 @@ try {
       const [L, H] = taille.split('x').map(Number);
       liste.push({ cle, L, H, v, d });
     }
-    liste.sort((a, b) => a.L - b.L || (a.v === 'sans') - (b.v === 'sans'));
+    liste.sort((a, b) => a.L - b.L || ORDRE.indexOf(a.v) - ORDRE.indexOf(b.v));
     for (const { cle, L, H, v, d } of liste)
       TENUES.push({ cle, ck, perso, L, H,
         nom: `${L}×${H}` + (v === 'jeu' ? ' · le jeu' : ''),
         sous: v === 'jeu' ? 'référence' : VARIANTES[v] + ' · ' + L * H + ' px',
-        court: `${L}×${H}` + (v === 'sans' ? ' sans' : v === 'contour' ? ' contour' : ''),
+        court: `${L}×${H}` + (COURT[v] || ''),
         rows0: d.rows.map(r => (r + '.'.repeat(L)).slice(0, L)), pal0: { ...d.pal }, jeu });
   }
   if (!TENUES.length) throw new Error('aucun dessin');
@@ -356,9 +359,9 @@ function sauver() {
 }
 
 // ---- 3. L'état de l'éditeur ------------------------------------------------
-const UI = Object.assign({ tenue: 'jingle:48x60:contour', outil: 'pinceau', taille: 1, rectPlein: false, contigu: true,
+const UI = Object.assign({ tenue: 'naruto:64x80:anime', outil: 'pinceau', taille: 1, rectPlein: false, contigu: true,
   grille: true, fantome: false, marques: false, symetrie: false, axeDecal: 0, fond: 0, terrain: 0 }, lireLS(CLE_UI, {}));
-if (!PAR_CLE[UI.tenue]) UI.tenue = TENUES[0].cle;
+if (!PAR_CLE[UI.tenue]) UI.tenue = PAR_CLE['naruto:64x80:anime'] ? 'naruto:64x80:anime' : TENUES[0].cle;
 const garderUI = () => ecrireLS(CLE_UI, UI);
 
 let T = PAR_CLE[UI.tenue];

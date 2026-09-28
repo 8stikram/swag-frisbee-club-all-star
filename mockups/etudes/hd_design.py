@@ -7,9 +7,15 @@
 #   1. pixelise les formes à la résolution voulue (centre des pixels) ;
 #   2. ombre chaque matière, lumière en haut à gauche : la position d'un pixel
 #      dans sa zone (gauche/droite, haut/bas) donne sa teinte sur 4 tons ;
-#   3. trace les séparations (ce qui est derrière s'assombrit au contact de ce
-#      qui est devant) et, en version « contour », un liseré extérieur sombre,
-#      plus clair côté lumière (sel-out) ;
+#   3. trace les séparations entre FAMILLES de pièces (ce qui est derrière
+#      s'assombrit au contact de ce qui est devant ; deux pièces d'une même
+#      famille, comme les pans d'une veste, ne sont jamais séparées) puis le
+#      contour extérieur, selon le style :
+#        'jingle'     liseré de la teinte la plus sombre de chaque matière, plus
+#                     clair côté lumière (sel-out), séparations sombres ;
+#        'anime'      trait d'encre uniforme autour et entre les familles ;
+#        'silhouette' trait d'encre autour du perso seulement ;
+#        'sans'       aucun trait, juste les ombres portées ;
 #   4. applique les retouches à la main, pixel par pixel, par résolution.
 import math
 
@@ -23,10 +29,11 @@ class Dessin:
         self.retouches = {}           # L -> [(x, y, 'mat:ton' ou '.')]
 
     # ---- les formes (unités de dessin) ------------------------------------
-    def _ajoute(self, test, mat, bbox):
-        self.formes.append((test, mat, bbox))
+    def _ajoute(self, test, mat, bbox, res=None):
+        # res : les largeurs (48, 64, 80…) où la forme existe ; None = partout
+        self.formes.append((test, mat, bbox, res))
 
-    def poly(self, pts, mat):
+    def poly(self, pts, mat, res=None):
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
         def test(x, y, pts=pts):
             dedans = False
@@ -37,15 +44,15 @@ class Dessin:
                     xi = x1 + (y - y1) * (x2 - x1) / (y2 - y1)
                     if x < xi: dedans = not dedans
             return dedans
-        self._ajoute(test, mat, (min(xs), min(ys), max(xs), max(ys)))
+        self._ajoute(test, mat, (min(xs), min(ys), max(xs), max(ys)), res)
 
-    def ellipse(self, cx, cy, rx, ry, mat):
-        self._ajoute(lambda x, y: ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1, mat, (cx - rx, cy - ry, cx + rx, cy + ry))
+    def ellipse(self, cx, cy, rx, ry, mat, res=None):
+        self._ajoute(lambda x, y: ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1, mat, (cx - rx, cy - ry, cx + rx, cy + ry), res)
 
-    def rect(self, x0, y0, x1, y1, mat):
-        self._ajoute(lambda x, y: x0 <= x <= x1 and y0 <= y <= y1, mat, (x0, y0, x1, y1))
+    def rect(self, x0, y0, x1, y1, mat, res=None):
+        self._ajoute(lambda x, y: x0 <= x <= x1 and y0 <= y <= y1, mat, (x0, y0, x1, y1), res)
 
-    def trait(self, pts, e, mat):
+    def trait(self, pts, e, mat, res=None):
         # une ligne brisée d'épaisseur e (capsules)
         r = e / 2
         segs = list(zip(pts, pts[1:]))
@@ -57,7 +64,7 @@ class Dessin:
                 if (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2 <= r * r: return True
             return False
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
-        self._ajoute(test, mat, (min(xs) - r, min(ys) - r, max(xs) + r, max(ys) + r))
+        self._ajoute(test, mat, (min(xs) - r, min(ys) - r, max(xs) + r, max(ys) + r), res)
 
     def px(self, L, liste):
         # retouches à la main pour une résolution : [(x, y, 'mat:ton')]
@@ -71,9 +78,13 @@ class Dessin:
 
     # ---- le rendu -----------------------------------------------------------
     def rendre(self, L, H, contour=True, interdites=None):
+        style = {True: 'jingle', False: 'sans'}.get(contour, contour)
+        assert style in ('jingle', 'anime', 'silhouette', 'sans'), style
+        encre = style in ('anime', 'silhouette')
         s = L / 48.0
         M = [[None] * L for _ in range(H)]     # (matiere, tonForce ou None, calque)
-        for k, (test, mat, (bx0, by0, bx1, by1)) in enumerate(self.formes):
+        for k, (test, mat, (bx0, by0, bx1, by1), res) in enumerate(self.formes):
+            if res and L not in res: continue
             x0 = max(0, int(bx0 * s) - 1); x1 = min(L - 1, int(bx1 * s) + 1)
             y0 = max(0, int(by0 * s) - 1); y1 = min(H - 1, int(by1 * s) + 1)
             for y in range(y0, y1 + 1):
@@ -124,7 +135,9 @@ class Dessin:
                             if 0 <= x + dx < L and 0 <= y + dy < H and M[y + dy][x + dx] and M[y + dy][x + dx][0] == c[0] and not M[y + dy][x + dx][1]]
                     if len(vois) >= 3 and T[y][x] not in vois:
                         T[y][x] = max(set(vois), key=vois.count)
-        # 3b. séparations : ce qui est derrière s'assombrit au contact de l'avant
+        # 3b. séparations entre familles : ce qui est derrière s'assombrit au
+        # contact de ce qui est devant
+        famille = lambda n: self.mat[n].get('groupe', n)
         T2 = [r[:] for r in T]
         for y in range(H):
             for x in range(L):
@@ -134,34 +147,40 @@ class Dessin:
                 devant = []
                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                     n = nomDe(x + dx, y + dy)
-                    if n and n != nom and calqueDe(x + dx, y + dy) > k and self.mat[nom].get('separe', True) and self.mat[n].get('separe', True):
+                    if n and famille(n) != famille(nom) and calqueDe(x + dx, y + dy) > k and self.mat[nom].get('separe', True) and self.mat[n].get('separe', True):
                         devant.append((dx, dy))
                 if not devant: continue
-                if contour:
+                if style == 'jingle':
                     T2[y][x] = 'deep'
+                elif style == 'anime':
+                    T2[y][x] = 'encre'
                 elif any(d in ((-1, 0), (0, -1)) for d in devant):
                     # sans contour : seulement l'ombre portée (lumière en haut à gauche)
                     T2[y][x] = 'deep' if T[y][x] in ('shade', 'deep') else 'shade'
         T = T2
         # 3c. le contour extérieur
-        if contour:
+        if style != 'sans':
             T2 = [r[:] for r in T]
             for y in range(H):
                 for x in range(L):
                     if not M[y][x]: continue
                     vide = [(dx, dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if not nomDe(x + dx, y + dy)]
                     if not vide: continue
+                    if encre:
+                        T2[y][x] = 'encre'; continue
                     cote_ombre = any(d in ((1, 0), (0, 1)) for d in vide)
                     T2[y][x] = 'out' if cote_ombre else ('deep' if T[y][x] in ('shade', 'deep') else 'shade')
             T = T2
         # 4. les retouches
-        G = [[(M[y][x][0], T[y][x]) if M[y][x] else None for x in range(L)] for y in range(H)]
+        G = [[(('encre', 'base') if T[y][x] == 'encre' else (M[y][x][0], T[y][x])) if M[y][x] else None
+              for x in range(L)] for y in range(H)]
         for (x, y, v) in self.retouches.get(L, []):
             if not (0 <= x < L and 0 <= y < H): continue
             if v == '.': G[y][x] = None; continue
             nom, _, ton = v.partition(':')
-            if not contour and ton == 'out':
-                ton = 'deep'
+            if ton == 'out' and style != 'jingle':
+                # un pixel de contour posé à la main suit le style
+                nom, ton = ('encre', 'base') if encre else (nom, 'deep')
             G[y][x] = (nom, ton or 'base')
         if interdites:
             for y in range(H):

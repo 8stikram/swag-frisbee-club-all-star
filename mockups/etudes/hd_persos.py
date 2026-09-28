@@ -132,6 +132,17 @@ def ecrire(sortie):
     io.open(os.path.join(REPO, 'mockups', 'persos-hd.dessins.js'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lignes) + '\n')
 
 
+# Ce que chaque chara-design de zéro donne : taille et style de contour.
+# Jingle : l'utilisateur garde le 64x80 avec contour comme référence.
+# Naruto v2 : 64x80 et 80x100 (le plus fin que le canvas du jeu affiche
+# encore à peu près pixel pour pixel), dans les trois styles de contour.
+RENDUS = {
+    'jingle': [(48, 60, True), (48, 60, False), (64, 80, True), (64, 80, False)],
+    'naruto': [(64, 80, 'anime'), (64, 80, 'silhouette'), (64, 80, 'jingle'),
+               (80, 100, 'anime'), (80, 100, 'silhouette'), (80, 100, 'jingle')],
+}
+
+
 if __name__ == '__main__':
     import hd_dessins, importlib
     sortie = {}
@@ -151,10 +162,10 @@ if __name__ == '__main__':
         except ModuleNotFoundError:
             continue
         D = mod.dessin()
-        for L, H in ((48, 60), (64, 80)):
-            for contour in (True, False):
-                G = D.rendre(L, H, contour=contour, interdites=L // 16)
-                rows, pal = D.lignes(G)
-                sortie[f'{ck}:{L}x{H}:' + ('contour' if contour else 'sans')] = {'rows': rows, 'pal': pal}
+        for L, H, style in RENDUS[ck]:
+            G = D.rendre(L, H, contour=style, interdites=L // 16)
+            rows, pal = D.lignes(G)
+            nom = {True: 'contour', False: 'sans'}.get(style, style)
+            sortie[f'{ck}:{L}x{H}:{nom}'] = {'rows': rows, 'pal': pal}
     ecrire(sortie)
     print(json.dumps({k: (len(v['rows'][0]), len(v['rows']), len(v['pal'])) for k, v in sortie.items()}))
