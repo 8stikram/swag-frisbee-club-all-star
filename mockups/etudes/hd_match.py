@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-# LE FAUX MATCH DE NARUTO HD : le vrai jeu, autonome (un seul fichier), où
-# Naruto joueur est dessiné en 64x80 et animé — pièces articulées ou images
-# dessinées, au choix, en plein match. Rien ne change dans le jeu : les deux
+# LE FAUX MATCH DES PERSOS HD : le vrai jeu, autonome (un seul fichier), où
+# le joueur de gauche (Naruto ou Jingle Bells) est dessiné en 64x80 et animé —
+# images dessinées ou pièces articulées, au choix, en plein match. Rien ne change dans le jeu : les deux
 # appels à window.__HD n'existent que dans ce fichier fabriqué.
 #
 # Lancer : py mockups/etudes/hd_match.py [sortie]
-#   (après py mockups/etudes/hd_anim.py, qui refait les données)
+#   (après py mockups/etudes/hd_anim.py tous, qui refait les données)
 import io, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import jeu_autonome as J
@@ -68,7 +68,8 @@ import { G, initMatch } from './js/game/state.js';
 import { showScreen } from './js/core/dom.js';
 import { requestLock } from './js/game/input.js';
 import { CHARS } from './js/data/characters.js';
-import { installer, REGLAGES } from './mockups/naruto-hd-anim.js';
+import { makePlayer } from './js/game/state.js';
+import { installer, REGLAGES, PERSOS_HD } from './mockups/persos-hd-anim.js';
 
 installer(G);
 const $ = id => document.getElementById(id);
@@ -102,26 +103,37 @@ function resolution() {
 }
 window.addEventListener('resize', resolution);
 
+// --- son perso HD
+const selPerso = $('hdPerso');
+const NOMS = { naruto: 'Naruto', jingle: 'Jingle Bells' };
+for (const k of PERSOS_HD) {
+  const o = document.createElement('option'); o.value = k; o.textContent = NOMS[k] || k; selPerso.appendChild(o);
+}
+selPerso.value = 'jingle';
 // --- l'adversaire
 const sel = $('hdAdv');
 for (const [k, c] of Object.entries(CHARS)) {
   if (c.cache || c.hidden) continue;
-  const o = document.createElement('option'); o.value = k; o.textContent = (c.name || k) + (k === 'naruto' ? ' (16×20 du jeu)' : '');
+  const o = document.createElement('option'); o.value = k; o.textContent = (c.name || k) + ' (16×20 du jeu)';
   sel.appendChild(o);
 }
-sel.value = 'naruto';
+sel.value = 'leon';
 
 function lancer() {
   showScreen(null);
-  initMatch(false, 'naruto', sel.value, 1);
+  initMatch(false, selPerso.value, sel.value, 1);
   requestLock();
   $('hdInvite').classList.add('hidden');
 }
-// IA contre IA : la démo du jeu (Naruto contre Leon), pour regarder les
-// animations sans avoir à jouer. Naruto est toujours le joueur de gauche.
+// IA contre IA : la démo du jeu, avec SON perso HD à gauche et l'adversaire
+// choisi, pour regarder les animations sans avoir à jouer.
 function regarder() {
   showScreen(null);
   initMatch(true);
+  const a = makePlayer(selPerso.value, 1, false, 1), b = makePlayer(sel.value, 2, false, 1);
+  a.foe = b; b.foe = a;
+  G.p1 = a; G.p2 = b;
+  G.disc.heldBy = a; a.holding = true;
   $('hdInvite').classList.add('hidden');
 }
 
@@ -186,7 +198,7 @@ PANNEAU = r"""
   box-shadow:0 6px 0 #b3400a}
 </style>
 <div id="hdPanneau">
-  <h2>Naruto HD — essai <button id="hdReplier" title="Replier">▾</button></h2>
+  <h2>Persos HD — essai <button id="hdReplier" title="Replier">▾</button></h2>
   <div id="hdEtat"></div>
   <div class="corps">
     <div class="lbl">Technique d'animation</div>
@@ -204,25 +216,28 @@ PANNEAU = r"""
     <div class="seg">
       <button data-ral="0">×1</button><button data-ral="1">×½</button><button data-ral="2">×¼<small>touche 5</small></button>
     </div>
+    <div class="lbl">Ton perso HD</div>
+    <select id="hdPerso"></select>
     <div class="lbl">Adversaire</div>
     <select id="hdAdv"></select>
     <button class="act" id="hdRelancer">Relancer le match</button>
     <button class="act" id="hdRegarder2" style="background:#18213d;border-color:#2e3d6e">Regarder (IA contre IA)</button>
-    <div class="aide">Tu joues Naruto (à gauche). <b>Échap</b> met en pause et libère la souris pour cliquer ici ; en plein match, les touches <b>1 à 5</b> suffisent.</div>
+    <div class="aide">Tu joues ton perso HD (à gauche). <b>Échap</b> met en pause et libère la souris pour cliquer ici ; en plein match, les touches <b>1 à 5</b> suffisent.</div>
   </div>
 </div>
 """
 
-INVITE = r"""<div id="hdInvite"><div style="font-size:28px;color:#ffd83a">NARUTO HD — FAUX MATCH</div>
-<p>Le vrai jeu, avec ton Naruto 64×80 animé, les persos 25 % plus grands. Touche 1 : images dessinées ; 2 : pièces articulées ; 3 : le jeu actuel.</p>
+INVITE = r"""<div id="hdInvite"><div style="font-size:28px;color:#ffd83a">PERSOS HD — FAUX MATCH</div>
+<p>Le vrai jeu, avec tes persos 64×80 animés (Jingle Bells ou Naruto, à choisir dans le panneau), 25 % plus grands. Touche 1 : images dessinées ; 2 : pièces articulées ; 3 : le jeu actuel.</p>
 <div style="display:flex;gap:14px"><button id="hdJouer">JOUER</button><button id="hdRegarder" style="background:#2f6bff;color:#fff;box-shadow:0 6px 0 #1a3a99">REGARDER L'IA</button></div></div>"""
 
 
 def fabriquer(sortie):
     lire = lambda c: io.open(os.path.join(J.REPO, c), encoding='utf-8').read()
-    modules = {c: lire(c) for c in ('mockups/naruto-hd-anim.js', 'mockups/naruto-hd-anim.donnees.js')}
+    modules = {c: lire(c) for c in ('mockups/persos-hd-anim.js', 'mockups/naruto-hd-anim.donnees.js',
+                                    'mockups/jingle-hd-anim.donnees.js')}
     n = J.fabriquer(sortie, rustines=RUSTINES, modules_en_plus=modules, entree=ENTREE,
-                    corps_en_plus=PANNEAU, titre='Naruto HD — faux match')
+                    corps_en_plus=PANNEAU, titre='Persos HD — faux match')
     # l'invitation à jouer, posée dans le cadre du jeu
     html = io.open(sortie, encoding='utf-8').read()
     ancre = '<canvas id="game" width="960" height="600"></canvas>'
@@ -233,5 +248,5 @@ def fabriquer(sortie):
 
 
 if __name__ == '__main__':
-    sortie = sys.argv[1] if len(sys.argv) > 1 else os.path.join(J.REPO, '.essais', 'naruto-hd-match.html')
+    sortie = sys.argv[1] if len(sys.argv) > 1 else os.path.join(J.REPO, '.essais', 'persos-hd-match.html')
     print(sortie, fabriquer(sortie), 'caractères')
