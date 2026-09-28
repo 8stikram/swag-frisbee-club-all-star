@@ -77,6 +77,13 @@ def decouper():
     for c, g in cq.items():
         for (x, y) in g:
             assert (c, x, y) in pris, ('pixel sans pièce', c, x, y)
+    # Des pixels que personne n'a dessinés parce qu'ils sont cachés au repos
+    # (le dos de la cape de Jingle, derrière lui) : la fiche peut les ajouter.
+    if hasattr(P, 'completer'):
+        devant = {}
+        for i, p in enumerate(pieces):
+            for xy in p['px']: devant[xy] = i
+        P.completer(pieces, devant)
     # Au repos, les pièces recomposent son image, pixel pour pixel.
     assert [''.join(r) for r in composer(pieces)] == image, 'le découpage ne redonne pas son dessin'
     return pieces, pal, image
