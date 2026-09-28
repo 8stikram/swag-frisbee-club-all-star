@@ -127,14 +127,21 @@ def ecrire(sortie):
         lignes.append('    rows: [')
         lignes += ['      ' + json.dumps(r) + ',' for r in d['rows']]
         lignes.append('    ],')
-        if d.get('calques'):
-            # une pièce = un calque, rangé dans un dossier par partie du corps ;
-            # la carte dit, lettre par lettre, à quelle pièce va chaque pixel
+        if d.get('calques') and d.get('carte'):
+            # une partie du corps = un calque ; la carte dit, lettre par lettre,
+            # à quelle partie va chaque pixel
             lignes.append('    calques: [')
             lignes += ['      ' + json.dumps(c, ensure_ascii=False) + ',' for c in d['calques']]
             lignes.append('    ],')
             lignes.append('    carte: [')
             lignes += ['      ' + json.dumps(r) + ',' for r in d['carte']]
+            lignes.append('    ],')
+        elif d.get('calques'):
+            # un dessin validé : ses calques tels qu'il les a faits, lignes non
+            # vides seulement (ils peuvent se chevaucher)
+            lignes.append('    valide: true,')
+            lignes.append('    calques: [')
+            lignes += ['      ' + json.dumps(c, ensure_ascii=False) + ',' for c in d['calques']]
             lignes.append('    ],')
         lignes.append('  },')
     lignes.append('};')
@@ -188,5 +195,10 @@ if __name__ == '__main__':
             if L == FORMAT:
                 calques, carte = D.calques(G, PARTIES[ck])
                 sortie[f'{ck}:{L}x{H}:{nom}'].update(calques=calques, carte=carte)
+    # Ses dessins validés remplacent les dessins générés de la même clé.
+    import hd_valides
+    for cle, d in hd_valides.charger().items():
+        sortie[cle] = d
+        print('validé :', cle)
     ecrire(sortie)
     print(json.dumps({k: (len(v['rows'][0]), len(v['rows']), len(v['pal'])) for k, v in sortie.items()}))

@@ -434,7 +434,7 @@ try {
         sous: v === 'jeu' ? 'référence' : VARIANTES[v] + ' · ' + L * H + ' px',
         court: `${L}×${H}` + (COURT[v] || ''),
         rows0: d.rows.map(r => (r + '.'.repeat(L)).slice(0, L)), pal0: { ...d.pal }, jeu,
-        calques0: d.calques || null, carte0: d.carte || null });
+        calques0: d.calques || null, carte0: d.carte || null, valide: !!d.valide });
   }
   if (!TENUES.length) throw new Error('aucun dessin');
 } catch (e) {
@@ -460,6 +460,15 @@ const estInterdite = x => x >= L - nbInterdites(T);
 // lignes non vides : un 64×80 à quarante calques tiendrait mal sinon.
 const vide = t => '.'.repeat(t.L);
 function etatInitial(t) {
+  // Un dessin qu'il a validé arrive avec ses calques en entier (ils peuvent
+  // se chevaucher) ; un dessin généré, avec une carte pixel -> calque.
+  if (t.calques0 && t.calques0.length && t.calques0[0].lignes) {
+    const calques = t.calques0.map((c, i) => ({ id: i + 1, nom: c.nom, dossier: c.dossier || '', vis: true, verrou: false,
+      px: Array.from({ length: t.H }, (_, y) => ((c.lignes[y] || '') + vide(t)).slice(0, t.L)) }));
+    const dossiers = {};
+    for (const c of calques) if (c.dossier) dossiers[c.dossier] = { vis: true };
+    return { calques, dossiers, pal: { ...t.pal0 } };
+  }
   if (!t.calques0) return { calques: [{ id: 1, nom: 'Dessin', dossier: '', vis: true, verrou: false, px: t.rows0.slice() }], dossiers: {}, pal: { ...t.pal0 } };
   const calques = t.calques0.map((c, i) => {
     const k = LETTRES[i];
@@ -494,13 +503,28 @@ function composer(e, t) {
 const RET = lireLS(CLE, {});
 for (const k of Object.keys(RET)) if (!PAR_CLE[k] || !RET[k].calques) delete RET[k];
 const HIST = {};
-for (const t of TENUES) t.sig0 = JSON.stringify(compacter(etatInitial(t), t));
+// Chaque retouche retient sur quel dessin de départ elle a été faite. Si ce
+// dessin change (une nouvelle version arrive, par exemple la sienne corrigée),
+// l'ancienne retouche ne doit pas la masquer en silence : on la met de côté.
+const empreinte = txt => { let h = 5381; for (let i = 0; i < txt.length; i++) h = (h * 33 + txt.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+for (const t of TENUES) { t.sig0 = JSON.stringify(compacter(etatInitial(t), t)); t.base = empreinte(t.sig0); }
+const misDeCote = [];
+for (const k of Object.keys(RET)) if (RET[k].base !== PAR_CLE[k].base) {
+  const anciens = lireLS(CLE + ':anciens', {});
+  anciens[k + ' · ' + new Date().toISOString().slice(0, 16)] = RET[k];
+  ecrireLS(CLE + ':anciens', anciens);
+  misDeCote.push(PAR_CLE[k].perso + ' ' + PAR_CLE[k].court);
+  delete RET[k];
+}
+if (misDeCote.length) ecrireLS(CLE, RET);
 
 const etatDe = t => (RET[t.cle] ? deplier(RET[t.cle], t) : etatInitial(t));
 const lignesDe = t => composer(etatDe(t), t);
 const paletteDe = t => (RET[t.cle] ? RET[t.cle].pal : t.pal0);
 function estRetouchee(t) {
-  return !!RET[t.cle] && JSON.stringify(RET[t.cle]) !== t.sig0;
+  if (!RET[t.cle]) return false;
+  const { base, ...reste } = RET[t.cle];
+  return JSON.stringify(reste) !== t.sig0;
 }
 function sauver() {
   for (const k of Object.keys(RET)) if (!estRetouchee(PAR_CLE[k])) delete RET[k];
@@ -590,7 +614,7 @@ function retablir() {
 }
 function enregistrer() {
   const e = instantane();
-  RET[T.cle] = compacter(e, T);
+  RET[T.cle] = { ...compacter(e, T), base: T.base };
   sauver();
 }
 function valider() {
@@ -1295,7 +1319,8 @@ function peindreMini(k, t) {
   for (let y = 0; y < t.H; y++) for (let x = 0; x < t.L; x++) { const l = rows[y][x]; if (l !== '.' && pal[l]) { c.fillStyle = pal[l]; c.fillRect(x, y, 1, 1); } }
 }
 const versionsDe = ck => TENUES.filter(t => t.ck === ck && t.L === FORMAT);
-const nomVersion = t => (t.sous.split(' · ')[0] || t.court);
+// ✓ : la version qu'il a validée (ses retouches font foi)
+const nomVersion = t => (t.sous.split(' · ')[0] || t.court) + (t.valide ? ' ✓' : '');
 function construireChoix() {
   const bp = $('choixPerso'); bp.innerHTML = '';
   for (const [ck, perso] of PERSOS) {
@@ -1400,7 +1425,7 @@ $('appliquer').onclick = () => {
       ? v.calques.map((c, i) => ({ id: i + 1, nom: c.nom || 'Calque ' + (i + 1), dossier: c.dossier || '', vis: c.visible !== false, verrou: false, px: c.lignes || {} }))
       : [{ id: 1, nom: 'Dessin', dossier: '', vis: true, verrou: false, px: Object.fromEntries(v.lignes.map((r, y) => [y, (r + '.'.repeat(t.L)).slice(0, t.L)])) }];
     const dossiers = {}; for (const c of calques) if (c.dossier) dossiers[c.dossier] = { vis: true };
-    RET[cle] = { calques, dossiers, pal };
+    RET[cle] = { calques, dossiers, pal, base: t.base };
     n++;
   }
   sauver(); fermerFenetres(); ouvrir(T.cle);
@@ -1740,6 +1765,7 @@ majTerrains();
 new ResizeObserver(() => { caler(); dessiner(); }).observe($('scene'));
 onglet(['calques', 'couleurs', 'apercu'].includes(UI.onglet) ? UI.onglet : 'calques');
 ouvrir(UI.tenue);
+if (misDeCote.length) setTimeout(() => toast('Nouvelle version de ' + misDeCote.join(', ') + ' : ton ancienne retouche est mise de côté'), 400);
 window.__hd = { TENUES, RET, get G() { return G; }, get CQ() { return CQ; }, get ACTIF() { return ACTIF; }, get PAL() { return PAL; }, get geo() { return geo; }, ouvrir, majComparer, choisirCalque };
 </script>
 </body>
