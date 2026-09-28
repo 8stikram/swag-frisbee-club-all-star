@@ -76,13 +76,13 @@ def dessin():
         D.poly([(x0, 55.8), (x0 + .5, 53.6), (x0 + 1.5, 54.6), (x0 + 2.6, 52.9), (x0 + 3.7, 54.6), (x0 + 4.9, 52.9),
                 (x0 + 5.9, 54.6), (x0 + 6.8, 53.8), (x0 + 7, 55.8)], 'spur')
     # ---- 4. le torse en plates
-    D.calque('Plastron', 'Haut')
+    D.calque('Plastron', 'Torse')
     D.poly([(16, 21), (29, 21), (31, 24), (30.6, 30), (29.2, 34), (16.8, 34), (15.4, 30), (15, 24)], 'steel')
-    D.calque('Plates', 'Haut')
+    D.calque('Plates', 'Torse')
     for y in (25.6, 28.8):
         D.trait([(17.2, y + .4), (22.8, y + 1.1), (29.8, y)], .8, 'steel:deep')
         D.trait([(17.4, y + 1.3), (22.8, y + 2), (29.6, y + .9)], .7, 'steel:hi')
-    D.calque('Col', 'Haut')
+    D.calque('Col', 'Torse')
     D.poly([(19.2, 21.4), (26.8, 21.4), (25.4, 23.6), (20.6, 23.6)], 'steel:deep')
     # la cape repasse devant l'épaule gauche
     D.calque('Devant l’épaule', 'Cape')
@@ -93,30 +93,30 @@ def dessin():
     D.calque('Tour du cou', 'Écharpe')
     D.poly([(15.2, 17.2), (30.8, 17.2), (32.2, 19.6), (30.4, 21.8), (16, 21.8), (14, 19.6)], raye_x)
     # ---- 5. la taille : drapé rouge puis ceinture verte qui pend
-    D.calque('Drapé', 'Haut')
+    D.calque('Drapé', 'Torse')
     D.poly([(15.6, 31.2), (29.8, 31.2), (30.6, 33.4), (15.2, 33.4)], 'wrap')
-    D.calque('Ceinture', 'Haut')
+    D.calque('Ceinture', 'Torse')
     D.poly([(15.2, 33.2), (30.8, 33.2), (31, 35.4), (15, 35.4)], 'sash')
-    D.calque('Pan de ceinture', 'Haut')
+    D.calque('Pan de ceinture', 'Torse')
     D.poly([(20, 35), (24.2, 35), (26, 43.5), (25.6, 49.6), (22.8, 50), (21.8, 43.5)], 'sash')
-    D.calque('Nœud', 'Haut')
+    D.calque('Nœud', 'Torse')
     D.ellipse(21.4, 34.3, 2.7, 2, 'sash')
     # ---- 6. les bras en garde, coudes vers l'extérieur
     # bras arrière (gauche à l'écran) : poing levé devant la poitrine
-    D.calque('Bras', 'Bras arrière')
+    D.calque('Bras', 'Bras')
     D.trait([(15.6, 23), (11.4, 29.4)], 4.4, 'arm')
-    D.calque('Avant-bras', 'Bras arrière')
+    D.calque('Avant-bras', 'Bras')
     D.trait([(11.4, 29.4), (18.2, 27.6)], 3.8, 'arm2')
-    D.calque('Gantelet', 'Bras arrière')
+    D.calque('Gantelet', 'Bras')
     D.ellipse(19.6, 27.2, 2.7, 2.5, 'fist')
     # bras avant (droite à l'écran) : épaulière, coude dehors, poing à la hanche
-    D.calque('Bras', 'Bras avant')
+    D.calque('Bras', 'Bras')
     D.trait([(31.8, 24.4), (34.6, 30.4)], 4.4, 'arm')
-    D.calque('Avant-bras', 'Bras avant')
+    D.calque('Avant-bras', 'Bras')
     D.trait([(34.6, 30.4), (31.4, 33.6)], 4, 'arm2')
-    D.calque('Gantelet', 'Bras avant')
+    D.calque('Gantelet', 'Bras')
     D.ellipse(30.4, 34, 2.7, 2.5, 'fist')
-    D.calque('Épaulière', 'Bras avant')
+    D.calque('Épaulière', 'Bras')
     D.ellipse(30.8, 22.6, 4.1, 2.9, 'pauld')
     D.trait([(27.8, 23.6), (34.4, 24.2)], .8, 'pauld:deep')
     # le pan de l'écharpe tombe DEVANT le bras

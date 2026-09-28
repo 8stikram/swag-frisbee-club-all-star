@@ -75,7 +75,7 @@ def dessin():
     D.trait([(22.6, 4.4), (23, 2)], .7, 'hair:hi', res=(80,))
     # ---- 3. le col, l'oreille et le visage
     # Le col passe AVANT le visage : le menton vient se poser dessus.
-    D.calque('Col', 'Haut')
+    D.calque('Col', 'Torse')
     D.poly([(19.6, 20.6), (27.8, 20.6), (28.4, 23.8), (19, 23.8)], 'collar')
     D.calque('Oreille', 'Tête')
     D.ellipse(16.9, 16.3, 1.4, 1.9, 'ear')
@@ -100,18 +100,18 @@ def dessin():
     D.poly([(31.6, 12.8), (29.8, 13.4), (30.2, 17.2), (31.2, 15.4)], 'lock')
     # ---- 5. la veste (une seule famille avec le col : pas de trait dedans)
     # le torse s'affine des épaules à la taille : le ventre ne déborde plus
-    D.calque('Veste noire', 'Haut')
+    D.calque('Veste noire', 'Torse')
     D.poly([(14.2, 23), (33.2, 23), (34, 26.6), (32.4, 31), (31.2, 35.2), (17, 35.2), (15.8, 31), (13.4, 26.6)], 'jacketK')
-    D.calque('Veste orange', 'Haut')
+    D.calque('Veste orange', 'Torse')
     D.poly([(15.2, 28.8), (33, 28.4), (32.2, 31.4), (31.1, 34.8), (17.1, 34.8), (16, 31.4)], 'jacketO')
-    D.calque('Bande', 'Haut')
+    D.calque('Bande', 'Torse')
     D.poly([(24.4, 23.2), (26.6, 23.2), (26.6, 35), (24.4, 35)], 'band')
-    D.calque('Fermeture', 'Haut')
+    D.calque('Fermeture', 'Torse')
     D.trait([(24.2, 22.8), (24.2, 35)], .7, 'zip')   # sous le menton, qui repose sur le col
-    D.calque('Ourlet', 'Haut')
+    D.calque('Ourlet', 'Torse')
     D.poly([(16.8, 34.4), (31.4, 34.4), (31.6, 36.4), (16.6, 36.4)], 'belt')
     # plis de la veste, seulement là où il y a la place
-    D.calque('Plis de la veste', 'Haut')
+    D.calque('Plis de la veste', 'Torse')
     D.trait([(18.4, 30.6), (21.4, 33)], .7, 'jacketO:shade', res=(80,))
     D.trait([(29.4, 30.2), (30.8, 32.8)], .7, 'jacketO:shade', res=(80,))
     # ---- 6. le pantalon retroussé, jambes écartées
@@ -164,25 +164,25 @@ def dessin():
         pied(ax, 55.8, sens)
     # ---- 8. les bras en garde
     # bras arrière : coude dehors, poing devant le ventre
-    D.calque('Manche', 'Bras arrière')
+    D.calque('Manche', 'Bras')
     D.trait([(14.6, 24.2), (11.6, 30.6)], 4.4, 'sleeve')
-    D.calque('Avant-bras', 'Bras arrière')
+    D.calque('Avant-bras', 'Bras')
     D.trait([(11.6, 30.6), (16.4, 32.6)], 3.8, 'sleeve2')
-    D.calque('Poing', 'Bras arrière')
+    D.calque('Poing', 'Bras')
     D.ellipse(17.8, 32.4, 2.3, 2.2, 'fist')
     # bras avant : poing levé, la spirale sur l'épaule
-    D.calque('Manche', 'Bras avant')
+    D.calque('Manche', 'Bras')
     D.trait([(32.8, 24.4), (35.6, 30.4)], 4.4, 'sleeve')
-    D.calque('Avant-bras', 'Bras avant')
+    D.calque('Avant-bras', 'Bras')
     D.trait([(35.6, 30.4), (37.4, 26.6)], 3.8, 'sleeve2')
-    D.calque('Poing', 'Bras avant')
+    D.calque('Poing', 'Bras')
     D.ellipse(37.9, 25, 2.3, 2.3, 'fist')
-    D.calque('Écusson', 'Bras avant')
+    D.calque('Écusson', 'Bras')
     D.ellipse(33.2, 25.4, 2.25, 2.25, 'patch')
     # les jointures des poings
-    D.calque('Poing', 'Bras arrière')
+    D.calque('Poing', 'Bras')
     D.trait([(19, 31.2), (19, 33.6)], .75, 'fist:shade')
-    D.calque('Poing', 'Bras avant')
+    D.calque('Poing', 'Bras')
     D.trait([(38.9, 23.8), (38.9, 26.2)], .75, 'fist:shade')
     # ---- 9. le visage et la feuille, à la main, par résolution
     CLES = {'L': 'lid', 'W': 'eyeW', 'i': 'iris:hi', 'I': 'iris', 'd': 'iris:deep', 'p': 'iris:out',
@@ -199,7 +199,7 @@ def dessin():
     D.motif(64, 32, 25, ["   m", "mmm "], CLES, PEAU_SEULE)
     D.calque('Feuille', 'Tête')
     D.motif(64, 29, 14, [" lll ", "l l l", " ll  "], CLES)
-    D.calque('Spirale', 'Bras avant')
+    D.calque('Spirale', 'Bras')
     D.motif(64, 42, 32, [" rrr ", "r   r", "r r r", "r  r ", " rr  "], CLES)
     # 80x100 : yeux 5x4 avec pupille et reflet, trois moustaches par joue
     D.calque('Yeux', 'Tête')
@@ -212,6 +212,6 @@ def dessin():
     D.motif(80, 40, 32, ["    m", "mmmm "], CLES, PEAU_SEULE)
     D.calque('Feuille', 'Tête')
     D.motif(80, 37, 18, [" llll ", "l  l l", "l ll  ", " l    "], CLES)
-    D.calque('Spirale', 'Bras avant')
+    D.calque('Spirale', 'Bras')
     D.motif(80, 53, 39, [" rrrr ", "r    r", "r rr r", "r r  r", "r  rr ", " rr   "], CLES)
     return D

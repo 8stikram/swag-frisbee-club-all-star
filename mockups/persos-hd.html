@@ -192,83 +192,159 @@
   #toast.vu{opacity:1;transform:translateX(-50%)}
   #erreur{position:fixed;inset:0;display:none;place-items:center;background:var(--bg);color:var(--rouge);
           font:14px Consolas,monospace;padding:30px;white-space:pre-wrap;z-index:99}
+
+  /* ================= refonte de l'interface ================= */
+  #corps{grid-template-columns:132px minmax(0,1fr) 340px}
+  /* la barre du haut : le perso et sa version se choisissent ici */
+  body{grid-template-columns:minmax(0,1fr)}
+  /* sur un écran étroit, la barre du haut passe sur deux lignes au lieu
+     d'élargir toute la page */
+  #haut{gap:10px 14px;flex-wrap:wrap}
+  #haut h1{font-size:15px}
+  .choix{display:inline-flex;border:1px solid var(--edge);border-radius:9px;overflow:hidden;background:#0a1710}
+  .choix button{background:transparent;border:0;padding:6px 13px;cursor:pointer;font-size:12px;color:var(--doux);letter-spacing:.4px;position:relative;white-space:nowrap}
+  .choix button+button{border-left:1px solid var(--edge)}
+  .choix button:hover{background:#15291c;color:var(--ink)}
+  .choix button.on{background:#1f4a30;color:var(--ink);font-weight:600}
+  .choix.perso button{font-family:'Archivo Black',sans-serif;font-size:12.5px;letter-spacing:.8px;padding:6px 15px}
+  .choix button .pt{position:absolute;right:4px;top:4px;width:6px;height:6px;border-radius:50%;background:var(--or);display:none}
+  .choix button.mod .pt{display:block}
+  .menu{position:relative}
+  .deroule{position:absolute;top:calc(100% + 6px);left:0;z-index:40;background:var(--panel);border:1px solid var(--edge2);border-radius:10px;
+           padding:6px;min-width:220px;box-shadow:0 10px 30px rgba(0,0,0,.5);display:none}
+  .menu.ouvert .deroule{display:block}
+  .deroule .item{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;cursor:pointer;font-size:12px;color:var(--doux)}
+  .deroule .item:hover{background:#15291c;color:var(--ink)}
+  .deroule .item.on{color:var(--or)}
+  .deroule .item canvas{width:24px;height:30px;image-rendering:pixelated;background:#050d09;border-radius:4px}
+  .deroule .item small{display:block;color:var(--pale);font-size:10px}
+  .deroule .coche{width:14px;color:var(--or);flex:0 0 auto}
+  .deroule hr{border:0;border-top:1px solid var(--edge);margin:5px 2px}
+  /* les outils, avec leur nom */
+  #outils{align-items:stretch;padding:10px 8px;gap:3px}
+  .outil{width:auto;height:34px;display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:0 9px;font-size:12px}
+  .outil .lib{flex:1;text-align:left}
+  .outil kbd{font:10px Consolas,monospace;color:var(--pale)}
+  .outil.on kbd{color:var(--or)}
+  #duo{align-self:center}
+  #duoEch{align-self:center}
+  /* la barre d'options : la partie choisie d'abord */
+  .partie{display:inline-flex;align-items:center;gap:8px;padding:4px 11px;border:1px solid var(--or);border-radius:8px;background:#2a2410;
+          color:var(--or);font-weight:700;letter-spacing:.8px;font-size:12px;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+  .partie canvas{width:18px;height:22px;image-rendering:pixelated}
+  .partie small{font-weight:normal;color:#c9a44a;text-transform:none;letter-spacing:.2px}
+  .partie.aucune{border-color:var(--edge);color:var(--pale);background:transparent}
+  /* l'étiquette qui suit la souris : ce qu'un clic va faire */
+  #bulle{position:absolute;pointer-events:none;background:rgba(2,8,10,.92);border:1px solid var(--edge2);border-radius:7px;padding:4px 9px;
+         font-size:11.5px;color:var(--ink);display:none;white-space:nowrap;z-index:5}
+  #bulle b{color:var(--or)}
+  /* la colonne de droite en onglets */
+  #droite{padding:0;display:flex;flex-direction:column;overflow:hidden}
+  .onglets{display:flex;border-bottom:1px solid var(--edge);flex:0 0 auto}
+  .onglets button{flex:1;background:transparent;border:0;border-bottom:2px solid transparent;padding:10px 6px;cursor:pointer;
+                  font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--pale)}
+  .onglets button:hover{color:var(--ink)}
+  .onglets button.on{color:var(--or);border-bottom-color:var(--or)}
+  .page{display:none;overflow:auto;padding:4px 14px 20px;flex:1;min-height:0}
+  .page.on{display:block}
+  #calques{max-height:none}
+  .cq{padding:4px 8px;min-height:40px}
+  .cq canvas.mini{width:26px;height:32px;image-rendering:pixelated;background:#050d09;border-radius:4px;flex:0 0 auto}
+  .cq .nom{font-size:12.5px}
+  .cq.on .nom{color:var(--ink);font-weight:600}
+  .cq.survol{background:#15291c}
+  #palettePartie{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:6px}
+  .aide{font-size:11px;color:var(--pale);line-height:1.55;margin:8px 0 0}
 </style>
 </head>
 <body>
 
 <header id="haut">
   <h1>PERSOS HD</h1>
-  <div id="fil">
-    <button class="nav" id="prec" title="Précédent  [">‹</button>
-    <span id="filTexte"></span>
-    <button class="nav" id="suiv" title="Suivant  ]">›</button>
+  <div class="choix perso" id="choixPerso"></div>
+  <div class="choix" id="choixVersion"></div>
+  <div class="menu" id="menuTailles">
+    <button class="gros" id="btnTailles" title="Les autres tailles, pour comparer ou retoucher">Autres tailles ▾</button>
+    <div class="deroule" id="listeTailles"></div>
   </div>
-  <span id="etat">intacte</span>
+  <span id="etat">intact</span>
   <div class="espace"></div>
-  <button class="gros" id="btnComparer" title="Tout voir en grand  C">Comparer en grand</button>
-  <button class="gros" id="btnColler">Coller des dessins</button>
+  <button class="gros" id="btnComparer" title="Tout voir à la taille du match  C">Comparer</button>
+  <button class="gros" id="btnColler" title="Coller un bloc de dessins">Coller</button>
   <button class="gros or" id="btnExport">Copier mes dessins</button>
   <button class="gros" id="btnAide" title="Raccourcis  ?">?</button>
 </header>
 
 <main id="corps">
-  <aside id="roster">
-    <input id="cherche" placeholder="Chercher un perso, une taille…" autocomplete="off">
-    <div id="liste"></div>
-  </aside>
-
   <nav id="outils"></nav>
 
   <section id="centre">
     <div id="options"></div>
     <div id="scene">
       <canvas id="toile"></canvas>
-      <div id="astuce">Clic gauche : couleur 1 · clic droit : couleur 2 · Alt : pipette · molette : zoom · clic du milieu : déplacer · Espace : dessin de départ</div>
+      <div id="bulle"></div>
+      <div id="astuce">Clic sur une partie : la choisir · clic dans la partie choisie : peindre · Maj : peindre par-dessus une autre partie · molette : zoom</div>
     </div>
   </section>
 
   <aside id="droite">
-    <h3>Calques <span id="nbCalques"></span></h3>
-    <div class="barreCq">
-      <button class="petit" id="cqAjout" title="Un calque vide au-dessus du calque actif">+ calque</button>
-      <button class="petit" id="cqDup" title="Copie du calque actif">Dupliquer</button>
-      <button class="petit" id="cqSuppr" title="Supprime le calque actif (Ctrl+Z pour revenir)">Supprimer</button>
+    <div class="onglets">
+      <button data-onglet="calques" class="on">Calques</button>
+      <button data-onglet="couleurs">Couleurs</button>
+      <button data-onglet="apercu">Aperçu</button>
     </div>
-    <div id="calques"></div>
 
-    <h3>Couleurs <span id="nbCouleurs"></span></h3>
-    <div id="palette"></div>
-    <div id="edite">
-      <input type="color" id="picker" title="Changer la teinte de la couleur 1">
-      <input id="hex" class="mono" spellcheck="false" maxlength="7">
-      <button class="petit" id="nouvelle" title="Ajoute la teinte du sélecteur comme nouvelle couleur">+ nouvelle couleur</button>
-      <button class="petit" id="retablirCouleur" title="Rend à la couleur 1 sa teinte d'origine">teinte d'origine</button>
+    <div class="page on" id="p-calques">
+      <h3>Parties du corps <span id="nbCalques"></span></h3>
+      <div id="calques"></div>
+      <div class="barreCq" style="margin-top:8px">
+        <button class="petit" id="cqAjout" title="Un calque vide au-dessus de la partie choisie">+ calque</button>
+        <button class="petit" id="cqDup" title="Copie de la partie choisie">Dupliquer</button>
+        <button class="petit" id="cqSuppr" title="Supprime la partie choisie (Ctrl+Z pour revenir)">Supprimer</button>
+      </div>
+      <p class="aide">Clique une partie sur le dessin ou ici pour la choisir : on ne peint que dedans. L'œil la masque, le cadenas la protège,
+        un double-clic sur son nom la renomme, on la glisse pour la passer devant ou derrière.</p>
+
+      <h3>Tout le dessin</h3>
+      <div class="actions">
+        <button class="petit" data-act="gauche">Décaler ← <kbd>⇧←</kbd></button>
+        <button class="petit" data-act="droite">Décaler → <kbd>⇧→</kbd></button>
+        <button class="petit" data-act="haut">Décaler ↑ <kbd>⇧↑</kbd></button>
+        <button class="petit" data-act="bas">Décaler ↓ <kbd>⇧↓</kbd></button>
+        <button class="petit" data-act="miroir">Miroir <kbd>H</kbd></button>
+        <button class="petit" data-act="copierTenue">Copier ce dessin</button>
+        <button class="petit" data-act="reset" style="grid-column:1/-1;color:var(--rouge)">Revenir à mon dessin de départ</button>
+      </div>
     </div>
-    <div id="aideCouleur">Changer la teinte d'une couleur la change partout sur ce dessin. Clic droit sur une pastille : couleur 2.</div>
 
-    <h3>Côte à côte <span>taille réelle du match</span></h3>
-    <div id="terrains" class="seg" style="margin-bottom:8px"></div>
-    <div id="cote"></div>
+    <div class="page" id="p-couleurs">
+      <h3>Dans la partie choisie <span id="nbPartie"></span></h3>
+      <div id="palettePartie"></div>
+      <h3>Toutes les couleurs <span id="nbCouleurs"></span></h3>
+      <div id="palette"></div>
+      <div id="edite">
+        <input type="color" id="picker" title="Changer la teinte de la couleur 1">
+        <input id="hex" class="mono" spellcheck="false" maxlength="7">
+        <button class="petit" id="nouvelle" title="Ajoute la teinte du sélecteur comme nouvelle couleur">+ nouvelle couleur</button>
+        <button class="petit" id="retablirCouleur" title="Rend à la couleur 1 sa teinte d'origine">teinte d'origine</button>
+      </div>
+      <div id="aideCouleur">Changer la teinte d'une couleur la change partout sur ce dessin. Clic : couleur 1 · clic droit : couleur 2.</div>
+    </div>
 
-    <h3>Zoom ×2 <span>même taille pour tous</span></h3>
-    <div id="cote2"></div>
-
-    <h3>Tout le dessin</h3>
-    <div class="actions">
-      <button class="petit" data-act="gauche">Décaler ← <kbd>⇧←</kbd></button>
-      <button class="petit" data-act="droite">Décaler → <kbd>⇧→</kbd></button>
-      <button class="petit" data-act="haut">Décaler ↑ <kbd>⇧↑</kbd></button>
-      <button class="petit" data-act="bas">Décaler ↓ <kbd>⇧↓</kbd></button>
-      <button class="petit" data-act="miroir">Miroir <kbd>H</kbd></button>
-      <button class="petit" data-act="copierTenue">Copier ce dessin</button>
-      <button class="petit" data-act="reset" style="grid-column:1/-1;color:var(--rouge)">Revenir à mon dessin de départ</button>
+    <div class="page" id="p-apercu">
+      <h3>Côte à côte <span>taille réelle du match</span></h3>
+      <div id="terrains" class="seg" style="margin-bottom:8px"></div>
+      <div id="cote"></div>
+      <h3>Zoom ×2 <span>même taille pour tous</span></h3>
+      <div id="cote2"></div>
     </div>
   </aside>
 </main>
 
 <footer id="bas">
   <span>outil <b id="sOutil"></b></span>
-  <span>calque <b id="sCalque">—</b></span>
+  <span>partie <b id="sCalque">—</b></span>
+  <span>sous la souris <b id="sSurvol">—</b></span>
   <span>case <b id="sCase">—</b></span>
   <span>couleur <b id="sLettre">—</b></span>
   <span>modifiés <b id="sTotal">0</b></span>
@@ -479,9 +555,7 @@ function ouvrir(cle) {
   if (c2 !== '.' && !(c2 in PAL)) c2 = '.';
   if (!HIST[cle]) HIST[cle] = { passe: [], futur: [] };
   plis = new Set(Object.keys(DOSS));
-  document.querySelectorAll('.tenue').forEach(el => el.classList.toggle('on', el.dataset.cle === cle));
-  const el = document.querySelector(`.tenue[data-cle="${cle}"]`);
-  if (el) { const d = el.closest('details'); if (d) d.open = true; el.scrollIntoView({ block: 'nearest' }); }
+  construireChoix();
   vueZ.zoom = 1; vueZ.px = 0; vueZ.py = 0;
   caler();
   toutRedessiner();
@@ -753,6 +827,31 @@ function dessiner() {
       g.fillStyle = couleur(l); g.fillRect(ox + (fx + i) * z, oy + (fy + j) * z, z, z);
     }
   }
+  // La partie choisie, cernée d'un liseré d'or ; celle qu'on survole (sur le
+  // dessin ou dans la liste), en pointillé clair.
+  if (!voirOriginal) {
+    const cerner = (i, couleur, pointille) => {
+      if (i < 0) return;
+      g.beginPath();
+      for (let y = 0; y < H; y++) for (let x = 0; x < L; x++) {
+        if (GL[y][x] !== i) continue;
+        const X = ox + x * z, Y = oy + y * z;
+        if (y === 0 || GL[y - 1][x] !== i) { g.moveTo(X, Y); g.lineTo(X + z, Y); }
+        if (y === H - 1 || GL[y + 1][x] !== i) { g.moveTo(X, Y + z); g.lineTo(X + z, Y + z); }
+        if (x === 0 || GL[y][x - 1] !== i) { g.moveTo(X, Y); g.lineTo(X, Y + z); }
+        if (x === L - 1 || GL[y][x + 1] !== i) { g.moveTo(X + z, Y); g.lineTo(X + z, Y + z); }
+      }
+      g.setLineDash(pointille ? [4, 3] : []);
+      g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = 4; g.stroke();
+      g.strokeStyle = couleur; g.lineWidth = 2; g.stroke();
+      g.setLineDash([]);
+    };
+    const iSurvol = survolCalque !== null ? CQ.findIndex(c => c.id === survolCalque)
+      : (survol && dedans(survol.x, survol.y) && !trace ? GL[survol.y][survol.x] : -1);
+    const iAct = CQ.findIndex(c => c.id === ACTIF);
+    if (iSurvol !== iAct) cerner(iSurvol, 'rgba(230,245,236,.85)', true);
+    cerner(iAct, '#f5c542', false);
+  }
   if (UI.marques && !voirOriginal) {
     g.fillStyle = '#f5c542';
     for (let y = 0; y < H; y++) for (let x = 0; x < L; x++) {
@@ -873,6 +972,13 @@ toile.addEventListener('mousedown', e => {
   }
   if (!dedans(p.x, p.y)) return;
   if (o === 'pipette') { choisir(G[p.y][p.x], bouton); return; }
+  // Le clic intelligent : sur une AUTRE partie, il la choisit ; dans la
+  // partie choisie ou dans le vide, il peint. Maj : peindre quand même.
+  if (!e.shiftKey && GL[p.y][p.x] >= 0 && CQ[GL[p.y][p.x]].id !== ACTIF) {
+    choisirCalque(CQ[GL[p.y][p.x]].id);
+    majBulle(e);
+    return;
+  }
   const l = o === 'gomme' ? '.' : (bouton === 2 ? c2 : c1);
   memoriser();
   if (o === 'pot') { remplir(p.x, p.y, l); valider(); return; }
@@ -906,6 +1012,7 @@ addEventListener('mousemove', e => {
     dessiner(); statut(); return;
   }
   if (e.target === toile && (!avant || !survol || avant.x !== survol.x || avant.y !== survol.y)) { dessiner(); statut(); }
+  majBulle(e);
 });
 addEventListener('mouseup', () => {
   if (glisse) { glisse = null; toile.style.cursor = ''; return; }
@@ -922,7 +1029,21 @@ addEventListener('mouseup', () => {
   if (t.outil === 'rect') rectangle(t.x0, t.y0, t.x1, t.y1, UI.rectPlein, (x, y) => poser(x, y, t.l));
   valider();
 });
-toile.addEventListener('mouseleave', () => { survol = null; dessiner(); statut(); });
+toile.addEventListener('mouseleave', () => { survol = null; $('bulle').style.display = 'none'; dessiner(); statut(); });
+// Ce qu'un clic va faire, écrit à côté du curseur : choisir une autre partie,
+// ou peindre dans celle qu'on a.
+const PEINTRES = ['pinceau', 'gomme', 'pot', 'ligne', 'rect'];
+function partieSous(p) { return p && dedans(p.x, p.y) && GL[p.y][p.x] >= 0 ? CQ[GL[p.y][p.x]] : null; }
+function majBulle(e) {
+  const b = $('bulle'), o = outilActif();
+  const c = partieSous(survol);
+  $('sSurvol').textContent = c ? c.nom : '—';
+  if (!survol || trace || presse || glisse || !PEINTRES.includes(o) || !c || c.id === ACTIF) { b.style.display = 'none'; return; }
+  const r = toile.getBoundingClientRect();
+  b.innerHTML = `clic : choisir <b>${echapper(c.nom)}</b> <span style="color:var(--pale)">· Maj : peindre</span>`;
+  b.style.display = 'block';
+  b.style.left = (e.clientX - r.left + 16) + 'px'; b.style.top = (e.clientY - r.top + 14) + 'px';
+}
 
 // ---- 8. Les outils ---------------------------------------------------------
 const ICONES = {
@@ -949,7 +1070,8 @@ function barreOutils() {
   for (const o of OUTILS) {
     const b = document.createElement('button');
     b.className = 'outil'; b.dataset.o = o.id;
-    b.innerHTML = `<svg viewBox="0 0 24 24">${ICONES[o.id]}</svg><span class="bulle">${o.nom}<kbd>${o.touche}</kbd></span>`;
+    b.innerHTML = `<svg viewBox="0 0 24 24">${ICONES[o.id]}</svg><span class="lib">${o.nom}</span><kbd>${o.touche}</kbd>`;
+    b.title = o.nom + '  (' + o.touche + ')';
     b.onclick = () => choisirOutil(o.id);
     nav.appendChild(b);
   }
@@ -961,38 +1083,56 @@ function choisirOutil(id) {
   if (UI.outil === 'selection' && id !== 'selection') { if (flottant) poserFlottant(); selection = null; }
   UI.outil = id; garderUI(); majOutils(); dessiner();
 }
+// La barre d'options, de gauche à droite : la partie choisie (ce qu'on va
+// peindre), les réglages de l'outil, puis le zoom et le menu d'affichage —
+// les bascules d'affichage ne s'étalent plus toutes dans la barre.
 function majOutils() {
   document.querySelectorAll('.outil').forEach(b => b.classList.toggle('on', b.dataset.o === UI.outil));
   const o = OUTILS.find(x => x.id === UI.outil);
   const a = axe();
   const sym = `<span class="bascule ${UI.symetrie ? 'on' : ''}" data-b="symetrie">Symétrie <kbd>S</kbd></span>` +
     (UI.symetrie ? `<span class="seg" data-g="axeDecal"><button data-v="0" class="${UI.axeDecal === 0 ? 'on' : ''}">axe ${a % 2 ? 'entre ' + (a - 1) / 2 + ' et ' + (a + 1) / 2 : 'col. ' + a / 2}</button><button data-v="1" class="${UI.axeDecal === 1 ? 'on' : ''}">axe ${(a - 1) % 2 ? 'entre ' + (a - 2) / 2 + ' et ' + a / 2 : 'col. ' + (a - 1) / 2}</button></span>` : '');
-  let html = `<span class="titreOutil">${o.nom}</span>`;
+  let html = '<span class="partie" id="badgePartie" title="La partie où l\'on peint — clique une autre partie du dessin pour changer"></span>';
   if (UI.outil === 'pinceau' || UI.outil === 'gomme')
     html += `<span class="seg" data-g="taille">${[1, 2, 3, 4].map(n => `<button data-v="${n}" class="${UI.taille === n ? 'on' : ''}">${n} px <kbd>${n}</kbd></button>`).join('')}</span>` + sym;
-  if (UI.outil === 'ligne') html += '<span>Shift : droite ou 45°</span>' + sym;
-  if (UI.outil === 'rect') html += `<span class="seg" data-g="rectPlein"><button data-v="0" class="${!UI.rectPlein ? 'on' : ''}">contour</button><button data-v="1" class="${UI.rectPlein ? 'on' : ''}">plein</button></span><span>Shift : carré</span>` + sym;
+  if (UI.outil === 'ligne') html += '<span>Maj : droite ou 45°</span>' + sym;
+  if (UI.outil === 'rect') html += `<span class="seg" data-g="rectPlein"><button data-v="0" class="${!UI.rectPlein ? 'on' : ''}">contour</button><button data-v="1" class="${UI.rectPlein ? 'on' : ''}">plein</button></span>` + sym;
   if (UI.outil === 'pot') html += `<span class="seg" data-g="contigu"><button data-v="1" class="${UI.contigu ? 'on' : ''}">zone touchée</button><button data-v="0" class="${!UI.contigu ? 'on' : ''}">toute cette couleur</button></span>` + sym;
-  if (UI.outil === 'pipette') html += '<span>Clic gauche : couleur 1 · clic droit : couleur 2 · Alt avec n\'importe quel outil</span>';
-  if (UI.outil === 'selection') html += '<span>Glisser : sélectionner · glisser dedans : déplacer (Alt : une copie) · flèches : 1 px · H : retourner · Suppr : vider · Entrée : poser</span>';
+  if (UI.outil === 'pipette') html += '<span>Clic : couleur 1 · clic droit : couleur 2 · Alt avec n\'importe quel outil</span>';
+  if (UI.outil === 'selection') html += '<span>Glisser : sélectionner · glisser dedans : déplacer (Alt : copie) · H : retourner · Suppr : vider · Entrée : poser</span>';
+  const coche = v => `<span class="coche">${v ? '✓' : ''}</span>`;
   html += '<span class="espace" style="flex:1"></span>' +
     `<span class="seg" id="segZoom"><button data-z="moins" title="Dézoomer  −">−</button><button data-z="ajuste" title="Tout voir  0">${Math.round(geo.z / (geo.ajuste || geo.z) * 100)} %</button><button data-z="plus" title="Zoomer  +">+</button></span>` +
-    `<span class="bascule ${UI.grille ? 'on' : ''}" data-b="grille">Grille <kbd>Q</kbd></span>` +
-    `<span class="bascule ${UI.fantome ? 'on' : ''}" data-b="fantome" title="Le 16×20 du jeu, étiré sous ton dessin">Calque 16×20 <kbd>O</kbd></span>` +
-    `<span class="bascule ${UI.marques ? 'on' : ''}" data-b="marques">Pixels changés <kbd>D</kbd></span>` +
-    `<span class="bascule ${UI.estomper ? 'on' : ''}" data-b="estomper" title="Seul le calque actif reste net">Estomper les autres <kbd>J</kbd></span>` +
-    `<span class="bascule" data-b="fond">Fond ${FONDS[UI.fond].nom} <kbd>F</kbd></span>`;
+    `<span class="menu" id="menuAffichage"><button class="petit" id="btnAffichage">Affichage ▾</button><div class="deroule" style="left:auto;right:0">` +
+    `<div class="item" data-b="grille">${coche(UI.grille)}Grille<span class="espace" style="flex:1"></span><kbd>Q</kbd></div>` +
+    `<div class="item" data-b="estomper">${coche(UI.estomper)}Estomper les autres parties<span class="espace" style="flex:1"></span><kbd>J</kbd></div>` +
+    `<div class="item" data-b="fantome">${coche(UI.fantome)}Calque 16×20 du jeu dessous<span class="espace" style="flex:1"></span><kbd>O</kbd></div>` +
+    `<div class="item" data-b="marques">${coche(UI.marques)}Pixels changés<span class="espace" style="flex:1"></span><kbd>D</kbd></div>` +
+    `<hr><div class="item" data-b="fond"><span class="coche"></span>Fond : ${FONDS[UI.fond].nom}<span class="espace" style="flex:1"></span><kbd>F</kbd></div>` +
+    `</div></span>`;
   $('options').innerHTML = html;
+  majPartie();
   $('options').querySelectorAll('.seg[data-g]').forEach(s => s.querySelectorAll('button').forEach(b => b.onclick = () => {
     const k = s.dataset.g, v = +b.dataset.v;
     UI[k] = (k === 'rectPlein' || k === 'contigu') ? !!v : v;
     garderUI(); majOutils(); dessiner();
   }));
   $('options').querySelectorAll('.bascule').forEach(b => b.onclick = () => basculer(b.dataset.b));
+  $('options').querySelectorAll('.deroule .item').forEach(b => b.onclick = () => { basculer(b.dataset.b); $('menuAffichage').classList.add('ouvert'); });
+  $('btnAffichage').onclick = () => $('menuAffichage').classList.toggle('ouvert');
   $('options').querySelectorAll('[data-z]').forEach(b => b.onclick = () => {
     if (b.dataset.z === 'plus') zoomer(1.25); else if (b.dataset.z === 'moins') zoomer(.8); else ajuster();
   });
   $('sOutil').textContent = o.nom;
+}
+// Le badge de la partie choisie : sa vignette et son nom, en gros.
+function majPartie() {
+  const b = $('badgePartie'); if (!b) return;
+  const c = calqueActif();
+  b.classList.toggle('aucune', !c);
+  b.innerHTML = c ? `<canvas></canvas>${echapper(c.nom)}<small>${compterCalque(c)} px</small>` : 'aucune partie';
+  if (c) peindreCalque(b.querySelector('canvas'), c);
+  b.onclick = () => onglet('calques');
 }
 function basculer(k) {
   if (k === 'fond') UI.fond = (UI.fond + 1) % FONDS.length; else UI[k] = !UI[k];
@@ -1033,6 +1173,21 @@ function majPalette() {
       `${l} · ${PAL[l]}${n[l] ? ' · ' + n[l] + ' px' : ' · pas utilisée'}${change ? ' · teinte changée (départ ' + (T.pal0[l] || 'nouvelle') + ')' : ''}`);
   }
   $('nbCouleurs').textContent = Object.keys(n).length + ' utilisées sur ' + lettres.length;
+  // les couleurs de la partie choisie, les plus employées d'abord
+  const a = calqueActif(), np = {};
+  if (a) for (const r of a.px) for (const l of r) if (l !== '.') np[l] = (np[l] || 0) + 1;
+  const bp = $('palettePartie'); bp.innerHTML = '';
+  for (const l of Object.keys(np).sort((x, y) => np[y] - np[x])) {
+    const d = document.createElement('div');
+    d.className = 'pastille' + (c1 === l ? ' p1' : '') + (c2 === l ? ' p2' : '');
+    d.style.background = PAL[l] || '#ff00ff';
+    d.title = `${l} · ${PAL[l]} · ${np[l]} px dans ${a.nom}`;
+    d.innerHTML = `<span class="l">${l}</span><span class="n">${np[l]}</span>`;
+    d.onclick = () => choisir(l, 1);
+    d.oncontextmenu = e => { e.preventDefault(); choisir(l, 2); };
+    bp.appendChild(d);
+  }
+  $('nbPartie').textContent = a ? a.nom + ' · ' + Object.keys(np).length + ' couleurs' : '';
   const pose = (el, l) => { el.style.background = l === '.' ? '' : PAL[l]; el.classList.toggle('damier', l === '.'); };
   pose($('c1'), c1); pose($('c2'), c2);
   const actif = c1 !== '.';
@@ -1102,6 +1257,7 @@ function majTerrains() {
   $('terrains').querySelectorAll('button').forEach(b => b.onclick = () => { UI.terrain = +b.dataset.v; garderUI(); majTerrains(); majApercus(); });
 }
 function majApercus() {
+  if (UI.onglet !== 'apercu' && !$('vComparer').classList.contains('ouvert')) return;
   const fond = TERRAINS[UI.terrain][1];
   for (const [id, h] of [['cote', 96], ['cote2', 192]]) {
     const box = $(id); box.innerHTML = '';
@@ -1127,11 +1283,10 @@ function majComparer() {
     }
   }
 }
-function majMinis() {
-  const k = document.querySelector(`.tenue[data-cle="${T.cle}"] canvas`);
-  if (k) peindreMini(k, T);
-  document.querySelectorAll('.tenue').forEach(el => el.classList.toggle('retouchee', estRetouchee(PAR_CLE[el.dataset.cle])));
-}
+// ---- 11. Le choix du perso et de sa version, en haut -----------------------
+// La liste de gauche a disparu : le perso et sa version (les styles du format
+// retenu) se choisissent dans la barre du haut ; les autres tailles sont dans
+// un menu, pour comparer ou retoucher.
 function peindreMini(k, t) {
   k.width = t.L; k.height = t.H;
   const c = k.getContext('2d'); c.clearRect(0, 0, t.L, t.H);
@@ -1139,45 +1294,56 @@ function peindreMini(k, t) {
   const rows = vivant ? G.map(r => r.join('')) : lignesDe(t), pal = vivant ? PAL : paletteDe(t);
   for (let y = 0; y < t.H; y++) for (let x = 0; x < t.L; x++) { const l = rows[y][x]; if (l !== '.' && pal[l]) { c.fillStyle = pal[l]; c.fillRect(x, y, 1, 1); } }
 }
-
-// ---- 11. La liste -----------------------------------------------------------
-function construireListe() {
-  const box = $('liste'); box.innerHTML = '';
-  const q = $('cherche').value.trim().toLowerCase();
-  const tuile = t => {
-    const el = document.createElement('div');
-    el.className = 'tenue' + (t.cle === T.cle ? ' on' : '') + (estRetouchee(t) ? ' retouchee' : '');
-    el.dataset.cle = t.cle;
-    el.innerHTML = `<canvas></canvas><div class="nom">${t.nom}<small>${t.sous}${t.calques0 ? ' · ' + t.calques0.length + ' calques' : ''}</small></div><div class="point" title="Modifié"></div>`;
-    peindreMini(el.querySelector('canvas'), t);
-    el.onclick = () => ouvrir(t.cle);
-    return el;
-  };
+const versionsDe = ck => TENUES.filter(t => t.ck === ck && t.L === FORMAT);
+const nomVersion = t => (t.sous.split(' · ')[0] || t.court);
+function construireChoix() {
+  const bp = $('choixPerso'); bp.innerHTML = '';
   for (const [ck, perso] of PERSOS) {
-    const ts = TENUES.filter(t => t.ck === ck && (!q || (t.perso + ' ' + t.nom + ' ' + t.sous + ' ' + ck).toLowerCase().includes(q)));
-    if (!ts.length) continue;
-    const d = document.createElement('div'); d.className = 'perso';
-    const retenus = ts.filter(t => t.L === FORMAT), autres = ts.filter(t => t.L !== FORMAT);
-    d.innerHTML = `<h4>${perso}<span>${FORMAT}×${FORMAT * 5 / 4} · ${retenus.length} version${retenus.length > 1 ? 's' : ''}</span></h4>`;
-    for (const t of retenus) d.appendChild(tuile(t));
-    if (autres.length) {
-      // Les autres tailles restent là pour comparer, repliées.
-      const det = document.createElement('details'); det.className = 'autres';
-      det.innerHTML = `<summary>Autres tailles, pour comparer · ${autres.length}</summary>`;
-      if (q || autres.includes(T)) det.open = true;
-      for (const t of autres) det.appendChild(tuile(t));
-      d.appendChild(det);
-    }
-    box.appendChild(d);
+    const b = document.createElement('button');
+    b.className = ck === T.ck ? 'on' : '';
+    b.innerHTML = perso + '<span class="pt"></span>';
+    b.dataset.ck = ck;
+    // on retrouve la version qu'on avait ouverte pour ce perso
+    b.onclick = () => { if (ck === T.ck) return; const dern = (UI.dernier || {})[ck]; ouvrir(PAR_CLE[dern] ? dern : (versionsDe(ck)[0] || TENUES.find(t => t.ck === ck)).cle); };
+    bp.appendChild(b);
   }
+  const bv = $('choixVersion'); bv.innerHTML = '';
+  for (const t of versionsDe(T.ck)) {
+    const b = document.createElement('button');
+    b.className = t === T ? 'on' : '';
+    b.innerHTML = nomVersion(t) + '<span class="pt"></span>';
+    b.dataset.cle = t.cle;
+    b.title = t.nom + ' · ' + t.sous;
+    b.onclick = () => ouvrir(t.cle);
+    bv.appendChild(b);
+  }
+  bv.style.display = versionsDe(T.ck).length ? '' : 'none';
+  const lt = $('listeTailles'); lt.innerHTML = '';
+  for (const t of TENUES.filter(x => x.ck === T.ck && x.L !== FORMAT)) {
+    const it = document.createElement('div');
+    it.className = 'item' + (t === T ? ' on' : '');
+    it.dataset.cle = t.cle;
+    it.innerHTML = `<canvas></canvas><div>${t.nom}<small>${t.sous}</small></div>`;
+    peindreMini(it.querySelector('canvas'), t);
+    it.onclick = () => { $('menuTailles').classList.remove('ouvert'); ouvrir(t.cle); };
+    lt.appendChild(it);
+  }
+  $('btnTailles').textContent = (T.L === FORMAT ? 'Autres tailles' : T.court) + ' ▾';
+  $('btnTailles').classList.toggle('or', T.L !== FORMAT);
+  UI.dernier = Object.assign(UI.dernier || {}, { [T.ck]: T.cle }); garderUI();
+  majMinis();
 }
-$('cherche').addEventListener('input', construireListe);
+$('btnTailles').onclick = () => $('menuTailles').classList.toggle('ouvert');
+// Les points dorés : ce qui a été retouché.
+function majMinis() {
+  document.querySelectorAll('#choixVersion button').forEach(b => b.classList.toggle('mod', estRetouchee(PAR_CLE[b.dataset.cle])));
+  document.querySelectorAll('#choixPerso button').forEach(b => b.classList.toggle('mod', TENUES.some(t => t.ck === b.dataset.ck && estRetouchee(t))));
+}
 function voisine(d) {
-  const i = TENUES.indexOf(T);
-  ouvrir(TENUES[(i + d + TENUES.length) % TENUES.length].cle);
+  const liste = TENUES.filter(t => t.ck === T.ck);
+  const i = liste.indexOf(T);
+  ouvrir(liste[(i + d + liste.length) % liste.length].cle);
 }
-$('prec').onclick = () => voisine(-1);
-$('suiv').onclick = () => voisine(1);
 
 // ---- 12. Export / import ----------------------------------------------------
 // Un dessin sort en entier : toutes ses lignes et toute la palette qu'il utilise.
@@ -1237,7 +1403,7 @@ $('appliquer').onclick = () => {
     RET[cle] = { calques, dossiers, pal };
     n++;
   }
-  sauver(); fermerFenetres(); construireListe(); ouvrir(T.cle);
+  sauver(); fermerFenetres(); ouvrir(T.cle);
   toast(n ? n + ' dessin' + (n > 1 ? 's' : '') + ' appliqué' + (n > 1 ? 's' : '') : 'Aucun dessin reconnu dans ce bloc');
 };
 
@@ -1263,11 +1429,12 @@ const RACCOURCIS = [
   ['Couleurs'], ['Clic gauche', 'Couleur 1'], ['Clic droit', 'Couleur 2 (transparent au départ)'], ['X', 'Échanger 1 et 2'],
   ['Affichage'], ['Molette', 'Zoomer sous le curseur'], ['Clic du milieu', 'Déplacer la vue'], ['+ · − · 0', 'Zoomer · dézoomer · tout voir'],
   ['Espace maintenu', 'Voir mon dessin de départ'],
-  ['Calques'], ['Ctrl + clic', 'Choisir le calque du pixel visé'], ['J', 'Estomper les autres calques'], ['Double-clic sur un nom', 'Renommer'],
+  ['Parties du corps'], ['Clic sur une autre partie', 'La choisir'], ['Clic dans la partie choisie', 'Peindre'],
+  ['Maj + clic', 'Peindre par-dessus une autre partie'], ['Ctrl + clic', 'Choisir, avec n\'importe quel outil'], ['J', 'Estomper les autres calques'], ['Double-clic sur un nom', 'Renommer'],
   ['Glisser un calque', 'Devant / derrière, ou dans un dossier'], ['Glisser un dossier', 'Tout son bloc'], ['O', 'Calque 16×20 du jeu'], ['D', 'Marquer les pixels changés'], ['Q', 'Grille'], ['F', 'Fond suivant'], ['S', 'Symétrie'], ['C', 'Comparer en grand'],
   ['Sélection'], ['Glisser dedans', 'Déplacer'], ['Alt + glisser', 'Déplacer une copie'], ['Flèches', 'Déplacer d\'1 px'], ['Ctrl+C / Ctrl+V', 'Copier / coller'],
   ['H', 'Retourner (ou tout le dessin)'], ['Suppr', 'Vider'], ['Entrée', 'Poser'], ['Échap', 'Désélectionner'],
-  ['Dessin'], ['Shift + flèches', 'Décaler tout le dessin'], ['Ctrl+Z / Ctrl+Y', 'Annuler / rétablir'], ['[ et ]', 'Dessin précédent / suivant'], ['?', 'Cette aide']
+  ['Dessin'], ['Shift + flèches', 'Décaler tout le dessin'], ['Ctrl+Z / Ctrl+Y', 'Annuler / rétablir'], ['[ et ]', 'Version précédente / suivante'], ['Tab', 'Onglet suivant à droite'], ['?', 'Cette aide']
 ];
 $('listeRaccourcis').innerHTML = RACCOURCIS.map(r => r.length === 1 ? `<h5>${r[0].toUpperCase()}</h5>` : `<div><span>${r[1]}</span><kbd>${r[0]}</kbd></div>`).join('');
 $('btnAide').onclick = () => ouvrirFenetre('vAide');
@@ -1308,6 +1475,7 @@ addEventListener('keydown', e => {
   if (k === 'Delete' || k === 'Backspace') { viderSelection(); return; }
   if (k === '[') { voisine(-1); return; }
   if (k === ']') { voisine(1); return; }
+  if (k === 'Tab') { e.preventDefault(); const o = ['calques', 'couleurs', 'apercu']; onglet(o[(o.indexOf(UI.onglet) + 1) % o.length]); return; }
   if (k === '?') { ouvrirFenetre('vAide'); return; }
   const lettre = k.toLowerCase();
   const o = OUTILS.find(x => x.touche.toLowerCase() === lettre);
@@ -1346,7 +1514,6 @@ function majEtat() {
   const r = estRetouchee(T);
   $('etat').textContent = r ? 'modifié' : 'intact';
   $('etat').classList.toggle('modif', r);
-  $('filTexte').innerHTML = `${T.perso} › <b>${T.nom}</b>`;
   const n = TENUES.filter(estRetouchee).length;
   $('sTotal').textContent = n + ' dessin' + (n > 1 ? 's' : '');
   $('btnExport').textContent = 'Copier mes dessins' + (n ? ` (${n})` : '');
@@ -1366,7 +1533,7 @@ function toast(m) {
 // derrière (et entrer dans le dossier où on le lâche) ; glisser un dossier
 // déplace tous ses calques d'un bloc.
 let plis = new Set();
-let glisseCq = null, dernierClic = null;
+let glisseCq = null, dernierClic = null, survolCalque = null;
 const nomsDossiers = () => { const v = []; for (const c of CQ) if (c.dossier && !v.includes(c.dossier)) v.push(c.dossier); return v; };
 const zDossier = d => Math.max(-1, ...CQ.map((c, i) => (c.dossier === d ? i : -1)));
 function construireCalques() {
@@ -1389,7 +1556,10 @@ function construireCalques() {
     const d = ligne((c.id === ACTIF ? ' on' : '') + (c.vis ? '' : ' cache') + (c.verrou ? ' verrou' : ''),
       `<span class="oeil" title="Masquer / afficher">${c.vis ? '👁' : '·'}</span>` +
       `<span class="cad" title="Verrouiller">${c.verrou ? '🔒' : '🔓'}</span>` +
-      `<span class="nom">${echapper(c.nom)}</span><span class="nb">${compterCalque(c) || ''}</span>`, { id: c.id });
+      `<canvas class="mini"></canvas><span class="nom">${echapper(c.nom)}</span><span class="nb">${compterCalque(c) || ''}</span>`, { id: c.id });
+    peindreCalque(d.querySelector('canvas.mini'), c);
+    d.onmouseenter = () => { survolCalque = c.id; dessiner(); };
+    d.onmouseleave = () => { if (survolCalque === c.id) { survolCalque = null; dessiner(); } };
     d.style.paddingLeft = (6 + prof * 16) + 'px';
     d.querySelector('.oeil').onclick = e => { e.stopPropagation(); memoriser(); c.vis = !c.vis; recomposer(); valider(); };
     d.querySelector('.cad').onclick = e => { e.stopPropagation(); memoriser(); c.verrou = !c.verrou; valider(); };
@@ -1425,9 +1595,16 @@ function construireCalques() {
     if (!plis.has(nom)) for (let i = CQ.length - 1; i >= 0; i--) if (CQ[i].dossier === nom) ligneCalque(CQ[i], 1);
   }
   $('nbCalques').textContent = CQ.length + ' calque' + (CQ.length > 1 ? 's' : '') + (nomsDossiers().length ? ' · ' + nomsDossiers().length + ' dossiers' : '');
+  majPartie();
   const a = calqueActif();
   $('sCalque').textContent = a ? (a.dossier ? a.dossier + ' › ' : '') + a.nom : '—';
   h.scrollTop = haut;
+}
+// La vignette d'un calque : ses seuls pixels, cadrés sur tout le dessin.
+function peindreCalque(k, c) {
+  k.width = L; k.height = H;
+  const q = k.getContext('2d');
+  for (let y = 0; y < H; y++) for (let x = 0; x < L; x++) { const l = c.px[y][x]; if (l !== '.' && PAL[l]) { q.fillStyle = PAL[l]; q.fillRect(x, y, 1, 1); } }
 }
 const echapper = s => s.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 function compterCalque(c) { let n = 0; for (const r of c.px) for (const l of r) if (l !== '.') n++; return n; }
@@ -1444,7 +1621,7 @@ function choisirCalque(id) {
   ACTIF = id;
   const c = calqueActif();
   if (c && c.dossier) plis.delete(c.dossier);
-  construireCalques(); dessiner();
+  construireCalques(); majPalette(); dessiner();
   const el = document.querySelector('.cq.on'); if (el) el.scrollIntoView({ block: 'nearest' });
 }
 const nettoyerCq = () => document.querySelectorAll('.cq.dropHaut, .cq.dropBas, .cq.dropDans, .cq.glisse').forEach(r => r.classList.remove('dropHaut', 'dropBas', 'dropDans', 'glisse'));
@@ -1546,11 +1723,22 @@ $('cqSuppr').onclick = () => {
   recomposer(); valider(); toast('« ' + a.nom + ' » supprimé — Ctrl+Z pour revenir');
 };
 
+// ---- 18. Les onglets de droite ------------------------------------------------
+function onglet(nom) {
+  UI.onglet = nom; garderUI();
+  document.querySelectorAll('.onglets button').forEach(b => b.classList.toggle('on', b.dataset.onglet === nom));
+  document.querySelectorAll('#droite .page').forEach(p => p.classList.toggle('on', p.id === 'p-' + nom));
+  if (nom === 'apercu') majApercus();
+}
+document.querySelectorAll('.onglets button').forEach(b => b.onclick = () => onglet(b.dataset.onglet));
+// les menus déroulants se ferment d'un clic ailleurs
+addEventListener('mousedown', e => { document.querySelectorAll('.menu.ouvert').forEach(m => { if (!m.contains(e.target)) m.classList.remove('ouvert'); }); });
+
 // ---- 16. Démarrage -----------------------------------------------------------
 barreOutils();
 majTerrains();
-construireListe();
 new ResizeObserver(() => { caler(); dessiner(); }).observe($('scene'));
+onglet(['calques', 'couleurs', 'apercu'].includes(UI.onglet) ? UI.onglet : 'calques');
 ouvrir(UI.tenue);
 window.__hd = { TENUES, RET, get G() { return G; }, get CQ() { return CQ; }, get ACTIF() { return ACTIF; }, get PAL() { return PAL; }, get geo() { return geo; }, ouvrir, majComparer, choisirCalque };
 </script>

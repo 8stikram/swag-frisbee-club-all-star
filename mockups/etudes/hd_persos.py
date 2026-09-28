@@ -148,6 +148,12 @@ def ecrire(sortie):
 # Le format retenu (« on garde un seul format ») : lui seul a ses calques par
 # pièce, rangés en dossiers par partie du corps.
 FORMAT = 64
+# Un calque par partie du corps (« pas aussi précis : tête, bras, pieds… »),
+# de l'arrière vers l'avant : c'est l'ordre d'empilement du mockup.
+PARTIES = {
+    'naruto': ['Jambes', 'Pieds', 'Torse', 'Bras', 'Tête'],
+    'jingle': ['Cape', 'Jambes', 'Pieds', 'Torse', 'Bras', 'Écharpe', 'Cloche'],
+}
 RENDUS = {
     'jingle': [(48, 60, True), (48, 60, False), (64, 80, True), (64, 80, False)],
     'naruto': [(64, 80, 'anime'), (64, 80, 'silhouette'), (64, 80, 'jingle'),
@@ -180,7 +186,7 @@ if __name__ == '__main__':
             nom = {True: 'contour', False: 'sans'}.get(style, style)
             sortie[f'{ck}:{L}x{H}:{nom}'] = {'rows': rows, 'pal': pal}
             if L == FORMAT:
-                calques, carte = D.calques(G)
+                calques, carte = D.calques(G, PARTIES[ck])
                 sortie[f'{ck}:{L}x{H}:{nom}'].update(calques=calques, carte=carte)
     ecrire(sortie)
     print(json.dumps({k: (len(v['rows'][0]), len(v['rows']), len(v['pal'])) for k, v in sortie.items()}))

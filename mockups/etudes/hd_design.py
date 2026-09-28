@@ -201,9 +201,26 @@ class Dessin:
                 for x in range(L - interdites, L): G[y][x] = None; self.pieces[y][x] = None
         return G
 
-    def calques(self, G):
+    def calques(self, G, parties=None):
         # Les pièces dans l'ordre où on les dessine (de l'arrière vers l'avant),
         # et la carte qui dit, lettre par lettre, à quelle pièce va chaque pixel.
+        # Avec `parties` (des noms de dossiers, de l'arrière vers l'avant), un
+        # calque par PARTIE DU CORPS : toutes les pièces d'un dossier ensemble.
+        if parties:
+            lettres = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+            idx = {d: lettres[i] for i, d in enumerate(parties)}
+            carte = []
+            for y in range(len(G)):
+                r = ''
+                for x in range(len(G[0])):
+                    if not G[y][x]: r += '.'; continue
+                    d = self.pieces[y][x][1]
+                    assert d in idx, ('pièce hors des parties', self.pieces[y][x])
+                    r += idx[d]
+                carte.append(r)
+            presentes = set(''.join(carte)) - {'.'}
+            assert presentes == set(idx.values()), ('partie vide', set(idx.values()) - presentes)
+            return [{'nom': d, 'dossier': ''} for d in parties], carte
         ordre = []
         for (_, _, _, _, piece) in self.formes:
             if piece not in ordre: ordre.append(piece)
