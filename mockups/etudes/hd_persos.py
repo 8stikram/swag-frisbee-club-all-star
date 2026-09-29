@@ -216,7 +216,7 @@ if __name__ == '__main__':
     # (sa retouche de la v2 est retenue depuis : hd_valides/mamie-64x80.json)
     # Yuki, dessiné de zéro d'après ses images (hd_yuki.py)
     import hd_yuki
-    sortie['yuki:64x80:combat'] = hd_yuki.rendu()
-    print('proposition : yuki:64x80:combat')
+    for k, v in hd_yuki.tous().items():
+        sortie[k] = v; print('proposition :', k)
     ecrire(sortie)
     print(json.dumps({k: (len(v['rows'][0]), len(v['rows']), len(v['pal'])) for k, v in sortie.items()}))
