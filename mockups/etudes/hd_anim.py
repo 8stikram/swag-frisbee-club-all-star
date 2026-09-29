@@ -456,7 +456,7 @@ def exporter():
     return sortie, len(js)
 
 
-PERSOS = ['naruto', 'jingle', 'leon', 'gardien', 'mamie']
+PERSOS = ['naruto', 'jingle', 'leon', 'gardien', 'mamie', 'yuki']
 
 if __name__ == '__main__':
     args = sys.argv[1:]
