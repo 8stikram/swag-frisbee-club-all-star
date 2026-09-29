@@ -47,4 +47,6 @@ def tous():
     # Sa combinaison (29/09) : le haut du Ranger, plus de noir sur les manches,
     # les jambes de la v1, et de vraies fricadelles. Les deux tenues d'avant
     # restent recalculables (dessin(n, 'ranger' | 'noire')).
-    return {'fricadelle:64x80:mix-' + n: dessin(n, 'mix') for n in POSES}
+    # (son design est retenu depuis : hd_valides/fricadelle-64x80.json ; plus
+    # de propositions à montrer dans l'éditeur)
+    return {}

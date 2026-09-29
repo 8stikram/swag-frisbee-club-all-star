@@ -108,11 +108,11 @@ window.addEventListener('resize', resolution);
 
 // --- son perso HD
 const selPerso = $('hdPerso');
-const NOMS = { naruto: 'Naruto', jingle: 'Jingle Bells', leon: 'Leon' };
+const NOMS = { naruto: 'Naruto', jingle: 'Jingle Bells', leon: 'Leon', fricadelle: 'Gardien Éternel' };
 for (const k of PERSOS_HD) {
   const o = document.createElement('option'); o.value = k; o.textContent = NOMS[k] || k; selPerso.appendChild(o);
 }
-selPerso.value = 'leon';
+selPerso.value = 'fricadelle';
 // --- l'adversaire
 const sel = $('hdAdv');
 for (const [k, c] of Object.entries(CHARS)) {
@@ -236,14 +236,15 @@ PANNEAU = r"""
 """
 
 INVITE = r"""<div id="hdInvite"><div style="font-size:28px;color:#ffd83a">PERSOS HD — FAUX MATCH</div>
-<p>Le vrai jeu, avec tes persos 64×80 animés (Leon, Jingle Bells ou Naruto, à choisir dans le panneau), 25 % plus grands. Touche 1 : images dessinées ; 2 : pièces articulées ; 3 : le jeu actuel.</p>
+<p>Le vrai jeu, avec tes persos 64×80 animés (Gardien, Leon, Jingle Bells ou Naruto, à choisir dans le panneau), 25 % plus grands. Touche 1 : images dessinées ; 2 : pièces articulées ; 3 : le jeu actuel.</p>
 <div style="display:flex;gap:14px"><button id="hdJouer">JOUER</button><button id="hdRegarder" style="background:#2f6bff;color:#fff;box-shadow:0 6px 0 #1a3a99">REGARDER L'IA</button></div></div>"""
 
 
 def fabriquer(sortie):
     lire = lambda c: io.open(os.path.join(J.REPO, c), encoding='utf-8').read()
     modules = {c: lire(c) for c in ('mockups/persos-hd-anim.js', 'mockups/naruto-hd-anim.donnees.js',
-                                    'mockups/jingle-hd-anim.donnees.js', 'mockups/leon-hd-anim.donnees.js')}
+                                    'mockups/jingle-hd-anim.donnees.js', 'mockups/leon-hd-anim.donnees.js',
+                                    'mockups/gardien-hd-anim.donnees.js')}
     n = J.fabriquer(sortie, rustines=RUSTINES, modules_en_plus=modules, entree=ENTREE,
                     corps_en_plus=PANNEAU, titre='Persos HD — faux match')
     # l'invitation à jouer, posée dans le cadre du jeu
