@@ -11,6 +11,12 @@
 #   - on voyait mal les yeux et le visage, et les abdos ;
 #   - « la largeur de ses bras doit être la même que ses jambes, vu que ce
 #     sont des pattes ».
+# Il a préféré le LOOK de la v1 (hd_yuki_v1.py, gardé tel quel dans
+# l'éditeur) : « la v1 était moins pire, plus propre ». Les trois poses
+# reprennent donc sa tête, son œil fendu, sa gueule et ses gros poings à
+# griffes rouges (« on ne voyait plus les mains ») ; seuls restent de la v2
+# la tablette d'abdos (« c'est bien, mais trop haut » : descendue) et les
+# bras aussi épais que les jambes.
 # Chaque pose est DESSINÉE, pas tournée : le buste se place (décalage et
 # inclinaison autour des hanches), la tête le suit, et chaque membre est une
 # chaîne d'articulations. Le visage et les abdos sont posés au pixel.
@@ -39,14 +45,16 @@ MAT = {
     'gueule':  ton('#e05060', '#b82838', '#8a1626', '#5a0a16', '#2a0408', separe=False),
     'croc':    ton('#ffffff', '#f2f2ea', '#d6d6c8', '#aaaa9a', '#6a6a5c', separe=False),
     'truffe':  ton('#4a4e58', '#24262c', '#18191d', '#101114', '#050506', separe=False),
-    'oeil':    ton('#e8f8ff', '#7cc8ff', '#3a8ad0', '#123e70', '#06182c', separe=False),
+    'oeil':    ton('#d8f2ff', '#8fd0ff', '#4a9ad8', '#1e5a90', '#0a2440', separe=False),
+    'mainA':   ton(*FOURRURE, seuils=(.3, .64, .88), groupe='mainA'),
+    'mainB':   ton(*FOURRURE, seuils=(.3, .64, .88), groupe='mainB'),
     'griffe':  ton('#ff6a6a', '#c8202c', '#8a1018', '#5a080e', '#2a0206', separe=False),
     'pendant': ton('#ffffff', '#e8e8e0', '#b8b8ac', '#8a8a7e', '#4a4a40', separe=False),
     'cordon':  ton('#8a8f99', '#6a6f78', '#4a4e56', '#34373d', '#1a1c20', separe=False),
 }
 # L'épaisseur des membres, segment par segment : la MÊME pour les bras et les
 # jambes (ce sont des pattes) — haut, bas, puis le métatarse des jambes.
-EP = (6.4, 5.4, 4.8)
+EP = (7.2, 5.2, 3.4)
 # Les attaches, dans le repère du buste au repos.
 EPAULE = {'A': (16.2, 25.4), 'B': (34.2, 25.4)}
 HANCHE = {'A': (21.4, 40.0), 'B': (28.2, 40.0)}
@@ -63,20 +71,20 @@ PIVOT = (25.0, 40.4)          # le buste s'incline autour des hanches
 POSES = {
     # A · l'animal : ramassé, penché, prêt à bondir, les griffes vers le sol
     'animal': dict(rot=16, tx=-1.8, ty=5.0, hx=.4, hy=2.2,
-                   brasA=[(14.8, 39.4), (21.0, 46.6)], gA=70,
-                   brasB=[(41.4, 36.8), (42.2, 45.0)], gB=85,
+                   brasA=[(14.8, 39.4), (21.0, 46.6)], gA=90,
+                   brasB=[(41.4, 36.8), (42.2, 45.0)], gB=90,
                    jambeA=[(26.2, 49.6), (18.6, 53.6), (20.0, 58.6)],
                    jambeB=[(34.0, 49.2), (27.0, 53.6), (29.6, 58.6)]),
     # B · le fighter : garde de boxe, un poing au menton, l'autre devant
     'fighter': dict(rot=4, tx=0, ty=1.0, hx=.4, hy=.4,
-                    brasA=[(14.2, 33.6), (21.4, 28.6)], gA=-30,
-                    brasB=[(39.4, 31.0), (43.0, 24.2)], gB=-60,
+                    brasA=[(14.2, 33.6), (21.4, 28.6)], gA=10,
+                    brasB=[(38.6, 31.2), (41.0, 24.8)], gB=0,
                     jambeA=[(22.6, 46.6), (18.2, 52.8), (19.6, 58.6)],
                     jambeB=[(33.0, 46.0), (29.2, 52.6), (31.8, 58.6)]),
     # C · la frime : double biceps, les pattes serrées au-dessus des épaules
     'biceps': dict(rot=0, tx=0, ty=0, hx=0, hy=0,
-                   brasA=[(9.4, 26.6), (10.6, 18.8)], gA=-70,
-                   brasB=[(41.8, 28.6), (42.0, 22.4)], gB=-100,
+                   brasA=[(9.4, 26.6), (10.6, 18.8)], gA=0,
+                   brasB=[(41.8, 28.6), (42.0, 22.4)], gB=0,
                    jambeA=[(21.8, 46.8), (17.8, 52.8), (19.0, 58.6)],
                    jambeB=[(31.8, 46.6), (29.2, 52.8), (31.8, 58.6)]),
 }
@@ -100,12 +108,13 @@ def membre(D, pts, mat):
 
 def patte_avant(D, x, y, direction, mat):
     """La patte au bout du bras : un gros poing rond, quatre griffes rouges."""
-    D.ellipse(x, y, 3.0, 2.7, mat)
+    D.ellipse(x, y, 3.1, 2.7, mat)
     a = math.radians(direction)
-    for k in (-1.5, -.5, .5, 1.5):
-        b = a + k * .32
-        x0, y0 = x + math.cos(b) * 2.2, y + math.sin(b) * 2.2
-        D.trait([(x0, y0), (x0 + math.cos(a) * 1.6, y0 + math.sin(a) * 1.6)], .7, 'griffe')
+    n = (-math.sin(a), math.cos(a))                     # en travers de la patte
+    for k in (-1.5, -.5, .5, 1.5):                        # espacées comme sur la v1
+        x0 = x + math.cos(a) * 2.0 + n[0] * k * 1.4
+        y0 = y + math.sin(a) * 2.0 + n[1] * k * 1.4
+        D.trait([(x0, y0), (x0 + math.cos(a) * 1.8, y0 + math.sin(a) * 1.8)], .7, 'griffe')
 
 
 def patte_arriere(D, x, y, mat):
@@ -138,7 +147,7 @@ def dessin(nom='fighter'):
     x, y = membre(D, [T(HANCHE['A'])] + P['jambeA'], 'jambeA'); patte_arriere(D, x, y, 'jambeA')
     # le bras lointain, derrière le buste
     D.calque('Bras lointain', 'Bras')
-    x, y = membre(D, [T(EPAULE['B'])] + P['brasB'], 'brasB'); patte_avant(D, x, y, P['gB'], 'brasB')
+    x, y = membre(D, [T(EPAULE['B'])] + P['brasB'], 'brasB'); patte_avant(D, x, y, P['gB'], 'mainB')
 
     # ---- 3. le corps, la doudoune, la ceinture, le pendentif
     D.calque('Corps', 'Torse')
@@ -162,7 +171,7 @@ def dessin(nom='fighter'):
     D.poly(Tl([(25.6, 25.8), (27.2, 25.8), (26.4, 28.4)]), 'pendant')
     # les abdos, une vraie tablette de six, et le bas des pectoraux
     D.calque('Corps', 'Torse')
-    ax, ay = T((23.4, 28.6))
+    ax, ay = T((23.4, 31.0))
     D.motif(64, px(ax), px(ay), [
         "ddddd.dddd",
         "hhbbsdhhbs",
@@ -177,58 +186,44 @@ def dessin(nom='fighter'):
     ], {'h': 'corps:hi', 'b': 'corps:base', 's': 'corps:shade', 'd': 'corps:deep'}, sur=('corps',))
     # le 雪 sur la doudoune, au pixel
     D.calque('Doudoune', 'Torse')
-    kx, ky = T((15.8, 25.0))
+    kx, ky = T((18.0, 24.75))
     D.motif(64, px(kx), px(ky), [
-        "wwwwwww",
-        "w..w..w",
-        "w.w.w.w",
-        ".......",
-        ".wwwww.",
-        ".....w.",
-        ".wwwww.",
-        ".....w.",
-        ".wwwww.",
+        "wwwww",
+        "w.w.w",
+        ".....",
+        "wwww.",
+        "...w.",
+        "wwww.",
+        "...w.",
+        "wwww.",
     ], {'w': 'boucle:hi'}, sur=('doud',))
 
-    # ---- 4. la tête, plus grande, pour que le visage se lise
+    # ---- 4. la tête de la v1 : museau épais, gueule qui gronde, œil fendu
     D.calque('Crinière', 'Tête')
-    D.ellipse(25.2 + ox, 20.2 + oy, 6.0, 3.4, 'crin')
-    D.poly(H([(19.6, 19.2), (18.2, 22.2), (21.0, 21.2), (20.6, 23.6), (23.0, 21.8)]), 'crin')
+    D.ellipse(25.2 + ox, 20.0 + oy, 5.6, 3.4, 'crin')
+    D.poly(H([(20.2, 19.2), (18.8, 21.8), (21.2, 21.0), (20.8, 23.2), (23.0, 21.6)]), 'crin')
     D.calque('Tête', 'Tête')
-    D.ellipse(26.0 + ox, 13.4 + oy, 5.8, 5.4, 'tete')
-    D.poly(H([(27.4, 9.8), (34.6, 11.2), (39.2, 13.2), (39.4, 16.0), (33.6, 16.4), (28.2, 17.6)]), 'tete')   # le museau
-    D.poly(H([(28.2, 17.0), (33.8, 17.4), (37.6, 18.0), (37.0, 20.2), (31.0, 20.8), (27.4, 19.4)]), 'tete')  # la mâchoire
-    D.poly(H([(21.0, 14.6), (18.8, 18.8), (22.4, 17.6), (21.6, 20.2), (24.8, 17.8)]), 'tete')                # la joue
+    D.ellipse(26.2 + ox, 13.6 + oy, 5.2, 4.8, 'tete')
+    D.poly(H([(27.6, 10.4), (34.2, 12.0), (38.2, 13.8), (38.4, 15.8), (33.4, 16.2), (28.4, 17.4)]), 'tete')
+    D.poly(H([(28.4, 17.0), (33.6, 17.4), (36.8, 18.0), (36.2, 19.6), (31.0, 20.2), (27.8, 19.2)]), 'tete')
+    D.poly(H([(21.6, 14.6), (19.6, 18.4), (22.8, 17.4), (22.0, 19.8), (25.0, 17.6)]), 'tete')
     D.calque('Oreilles', 'Tête')
-    D.poly(H([(21.4, 11.0), (21.6, 2.6), (26.0, 9.0)]), 'tete')
-    D.poly(H([(22.4, 9.6), (22.4, 4.6), (24.8, 9.0)]), 'rose')
-    D.poly(H([(26.0, 9.2), (29.2, 2.4), (30.8, 10.2)]), 'tete')
-    D.poly(H([(27.2, 9.0), (29.2, 4.2), (29.8, 9.4)]), 'rose')
+    D.poly(H([(21.8, 11.2), (22.2, 3.8), (26.0, 9.4)]), 'tete')
+    D.poly(H([(22.6, 9.8), (22.8, 5.6), (24.8, 9.2)]), 'rose')
+    D.poly(H([(26.0, 9.6), (28.8, 3.4), (30.4, 10.4)]), 'tete')
+    D.poly(H([(27.2, 9.2), (28.8, 5.2), (29.6, 9.6)]), 'rose')
     D.calque('Visage', 'Tête')
-    D.poly(H([(30.0, 16.6), (37.6, 16.8), (36.6, 18.6), (30.4, 18.6)]), 'gueule')
-    D.ellipse(38.6 + ox, 14.2 + oy, 1.4, 1.2, 'truffe')
-    # au pixel : sourcil froncé, grand œil bleu glacé (reflet, iris, pupille),
-    # l'arête du museau, puis la gueule : babines noires et deux rangées de crocs
-    D.motif(64, px(27.4 + ox), px(10.2 + oy), [
-        "BB......",
-        ".BBBB...",
-        "...BBBB.",
-        "..wEEpB.",
-        "..EEEpB.",
-        "...sss..",
-    ], {'B': 'tete:out', 'w': 'oeil:hi', 'E': 'oeil:base', 'p': 'oeil:out', 's': 'tete:shade'}, sur=('tete',))
-    D.motif(64, px(30.0 + ox), px(16.4 + oy), [
-        "BBBBBBBBBBB",
-        "WWrrrWrrWWB",
-        "WrRRRRRRrB.",
-        "rrRRRRRrWB.",
-        "BWWrrrWWB..",
-        ".BBBBBBB...",
-    ], {'B': 'truffe:base', 'r': 'gueule:base', 'R': 'gueule:deep', 'W': 'croc:hi'}, sur=('tete', 'gueule'))
+    D.poly(H([(30.2, 16.2), (36.0, 16.4), (35.2, 17.6), (30.6, 17.8)]), 'gueule')
+    for cx_ in (31.0, 32.6, 34.2):
+        D.poly(H([(cx_, 16.1), (cx_ + .9, 16.1), (cx_ + .45, 17.3)]), 'croc')
+    D.poly(H([(31.8, 17.8), (32.6, 17.8), (32.2, 16.8)]), 'croc')
+    D.ellipse(37.8 + ox, 14.4 + oy, 1.1, .95, 'truffe')
+    D.poly(H([(28.2, 12.6), (30.6, 12.0), (30.2, 13.4), (28.4, 13.6)]), 'oeil')
+    D.trait(H([(27.8, 11.8), (31.0, 11.0)]), .5, 'tete:deep')
 
     # ---- 5. les bras : aussi épais que les jambes, de vraies pattes
     D.calque('Bras proche', 'Bras')
-    x, y = membre(D, [T(EPAULE['A'])] + P['brasA'], 'brasA'); patte_avant(D, x, y, P['gA'], 'brasA')
+    x, y = membre(D, [T(EPAULE['A'])] + P['brasA'], 'brasA'); patte_avant(D, x, y, P['gA'], 'mainA')
     return D
 
 
