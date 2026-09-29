@@ -214,5 +214,9 @@ if __name__ == '__main__':
     # Mamie Trayette, v2 dessinée à partir de zéro (hd_mamie2.py) : voûtée sur
     # sa canne. (La v1 tirée du corps de Leon, hd_mamie*.py, a été refusée.)
     # (sa retouche de la v2 est retenue depuis : hd_valides/mamie-64x80.json)
+    # Yuki, dessiné de zéro d'après ses images (hd_yuki.py)
+    import hd_yuki
+    sortie['yuki:64x80:combat'] = hd_yuki.rendu()
+    print('proposition : yuki:64x80:combat')
     ecrire(sortie)
     print(json.dumps({k: (len(v['rows'][0]), len(v['rows']), len(v['pal'])) for k, v in sortie.items()}))

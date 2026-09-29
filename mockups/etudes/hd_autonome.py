@@ -49,6 +49,13 @@ JEU = {
         'pal': {"G": "#d9d9dd", "g": "#a9a9b0", "S": "#eccba3", "s": "#c99b6e", "E": "#241f1c", "O": "#6b7a3d", "o": "#48532a",
                 "W": "#c9b380", "w": "#a8925c", "R": "#b3272d", "r": "#7a1a1e", "K": "#241f1c", "n": "#2b2320", "c": "#e8a882",
                 "p": "#c9ccd1", "x": "#5a4a2e"}}}},
+    'yuki': {'frames': {'idle': {
+        'rows': ["..gW..Wg........", ".gpWWWWpg.......", ".WWWWWWWWW......", ".WWWWWWWWWWs....", ".WWgEEWWgEEWs...",
+                 ".WWWWWWWWWWWsn..", ".wWWWWWWWWWWsn..", ".wgWWWWWWWWws...", "..ggwwwwwwg.....", "...KKKKKKKK.....",
+                 "..KKKsssKKK.....", ".WKKKsssKKKW....", ".WKYKssssKKW....", ".WKKKssssKKW....", "wWwKKssssKKw....",
+                 "wwWsssssssW.....", "..KKKKKKKKKK....", "..WWw....wWW....", "..WWw....wWW....", "..nnn....nnn...."],
+        'pal': {"W": "#f6f8fc", "s": "#dde4ee", "w": "#b4bdcb", "g": "#8a94a4", "p": "#c49aa2", "E": "#3a86d6", "n": "#26262c",
+                "K": "#1e1f24", "k": "#101116", "Y": "#dfe4ec", "S": "#e8e9ee", "R": "#c4485a"}}}},
 }
 
 
