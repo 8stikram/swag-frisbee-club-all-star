@@ -213,8 +213,6 @@ if __name__ == '__main__':
         print('proposition :', cle)
     # Mamie Trayette, v2 dessinée à partir de zéro (hd_mamie2.py) : voûtée sur
     # sa canne. (La v1 tirée du corps de Leon, hd_mamie*.py, a été refusée.)
-    import hd_mamie2
-    sortie['mamie:64x80:canne'] = hd_mamie2.rendu()
-    print('proposition : mamie:64x80:canne')
+    # (sa retouche de la v2 est retenue depuis : hd_valides/mamie-64x80.json)
     ecrire(sortie)
     print(json.dumps({k: (len(v['rows'][0]), len(v['rows']), len(v['pal'])) for k, v in sortie.items()}))
