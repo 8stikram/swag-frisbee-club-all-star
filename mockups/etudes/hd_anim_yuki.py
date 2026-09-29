@@ -24,6 +24,11 @@
 #   - « les jambes pas assez naturelles » : une vraie foulée en poses clés
 #     (contact, amorti, poussée, jambe qui remonte derrière, passage, allonge)
 #     au lieu de deux sinusoïdes ;
+#   - « la main gauche reste collée au téton en courant » : le poing proche
+#     tournait autour du poignet, au milieu du bras replié, donc restait à
+#     hauteur de poitrine. Il tourne maintenant autour du COUDE (l'avant-bras
+#     qui le relie au coude est peint, caché sous le haut du bras) : en
+#     courant, il pend et balance au bout du bras ;
 #   - « le dash comme l'ulti de Warwick » : ramassé, il BONDIT à
 #     l'horizontale toutes griffes devant, retombe en levant une patte et
 #     finit par un grand coup de griffe, dans une traînée rouge sang.
@@ -66,9 +71,12 @@ PIECES = [
     ('torse',         'bassin',       (34.0, 54.0),  'Torse',  lambda x, y: True),
     ('bras_l_haut',   'torse',        (44.0, 36.0),  'Bras',   lambda x, y: x >= 40 and y >= 42),
     ('bras_l_avant',  'bras_l_haut',  (49.5, 43.0),  'Bras',   lambda x, y: x >= 40 and y <= 41),
+    # l'avant-bras proche passe SOUS le haut du bras : au repos ils ne se
+    # touchent pas (même image), et son bout caché, du coude au poignet, peut
+    # être peint dessous
+    ('bras_p_avant',  'bras_p_haut',  (22.0, 44.0),  'Bras',   lambda x, y: poing_p(x, y)),
     ('epaule_p',      'torse',        (24.0, 33.0),  'Bras',   lambda x, y: x < 40 and y <= 34 and not poing_p(x, y)),
     ('bras_p_haut',   'torse',        (23.5, 35.0),  'Bras',   lambda x, y: x < 40 and y >= 35 and not poing_p(x, y)),
-    ('bras_p_avant',  'bras_p_haut',  (25.5, 41.5),  'Bras',   lambda x, y: poing_p(x, y)),
     ('oreille_l',     'tete',         (40.5, 16.5),  'Tete',   lambda x, y: oreille(x, y) and x >= 38),
     ('oreille_p',     'tete',         (36.0, 16.5),  'Tete',   lambda x, y: oreille(x, y) and x < 38),
     ('tete',          'torse',        (37.0, 31.0),  'Tete',   lambda x, y: True),
@@ -83,18 +91,25 @@ def completer(pieces, devant):
     boudin de fourrure, seulement là où le buste et le bras le couvrent au
     repos (son dessin ne change pas d'un pixel)."""
     rang = {p['nom']: i for i, p in enumerate(pieces)}
-    i = rang['bras_l_dos']
-    dos = pieces[i]['px']
-    (ax, ay), (bx, by), r = (44.5, 36.0), (50.0, 44.0), 3.8
-    for y in range(28, 52):
-        for x in range(36, 58):
-            if devant.get((x, y), -1) <= i: continue
+    boudin(pieces, devant, rang['bras_l_dos'], (44.5, 36.0), (50.0, 44.0), 3.8)
+    # l'avant-bras proche, du coude au poignet, sous le haut du bras
+    boudin(pieces, devant, rang['bras_p_avant'], (22.5, 44.0), (28.0, 40.0), 3.0)
+
+
+def boudin(pieces, devant, i, a, b, r):
+    """Un membre de fourrure de a à b, peint dans la pièce i, seulement là où
+    une pièce posée devant le cache au repos."""
+    px = pieces[i]['px']
+    (ax, ay), (bx, by) = a, b
+    for y in range(int(min(ay, by) - r) - 1, int(max(ay, by) + r) + 2):
+        for x in range(int(min(ax, bx) - r) - 1, int(max(ax, bx) + r) + 2):
+            if (x, y) in px or devant.get((x, y), -1) <= i: continue
             cx, cy = x + .5, y + .5
             dx, dy = bx - ax, by - ay
             t = max(0, min(1, ((cx - ax) * dx + (cy - ay) * dy) / (dx * dx + dy * dy)))
             d = math.hypot(cx - ax - t * dx, cy - ay - t * dy)
             if d > r: continue
-            dos[(x, y)] = 'B' if d <= 1.4 else 'C' if d <= 2.4 else 'D' if d <= 3.1 else 'E'
+            px[(x, y)] = 'B' if d <= r * .37 else 'C' if d <= r * .63 else 'D' if d <= r * .82 else 'E'
 
 
 def cache_permis(nom, devant):
@@ -113,10 +128,11 @@ def cache_permis(nom, devant):
 # ---------------------------------------------------------------------------
 # LES POSES. Les bras se règlent en angles À L'ÉCRAN (0° = devant, 90° = en
 # bas) ; bras() en tire les angles des pièces. Au repos : proche 105° (le haut
-# du bras qui descend au coude) puis -25° (le poing qui pointe devant, un peu
-# vers le haut) ; lointain 55° puis -76° (l'avant-bras qui remonte au poing).
+# du bras qui descend au coude) puis -33° (l'avant-bras qui remonte du coude
+# au poing, devant la poitrine) ; lointain 55° puis -76° (l'avant-bras qui
+# remonte au poing levé).
 # ---------------------------------------------------------------------------
-REPOS_BRAS = {'p': (105, -25), 'l': (55, -76)}
+REPOS_BRAS = {'p': (105, -33), 'l': (55, -76)}
 
 
 def bras(cote, haut, avant, corps=0):
@@ -186,10 +202,10 @@ def course(phi, tenir=False):
     # jambe proche avance ; le poing suit avec un temps de retard
     bal = math.cos(2 * math.pi * (phi + .05))
     lag = math.cos(2 * math.pi * (phi + .05) - .6)
-    if tenir:   # le disque reste devant la poitrine, le bras respire à peine
-        bp = bras('p', 105 + corps + 4 * bal, -25 + corps + 4 * lag, corps)
-    else:
-        bp = bras('p', 100 + 16 * bal, 92 + 38 * lag, corps)
+    if tenir:   # le disque porté devant lui, à hauteur de ventre
+        bp = bras('p', 98 + 6 * bal, 8 + 8 * lag, corps)
+    else:       # le bras pend, le poing au bout, et balance
+        bp = bras('p', 100 + 18 * bal, 96 + 34 * lag, corps)
     bl = bras('l', 86 - 22 * bal, 94 - 38 * lag, corps)
     # le corps descend à l'amorti et remonte à la poussée
     y = .9 * math.cos(4 * math.pi * (phi - .12)) + .3
