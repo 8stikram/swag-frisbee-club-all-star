@@ -411,15 +411,14 @@ const ecrireLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); }
 // 24×30 et 32×40 le redessinent ; 48×60 et 64×80 sont des chara-designs
 // refaits de zéro, Jingle avec et sans contour, Naruto (v2, jusqu'au 80×100)
 // dans trois styles de contour.
-const PERSOS = [['naruto', 'NARUTO'], ['jingle', 'JINGLE BELLS'], ['leon', 'LEON'], ['fricadelle', 'GARDIEN']];
+const PERSOS = [['naruto', 'NARUTO'], ['jingle', 'JINGLE BELLS'], ['leon', 'LEON'], ['fricadelle', 'GARDIEN'], ['mamie', 'MAMIE']];
 const VARIANTES = { '': 'redessin', contour: 'contour', sans: 'sans contour', anime: 'trait anime', silhouette: 'silhouette', jingle: 'contour façon Jingle',
   garde: 'A · ta retouche', pistolet: 'B · pistolet levé', torche: 'C · lampe torche', debout: 'D · debout', radio: 'E · radio', ceinture: 'F · pouces dans la ceinture',
-  hanches: 'A · Ranger · hanches', poing: 'B · Ranger · poing levé', croises: 'C · Ranger · bras croisés',
-  'noir-hanches': 'D · noire · hanches', 'noir-poing': 'E · noire · poing levé', 'noir-croises': 'F · noire · bras croisés',
-  'mix-hanches': 'A · poings sur les hanches', 'mix-poing': 'B · poing levé', 'mix-croises': 'C · bras croisés' };
-const ORDRE = ['jeu', '', 'contour', 'anime', 'silhouette', 'jingle', 'sans', 'garde', 'pistolet', 'torche', 'debout', 'radio', 'ceinture', 'hanches', 'poing', 'croises', 'noir-hanches', 'noir-poing', 'noir-croises', 'mix-hanches', 'mix-poing', 'mix-croises'];
+  'mix-hanches': 'A · poings sur les hanches', 'mix-poing': 'B · poing levé', 'mix-croises': 'C · bras croisés',
+  salut: 'A · salut militaire', poing: 'B · poing brandi', tommy: 'C · tommy gun en main' };
+const ORDRE = ['jeu', '', 'contour', 'anime', 'silhouette', 'jingle', 'sans', 'garde', 'pistolet', 'torche', 'debout', 'radio', 'ceinture', 'mix-hanches', 'mix-poing', 'mix-croises', 'salut', 'poing', 'tommy'];
 const COURT = { contour: ' contour', sans: ' sans', anime: ' anime', silhouette: ' silhouette', jingle: ' Jingle',
-  garde: ' A', pistolet: ' B', torche: ' C', debout: ' D', radio: ' E', ceinture: ' F', hanches: ' A', poing: ' B', croises: ' C', 'noir-hanches': ' D', 'noir-poing': ' E', 'noir-croises': ' F', 'mix-hanches': ' A', 'mix-poing': ' B', 'mix-croises': ' C' };
+  garde: ' A', pistolet: ' B', torche: ' C', debout: ' D', radio: ' E', ceinture: ' F', 'mix-hanches': ' A', 'mix-poing': ' B', 'mix-croises': ' C', salut: ' A', poing: ' B', tommy: ' C' };
 const TENUES = [];            // { cle, ck, perso, L, H, nom, sous, court, rows0, pal0, jeu }
 try {
   for (const [ck, perso] of PERSOS) {

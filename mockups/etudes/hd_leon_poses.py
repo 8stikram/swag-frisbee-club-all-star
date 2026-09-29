@@ -15,8 +15,8 @@ import hd_anim as A
 
 CALQUE = {'tete': 'Tête', 'torse': 'Torse', 'bras_p_haut': 'Bras', 'bras_p_avant': 'Bras', 'bras_l_haut': 'Bras',
           'bras_l_avant': 'Bras', 'cuisse_p': 'Jambes', 'tibia_p': 'Jambes', 'cuisse_l': 'Jambes', 'tibia_l': 'Jambes',
-          'pied_p': 'Pieds', 'pied_l': 'Pieds'}
-ORDRE = ['Jambes', 'Pieds', 'Torse', 'Bras', 'Tête']
+          'pied_p': 'Pieds', 'pied_l': 'Pieds', 'arme': 'Arme'}
+ORDRE = ['Arme', 'Jambes', 'Pieds', 'Torse', 'Bras', 'Tête']   # (Arme : Mamie et son tommy gun)
 
 # Angles en degrés, calculés depuis les segments au repos (voir la fiche) :
 # on vise un coude et une main à des endroits précis du dessin.
@@ -50,7 +50,8 @@ def poser_en_calques(nom, perso='leon', poses=None):
     pieces, pal, _ = A.rig()
     pose = A.en_radians((poses or POSES)[nom])
     calques = {}
-    for c in ORDRE:
+    presents = {CALQUE[p['nom']] for p in pieces}
+    for c in [c for c in ORDRE if c in presents]:
         sans = tuple(p['nom'] for p in pieces if CALQUE[p['nom']] != c)
         g = A.nettoyer(A.poser(pieces, pose, sans=sans))
         calques[c] = [r[A.OX:A.OX + A.L] for r in g[A.OY:A.OY + A.H]]
@@ -72,7 +73,7 @@ def dessin(nom, perso='leon', poses=None, retouche=None):
     if nom == 'radio' and perso == 'leon': radio_sur_epaule(calques)
     if retouche: retouche(nom, calques)
     img = [['.'] * A.L for _ in range(A.H)]
-    for c in ORDRE:
+    for c in calques:
         for y, r in enumerate(calques[c]):
             for x, ch in enumerate(r):
                 if ch != '.': img[y][x] = ch
@@ -80,5 +81,5 @@ def dessin(nom, perso='leon', poses=None, retouche=None):
     utilisees = set(''.join(rows)) - {'.'}
     return {'rows': rows, 'pal': {k: v for k, v in pal.items() if k in utilisees},
             'calques': [{'nom': c, 'dossier': '', 'lignes': {str(y): r for y, r in enumerate(calques[c]) if r.strip('.')}}
-                        for c in ORDRE],
+                        for c in calques],
             'valide': False}

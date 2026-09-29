@@ -41,6 +41,14 @@ JEU = {
                  "..KKKKKKKKKK....", "...KK....KK.....", "...KK....KK.....", "...FA....AF.....", "..WWb....bWW...."],
         'pal': {"H": "#2b2631", "h": "#15121a", "j": "#4f4858", "S": "#f0c090", "s": "#cf9660", "K": "#1b1d24",
                 "W": "#f2f4f8", "A": "#c4cbd6", "F": "#e8a94a", "b": "#6d3f12", "r": "#c24f9a"}}}},
+    'mamie': {'frames': {'idle': {
+        'rows': ["....GGGG........", "..GGGGGGGG......", ".GGpSSSSSSGG....", ".GSSSSSSSSSG....", ".GSSSSSSSSSG....",
+                 "..SSEESSEESS....", "..SScSSSScSS....", "..SSSSSKKSSS....", ".GGSSSSSSSSGG...", "..GRRRRRRRRG....",
+                 "...OOxxOOOO.....", "SOORROxOOOOS....", ".OOWxxWWWOO.....", ".OWWwppwWWWO....", "..OWWWWxxWO.....",
+                 "..OOWxWWWWOO....", "..OOo....oOO....", "..OOo....oOO....", "..OOo....oOO....", "...nn....nn....."],
+        'pal': {"G": "#d9d9dd", "g": "#a9a9b0", "S": "#eccba3", "s": "#c99b6e", "E": "#241f1c", "O": "#6b7a3d", "o": "#48532a",
+                "W": "#c9b380", "w": "#a8925c", "R": "#b3272d", "r": "#7a1a1e", "K": "#241f1c", "n": "#2b2320", "c": "#e8a882",
+                "p": "#c9ccd1", "x": "#5a4a2e"}}}},
 }
 
 
