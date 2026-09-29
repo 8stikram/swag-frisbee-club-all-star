@@ -41,6 +41,9 @@ PIECES = [
     ('bras_p_avant',  'bras_p_haut',  (15.5, 39.0),  'Bras',   lambda x, y: x < 32 and y >= 39),
 ]
 RACINE = ('bassin', (31.5, 48.0))
+# Sa traînée de dash, teintée du rose de ses pouvoirs (le Susanoo), demandé
+# le 29/09 : « pour faire rappel à ses pouvoirs ».
+FANTOME = {'couleur': '#ff7fd0', 'force': .75, 'opacite': .38}
 
 
 def cache_permis(nom, devant):

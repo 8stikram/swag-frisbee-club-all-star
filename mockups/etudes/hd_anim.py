@@ -435,6 +435,7 @@ def exporter():
         'variante': P.VARIANTE_PIECE,
         'flottant': P.FLOTTANT,
         'disque': {'defaut': P.disque_dans('attente'), 'dash': P.disque_dans('dash')},
+        'fantome': getattr(P, 'FANTOME', None),
         'pieces': [{'nom': p['nom'], 'parent': p['parent'], 'pivot': p['pivot'], 'boite': p['boite'], 'g': p['g']}
                    for p in pieces],
         'tetes': variantes,

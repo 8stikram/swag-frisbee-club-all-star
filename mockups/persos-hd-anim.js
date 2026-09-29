@@ -329,6 +329,7 @@ function calculer(p, fr, G, st, H) {
   st.main = H.disqueDe(M, nom);
   st.flotte = H.FLOTTE ? H.point(M, H.D.flottant, H.FLOTTE.pivot) : null;
   H.peindre(st.toile, st.grille);
+  st.toile.c.cle = (st.toile.c.cle || 0) + 1;       // l'image a changé : sa teinte est à refaire
   return st.toile.c;
 }
 
@@ -387,6 +388,26 @@ function mainDisque(p, G) {
   return { x: p.x + p.face * (bx - H.OX - 32) * K, y: p.y + 30 * SCALE + (by - H.OY - 80) * K };
 }
 
+// La silhouette recolorée pour une traînée : la couleur posée sur l'image
+// (source-atop : seulement là où il y a des pixels). Gardée tant que l'image
+// ne change pas.
+const TEINTES = new WeakMap();
+function teinter(img, T) {
+  let t = TEINTES.get(img);
+  if (t && t.cle === img.cle) return t.c;
+  const c = t ? t.c : document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  g.globalAlpha = T.force;
+  g.fillStyle = T.couleur;
+  g.fillRect(0, 0, c.width, c.height);
+  TEINTES.set(img, { c, cle: img.cle });
+  return c;
+}
+
 // Les fantômes du dash reprennent l'image du moment, pas le sprite 16x20.
 function fantome(g, p, gh, G) {
   const H = persoDe(p, G);
@@ -394,12 +415,16 @@ function fantome(g, p, gh, G) {
   const st = etat(p, H);
   if (!st.dernier) return false;
   const k = Math.min(1, Math.max(0, gh.life / .55));
+  // Une traînée teintée si le perso en a une (le Gardien : le rose de ses
+  // pouvoirs) ; sinon la silhouette telle quelle, comme dans le jeu.
+  const T = H.D.fantome;
+  const img = T ? teinter(st.dernier, T) : st.dernier;
   g.save();
-  g.globalAlpha = k * k * k * .22;
+  g.globalAlpha = k * k * k * (T ? T.opacite : .22);
   g.translate(gh.x, gh.y + 30 * SCALE);
   if (gh.face < 0) g.scale(-1, 1);
   g.imageSmoothingEnabled = false;
-  g.drawImage(st.dernier, -(H.OX + 32) * K, -(H.OY + 80) * K, H.BL * K, H.BH * K);
+  g.drawImage(img, -(H.OX + 32) * K, -(H.OY + 80) * K, H.BL * K, H.BH * K);
   dessinerFlotte(g, p, G, H, st, true);
   g.restore();
   return true;
