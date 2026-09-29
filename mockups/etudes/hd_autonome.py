@@ -56,6 +56,13 @@ JEU = {
                  "wwWsssssssW.....", "..KKKKKKKKKK....", "..WWw....wWW....", "..WWw....wWW....", "..nnn....nnn...."],
         'pal': {"W": "#f6f8fc", "s": "#dde4ee", "w": "#b4bdcb", "g": "#8a94a4", "p": "#c49aa2", "E": "#3a86d6", "n": "#26262c",
                 "K": "#1e1f24", "k": "#101116", "Y": "#dfe4ec", "S": "#e8e9ee", "R": "#c4485a"}}}},
+    'hollis': {'frames': {'idle': {
+        'rows': ["....CCCCCC......", "..CCCCCCCCCC....", ".cCCCCCCCCCCc...", ".cCCCCCCCCCCc...", ".cCCSSSSSSCCc...",
+                 ".cCSSSSSSSSCc...", ".cSSSSSSSSSSc...", ".cSSSESSSSESc...", ".cSSNNNNNNNNc...", "..kSSSSSSSSk....",
+                 "..cSSSSSSSSc....", ".SccSSSSSSccS...", ".SccSsSSsSccS...", ".SckSSsSSSkcS...", "..SSSSsSSSS.....",
+                 "..PPPPPPPPPP....", "...PP....PP.....", "...PP....PP.....", "..OOO....OOO....", "..KKK....KKK...."],
+        'pal': {"C": "#f8e9a8", "c": "#e2c96e", "k": "#c2a44e", "S": "#f0c8a4", "s": "#cf9660", "N": "#15151a",
+                "E": "#2c2a26", "P": "#2b2b33", "O": "#1c1c22", "K": "#0d0d11"}}}},
 }
 
 
