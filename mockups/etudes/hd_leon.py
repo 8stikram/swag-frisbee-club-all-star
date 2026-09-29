@@ -299,8 +299,10 @@ def tous():
     """Ce que l'éditeur montre pour Leon. Après sa retouche de A (29/09) : sa
     version telle quelle, et la version debout qui en repart (hd_leon_debout).
     Les trois premières propositions (dessin(p)) restent recalculables."""
-    import hd_leon_debout as D
-    return {'leon:64x80:garde': D.sa_version(), 'leon:64x80:debout': D.debout()}
+    import hd_leon_debout as D, hd_leon_poses as P
+    return {'leon:64x80:garde': D.sa_version(), 'leon:64x80:debout': D.debout(),
+            # « trop raide » : deux poses qui lui ressemblent (hd_leon_poses)
+            'leon:64x80:radio': P.dessin('radio'), 'leon:64x80:ceinture': P.dessin('ceinture')}
 
 
 if __name__ == '__main__':

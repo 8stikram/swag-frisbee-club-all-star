@@ -49,7 +49,8 @@ def sans_accent(s):
 def charger():
     """SON dessin validé, corrections comprises (hd_valides.py), calque par calque."""
     import hd_valides
-    d = hd_valides.charger()[P.CLE]
+    # un perso pas encore validé (Leon en cours de design) donne son dessin lui-même
+    d = P.dessin() if hasattr(P, 'dessin') else hd_valides.charger()[P.CLE]
     cq = {}
     for c in d['calques']:
         g = {}
@@ -120,6 +121,9 @@ def remplir_caches(pieces, pas=3):
                     q = (x + dx, y + dy)
                     if q in px or q in cache or q in neuf: continue
                     if devant.get(q, -1) <= i: continue          # visible au repos : on n'y touche pas
+                    # la fiche peut interdire qu'une pièce s'étende sous une autre
+                    # qui n'a rien à voir (une cuisse sous une main qui pend)
+                    if hasattr(P, 'cache_permis') and not P.cache_permis(p['nom'], pieces[devant[q]]['nom']): continue
                     # la couleur : celle d'un pixel plein de la pièce, un cran
                     # vers l'intérieur si le voisin direct est un trait
                     src = (x, y)
