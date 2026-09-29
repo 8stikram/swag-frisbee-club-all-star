@@ -206,5 +206,10 @@ if __name__ == '__main__':
     for cle, d in hd_leon.tous().items():
         sortie[cle] = d
         print('proposition :', cle)
+    # Le Gardien Éternel : trois poses de héros (hd_gardien_poses.py)
+    import hd_gardien_poses
+    for cle, d in hd_gardien_poses.tous().items():
+        sortie[cle] = d
+        print('proposition :', cle)
     ecrire(sortie)
     print(json.dumps({k: (len(v['rows'][0]), len(v['rows']), len(v['pal'])) for k, v in sortie.items()}))

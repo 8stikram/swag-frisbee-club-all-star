@@ -45,10 +45,10 @@ POSES = {
 }
 
 
-def poser_en_calques(nom):
-    A.utiliser('leon')
+def poser_en_calques(nom, perso='leon', poses=None):
+    A.utiliser(perso)
     pieces, pal, _ = A.rig()
-    pose = A.en_radians(POSES[nom])
+    pose = A.en_radians((poses or POSES)[nom])
     calques = {}
     for c in ORDRE:
         sans = tuple(p['nom'] for p in pieces if CALQUE[p['nom']] != c)
@@ -67,9 +67,10 @@ def radio_sur_epaule(calques):
     calques['Torse'] = [''.join(r) for r in t]
 
 
-def dessin(nom):
-    calques, pal = poser_en_calques(nom)
-    if nom == 'radio': radio_sur_epaule(calques)
+def dessin(nom, perso='leon', poses=None, retouche=None):
+    calques, pal = poser_en_calques(nom, perso, poses)
+    if nom == 'radio' and perso == 'leon': radio_sur_epaule(calques)
+    if retouche: retouche(nom, calques)
     img = [['.'] * A.L for _ in range(A.H)]
     for c in ORDRE:
         for y, r in enumerate(calques[c]):

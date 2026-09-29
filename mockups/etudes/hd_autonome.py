@@ -34,6 +34,13 @@ JEU = {
                  "..KKKKVKKKKK....", "...DD....DD.....", "...KK....KK.....", "...DD....DD.....", "..KKK....KKK...."],
         'pal': {"L": "#7a4f2c", "l": "#4e2f18", "S": "#f0c090", "s": "#cf9660", "E": "#2c2a26", "J": "#42537d", "j": "#26314d",
                 "V": "#b3bac6", "B": "#e8b83a", "W": "#eef1f6", "D": "#2f3b59", "K": "#1b1f2a"}}}},
+    'fricadelle': {'frames': {'idle': {
+        'rows': ["....jHHHHh......", "...jHHHHHHh.....", "..jHHHHHHHHh....", "..HHHHKKHHHH....", "..HHSSKSSSHH....",
+                 "..HSSSSSSSSH....", "..SSSrSSSSrS....", "..SSSSSSSSSS....", "...sSSSSSSs.....", "....WKKKKW......",
+                 ".bFKKAAAAKKFb...", ".WAKAWWWWAKAW...", ".WbFFbWWbFFbW...", ".SAKKAWWAKKAS...", "..bFFbAAbFFb....",
+                 "..KKKKKKKKKK....", "...KK....KK.....", "...KK....KK.....", "...FA....AF.....", "..WWb....bWW...."],
+        'pal': {"H": "#2b2631", "h": "#15121a", "j": "#4f4858", "S": "#f0c090", "s": "#cf9660", "K": "#1b1d24",
+                "W": "#f2f4f8", "A": "#c4cbd6", "F": "#e8a94a", "b": "#6d3f12", "r": "#c24f9a"}}}},
 }
 
 
