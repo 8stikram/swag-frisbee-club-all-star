@@ -226,7 +226,10 @@ function creerPerso(D) {
     });
   }
 
-  return { D, BL, BH, OX, OY, PIECES, FLOTTE, IMAGES, poser, peindre, disqueDe, point, toile: () => toile(BL, BH) };
+  // K propre au perso : sa fiche peut le grandir un peu (Mamie, trop petite
+  // à côté des autres), depuis les pieds.
+  const KP = K * (D.echelle || 1);
+  return { D, BL, BH, OX, OY, K: KP, PIECES, FLOTTE, IMAGES, poser, peindre, disqueDe, point, toile: () => toile(BL, BH) };
 }
 
 const PERSOS = { naruto: creerPerso(NARUTO_HD), jingle: creerPerso(JINGLE_HD), leon: creerPerso(LEON_HD),
@@ -352,12 +355,12 @@ function dessinerFlotte(g, p, G, H, st, sansRetard) {
   let dx = 0, dy = 0;
   if (!sansRetard) {
     const flot = Math.sin(G.now * 2.4 + p.side) * 2.4;
-    dx = Math.round(st.lag.x * SCALE * p.face / K);  // le repère est retourné quand il regarde à gauche
-    dy = Math.round((st.lag.y * SCALE + flot) / K);
+    dx = Math.round(st.lag.x * SCALE * p.face / H.K);  // le repère est retourné quand il regarde à gauche
+    dy = Math.round((st.lag.y * SCALE + flot) / H.K);
   }
   const [fx, fy] = st.flotte;
   const x = Math.round(fx) + dx - F.px, y = Math.round(fy) + dy - F.py;
-  g.drawImage(F.c, (x - H.OX - 32) * K, (y - H.OY - 80) * K, F.w * K, F.h * K);
+  g.drawImage(F.c, (x - H.OX - 32) * H.K, (y - H.OY - 80) * H.K, F.w * H.K, F.h * H.K);
 }
 
 function dessiner(g, p, fr, G) {
@@ -371,7 +374,7 @@ function dessiner(g, p, fr, G) {
   if (p.face < 0) g.scale(-1, 1);
   if (p.charging && p.charge > 0 && !G.replay) g.translate(gauss() * p.charge * 2.4, gauss() * p.charge * 2.4);
   g.imageSmoothingEnabled = false;
-  g.drawImage(img, -(H.OX + 32) * K, -(H.OY + 80) * K, H.BL * K, H.BH * K);
+  g.drawImage(img, -(H.OX + 32) * H.K, -(H.OY + 80) * H.K, H.BL * H.K, H.BH * H.K);
   dessinerFlotte(g, p, G, H, st, false);
   g.restore();
   return true;
@@ -386,7 +389,7 @@ function mainDisque(p, G) {
   const st = etat(p, H);
   if (!st.main) return null;
   const [bx, by] = st.main;
-  return { x: p.x + p.face * (bx - H.OX - 32) * K, y: p.y + 30 * SCALE + (by - H.OY - 80) * K };
+  return { x: p.x + p.face * (bx - H.OX - 32) * H.K, y: p.y + 30 * SCALE + (by - H.OY - 80) * H.K };
 }
 
 // La silhouette recolorée pour une traînée : la couleur posée sur l'image
@@ -425,7 +428,7 @@ function fantome(g, p, gh, G) {
   g.translate(gh.x, gh.y + 30 * SCALE);
   if (gh.face < 0) g.scale(-1, 1);
   g.imageSmoothingEnabled = false;
-  g.drawImage(img, -(H.OX + 32) * K, -(H.OY + 80) * K, H.BL * K, H.BH * K);
+  g.drawImage(img, -(H.OX + 32) * H.K, -(H.OY + 80) * H.K, H.BL * H.K, H.BH * H.K);
   dessinerFlotte(g, p, G, H, st, true);
   g.restore();
   return true;

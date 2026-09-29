@@ -436,6 +436,7 @@ def exporter():
         'flottant': P.FLOTTANT,
         'disque': {'defaut': P.disque_dans('attente'), 'dash': P.disque_dans('dash')},
         'fantome': getattr(P, 'FANTOME', None),
+        'echelle': getattr(P, 'ECHELLE', 1),
         'pieces': [{'nom': p['nom'], 'parent': p['parent'], 'pivot': p['pivot'], 'boite': p['boite'], 'g': p['g']}
                    for p in pieces],
         'tetes': variantes,
@@ -455,7 +456,7 @@ def exporter():
     return sortie, len(js)
 
 
-PERSOS = ['naruto', 'jingle']
+PERSOS = ['naruto', 'jingle', 'leon', 'gardien', 'mamie']
 
 if __name__ == '__main__':
     args = sys.argv[1:]

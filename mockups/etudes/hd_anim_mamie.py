@@ -43,6 +43,9 @@ PIECES = [
     ('tete',          'torse',        (37.0, 44.0),  'Tete',   lambda x, y: True),
 ]
 RACINE = ('bassin', (34.5, 60.0))
+# Un peu plus grande en jeu (« augmente légèrement sa taille », 29/09) : elle
+# reste la plus petite du roster, mais se lit mieux.
+ECHELLE = 1.12
 
 
 def cache_permis(nom, devant):
