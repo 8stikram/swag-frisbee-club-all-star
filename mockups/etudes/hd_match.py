@@ -60,6 +60,9 @@ RUSTINES = {
     'js/game/loop.js': [("  accu += ecoule;", "  accu += ecoule * (window.__RALENTI || 1);")],
     # 5. Pas d'introduction : on arrive sur l'invitation à jouer
     'js/main.js': [("lancerIntro();", "// (essai Naruto HD : pas d'introduction)")],
+    # 6. Après un but, la démo repart avec SON perso HD, pas Naruto contre Leon
+    'js/game/actions.js': [("if (G.demo) { initMatch(true); return; }",
+                            "if (G.demo) { if (window.__rejouerDemo) window.__rejouerDemo(); else initMatch(true); return; }")],
 }
 
 ENTREE = r"""
@@ -105,11 +108,11 @@ window.addEventListener('resize', resolution);
 
 // --- son perso HD
 const selPerso = $('hdPerso');
-const NOMS = { naruto: 'Naruto', jingle: 'Jingle Bells' };
+const NOMS = { naruto: 'Naruto', jingle: 'Jingle Bells', leon: 'Leon' };
 for (const k of PERSOS_HD) {
   const o = document.createElement('option'); o.value = k; o.textContent = NOMS[k] || k; selPerso.appendChild(o);
 }
-selPerso.value = 'jingle';
+selPerso.value = 'leon';
 // --- l'adversaire
 const sel = $('hdAdv');
 for (const [k, c] of Object.entries(CHARS)) {
@@ -117,9 +120,10 @@ for (const [k, c] of Object.entries(CHARS)) {
   const o = document.createElement('option'); o.value = k; o.textContent = (c.name || k) + ' (16×20 du jeu)';
   sel.appendChild(o);
 }
-sel.value = 'leon';
+sel.value = 'naruto';
 
 function lancer() {
+  window.__rejouerDemo = null;
   showScreen(null);
   initMatch(false, selPerso.value, sel.value, 1);
   requestLock();
@@ -129,12 +133,16 @@ function lancer() {
 // choisi, pour regarder les animations sans avoir à jouer.
 function regarder() {
   showScreen(null);
+  window.__rejouerDemo = rejouer;
+  rejouer();
+  $('hdInvite').classList.add('hidden');
+}
+function rejouer() {
   initMatch(true);
   const a = makePlayer(selPerso.value, 1, false, 1), b = makePlayer(sel.value, 2, false, 1);
   a.foe = b; b.foe = a;
   G.p1 = a; G.p2 = b;
   G.disc.heldBy = a; a.holding = true;
-  $('hdInvite').classList.add('hidden');
 }
 
 // --- les réglages
@@ -228,14 +236,14 @@ PANNEAU = r"""
 """
 
 INVITE = r"""<div id="hdInvite"><div style="font-size:28px;color:#ffd83a">PERSOS HD — FAUX MATCH</div>
-<p>Le vrai jeu, avec tes persos 64×80 animés (Jingle Bells ou Naruto, à choisir dans le panneau), 25 % plus grands. Touche 1 : images dessinées ; 2 : pièces articulées ; 3 : le jeu actuel.</p>
+<p>Le vrai jeu, avec tes persos 64×80 animés (Leon, Jingle Bells ou Naruto, à choisir dans le panneau), 25 % plus grands. Touche 1 : images dessinées ; 2 : pièces articulées ; 3 : le jeu actuel.</p>
 <div style="display:flex;gap:14px"><button id="hdJouer">JOUER</button><button id="hdRegarder" style="background:#2f6bff;color:#fff;box-shadow:0 6px 0 #1a3a99">REGARDER L'IA</button></div></div>"""
 
 
 def fabriquer(sortie):
     lire = lambda c: io.open(os.path.join(J.REPO, c), encoding='utf-8').read()
     modules = {c: lire(c) for c in ('mockups/persos-hd-anim.js', 'mockups/naruto-hd-anim.donnees.js',
-                                    'mockups/jingle-hd-anim.donnees.js')}
+                                    'mockups/jingle-hd-anim.donnees.js', 'mockups/leon-hd-anim.donnees.js')}
     n = J.fabriquer(sortie, rustines=RUSTINES, modules_en_plus=modules, entree=ENTREE,
                     corps_en_plus=PANNEAU, titre='Persos HD — faux match')
     # l'invitation à jouer, posée dans le cadre du jeu

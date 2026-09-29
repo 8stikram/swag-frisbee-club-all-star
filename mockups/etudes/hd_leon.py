@@ -302,7 +302,8 @@ def tous():
     import hd_leon_debout as D, hd_leon_poses as P
     return {'leon:64x80:garde': D.sa_version(), 'leon:64x80:debout': D.debout(),
             # « trop raide » : deux poses qui lui ressemblent (hd_leon_poses)
-            'leon:64x80:radio': P.dessin('radio'), 'leon:64x80:ceinture': P.dessin('ceinture')}
+            # (la F, choisie, vit désormais dans hd_valides : leon-64x80-ceinture.json)
+            'leon:64x80:radio': P.dessin('radio')}
 
 
 if __name__ == '__main__':

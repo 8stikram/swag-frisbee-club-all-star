@@ -14,6 +14,7 @@
 // fichier.
 import { NARUTO_HD } from './naruto-hd-anim.donnees.js';
 import { JINGLE_HD } from './jingle-hd-anim.donnees.js';
+import { LEON_HD } from './leon-hd-anim.donnees.js';
 import { DASH_TIME, DASH_GAP, DIVE_TIME, DIVE_WHIFF_DOWN } from '../js/core/constants.js';
 
 const SCALE = 1.6;                 // celui de render.js
@@ -226,7 +227,7 @@ function creerPerso(D) {
   return { D, BL, BH, OX, OY, PIECES, FLOTTE, IMAGES, poser, peindre, disqueDe, point, toile: () => toile(BL, BH) };
 }
 
-const PERSOS = { naruto: creerPerso(NARUTO_HD), jingle: creerPerso(JINGLE_HD) };
+const PERSOS = { naruto: creerPerso(NARUTO_HD), jingle: creerPerso(JINGLE_HD), leon: creerPerso(LEON_HD) };
 
 // ---- Ce que fait le perso, lu dans l'état du jeu ----
 function choisir(p, fr, G, st, D) {

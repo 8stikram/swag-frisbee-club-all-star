@@ -33,10 +33,13 @@ POSES = {
             # main lointaine remontée à la radio d'épaule, coude devant
             'bras_l_haut': -16, 'bras_l_avant': 172,
         }},
+    # CHOISIE le 29/09 : « F, mais un bras qui pointe vers le sol ». Le bras
+    # proche pend, la main à côté de l'étui ; le pouce lointain reste au
+    # ceinturon.
     'ceinture': {
         'angles': {
             'cuisse_p': 5, 'pied_p': -5, 'cuisse_l': -5, 'pied_l': 5,
-            'bras_p_haut': 26, 'bras_p_avant': -77,
+            'bras_p_haut': 5, 'bras_p_avant': -4,
             'bras_l_haut': -29, 'bras_l_avant': 88,
         }},
 }
