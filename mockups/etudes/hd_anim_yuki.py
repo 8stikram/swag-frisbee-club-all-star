@@ -13,6 +13,20 @@
 #   - le lancer : classique (revers), comme les autres ;
 #   - en plus : la QUEUE qui remue toute seule, les OREILLES qui se couchent
 #     pendant le dash et se redressent après.
+# Ses retours sur le premier jet (29/09) :
+#   - « quand il se déplace, il n'y a qu'une main qui bouge, l'autre reste
+#     statique » : le bras lointain n'avait pas d'épaule (cachée derrière le
+#     buste sur son dessin) et ne bougeait que du coude. Il a maintenant un
+#     haut de bras peint derrière le buste (invisible au repos) et balance
+#     de l'épaule, comme l'autre ;
+#   - « son épaule se déplace trop » : l'épaule proche est une pièce à part,
+#     fixée au buste ; seul le bras en dessous balance ;
+#   - « les jambes pas assez naturelles » : une vraie foulée en poses clés
+#     (contact, amorti, poussée, jambe qui remonte derrière, passage, allonge)
+#     au lieu de deux sinusoïdes ;
+#   - « le dash comme l'ulti de Warwick » : ramassé, il BONDIT à
+#     l'horizontale toutes griffes devant, retombe en levant une patte et
+#     finit par un grand coup de griffe, dans une traînée rouge sang.
 import math, json
 
 CLE = 'yuki:64x80:fighter'
@@ -35,6 +49,7 @@ CONTOURS = set('EJgb')
 # ---------------------------------------------------------------------------
 def jambe_loin(x, y): return x >= 36
 def oreille(x, y): return y <= 16
+def poing_p(x, y): return 26 <= x < 40 and y >= 35
 
 PIECES = [
     # nom,            parent,          pivot,          calque,   règle
@@ -45,16 +60,41 @@ PIECES = [
     ('cuisse_p',      'bassin',       (29.5, 55.5),  'Jambes', lambda x, y: not jambe_loin(x, y) and y <= 63),
     ('tibia_p',       'cuisse_p',     (28.5, 63.5),  'Jambes', lambda x, y: not jambe_loin(x, y) and 64 <= y <= 75),
     ('pied_p',        'tibia_p',      (24.5, 75.5),  'Jambes', lambda x, y: not jambe_loin(x, y) and y >= 76),
+    # le haut du bras lointain, derrière le buste : personne ne l'a dessiné,
+    # il est peint par completer() là où le buste le cache au repos
+    ('bras_l_dos',    'torse',        (44.0, 36.0),  'Bras',   lambda x, y: False),
     ('torse',         'bassin',       (34.0, 54.0),  'Torse',  lambda x, y: True),
     ('bras_l_haut',   'torse',        (44.0, 36.0),  'Bras',   lambda x, y: x >= 40 and y >= 42),
     ('bras_l_avant',  'bras_l_haut',  (49.5, 43.0),  'Bras',   lambda x, y: x >= 40 and y <= 41),
-    ('bras_p_haut',   'torse',        (24.5, 32.0),  'Bras',   lambda x, y: x < 40 and not (x >= 26 and y >= 35)),
-    ('bras_p_avant',  'bras_p_haut',  (25.5, 41.5),  'Bras',   lambda x, y: x < 40 and x >= 26 and y >= 35),
+    ('epaule_p',      'torse',        (24.0, 33.0),  'Bras',   lambda x, y: x < 40 and y <= 34 and not poing_p(x, y)),
+    ('bras_p_haut',   'torse',        (23.5, 35.0),  'Bras',   lambda x, y: x < 40 and y >= 35 and not poing_p(x, y)),
+    ('bras_p_avant',  'bras_p_haut',  (25.5, 41.5),  'Bras',   lambda x, y: poing_p(x, y)),
     ('oreille_l',     'tete',         (40.5, 16.5),  'Tete',   lambda x, y: oreille(x, y) and x >= 38),
     ('oreille_p',     'tete',         (36.0, 16.5),  'Tete',   lambda x, y: oreille(x, y) and x < 38),
     ('tete',          'torse',        (37.0, 31.0),  'Tete',   lambda x, y: True),
 ]
 RACINE = ('bassin', (34.0, 54.0))
+# Sa traînée de dash, rouge sang : l'ulti de Warwick (demandé le 29/09).
+FANTOME = {'couleur': '#ff2a3a', 'force': .72, 'opacite': .4}
+
+
+def completer(pieces, devant):
+    """Peint le haut du bras lointain, de l'épaule (cachée) au coude : un
+    boudin de fourrure, seulement là où le buste et le bras le couvrent au
+    repos (son dessin ne change pas d'un pixel)."""
+    rang = {p['nom']: i for i, p in enumerate(pieces)}
+    i = rang['bras_l_dos']
+    dos = pieces[i]['px']
+    (ax, ay), (bx, by), r = (44.5, 36.0), (50.0, 44.0), 3.8
+    for y in range(28, 52):
+        for x in range(36, 58):
+            if devant.get((x, y), -1) <= i: continue
+            cx, cy = x + .5, y + .5
+            dx, dy = bx - ax, by - ay
+            t = max(0, min(1, ((cx - ax) * dx + (cy - ay) * dy) / (dx * dx + dy * dy)))
+            d = math.hypot(cx - ax - t * dx, cy - ay - t * dy)
+            if d > r: continue
+            dos[(x, y)] = 'B' if d <= 1.4 else 'C' if d <= 2.4 else 'D' if d <= 3.1 else 'E'
 
 
 def cache_permis(nom, devant):
@@ -64,29 +104,31 @@ def cache_permis(nom, devant):
     if nom.startswith('oreille') and devant.startswith('oreille'): return False
     # ni le coude lointain ni le buste ne se prolongent sous l'avant-bras
     # lointain : quand il pend, ce dessous formait un carré gris à côté du buste
-    if nom in ('bras_l_haut', 'torse') and devant == 'bras_l_avant': return False
+    if nom in ('bras_l_haut', 'bras_l_dos', 'torse') and devant == 'bras_l_avant': return False
+    # l'épaule proche ne déborde pas sous son poing
+    if nom == 'epaule_p' and devant == 'bras_p_avant': return False
     return not (jambe(nom) and devant.startswith('bras'))
 
 
 # ---------------------------------------------------------------------------
 # LES POSES. Les bras se règlent en angles À L'ÉCRAN (0° = devant, 90° = en
-# bas) ; bras() en tire les angles des pièces. Au repos : proche 106° (le haut
+# bas) ; bras() en tire les angles des pièces. Au repos : proche 105° (le haut
 # du bras qui descend au coude) puis -25° (le poing qui pointe devant, un peu
 # vers le haut) ; lointain 55° puis -76° (l'avant-bras qui remonte au poing).
 # ---------------------------------------------------------------------------
-REPOS_BRAS = {'p': (106, -25), 'l': (55, -76)}
+REPOS_BRAS = {'p': (105, -25), 'l': (55, -76)}
 
 
 def bras(cote, haut, avant, corps=0):
     rh, ra = REPOS_BRAS[cote]
     a_h = haut - rh - corps
-    return {'bras_%s_haut' % cote: a_h, 'bras_%s_avant' % cote: avant - ra - corps - a_h}
+    q = {'bras_%s_haut' % cote: a_h, 'bras_%s_avant' % cote: avant - ra - corps - a_h}
+    if cote == 'l': q['bras_l_dos'] = a_h        # le haut peint suit le coude
+    return q
 
 
 def loin(avant, corps=0, dh=0):
-    """Le bras lointain : son épaule est cachée derrière le buste (rien n'y est
-    dessiné), donc le haut du bras bouge à peine (dh) et c'est l'avant-bras,
-    depuis le coude, qui fait le geste."""
+    """Le bras lointain, l'épaule presque immobile (dh) : l'avant-bras fait le geste."""
     return bras('l', REPOS_BRAS['l'][0] + corps + dh, avant, corps)
 
 
@@ -103,21 +145,55 @@ TENIR = {}
 OREILLES_COUCHEES = {'oreille_p': -38, 'oreille_l': -34}
 
 
+# LA FOULÉE, jambe par jambe, en poses clés : (instant, cuisse, tibia, pointe
+# du pied). La jambe proche touche le sol à 0 ; la lointaine à 0,5.
+FOULEE = [
+    (0.00, -30, 10, -10),     # contact : la patte se pose loin devant
+    (0.12, -14, 30, 0),       # amorti : le genou plie sous le poids
+    (0.30, 8, 20, 0),         # le corps passe au-dessus
+    (0.45, 26, 20, 32),       # poussée : la jambe s'allonge derrière, sur les griffes
+    (0.60, 14, 46, 24),       # la patte remonte derrière
+    (0.78, -26, 52, 10),      # passage : le genou revient devant, la patte repliée
+    (0.90, -40, 32, 0),       # allonge : la jambe se déplie vers l'avant
+]
+
+
+def foulee(u):
+    """La pose d'une jambe à l'instant u, en Catmull-Rom (une courbe douce qui
+    passe par chaque pose clé, sans arrêt à chacune)."""
+    u %= 1
+    n = len(FOULEE)
+    for k in range(n):
+        u0, u1 = FOULEE[k][0], FOULEE[(k + 1) % n][0] + (1 if k == n - 1 else 0)
+        if u0 <= u < u1: break
+    t = (u - u0) / (u1 - u0)
+    P0, P1, P2, P3 = (FOULEE[(k + d) % n][1:] for d in (-1, 0, 1, 2))
+    return [.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t ** 3)
+            for a, b, c, d in zip(P0, P1, P2, P3)]
+
+
 def course(phi, tenir=False):
-    """La course de bête : penché en avant, grandes foulées, les bras qui
-    pendent et balancent, la queue qui fouette."""
-    s, c = math.sin(2 * math.pi * phi), math.cos(2 * math.pi * phi)
-    rot, torse = 12, 6 + 2 * math.cos(4 * math.pi * phi)
-    a_p, a_l = -26 * s, 26 * s
-    t_p, t_l = 10 + 42 * max(0, c), 10 + 42 * max(0, -c)
-    jambes = {'cuisse_p': a_p, 'tibia_p': t_p, 'pied_p': -.8 * (rot + a_p + t_p),
-              'cuisse_l': a_l, 'tibia_l': t_l, 'pied_l': -.8 * (rot + a_l + t_l), 'torse': torse,
-              'queue': -8 + 12 * s, 'oreille_p': -10, 'oreille_l': -8}
+    """La course de bête : penché en avant, grandes foulées, les deux bras qui
+    pendent et balancent de l'épaule, la queue qui fouette."""
+    rot, torse = 10, 5 + 2 * math.cos(4 * math.pi * (phi - .12))
+    q = {'torse': torse, 'oreille_p': -10, 'oreille_l': -8,
+         'queue': -8 + 12 * math.sin(2 * math.pi * phi)}
+    for cote, dec in (('p', 0), ('l', .5)):
+        cu, ti, po = foulee(phi + dec)
+        q.update({'cuisse_' + cote: cu, 'tibia_' + cote: ti, 'pied_' + cote: -(rot + cu + ti) + po})
     corps = rot + torse
-    # les bras pendent, le poing vers le sol, et balancent à l'opposé des jambes
-    bp = TENIR if tenir else bras('p', 96 + 34 * s, 100 + 44 * s, corps)
-    bl = loin(100 - 40 * s, corps, -10 * s)
-    return pose(jambes, bp, bl, rot=rot, y=3 * abs(s) - 1.5)
+    # les bras à l'opposé des jambes : le proche part en arrière quand la
+    # jambe proche avance ; le poing suit avec un temps de retard
+    bal = math.cos(2 * math.pi * (phi + .05))
+    lag = math.cos(2 * math.pi * (phi + .05) - .6)
+    if tenir:   # le disque reste devant la poitrine, le bras respire à peine
+        bp = bras('p', 105 + corps + 4 * bal, -25 + corps + 4 * lag, corps)
+    else:
+        bp = bras('p', 100 + 16 * bal, 92 + 38 * lag, corps)
+    bl = bras('l', 86 - 22 * bal, 94 - 38 * lag, corps)
+    # le corps descend à l'amorti et remonte à la poussée
+    y = .9 * math.cos(4 * math.pi * (phi - .12)) + .3
+    return pose(q, bp, bl, rot=rot, y=y)
 
 
 # L'attente : il rebondit sur ses appuis, la queue remue, une oreille frémit.
@@ -140,8 +216,8 @@ def avec_tenir(cles):
 ANIMS = {
     'attente': {'type': 'boucle', 'duree': 2.4, 'cles': ATTENTE, 'images': 8},
     'attente_tenir': {'type': 'boucle', 'duree': 2.4, 'cles': avec_tenir(ATTENTE), 'images': 8},
-    'course': {'type': 'foulee', 'cles': [(i / 16, course(i / 16)) for i in range(16)], 'images': 8},
-    'course_tenir': {'type': 'foulee', 'cles': [(i / 16, course(i / 16, True)) for i in range(16)], 'images': 8},
+    'course': {'type': 'foulee', 'cles': [(i / 24, course(i / 24)) for i in range(24)], 'images': 12},
+    'course_tenir': {'type': 'foulee', 'cles': [(i / 24, course(i / 24, True)) for i in range(24)], 'images': 12},
     # la charge : le revers — le poing proche part en arrière, le buste tourne
     'charge': {'type': 'progres', 'cles': [
         (0, pose(TENIR)),
@@ -156,20 +232,27 @@ ANIMS = {
                    'queue': -6}, bras('p', -8, -20, 20), rot=5, x=2)),
         (1, pose({})),
     ], 'images': [0, .2, .45, .75]},
-    # le dash : le BOND DE LOUP — ramassé, oreilles couchées, puis lancé bas
-    # vers l'avant, les deux pattes tendues griffes devant, la queue à
-    # l'horizontale derrière lui
+    # le dash, façon ULTI DE WARWICK : ramassé, les griffes armées derrière
+    # lui ; il bondit à l'horizontale, les deux pattes tendues ; retombe en
+    # levant une patte ; et finit par un grand coup de griffe, accroupi sur
+    # sa proie (la dernière image reste un instant après le dash)
     'dash': {'type': 'progres', 'cles': [
-        (0, pose({'torse': 10, 'cuisse_p': -24, 'tibia_p': 42, 'pied_p': -14, 'cuisse_l': -18, 'tibia_l': 38, 'pied_l': -16,
-                  'queue': 12, 'tete': -6}, OREILLES_COUCHEES, bras('p', 128, 150, 10), loin(140, 10),
-                 y=4, sx=1.06, sy=.92)),
-        (.3, pose({'torse': 4, 'cuisse_p': 34, 'tibia_p': 14, 'pied_p': 20, 'cuisse_l': 52, 'tibia_l': 22, 'pied_l': 24,
-                   'queue': -58, 'tete': -38}, OREILLES_COUCHEES, bras('p', 8, 2, 44), loin(-8, 44),
-                  rot=40, x=5, y=-3)),
-        (1, pose({'torse': 4, 'cuisse_p': 30, 'tibia_p': 12, 'pied_p': 18, 'cuisse_l': 48, 'tibia_l': 20, 'pied_l': 22,
-                  'queue': -54, 'tete': -34}, OREILLES_COUCHEES, bras('p', 10, 4, 40), loin(-6, 40),
-                 rot=36, x=5, y=-2)),
-    ], 'images': [0, .15, .3]},
+        (0, pose({'torse': 12, 'cuisse_p': -30, 'tibia_p': 50, 'pied_p': -20, 'cuisse_l': -24, 'tibia_l': 46, 'pied_l': -22,
+                  'queue': 18, 'tete': -8}, OREILLES_COUCHEES, bras('p', 150, 178, 12), bras('l', 138, 168, 12),
+                 y=6, sx=1.08, sy=.9)),
+        (.12, pose({'torse': 6, 'cuisse_p': 30, 'tibia_p': 6, 'pied_p': 30, 'cuisse_l': 12, 'tibia_l': 22, 'pied_l': 22,
+                    'queue': -30, 'tete': -30}, OREILLES_COUCHEES, bras('p', 40, 12, 34), bras('l', 30, 2, 34),
+                   rot=28, x=3, y=-1)),
+        (.35, pose({'torse': 0, 'cuisse_p': 40, 'tibia_p': 4, 'pied_p': 36, 'cuisse_l': 56, 'tibia_l': 8, 'pied_l': 36,
+                    'queue': -80, 'tete': -48}, OREILLES_COUCHEES, bras('p', -8, -14, 55), bras('l', -2, -8, 55),
+                   rot=55, x=6, y=-6)),
+        (.7, pose({'torse': 4, 'cuisse_p': -40, 'tibia_p': 40, 'pied_p': 0, 'cuisse_l': -18, 'tibia_l': 50, 'pied_l': -10,
+                   'queue': -40, 'tete': -30}, OREILLES_COUCHEES, bras('p', -72, -96, 34), bras('l', 22, 40, 34),
+                  rot=30, x=6, y=-2)),
+        (1, pose({'torse': 10, 'cuisse_p': -44, 'tibia_p': 58, 'pied_p': -16, 'cuisse_l': -22, 'tibia_l': 52, 'pied_l': -20,
+                  'queue': 10, 'tete': -22}, OREILLES_COUCHEES, bras('p', 22, 70, 34), bras('l', 12, 40, 34),
+                 rot=24, x=4, y=5)),
+    ], 'images': [0, .12, .35, .7, 1]},
     'dash_arriere': {'type': 'progres', 'cles': [
         (0, pose({}, y=2, sx=1.05, sy=.95)),
         (.3, pose({'torse': -6, 'cuisse_p': -24, 'tibia_p': 8, 'pied_p': 20, 'cuisse_l': 10, 'tibia_l': 24, 'pied_l': -20,
