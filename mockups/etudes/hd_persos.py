@@ -211,10 +211,10 @@ if __name__ == '__main__':
     for cle, d in hd_gardien_poses.tous().items():
         sortie[cle] = d
         print('proposition :', cle)
-    # Mamie Trayette : trois poses voûtées (hd_mamie_poses.py)
-    import hd_mamie_poses
-    for cle, d in hd_mamie_poses.tous().items():
-        sortie[cle] = d
-        print('proposition :', cle)
+    # Mamie Trayette, v2 dessinée à partir de zéro (hd_mamie2.py) : voûtée sur
+    # sa canne. (La v1 tirée du corps de Leon, hd_mamie*.py, a été refusée.)
+    import hd_mamie2
+    sortie['mamie:64x80:canne'] = hd_mamie2.rendu()
+    print('proposition : mamie:64x80:canne')
     ecrire(sortie)
     print(json.dumps({k: (len(v['rows'][0]), len(v['rows']), len(v['pal'])) for k, v in sortie.items()}))
