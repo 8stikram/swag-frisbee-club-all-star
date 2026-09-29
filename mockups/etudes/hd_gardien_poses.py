@@ -44,6 +44,7 @@ def dessin(nom, tenue='ranger'):
 def tous():
     """Les deux tenues dans l'éditeur (demandé le 29/09) : Ranger blanc, et la
     noire du premier jet (préfixe « noir- »)."""
-    out = {'fricadelle:64x80:' + n: dessin(n, 'ranger') for n in POSES}
-    out.update({'fricadelle:64x80:noir-' + n: dessin(n, 'noire') for n in POSES})
-    return out
+    # Sa combinaison (29/09) : le haut du Ranger, plus de noir sur les manches,
+    # les jambes de la v1, et de vraies fricadelles. Les deux tenues d'avant
+    # restent recalculables (dessin(n, 'ranger' | 'noire')).
+    return {'fricadelle:64x80:mix-' + n: dessin(n, 'mix') for n in POSES}

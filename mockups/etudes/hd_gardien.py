@@ -38,7 +38,11 @@ PAL = {
     # l'armure blanche (lettres du gilet de Leon)
     'W': '#ffffff', 'S': '#e8ecf2', 'T': '#c4cbd6', 'U': '#9aa3b2', 'V': '#5c6474',
     # les fricadelles dorées
-    'c': '#ffe08a', 'd': '#f2b650', 'e': '#c9832a', 'f': '#8a4e14', 'g': '#5a2e08',
+    # les fricadelles : dorées et frites, reflet clair, taches de cuisson
+    'c': '#ffd98a', 'd': '#e9a04a', 'e': '#b8661f', 'f': '#7c3a0c', 'g': '#3f1c05',
+    # la combinaison noire des jambes et des manches (tenue « mix ») : des
+    # lettres à elle, la blanche du haut gardant X..b
+    '5': '#4a4d5c', '6': '#2a2c36', '7': '#1d1f27', '8': '#13141a', '9': '#08080b',
     # la ceinture et les bottes, blanches aussi (lettres des rangers/mitaines)
     'q': '#ffffff', 'r': '#e8ecf2', 's': '#c4cbd6', 't': '#9aa3b2', 'u': '#6c7484', 'v': '#3a404c',
     'P': '#ffffff', 'Q': '#e8ecf2', 'R': '#c4cbd6', 'k': '#8a92a2',
@@ -52,8 +56,26 @@ COMBINAISON = {
     'ranger': {'X': '#ffffff', 'Y': '#e4e8ef', 'Z': '#c0c7d2', 'a': '#939daf', 'b': '#566072'},
 }
 
-FRICADELLE = ["  fdddf  ", " fcdddef ", "fcddddeeg", " feeeeeg ", "  gggg   "]
-FRIC_PETITE = [" fddf ", "fcddeg", " geeg "]
+# De vraies fricadelles (« refais-les bien », 29/09) : une saucisse longue et
+# ronde aux deux bouts, dorée, reflet sur le dessus, taches de cuisson.
+FRICADELLE = [          # l'emblème, au milieu du plastron (14 x 6)
+    "  gggggggggg  ",
+    " gccccdcdddeg ",
+    "gcdddeddddedfg",
+    "gddedddddeddfg",
+    " gffeeeeeeeffg",
+    "  gggggggggg  ",
+]
+FRICADELLE_MIX = [      # la même, un peu plus courte, entre les griffes (12 x 6)
+    "  gggggggg  ",
+    " gccccdddeg ",
+    "gcddeddeddfg",
+    "gdddddeddefg",
+    " gffeeeeeffg",
+    "  gggggggg  ",
+]
+FRIC_EPAULE = [" ggggg ", "gccdcdg", "gddeddg", " ggfgg "]      # sur chaque épaulière (7 x 4)
+FRIC_BOUCLE = [" gggggg ", "gccddedg", "gdeddefg", " gggggg "]   # la boucle de ceinture (8 x 4)
 
 
 def peindre(g, x0, y0, rows):
@@ -117,6 +139,18 @@ def tete():
     return g
 
 
+# Les griffes du flanc gauche (x0, y0) -> (x1, y1) ; le flanc droit est le
+# miroir, recalé sur le plastron (qui n'est pas centré sur l'image).
+GRIFFES = [(22, 31, 25, 34), (22, 36, 25, 39), (23, 41, 26, 44)]
+DECALAGE_D = -2
+
+
+def dist_segment(px, py, ax, ay, bx, by):
+    dx, dy = bx - ax, by - ay
+    t = max(0, min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(px - ax - t * dx, py - ay - t * dy)
+
+
 def torse(leon, tenue):
     g = [r[:] for r in leon]
     # le col et les épaules de la chemise : la combinaison noire (déjà les bonnes lettres)
@@ -131,15 +165,30 @@ def torse(leon, tenue):
             if g[y][x] != '.' and x >= 20: g[y][x] = 'n' if y == 29 else 'm'
         if g[31][x] != '.' and x % 4 in (0, 1, 2) and x >= 20: g[31][x] = 'n'
         if g[32][x] != '.' and x % 4 == 1 and x >= 20: g[32][x] = 'n'
+    # tenue « mix » : pas de dents de dino, mais sur chaque flanc du plastron
+    # trois « moitiés de saucisse » noires, comme des griffes épaisses aux
+    # bouts arrondis (demandé le 29/09) ; le col passe en noir
+    if tenue == 'mix':
+        remap(g, {'X': '5', 'Y': '6', 'Z': '7', 'a': '8', 'b': '9'}, lambda x, y: y <= 30)
+        for (x0, y0, x1, y1) in GRIFFES:
+            for gx, gy, cote in ((x0, y0, 1), (L - 1 - x0 + DECALAGE_D, y0, -1)):
+                gx1 = gx + (x1 - x0) * cote
+                for y in range(y0 - 2, y1 + 3):
+                    for x in range(min(gx, gx1) - 2, max(gx, gx1) + 3):
+                        if not (0 <= x < L) or g[y][x] == '.': continue
+                        if dist_segment(x + .5, y + .5, gx + .5, gy + .5, gx1 + .5, y1 + .5) <= 1.1:
+                            g[y][x] = 'n'
+                            if dist_segment(x + .5, y - .5, gx + .5, gy + .5, gx1 + .5, y1 + .5) > 1.1: g[y][x] = 'm'
     # l'emblème : la fricadelle dorée au milieu du plastron
-    peindre(g, 26, 34 if tenue == 'ranger' else 32, FRICADELLE)
+    if tenue == 'mix': peindre(g, 26, 33, FRICADELLE_MIX)
+    else: peindre(g, 25, 33 if tenue == 'ranger' else 31, FRICADELLE)
     # l'étui à menottes de Leon disparaît dans l'armure
     remap(g, {'h': 'T', 'i': 'U', 'j': 'U'})
     # la ceinture blanche et sa boucle-fricadelle
     for y in (46, 47):
         for x in range(L):
-            if g[y][x] != '.': g[y][x] = ('m' if y == 46 else 'n') if tenue == 'ranger' else ('T' if y == 46 else 'U')
-    peindre(g, 29, 45, FRIC_PETITE)
+            if g[y][x] != '.': g[y][x] = ('m' if y == 46 else 'n') if tenue in ('ranger', 'mix') else ('T' if y == 46 else 'U')
+    peindre(g, 28, 45, FRIC_BOUCLE)
     return g
 
 
@@ -161,14 +210,24 @@ def bras(leon, tenue):
         if xs:
             g[y][xs[-1]] = 'n'
             if y % 3 == 0 and len(xs) > 2: g[y][xs[-2]] = 'n'
+    # tenue « mix » : le haut du bras noir jusqu'au coude, bordé de dents de
+    # dino blanches ; l'avant-bras reste blanc (« un peu plus de noir sur les
+    # manches »)
+    if tenue == 'mix':
+        noir = {'X': '5', 'Y': '6', 'Z': '7', 'a': '8', 'b': '9', 'n': '9'}
+        for y in range(34, 44):
+            for x in range(L):
+                if g[y][x] in noir:
+                    dent = y == 43 and (x % 3 == 1)
+                    g[y][x] = 'S' if dent else noir[g[y][x]]
     # les épaulières : blanches, avec une fricadelle dessus
     for (x0, y0) in ((15, 31), (41, 31)):
         for y in range(y0, y0 + 4):
             for x in range(x0, x0 + 7):
                 if g[y][x] != '.': g[y][x] = 'S' if y > y0 else 'W'
     remap(g, {'c': 'S', 'd': 'T', 'e': 'U'})
-    peindre(g, 15, 31, FRIC_PETITE)
-    peindre(g, 41, 31, FRIC_PETITE)
+    peindre(g, 15, 30, FRIC_EPAULE)
+    peindre(g, 41, 30, FRIC_EPAULE)
     return g
 
 
@@ -205,6 +264,14 @@ def pieds(leon):
     return g
 
 
+def jambes_mix(leon):
+    """Les jambes de la v1 : combinaison noire, genouillères-fricadelles, bottes
+    blanches — le noir passe sur les lettres 5..9 pour ne pas toucher le haut blanc."""
+    g = jambes(leon, 'noire')
+    remap(g, {'X': '5', 'Y': '6', 'Z': '7', 'a': '8', 'b': '9'}, lambda x, y: y < 63)
+    return g
+
+
 def debout(tenue='ranger'):
     cq, _ = LD.sa_retouche()
     d = LD.debout()
@@ -213,9 +280,10 @@ def debout(tenue='ranger'):
         for y, r in c['lignes'].items():
             for x, ch in enumerate(r):
                 if ch != '.': calq[c['nom']][int(y)][x] = ch
-    calques = [('Jambes', jambes(calq['Jambes'], tenue)), ('Pieds', pieds(calq['Pieds'])),
+    calques = [('Jambes', jambes_mix(calq['Jambes']) if tenue == 'mix' else jambes(calq['Jambes'], tenue)),
+               ('Pieds', pieds(calq['Pieds'])),
                ('Torse', torse(calq['Torse'], tenue)), ('Bras', bras(calq['Bras'], tenue)), ('Tête', tete())]
-    return LD.assembler(calques, dict(PAL, **COMBINAISON[tenue]))
+    return LD.assembler(calques, dict(PAL, **COMBINAISON['ranger' if tenue == 'mix' else tenue]))
 
 
 if __name__ == '__main__':
