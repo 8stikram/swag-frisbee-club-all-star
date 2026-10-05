@@ -1,250 +1,271 @@
 # -*- coding: utf-8 -*-
-# 2HOLLIS en 64x80 — chara-design à partir de zéro (29/09/2026), d'après ses
-# images : grand et fin, torse nu pâle, longs cheveux PLATINE mouillés en
-# mèches, raie au milieu ; LA BANDE NOIRE peinte en travers des yeux et de
-# l'arête du nez ; chaînes fines à petits pendentifs ; pantalon de CUIR noir
-# ample ; une longue ceinture jaune pâle dont le bout pend devant ; bottes
-# noires ; un bracelet ; le micro.
-# Même moteur que Yuki (hd_design, contour « façon Jingle ») ; un archétype
-# à lui : pas le corps de Naruto ni de Leon — longiligne, épaules étroites,
-# bras longs et maigres, la tête qui se tient haut.
+# 2HOLLIS en 64x80 (29/09/2026), d'après ses images : torse nu pâle, longs
+# cheveux PLATINE mouillés (raie au milieu), LA BANDE NOIRE peinte en travers
+# des yeux et de l'arête du nez, chaînes fines à pendentifs, pantalon de CUIR
+# noir, longue ceinture jaune pâle dont le bout pend, bottes noires, bracelet,
+# micro.
 #
-# Trois poses du MÊME design (son choix du 29/09) :
-#   A · micro le long du corps : appuyé sur une jambe, le micro qui pend
-#       dans la main, l'autre bras ballant (sa 6e image) ;
-#   B · il chante : le micro à la bouche, l'autre bras qui s'ouvre ;
-#   C · le menton levé, une main qui repousse ses cheveux mouillés, le micro
-#       qui pend de l'autre.
-# Repère : 48 x 60 unités, le sol en y = 60 ; il regarde vers la droite.
+# Son retour sur le premier jet (dessiné de zéro, filiforme) : « ses cheveux
+# sont trop épais pour la forme du visage ; inspire-toi de Naruto, Leon, le
+# Gardien pour qu'on reste cohérent à la D.A. ; travaille bien son corps,
+# athlétique ». Donc, comme le Gardien :
+#   - le corps de Leon « debout » (hd_leon_debout) : les proportions du
+#     roster, épaules larges, grosse tête ;
+#   - la tête de Naruto (ses grands yeux d'anime), sans ses cheveux ;
+#   - un torse NU peint au pixel : pectoraux, tablette, obliques, V ;
+#   - des cheveux qui épousent le crâne, puis tombent en mèches fines et
+#     mouillées devant les épaules (pas une masse) ;
+#   - la bande noire SOUS les sourcils, les yeux dedans.
+# Ses poses (hd_2hollis_poses) se posent ensuite sur son squelette.
 import math
-from hd_design import Dessin
+import hd_leon_debout as LD, hd_leon
 
+L, H = 64, 80
 
-def ton(hi, base, shade, deep, out, **k):
-    d = {'hi': hi, 'base': base, 'shade': shade, 'deep': deep, 'out': out}; d.update(k); return d
-
-
-PEAU = ('#fff1ea', '#f3d9cc', '#dcb5a6', '#b88c80', '#6a4642')
-CHEVEUX = ('#fffdf2', '#f1e7c0', '#d9c894', '#b09c66', '#6a5a36')
-CUIR = ('#5c5c68', '#2b2b33', '#202027', '#16161b', '#060608')
-MAT = {
-    'chevDos': ton(*CHEVEUX, seuils=(.25, .55, .82), groupe='chevDos'),
-    'jambeA':  ton(*CUIR, seuils=(.18, .5, .8), groupe='jambeA'),
-    'jambeB':  ton(*CUIR, seuils=(.18, .5, .8), groupe='jambeB'),
-    'botteA':  ton('#3a3a44', '#1c1c22', '#141418', '#0d0d11', '#030304', groupe='botteA'),
-    'botteB':  ton('#3a3a44', '#1c1c22', '#141418', '#0d0d11', '#030304', groupe='botteB'),
-    'semelle': ton('#2a2a30', '#111114', '#0c0c0e', '#08080a', '#020203', separe=False),
-    'brasB':   ton(*PEAU, groupe='brasB'),
-    'corps':   ton(*PEAU, seuils=(.26, .6, .86), groupe='corps'),
-    'bassin':  ton(*CUIR, seuils=(.18, .5, .8), groupe='bassin'),
-    'ceint':   ton('#fbf6c8', '#e8dc8e', '#c9b86a', '#a08e48', '#5a4e22', groupe='ceinture'),
-    'argent':  ton('#ffffff', '#d8dce4', '#a8aeb8', '#7a808c', '#3c4048', separe=False),
-    'tete':    ton(*PEAU, seuils=(.26, .6, .86), groupe='tete'),
-    'chev':    ton(*CHEVEUX, seuils=(.25, .55, .82), groupe='chev'),
-    'meche':   ton(*CHEVEUX, seuils=(.25, .55, .82), groupe='meche'),
-    'brasA':   ton(*PEAU, groupe='brasA'),
-    'micro':   ton('#4a4a52', '#26262c', '#1a1a1f', '#111114', '#050506', groupe='micro'),
-    'grille':  ton('#ffffff', '#c8ccd4', '#9aa0aa', '#6a707c', '#30343c', groupe='micro'),
-    'encre':   ton('#15151a', '#15151a', '#15151a', '#15151a', '#15151a', separe=False),
-    'levres':  ton('#f4c4c0', '#e0a0a0', '#c08080', '#9a5c5c', '#5a3030', separe=False),
-    'oeil':    ton('#ffffff', '#c8d4dc', '#8a9aa6', '#4a5660', '#1a2026', separe=False),
-}
-
-# ---------------------------------------------------------------------------
-# Le squelette au repos (unités) : le buste s'incline autour du bassin, la
-# tête tourne autour du cou.
-# ---------------------------------------------------------------------------
-EPAULE = {'A': (19.8, 22.8), 'B': (31.0, 22.6)}     # A = proche (gauche de l'image), B = lointaine
-HANCHE = {'A': (22.8, 39.0), 'B': (28.0, 39.0)}
-COU = (25.8, 19.6)
-PIVOT = (25.4, 38.6)
-EP_BRAS = (2.9, 2.5)
-EP_JAMBE = (6.0, 5.4)          # le cuir ample
-
-POSES = {
-    # A · micro le long du corps : le poids sur la jambe lointaine, la hanche
-    # qui sort, le micro qui pend dans la main proche
-    'micro': dict(rot=-3, tx=0, ty=0, trot=-2, hx=0, hy=0,
-                  brasA=[(18.2, 31.2), (19.4, 39.6)], micA=('bas', 100),
-                  brasB=[(32.6, 31.0), (32.0, 39.4)], micB=None,
-                  jambeA=[(21.8, 48.6), (20.6, 57.4)], jambeB=[(28.6, 48.4), (29.6, 57.4)]),
-    # B · il chante : le micro à la bouche dans la main lointaine, le bras
-    # proche qui s'ouvre, paume vers le public
-    'chante': dict(rot=4, tx=0, ty=0, trot=6, hx=.6, hy=.8,
-                   brasA=[(14.8, 27.8), (11.6, 23.2)], micA=None,
-                   brasB=[(34.6, 27.2), (31.6, 19.8)], micB=('bouche', -30),
-                   jambeA=[(21.2, 48.6), (19.6, 57.4)], jambeB=[(29.4, 48.4), (31.0, 57.4)]),
-    # C · le menton levé, la main lointaine qui repousse ses cheveux
-    'menton': dict(rot=-2, tx=0, ty=0, trot=-12, hx=0, hy=-.2,
-                   brasA=[(18.0, 31.4), (18.6, 39.8)], micA=('bas', 96),
-                   brasB=[(36.0, 16.6), (30.4, 9.2)], micB=None,
-                   jambeA=[(22.2, 48.6), (21.4, 57.4)], jambeB=[(28.4, 48.4), (29.2, 57.4)]),
+PAL = {
+    # la peau, pâle (les lettres de la tête de Naruto)
+    'M': '#fff3ea', 'N': '#f6dccb', 'J': '#e2b8a2', 'K': '#c08c78', 'L': '#6e4034', '4': '#d98f8a',
+    # les yeux : blanc, gris clair, pupille ; paupières et sourcils
+    'O': '#ffffff', 'y': '#d4dde4', 'z': '#8d9eac', '0': '#3c4a58', '1': '#1c2630', '2': '#3a3026',
+    # LA bande noire
+    'n': '#141418',
+    # les cheveux platine : reflet, base, ombre, creux, trait
+    'A': '#fffbe8', 'B': '#f2e6b8', 'C': '#d9c68e', 'D': '#ae9860', 'E': '#6c5a34',
+    # le cuir noir du pantalon
+    'X': '#5c5c68', 'Y': '#2b2b33', 'Z': '#202027', 'a': '#16161b', 'b': '#060608',
+    # les bottes noires
+    'q': '#3a3a44', 'r': '#1c1c22', 's': '#141418', 't': '#0d0d11', 'u': '#08080a', 'v': '#030304',
+    # la ceinture jaune pâle
+    '5': '#fbf4c4', '6': '#e6d690', '7': '#bfa95e', '8': '#6c5e2c',
+    # l'argent : chaînes, pendentifs, boucle, bracelet
+    'h': '#eceef2', 'i': '#a8acb4', 'j': '#6c707a',
 }
 
 
-def rotation(pivot, ang, dx=0, dy=0):
-    a = math.radians(ang); c, s = math.cos(a), math.sin(a)
-    def T(p):
-        x, y = p[0] - pivot[0], p[1] - pivot[1]
-        return (pivot[0] + x * c - y * s + dx, pivot[1] + x * s + y * c + dy)
-    return T
+def plage(g, y, x0, motif):
+    for i, ch in enumerate(motif):
+        if ch != ' ': g[y][x0 + i] = ch
 
 
-def ellipse_pts(cx, cy, rx, ry, n=24):
-    return [(cx + rx * math.cos(2 * math.pi * k / n), cy + ry * math.sin(2 * math.pi * k / n)) for k in range(n)]
+def vide():
+    return [['.'] * L for _ in range(H)]
 
 
-def dessin(nom='micro'):
-    P = POSES[nom]
-    T = rotation(PIVOT, P['rot'], P['tx'], P['ty'])                 # le buste
-    cx, cy = T(COU)
-    Hr = rotation(COU, P['rot'] + P['trot'], cx - COU[0] + P['hx'], cy - COU[1] + P['hy'])   # la tête
-    Tl = lambda pts: [T(p) for p in pts]
-    Hl = lambda pts: [Hr(p) for p in pts]
-    px = lambda u: int(round(u * 4 / 3))
-    D = Dessin(MAT)
-
-    # ---- 1. les cheveux de derrière : la masse mouillée qui tombe dans le dos
-    D.calque('Cheveux derrière', 'Cheveux')
-    D.poly(Hl([(19.4, 10.0), (21.0, 6.4), (24.6, 4.8), (28.6, 5.0), (31.8, 7.0), (33.4, 10.6), (33.8, 16.0),
-               (34.6, 21.0), (34.4, 26.6), (33.2, 31.6), (32.2, 28.4), (31.0, 32.8), (29.8, 27.0), (22.0, 27.0),
-               (20.8, 32.4), (19.4, 28.2), (18.2, 31.8), (17.4, 26.4), (17.4, 20.6), (18.2, 15.6)]), 'chevDos')
-
-    # ---- 2. les jambes : cuir noir ample, cassé sur les bottes
-    for cote, m, b in (('B', 'jambeB', 'botteB'), ('A', 'jambeA', 'botteA')):
-        D.calque('Jambe ' + ('lointaine' if cote == 'B' else 'proche'), 'Jambes')
-        pts = [T(HANCHE[cote])] + P['jambe' + cote]
-        D.trait(pts[:2], EP_JAMBE[0], m)
-        D.trait(pts[1:], EP_JAMBE[1], m)
-        kx, ky = pts[1]
-        D.trait([(kx - 1.0, ky - 2.6), (kx - .2, ky + 1.4)], .35, m + ':deep')      # le pli du genou
-        ax, ay = pts[2]
-        D.ellipse(ax + .2, ay - .6, 3.2, 1.6, m)                                     # le cuir qui tombe sur la botte
-        D.calque('Botte ' + ('lointaine' if cote == 'B' else 'proche'), 'Pieds')
-        D.poly([(ax - 2.2, ay - .4), (ax + 1.6, ay - .6), (ax + 3.8, ay + .8), (ax + 4.2, 59.0), (ax - 2.4, 59.0)], b)
-        D.rect(ax - 2.6, 58.9, ax + 4.4, 59.95, 'semelle')
-
-    # ---- 3. le bras lointain, derrière le buste (sauf s'il monte aux cheveux)
-    def bras(cote, m):
-        pts = [T(EPAULE[cote])] + P['bras' + cote]
-        D.trait(pts[:2], EP_BRAS[0], m)
-        D.trait(pts[1:], EP_BRAS[1], m)
-        hx_, hy_ = pts[2]
-        ex, ey = pts[1]
-        a = math.atan2(hy_ - ey, hx_ - ex)
-        D.ellipse(hx_ + math.cos(a) * .9, hy_ + math.sin(a) * .9, 1.5, 1.5, m)       # la main
-        bx, by = hx_ - math.cos(a) * 1.4, hy_ - math.sin(a) * 1.4
-        D.trait([(bx - math.sin(a) * 1.3, by + math.cos(a) * 1.3), (bx + math.sin(a) * 1.3, by - math.cos(a) * 1.3)],
-                .45, 'argent')                                                        # le bracelet
-        mic = P['mic' + cote]
-        if mic:
-            mode, ang = mic
-            r = math.radians(ang)
-            hx2, hy2 = hx_ + math.cos(a) * .9, hy_ + math.sin(a) * .9
-            D.calque('Micro', 'Bras')
-            bout = (hx2 + math.cos(r) * 4.2, hy2 + math.sin(r) * 4.2)
-            D.trait([(hx2 - math.cos(r) * 1.2, hy2 - math.sin(r) * 1.2), bout], 1.1, 'micro')
-            D.ellipse(bout[0] + math.cos(r) * .6, bout[1] + math.sin(r) * .6, 1.2, 1.2, 'grille')
-    if nom == 'micro':
-        D.calque('Bras lointain', 'Bras')
-        bras('B', 'brasB')
-
-    # ---- 4. le buste : fin, épaules étroites, pâle
-    D.calque('Buste', 'Torse')
-    D.poly(Tl([(23.6, 19.6), (27.8, 19.6), (28.6, 21.4), (32.0, 22.2), (32.4, 24.6), (31.2, 26.6), (30.4, 30.6),
-               (29.8, 34.4), (30.2, 37.8), (21.0, 37.8), (21.4, 34.4), (20.8, 30.6), (19.8, 26.6), (18.8, 24.4),
-               (19.4, 22.2), (22.8, 21.4)]), 'corps')
-    D.trait(Tl([(22.0, 22.8), (25.0, 23.4)]), .35, 'corps:shade')      # les clavicules
-    D.trait(Tl([(26.8, 23.4), (29.6, 22.8)]), .35, 'corps:shade')
-    # ---- 5. le bas : taille basse, la ceinture jaune et son bout qui pend
-    D.calque('Pantalon', 'Jambes')
-    D.poly(Tl([(20.8, 37.0), (30.4, 37.0), (30.8, 41.4), (20.4, 41.6)]), 'bassin')
-    D.calque('Ceinture', 'Torse')
-    D.poly(Tl([(20.6, 37.0), (30.6, 36.8), (30.6, 38.2), (20.6, 38.4)]), 'ceint')
-    D.poly(Tl([(23.0, 36.8), (24.8, 36.8), (24.8, 38.6), (23.0, 38.6)]), 'argent')     # la boucle
-    D.trait(Tl([(24.0, 38.4), (24.3, 43.0), (23.8, 47.6), (24.2, 49.4)]), 1.3, 'ceint')  # le bout qui pend
-
-    # ---- 6. les chaînes, fines, et leurs pendentifs
-    D.calque('Chaînes', 'Torse')
-    D.trait(Tl([(23.4, 20.2), (25.2, 24.0), (26.4, 25.0), (28.2, 20.2)]), .3, 'argent')
-    D.trait(Tl([(22.8, 20.4), (24.2, 26.6), (26.0, 29.0), (28.6, 20.4)]), .3, 'argent')
-    D.poly(Tl([(25.8, 29.0), (26.4, 29.0), (26.2, 30.8)]), 'argent')
-
-    # ---- 7. les mèches du côté lointain, sur l'épaule, SOUS le visage
-    D.calque('Mèches lointaines', 'Cheveux')
-    for x0, y0, pts in ((31.4, 15.0, [(.8, 4.0), (.2, 8.6), (1.0, 13.0), (.4, 15.4)]),
-                        (32.8, 14.2, [(.6, 4.4), (1.2, 9.0), (.6, 12.2)])):
-        D.trait(Hl([(x0, y0)] + [(x0 + dx, y0 + dy) for dx, dy in pts]), 1.1, 'meche')
-
-    # ---- 8. la tête : visage long et pâle, la chevelure mouillée
-    D.calque('Cou', 'Tête')
-    D.poly(Hl([(24.0, 16.4), (28.0, 16.4), (27.8, 20.4), (24.2, 20.4)]), 'tete')
-    D.calque('Visage', 'Tête')
-    D.poly(Hl(ellipse_pts(27.0, 12.8, 4.3, 5.0)), 'tete')
-    D.poly(Hl([(24.2, 15.6), (29.6, 15.0), (30.0, 17.2), (28.2, 18.6), (25.4, 18.2)]), 'tete')   # la mâchoire, fine
-    D.poly(Hl([(30.6, 11.0), (32.4, 14.6), (30.8, 15.0)]), 'tete')                              # le nez
-    D.calque('Cheveux', 'Tête')
-    # la calotte, raie au milieu, et les deux rideaux qui encadrent le visage
-    D.poly(Hl([(21.8, 11.6), (22.0, 8.0), (24.2, 5.8), (27.4, 5.2), (30.4, 6.4), (31.8, 9.0), (31.2, 10.2),
-               (28.8, 8.0), (27.2, 7.2), (25.6, 8.4), (23.8, 11.2), (23.2, 15.8)]), 'chev')
-    # les mèches mouillées qui tombent devant les épaules, avec des jours
-    D.calque('Mèches', 'Cheveux')
-    for x0, y0, pts in (
-        (21.2, 12.0, [(-.6, 5), (.2, 10), (-.8, 15), (.2, 19)]),
-        (22.6, 12.4, [(-.2, 5), (.8, 9), (-.2, 13.6), (.6, 17.4)]),
-        (20.0, 13.4, [(-.8, 4.6), (-.2, 9.4), (-1.2, 13.2)]),
-    ):
-        D.trait(Hl([(x0, y0)] + [(x0 + dx, y0 + dy) for dx, dy in pts]), 1.1, 'meche')
-
-    # ---- 8. le bras proche, devant
-    D.calque('Bras proche', 'Bras')
-    bras('A', 'brasA')
-    if nom != 'micro':
-        D.calque('Bras lointain', 'Bras')
-        bras('B', 'brasB')
-
-    # ---- 9. au pixel : LA BANDE NOIRE en travers des yeux et du nez, les yeux
-    # clairs dedans, la bouche ; puis les abdos, fins
-    fx, fy = Hr((26.8, 12.4))
-    D.calque('Visage', 'Tête')
-    D.motif(64, px(fx) - 5, px(fy) - 1, [
-        " EEE  EEE  ",
-        "EEwoEEEwoEE",
-        "EEEEEEEEEEE",
-        "    EE  E  ",
-    ], {'E': 'encre:base', 'w': 'oeil:base', 'o': 'oeil:deep'}, sur=('tete',))
-    D.motif(64, px(fx) + 1, px(fy) + 6, ["LLl"], {'L': 'levres:base', 'l': 'levres:shade'}, sur=('tete',))
-    ax, ay = T((25.4, 26.4))
-    D.calque('Buste', 'Torse')
-    D.motif(64, px(ax) - 2, px(ay), [
-        "s   s",
-        "     ",
-        "ss ss",
-        "     ",
-        "s   s",
-        "     ",
-        "ss ss",
-        "  d  ",
-        "     ",
-        "  s  ",
-    ], {'s': 'corps:shade', 'd': 'corps:deep'}, sur=('corps',))
-    return D
+# ---------------------------------------------------------------------------
+# LA TÊTE : celle de Naruto, sans ses cheveux ni son bandeau (comme le Gardien)
+# ---------------------------------------------------------------------------
+def visage():
+    cq = hd_leon.charger_naruto()
+    g = [r[:] for r in cq['Tête']]
+    for y in range(H):
+        for x in range(L):
+            if g[y][x] in 'EFGHIABCDOPQk56' and y <= 19: g[y][x] = '.'
+            if g[y][x] in 'ABCD' and x <= 21: g[y][x] = '.'
+            if g[y][x] in 'FGHI' and y <= 23 and (x <= 23 or x >= 40): g[y][x] = '.'
+            if g[y][x] == '3': g[y][x] = 'J' if x >= 36 else 'N'
+    for y in range(11, 20):
+        for x in range(24, 40):
+            if g[y][x] in '.K': g[y][x] = 'N'
+    return g
 
 
-PARTIES = ['Cheveux', 'Jambes', 'Pieds', 'Torse', 'Bras', 'Tête']
+# La bande noire, au pixel. Pleine sur toute la hauteur des yeux, elle
+# faisait LUNETTES DE SOLEIL ; cerclée autour de chaque œil, lunettes rondes.
+# Donc : les grands yeux d'anime restent libres, seules les paupières sont
+# noires, et la bande est un trait SOUS les yeux, qui monte sur l'arête du
+# nez, file aux tempes et coule un peu (ses photos).
+SOURCILS = {18: (27, "2222   222")}
+BANDE = {
+    22: (32, "nn"),
+    23: (24, "nnnnnnnnnnnnnnnn"),
+    24: (26, " nn  n  nn"),
+}
 
 
-def rendu(nom='micro', L=64, H=80):
-    D = dessin(nom)
-    G = D.rendre(L, H, contour='jingle', interdites=L // 16)
-    rows, pal = D.lignes(G)
-    calques, carte = D.calques(G, PARTIES)
-    return {'rows': rows, 'pal': pal, 'calques': calques, 'carte': carte}
+# Les cheveux : une calotte qui épouse le crâne (raie au milieu), deux rideaux
+# qui encadrent le front, puis de chaque côté un RIDEAU de mèches mouillées,
+# lisse, qui tombe devant l'épaule et s'effiloche en pointes (des mèches
+# détourées une à une faisaient des dreadlocks). Plages (x0, x1) par rangée.
+CALOTTE = {
+    7: [(28, 35)], 8: [(26, 37)], 9: [(24, 39)], 10: [(23, 40)], 11: [(22, 41)], 12: [(21, 42)],
+    13: [(20, 29), (33, 42)], 14: [(20, 28), (35, 43)], 15: [(20, 27), (37, 43)], 16: [(20, 26), (38, 43)],
+    17: [(20, 25), (39, 43)], 18: [(20, 24), (39, 43)], 19: [(20, 24), (40, 43)],
+}
+# le rideau de chaque côté : colonne -> (première rangée, dernière rangée, ton)
+RIDEAUX = {
+    19: (13, 31, 'C'), 20: (13, 34, 'B'), 21: (14, 36, 'C'), 22: (14, 33, 'B'), 23: (15, 37, 'C'), 24: (20, 35, 'D'),
+    25: (27, 32, 'C'),
+    40: (20, 29, 'C'), 41: (13, 32, 'D'), 42: (13, 30, 'C'), 43: (15, 27, 'D'),
+}
 
 
-def tous():
-    return {'hollis:64x80:' + n: rendu(n) for n in POSES}
+def cheveux(g):
+    est = set()
+    for y, plages in CALOTTE.items():
+        for x0, x1 in plages:
+            for x in range(x0, x1 + 1): est.add((x, y))
+    # la raie au milieu : un sillon de peau, du sommet au front
+    raie = {(31, 8), (31, 9), (31, 10), (31, 11), (32, 11), (31, 12)}
+    for (x, y) in est:
+        u, v = (x - 21) / 21, (y - 7) / 12
+        l = 1 - (.55 * u + .45 * v)
+        ton = 'A' if l > .78 else 'B' if l > .5 else 'C' if l > .28 else 'D'
+        # des mèches : des traits plus sombres qui partent de la raie
+        if y >= 9 and ((x < 31 and (x + y) % 4 == 0) or (x > 32 and (y - x) % 4 == 0)): ton = 'C' if ton in 'AB' else 'D'
+        g[y][x] = ton
+    for (x, y) in raie: g[y][x] = 'J'
+    # les rideaux : une colonne = une mèche, claire ou foncée, et sa pointe
+    for x, (y0, y1, ton) in RIDEAUX.items():
+        for y in range(y0, y1 + 1):
+            if (x, y) in est: continue
+            est.add((x, y))
+            g[y][x] = 'D' if y >= y1 - 1 else ('A' if ton == 'B' and y < 18 else ton)
+    # le trait, seulement au bord extérieur : clair côté lumière, sombre à l'ombre
+    for (x, y) in est:
+        if (x, y) in raie: continue
+        if (x - 1, y) not in est and g[y][x - 1] == '.': g[y][x] = 'D'
+        if ((x + 1, y) not in est and g[y][x + 1] == '.') or ((x, y + 1) not in est and g[y + 1][x] == '.'): g[y][x] = 'E'
+    return g
+
+
+def tete():
+    g = visage()
+    g = cheveux(g)
+    for bloc in (SOURCILS, BANDE):
+        for y, (x0, motif) in bloc.items(): plage(g, y, x0, motif)
+    return g
+
+
+# ---------------------------------------------------------------------------
+# LE TORSE NU, athlétique, peint au pixel (la lumière en haut à gauche)
+# ---------------------------------------------------------------------------
+TORSE = {  # y : (x0, x1)
+    27: (28, 34), 28: (28, 34), 29: (27, 35), 30: (23, 39), 31: (21, 41), 32: (21, 41), 33: (21, 40),
+    34: (21, 40), 35: (21, 41), 36: (22, 40), 37: (22, 40), 38: (22, 40), 39: (23, 39), 40: (23, 39),
+    41: (23, 39), 42: (23, 39), 43: (23, 39), 44: (23, 40), 45: (23, 40), 46: (23, 40), 47: (24, 40),
+}
+CX = 31      # la ligne blanche, au milieu du buste
+
+
+def torse():
+    g = vide()
+    for y, (x0, x1) in TORSE.items():
+        for x in range(x0, x1 + 1):
+            c = 'N'
+            if x >= x1 - 2: c = 'J'                                   # le flanc à l'ombre
+            if y <= 29 and x >= 32: c = 'J'                           # l'ombre du menton sur le cou
+            if 31 <= y <= 35 and 23 <= x <= 28: c = 'M'               # le pectoral proche, dans la lumière
+            if x == x0: c = 'K'
+            if x == x1: c = 'L'
+            g[y][x] = c
+    # les clavicules et le creux entre les pectoraux
+    for x in range(24, 30): g[31][x] = 'J'
+    for x in range(33, 38): g[31][x] = 'J'
+    for y in range(32, 36): g[y][CX] = 'J'
+    # le bas des pectoraux, qui remonte vers les aisselles
+    plage(g, 35, 22, "J")
+    plage(g, 36, 23, "KKKKKK")
+    plage(g, 35, 29, "J")
+    plage(g, 36, 33, "KKKKKK")
+    plage(g, 35, 39, "J")
+    plage(g, 34, 25, "4"); plage(g, 34, 36, "4")                     # les tétons, discrets
+    # la tablette : trois paires de carreaux, la ligne blanche, les obliques
+    for y0 in (37, 40, 43):
+        plage(g, y0, 26, "MMN J NNJ")
+        plage(g, y0 + 1, 26, "MNN J NJJ")
+        if y0 < 43: plage(g, y0 + 2, 26, "KKKKKKKKK")
+    for y in range(37, 46):
+        g[y][CX] = 'K'
+        g[y][25] = 'J'; g[y][36] = 'K'
+    # le nombril, et le V qui file sous la ceinture
+    g[45][CX] = 'L'
+    plage(g, 45, 26, "K"); plage(g, 45, 35, "K")
+    plage(g, 44, 25, "K"); plage(g, 44, 36, "K")
+    # les chaînes : deux, fines, un petit pendentif chacune
+    for x, y in ((27, 29), (28, 30), (29, 31), (30, 32), (32, 32), (33, 31), (34, 30), (35, 29)): g[y][x] = 'i'
+    plage(g, 33, 31, "h"); plage(g, 34, 31, "i")
+    for x, y in ((26, 30), (27, 31), (27, 32), (28, 33), (29, 34), (30, 35), (32, 35), (33, 34), (34, 33),
+                 (35, 32), (35, 31), (36, 30)): g[y][x] = 'j'
+    plage(g, 36, 31, "h"); plage(g, 37, 30, "hih"); plage(g, 38, 31, "i")
+    # la ceinture jaune, taille basse, sa boucle d'argent
+    plage(g, 46, 23, "56666666666666667")
+    plage(g, 47, 24, "7777777777777777")
+    plage(g, 46, 28, "hhi"); plage(g, 47, 28, "hij")
+    return g
+
+
+def ceinture_qui_pend(g):
+    """Le bout de la ceinture, passé dans la boucle, qui tombe devant la cuisse
+    proche, percé de trous (sa 6e image)."""
+    for y in range(48, 60):
+        plage(g, y, 29, "67" if y % 3 else "86")
+    plage(g, 60, 29, "7")
+
+
+# ---------------------------------------------------------------------------
+# LES BRAS NUS : ceux de Leon, la peau à la place des manches
+# ---------------------------------------------------------------------------
+PEAU_DES_MANCHES = {'X': 'M', 'Y': 'N', 'Z': 'J', 'a': 'K', 'b': 'L', 'P': 'M', 'Q': 'N', 'R': 'J', 'k': 'K',
+                    'q': 'N', 'r': 'N', 's': 'J', 't': 'K', 'u': 'L', 'c': 'N', 'd': 'J', 'e': 'K'}
+
+
+def bras(sien):
+    g = [r[:] for r in sien]
+    for y in range(H):
+        for x in range(L):
+            if g[y][x] in PEAU_DES_MANCHES: g[y][x] = PEAU_DES_MANCHES[g[y][x]]
+    # la bosse du coude de Leon (une coudière) : effacée, le bras reste net
+    for y in range(39, 43):
+        for x in range(14, 16): g[y][x] = '.'
+        if g[y][16] != '.': g[y][16] = 'K'
+    for y in range(40, 43):
+        for x in range(46, 48): g[y][x] = '.'
+        if g[y][45] != '.': g[y][45] = 'L'
+    # le bracelet d'argent au poignet proche
+    plage(g, 49, 15, " hhij")
+    return g
+
+
+# ---------------------------------------------------------------------------
+# LE BAS : le pantalon de Leon en cuir noir, sans étui ni genouillères ; les
+# rangers en bottes noires
+# ---------------------------------------------------------------------------
+def jambes():
+    g = LD.jambes()
+    for y in range(49, 63):
+        for x in range(18, 23): g[y][x] = '.'
+    for y in (53, 56):
+        for x in range(23, 31): g[y][x] = 'X' if x == 24 else 'Y'
+        g[y][23] = 'Z'; g[y][29] = 'a'; g[y][30] = 'b'
+    for y in range(H):
+        for x in range(L):
+            if g[y][x] in 'qrstu': g[y][x] = {'q': 'X', 'r': 'Y', 's': 'Z', 't': 'Z', 'u': 'a'}[g[y][x]]
+    # le cuir ample : il s'évase et casse sur les bottes
+    for y in range(63, 71):
+        for x0 in (23, 33):
+            if g[y][x0] == '.': g[y][x0] = 'Z'
+        for x1 in (31, 40):
+            if g[y][x1] == '.': g[y][x1] = 'b'
+    ceinture_qui_pend(g)
+    return g
+
+
+def pieds():
+    return LD.pieds()
+
+
+def debout():
+    d = LD.debout()
+    calq = {c['nom']: [['.'] * L for _ in range(H)] for c in d['calques']}
+    for c in d['calques']:
+        for y, r in c['lignes'].items():
+            for x, ch in enumerate(r):
+                if ch != '.': calq[c['nom']][int(y)][x] = ch
+    calques = [('Jambes', jambes()), ('Pieds', pieds()), ('Torse', torse()), ('Bras', bras(calq['Bras'])),
+               ('Tête', tete())]
+    return LD.assembler(calques, PAL)
 
 
 if __name__ == '__main__':
-    for k, d in tous().items(): print(k, len(d['pal']), 'couleurs')
+    d = debout()
+    print(len(d['pal']), 'couleurs')

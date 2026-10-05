@@ -214,9 +214,10 @@ if __name__ == '__main__':
     # Mamie Trayette, v2 dessinée à partir de zéro (hd_mamie2.py) : voûtée sur
     # sa canne. (La v1 tirée du corps de Leon, hd_mamie*.py, a été refusée.)
     # (sa retouche de la v2 est retenue depuis : hd_valides/mamie-64x80.json)
-    # 2Hollis, dessiné de zéro d'après ses images (hd_2hollis.py) : trois poses
-    import hd_2hollis
-    for k, v in hd_2hollis.tous().items():
+    # 2Hollis d'après ses images : le corps de Leon « debout » et la tête de
+    # Naruto, comme le Gardien (hd_2hollis.py), posé trois fois (hd_2hollis_poses.py)
+    import hd_2hollis_poses
+    for k, v in hd_2hollis_poses.tous().items():
         sortie[k] = v; print('proposition :', k)
     # Yuki, dessiné de zéro d'après ses images (hd_yuki_v1.py, puis trois poses
     # dans hd_yuki.py) : sa retouche de la pose « fighter » est retenue depuis
