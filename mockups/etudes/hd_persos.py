@@ -219,6 +219,10 @@ if __name__ == '__main__':
     import hd_2hollis_poses
     for k, v in hd_2hollis_poses.tous().items():
         sortie[k] = v; print('proposition :', k)
+    # Sora d'après ses images (Kingdom Hearts 1) : même base, trois poses à la Keyblade
+    import hd_sora_poses
+    for k, v in hd_sora_poses.tous().items():
+        sortie[k] = v; print('proposition :', k)
     # Yuki, dessiné de zéro d'après ses images (hd_yuki_v1.py, puis trois poses
     # dans hd_yuki.py) : sa retouche de la pose « fighter » est retenue depuis
     # (hd_valides/yuki-64x80.json).

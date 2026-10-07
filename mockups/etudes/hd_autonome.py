@@ -63,6 +63,17 @@ JEU = {
                  "..PPPPPPPPPP....", "...PP....PP.....", "...PP....PP.....", "..OOO....OOO....", "..KKK....KKK...."],
         'pal': {"C": "#f8e9a8", "c": "#e2c96e", "k": "#c2a44e", "S": "#f0c8a4", "s": "#cf9660", "N": "#15151a",
                 "E": "#2c2a26", "P": "#2b2b33", "O": "#1c1c22", "K": "#0d0d11"}}}},
+    'sora': {'frames': {'idle': {
+        'rows': ["...hH.HH.Hh.....", "..HHHHHjHHHH....", ".hHHHHjHHHHHh...", "..hHHHHHHHHh....",
+                 "..HHHHHHHHHH....", "..HHSHHSHHSH....", "..hSSESSSSEh....", "..sSSSSSSSSs....",
+                 "...SSSSSWSS.....", "....BKRRKB......",
+                 "..WWKRRVRKWW....", ".WWWKRRVRKWWW...", ".kWKKRRvRKKWk...", ".SKKKRRvRKKKS...",
+                 "..bBBEEwbbbb....", "..RRRRRvEwRw....", "...rr....rw.....", "...ss....ss.....",
+                 ".yYNY....YNYy...", ".yyYY....YYyy..."],
+        'pal': {"H": "#8a5a30", "h": "#58341a", "j": "#b98352", "S": "#f5cfa6", "s": "#d8a074", "E": "#2168dc",
+                "W": "#f4f4f6", "w": "#c2c5ce", "R": "#d8262c", "r": "#9c151a", "K": "#26262e", "k": "#50525e",
+                "B": "#3257d4", "b": "#1f3794", "V": "#dde2ea", "v": "#8f96a4", "Y": "#f8c81c", "y": "#c8920c",
+                "N": "#18181d"}}}},
 }
 
 

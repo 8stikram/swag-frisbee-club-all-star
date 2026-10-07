@@ -411,15 +411,16 @@ const ecrireLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); }
 // 24×30 et 32×40 le redessinent ; 48×60 et 64×80 sont des chara-designs
 // refaits de zéro, Jingle avec et sans contour, Naruto (v2, jusqu'au 80×100)
 // dans trois styles de contour.
-const PERSOS = [['naruto', 'NARUTO'], ['jingle', 'JINGLE BELLS'], ['leon', 'LEON'], ['fricadelle', 'GARDIEN'], ['mamie', 'MAMIE'], ['yuki', 'YUKI'], ['hollis', '2HOLLIS']];
+const PERSOS = [['naruto', 'NARUTO'], ['jingle', 'JINGLE BELLS'], ['leon', 'LEON'], ['fricadelle', 'GARDIEN'], ['mamie', 'MAMIE'], ['yuki', 'YUKI'], ['hollis', '2HOLLIS'], ['sora', 'SORA']];
 const VARIANTES = { '': 'redessin', contour: 'contour', sans: 'sans contour', anime: 'trait anime', silhouette: 'silhouette', jingle: 'contour façon Jingle',
   garde: 'A · ta retouche', pistolet: 'B · pistolet levé', torche: 'C · lampe torche', debout: 'D · debout', radio: 'E · radio', ceinture: 'F · pouces dans la ceinture',
   'mix-hanches': 'A · poings sur les hanches', 'mix-poing': 'B · poing levé', 'mix-croises': 'C · bras croisés',
   canne: 'A · sur sa canne', combat: 'V1 · en garde', animal: 'A · l’animal', fighter: 'A · le fighter', biceps: 'C · double biceps',
-  micro: 'A · micro le long du corps', chante: 'B · il chante', menton: 'C · le menton levé' };
-const ORDRE = ['jeu', '', 'contour', 'anime', 'silhouette', 'jingle', 'sans', 'garde', 'pistolet', 'torche', 'debout', 'radio', 'ceinture', 'mix-hanches', 'mix-poing', 'mix-croises', 'canne', 'combat', 'animal', 'fighter', 'biceps', 'micro', 'chante', 'menton'];
+  micro: 'A · micro le long du corps', chante: 'B · il chante', menton: 'C · le menton levé',
+  appui: 'A · appuyé sur la Keyblade', epaule: 'B · la Keyblade sur l’épaule', keyblade: 'C · en garde, Keyblade tendue' };
+const ORDRE = ['jeu', '', 'contour', 'anime', 'silhouette', 'jingle', 'sans', 'garde', 'pistolet', 'torche', 'debout', 'radio', 'ceinture', 'mix-hanches', 'mix-poing', 'mix-croises', 'canne', 'combat', 'animal', 'fighter', 'biceps', 'micro', 'chante', 'menton', 'appui', 'epaule', 'keyblade'];
 const COURT = { contour: ' contour', sans: ' sans', anime: ' anime', silhouette: ' silhouette', jingle: ' Jingle',
-  garde: ' A', pistolet: ' B', torche: ' C', debout: ' D', radio: ' E', ceinture: ' F', 'mix-hanches': ' A', 'mix-poing': ' B', 'mix-croises': ' C', canne: ' A', combat: ' V1', animal: ' A', fighter: ' A', biceps: ' C', micro: ' A', chante: ' B', menton: ' C' };
+  garde: ' A', pistolet: ' B', torche: ' C', debout: ' D', radio: ' E', ceinture: ' F', 'mix-hanches': ' A', 'mix-poing': ' B', 'mix-croises': ' C', canne: ' A', combat: ' V1', animal: ' A', fighter: ' A', biceps: ' C', micro: ' A', chante: ' B', menton: ' C', appui: ' A', epaule: ' B', keyblade: ' C' };
 const TENUES = [];            // { cle, ck, perso, L, H, nom, sous, court, rows0, pal0, jeu }
 try {
   for (const [ck, perso] of PERSOS) {
