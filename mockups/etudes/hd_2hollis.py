@@ -17,6 +17,15 @@
 #     mouillées devant les épaules (pas une masse) ;
 #   - la bande noire SOUS les sourcils, les yeux dedans.
 # Ses poses (hd_2hollis_poses) se posent ensuite sur son squelette.
+#
+# Puis (29/09) : il a préféré un moment la v1 filiforme, puis tranché : « la
+# corpulence du Gardien, de Naruto et de Leon » ; la tête « inspire-toi
+# d'eux, mais SURTOUT de ses images ». D'où, sur ce corps :
+#   - les cheveux d'après sa photo : les racines mouillées, plaquées et plus
+#     foncées sur le crâne, puis de longues mèches FINES qui ondulent chacune
+#     à leur rythme, séparées par des jours, aux longueurs inégales ;
+#   - LA bande pleine en travers des yeux et de l'arête du nez, effilochée,
+#     qui coule ; ses yeux clairs dedans.
 import math
 import hd_leon_debout as LD, hd_leon
 
@@ -69,34 +78,37 @@ def visage():
     return g
 
 
-# La bande noire, au pixel. Pleine sur toute la hauteur des yeux, elle
-# faisait LUNETTES DE SOLEIL ; cerclée autour de chaque œil, lunettes rondes.
-# Donc : les grands yeux d'anime restent libres, seules les paupières sont
-# noires, et la bande est un trait SOUS les yeux, qui monte sur l'arête du
-# nez, file aux tempes et coule un peu (ses photos).
+# La bande noire, au pixel, comme sur ses photos : PLEINE en travers des
+# yeux, des tempes et de l'arête du nez, le bord effiloché, qui coule
+# dessous ; ses yeux clairs restent dedans (les espaces gardent le dessin).
 SOURCILS = {18: (27, "2222   222")}
 BANDE = {
-    22: (32, "nn"),
+    20: (24, "n nn2222n n2222n"),
+    21: (24, "nnnn    nnn    n"),
+    22: (24, "nnnn    nnn    n"),
     23: (24, "nnnnnnnnnnnnnnnn"),
-    24: (26, " nn  n  nn"),
+    24: (25, " nn  n  n nn "),
+    25: (26, "n       n"),
 }
 
 
-# Les cheveux : une calotte qui épouse le crâne (raie au milieu), deux rideaux
-# qui encadrent le front, puis de chaque côté un RIDEAU de mèches mouillées,
-# lisse, qui tombe devant l'épaule et s'effiloche en pointes (des mèches
-# détourées une à une faisaient des dreadlocks). Plages (x0, x1) par rangée.
+# Les cheveux, au pixel. La calotte épouse le crâne, raie au milieu, les
+# racines mouillées plus foncées ; puis des MÈCHES fines, chacune son
+# ondulation, avec des jours entre elles.
 CALOTTE = {
     7: [(28, 35)], 8: [(26, 37)], 9: [(24, 39)], 10: [(23, 40)], 11: [(22, 41)], 12: [(21, 42)],
     13: [(20, 29), (33, 42)], 14: [(20, 28), (35, 43)], 15: [(20, 27), (37, 43)], 16: [(20, 26), (38, 43)],
     17: [(20, 25), (39, 43)], 18: [(20, 24), (39, 43)], 19: [(20, 24), (40, 43)],
 }
-# le rideau de chaque côté : colonne -> (première rangée, dernière rangée, ton)
-RIDEAUX = {
-    19: (13, 31, 'C'), 20: (13, 34, 'B'), 21: (14, 36, 'C'), 22: (14, 33, 'B'), 23: (15, 37, 'C'), 24: (20, 35, 'D'),
-    25: (27, 32, 'C'),
-    40: (20, 29, 'C'), 41: (13, 32, 'D'), 42: (13, 30, 'C'), 43: (15, 27, 'D'),
-}
+# une mèche : (x de départ, première rangée, dernière rangée, phase de
+# l'ondulation, dérive par rangée, largeur)
+MECHES = [
+    # côté proche : elles passent devant l'épaule et tombent sur la poitrine
+    (20, 16, 37, 0.0, -.04, 2), (22, 18, 41, 2.1, .03, 1), (23, 18, 38, 4.0, .08, 2), (19, 19, 32, 1.2, -.08, 1),
+    (24, 21, 42, 3.0, .1, 1), (21, 20, 35, 5.1, -.02, 1),
+    # côté lointain : derrière la mâchoire, sur l'épaule
+    (40, 18, 35, .6, .04, 2), (42, 17, 37, 2.6, .02, 1), (41, 20, 31, 4.4, .08, 1), (43, 18, 33, 1.6, .05, 1),
+]
 
 
 def cheveux(g):
@@ -104,27 +116,33 @@ def cheveux(g):
     for y, plages in CALOTTE.items():
         for x0, x1 in plages:
             for x in range(x0, x1 + 1): est.add((x, y))
-    # la raie au milieu : un sillon de peau, du sommet au front
     raie = {(31, 8), (31, 9), (31, 10), (31, 11), (32, 11), (31, 12)}
     for (x, y) in est:
-        u, v = (x - 21) / 21, (y - 7) / 12
-        l = 1 - (.55 * u + .45 * v)
-        ton = 'A' if l > .78 else 'B' if l > .5 else 'C' if l > .28 else 'D'
-        # des mèches : des traits plus sombres qui partent de la raie
-        if y >= 9 and ((x < 31 and (x + y) % 4 == 0) or (x > 32 and (y - x) % 4 == 0)): ton = 'C' if ton in 'AB' else 'D'
+        # mouillées : plus foncées aux racines (le sommet), plus claires en
+        # descendant ; des sillons qui partent de la raie
+        u = (x - 20) / 23
+        ton = 'D' if y <= 9 else 'C' if y <= 11 else ('B' if u < .55 else 'C')
+        if y >= 13 and u < .25: ton = 'A'
+        if y >= 9 and ((x < 31 and (x + y) % 3 == 0) or (x > 32 and (y - x) % 3 == 0)): ton = {'A': 'B', 'B': 'C', 'C': 'D', 'D': 'D'}[ton]
         g[y][x] = ton
     for (x, y) in raie: g[y][x] = 'J'
-    # les rideaux : une colonne = une mèche, claire ou foncée, et sa pointe
-    for x, (y0, y1, ton) in RIDEAUX.items():
+    # les mèches : chacune ondule, la crête de la vague prend la lumière
+    for x0, y0, y1, phase, derive, larg in MECHES:
         for y in range(y0, y1 + 1):
-            if (x, y) in est: continue
-            est.add((x, y))
-            g[y][x] = 'D' if y >= y1 - 1 else ('A' if ton == 'B' and y < 18 else ton)
-    # le trait, seulement au bord extérieur : clair côté lumière, sombre à l'ombre
+            o = math.sin((y - y0) / 2.7 + phase)
+            x = int(round(x0 + derive * (y - y0) + .55 * o))
+            for k in range(larg):
+                ton = 'A' if o > .55 else 'B' if o > -.35 else 'C'
+                if k == 1: ton = {'A': 'B', 'B': 'C', 'C': 'D'}[ton]
+                if y >= y1 - 1: ton = 'C' if y == y1 - 1 else 'D'          # la pointe
+                est.add((x + k, y)); g[y][x + k] = ton
+    # le trait seulement côté ombre (à droite et dessous), adouci : pas de
+    # contour autour de chaque mèche (ça faisait des dreadlocks)
     for (x, y) in est:
-        if (x, y) in raie: continue
-        if (x - 1, y) not in est and g[y][x - 1] == '.': g[y][x] = 'D'
-        if ((x + 1, y) not in est and g[y][x + 1] == '.') or ((x, y + 1) not in est and g[y + 1][x] == '.'): g[y][x] = 'E'
+        if (x, y) in raie or y < 7: continue
+        if ((x + 1, y) not in est and g[y][x + 1] == '.') or ((x, y + 1) not in est and g[y + 1][x] == '.'):
+            if y <= 12: g[y][x] = 'E'
+            elif g[y][x] in 'AB': g[y][x] = 'C'
     return g
 
 
