@@ -31,6 +31,7 @@ MAT = {
     'museau': ton(*CLAIR, seuils=(.3, .64, .88), groupe='tete'),
     'crete':  ton('#ff7a6a', '#e8392f', '#a81f18', '#6e1008', '#300402', seuils=(.26, .58, .84), groupe='crete'),
     'os':     ton(*OS, separe=False),
+    'pointe': ton(*OS, seuils=(.3, .6, .86), groupe='pointe'),
     'brasA':  ton(*MAUVE, groupe='brasA'),
     'psy':    ton('#fbeaff', '#d690ff', '#a656ea', '#6e24b4', '#30104e', separe=False),
 }
@@ -74,9 +75,9 @@ def dessin(nom='boss'):
         (ex, ey), (hx, hy) = pts[1], pts[2]
         a = direction(pts[1], pts[2])
         # le bracelet de cuir clouté
-        bx, by = ex + (hx - ex) * .55, ey + (hy - ey) * .55
-        D.trait([(ex + (hx - ex) * .35, ey + (hy - ey) * .35), (ex + (hx - ex) * .75, ey + (hy - ey) * .75)], 5.5, 'cuir')
-        D.ellipse(bx, by, .5, .5, 'argent')
+        bx, by = ex + (hx - ex) * .72, ey + (hy - ey) * .72
+        D.trait([(ex + (hx - ex) * .62, ey + (hy - ey) * .62), (ex + (hx - ex) * .84, ey + (hy - ey) * .84)], 5.3, 'cuir')
+        D.ellipse(bx, by, .55, .55, 'argent')                                            # le bracelet clouté, au poignet
         D.ellipse(hx + math.cos(a) * 1.2, hy + math.sin(a) * 1.2, 2.4, 2.2, m)          # la main
         for k in (-1, 0, 1):                                                              # les griffes d'os
             b = a + k * .45
@@ -110,9 +111,12 @@ def dessin(nom='boss'):
     D.calque('Carapace', 'Carapace')
     el(14.6, 35.6, 10.0, 13.0, 'rebord')
     el(14.2, 35.4, 8.8, 11.8, 'carap')
-    for sx, sy in ((7.6, 27.0), (5.6, 35.4), (7.6, 43.6)):
-        D.poly(Ql([(sx + 1.6, sy - 2.0), (sx - 3.4, sy), (sx + 1.6, sy + 2.0)]), 'os')
-    D.trait(Ql([(12.0, 28.4), (14.8, 32.4), (12.0, 36.8), (14.8, 41.2)]), .45, 'carap:deep')   # les écailles
+    for sx, sy in ((9.4, 24.2), (6.0, 30.8), (5.4, 38.4), (7.8, 45.4)):              # les grosses pointes d'os
+        D.poly(Ql([(sx + 2.4, sy - 2.4), (sx - 4.6, sy - .2), (sx + 2.4, sy + 2.2)]), 'pointe')
+    for (ax, ay), (bx, by) in (((10.6, 28.4), (14.6, 30.6)), ((14.6, 30.6), (18.2, 28.6)), ((14.6, 30.6), (14.6, 35.6)),
+                               ((10.0, 37.6), (14.6, 35.6)), ((14.6, 35.6), (18.6, 37.4)), ((14.6, 35.6), (14.4, 41.0)),
+                               ((10.6, 42.6), (14.4, 41.0)), ((14.4, 41.0), (18.0, 42.8))):
+        D.trait(Ql([(ax, ay), (bx, by)]), .45, 'carap:deep')                            # les écailles en plaques
     # ---- le corps, le ventre clair en plaques
     D.calque('Corps', 'Corps')
     el(25.6, 37.4, 10.0, 10.8, 'corps')

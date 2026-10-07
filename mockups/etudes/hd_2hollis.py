@@ -181,24 +181,24 @@ def torse():
     for x in range(33, 38): g[31][x] = 'J'
     for y in range(32, 36): g[y][CX] = 'J'
     # le bas des pectoraux, qui remonte vers les aisselles
-    plage(g, 35, 22, "J")
-    plage(g, 36, 23, "KKKKKK")
-    plage(g, 35, 29, "J")
-    plage(g, 36, 33, "KKKKKK")
-    plage(g, 35, 39, "J")
+    plage(g, 35, 23, "J    J")
+    plage(g, 36, 24, "JKKKJ")
+    plage(g, 35, 33, "J    J")
+    plage(g, 36, 34, "JKKKJ")
     plage(g, 34, 25, "4"); plage(g, 34, 36, "4")                     # les tétons, discrets
-    # la tablette : trois paires de carreaux, la ligne blanche, les obliques
+    # la tablette, sèche mais discrète (un corps fin, pas un culturiste) :
+    # des carreaux éclairés, des creux à peine plus sombres, la ligne
+    # blanche, les obliques ; ça faisait une grille de briques en trait foncé
     for y0 in (37, 40, 43):
-        plage(g, y0, 26, "MMN J NNJ")
-        plage(g, y0 + 1, 26, "MNN J NJJ")
-        if y0 < 43: plage(g, y0 + 2, 26, "KKKKKKKKK")
-    for y in range(37, 46):
-        g[y][CX] = 'K'
-        g[y][25] = 'J'; g[y][36] = 'K'
+        plage(g, y0, 27, "MN   NN")
+        plage(g, y0 + 1, 27, "NN   NJ")
+        if y0 < 43: plage(g, y0 + 2, 27, " JJ JJ ")
+    for y in range(37, 45): g[y][CX] = 'J'
+    for y in range(38, 45): g[y][25] = 'J'; g[y][36] = 'J'
     # le nombril, et le V qui file sous la ceinture
-    g[45][CX] = 'L'
-    plage(g, 45, 26, "K"); plage(g, 45, 35, "K")
-    plage(g, 44, 25, "K"); plage(g, 44, 36, "K")
+    g[44][CX] = 'K'
+    plage(g, 44, 26, "J"); plage(g, 44, 35, "J")
+    plage(g, 45, 27, "K"); plage(g, 45, 34, "K")
     # les chaînes : deux, fines, un petit pendentif chacune
     for x, y in ((27, 29), (28, 30), (29, 31), (30, 32), (32, 32), (33, 31), (34, 30), (35, 29)): g[y][x] = 'i'
     plage(g, 33, 31, "h"); plage(g, 34, 31, "i")

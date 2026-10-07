@@ -25,6 +25,8 @@ MAT = {
     'noir':   ton('#ffffff', '#120a0c', '#120a0c', '#120a0c', '#060304', separe=False),
     'dents':  ton('#ffffff', '#ffffff', '#e8e8e8', '#c8c8c8', '#120a0c', separe=False),
     'larme':  ton(*LARME, seuils=(.3, .62, .86), groupe='larme'),
+    # le trait d'encre de son jeu, tout autour de la silhouette
+    'encre':  ton('#1c1012', '#1c1012', '#1c1012', '#1c1012', '#1c1012', separe=False),
 }
 
 # Les proportions de son jeu : tout le bas (tronc et jambes) fait à peine la
@@ -79,9 +81,9 @@ def dessin(nom='pleure'):
     D.poly(Hl(ellipse_pts(24.2, 22.6, 13.4, 13.0)), 'tete')
     # ---- le visage : grands yeux noirs au gros reflet, bouche en dôme
     D.calque('Visage', 'Tête')
-    for ex, r in ((18.8, 3.0), (30.0, 3.0)):
+    for ex, r in ((17.8, 3.4), (30.8, 3.4)):
         D.poly(Hl(ellipse_pts(ex, 23.4, r + (.3 if P['peur'] else 0), r - .2)), 'noir')
-        D.poly(Hl(ellipse_pts(ex - .9, 22.4, 1.2, 1.0)), 'noir:hi')                 # le reflet
+        D.poly(Hl(ellipse_pts(ex - 1.0, 22.2, 1.4, 1.1)), 'noir:hi')                # le gros reflet
     bouche = [(21.0, 31.4), (21.6, 28.8), (24.4, 27.0), (27.2, 28.8), (27.8, 31.4)]
     if nom == 'larme': bouche = [(22.0, 31.0), (22.6, 29.4), (24.4, 28.4), (26.2, 29.4), (26.8, 31.0)]
     if P['peur']: bouche = [(20.6, 32.0), (21.2, 28.4), (24.4, 26.4), (27.6, 28.4), (28.2, 32.0)]
@@ -89,7 +91,7 @@ def dessin(nom='pleure'):
     D.poly(Hl([(22.4, 30.2), (26.6, 30.2), (26.4, 30.9), (22.6, 30.9)]), 'dents')
     # ---- les larmes : de larges coulées sous les yeux, jusqu'au menton
     D.calque('Larmes', 'Larmes')
-    for ex, sens in ((18.8, -1), (30.0, 1)):
+    for ex, sens in ((17.8, -1), (30.8, 1)):
         D.poly(Hl([(ex - 2.8, 25.8), (ex + 2.0, 25.8), (ex + 1.0 * sens + .6, 30.6), (ex + 1.2 * sens, 34.4),
                    (ex - 1.6, 34.8), (ex - 2.2, 30.4)]), 'larme')
     if P['tir']:
@@ -104,7 +106,8 @@ PARTIES = ['Jambes', 'Corps', 'Bras', 'Tête', 'Larmes']
 
 
 def rendu(nom='pleure'):
-    return rendre(dessin(nom), PARTIES)
+    # le trait sombre continu autour de lui, comme dans son jeu
+    return rendre(dessin(nom), PARTIES, contour='silhouette')
 
 
 def tous():

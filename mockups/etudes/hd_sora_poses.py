@@ -5,7 +5,8 @@
 #       proche posée sur la garde, l'autre poing sur la hanche ;
 #   B · la Keyblade sur l'épaule : tenue par la garde, la lame qui part
 #       derrière lui, la main libre sur la hanche ;
-#   C · en garde : jambes écartées, la Keyblade tendue devant lui.
+#   C · en garde : jambes écartées, la Keyblade tendue devant lui dans la
+#       main lointaine, lame dressée, l'autre bras rejeté en arrière.
 # La Keyblade (la « Kingdom Key ») est peinte au pixel dans la main, à
 # l'angle de la pose : garde dorée carrée, poignée noire, anneau bleu, lame
 # d'argent, les dents en couronne au bout, la chaînette et le jeton Mickey.
@@ -31,12 +32,12 @@ POSES = {
     'epaule': pose({'torse': -1, 'tete': -3, 'cuisse_p': 5, 'pied_p': -5, 'cuisse_l': -5, 'pied_l': 5},
                    F.bras('p', 82, -100), {'bras_l_haut': -31, 'bras_l_avant': 90}),
     'keyblade': pose({'torse': 3, 'cuisse_p': 14, 'tibia_p': 4, 'pied_p': -16, 'cuisse_l': -14, 'tibia_l': 12, 'pied_l': 2},
-                     F.bras('p', 38, -18, 3), F.bras('l', 52, 30, 3), y=1),
+                     F.bras('p', 150, 130, 3), F.bras('l', 52, -46, 3), y=1),
 }
 # la Keyblade de chaque pose : (main, angle de la lame à l'écran, devant ou
 # derrière le corps, décalage de la garde sous la main)
 CLES = {'appui': ('p', 96, 'devant', (0, 3)), 'epaule': ('p', -122, 'derriere', (0, 0)),
-        'keyblade': ('p', -32, 'devant', (0, 0))}
+        'keyblade': ('l', -84, 'devant', (0, 0))}
 
 
 def sprite_keyblade():

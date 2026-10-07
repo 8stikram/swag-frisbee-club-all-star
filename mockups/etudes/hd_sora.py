@@ -106,6 +106,8 @@ def tete():
                 if g[y][x] in 'FG' and x < 21 and (g[y + 1][x] == '.' or g[y][x - 1] == '.'):
                     g[y][x] = 'I' if g[y + 1][x] == '.' else 'H'
     # (les yeux de Naruto restent : la palette les fait bleu vif)
+    # le petit sourire en coin de Sora : la bouche remonte aux deux bouts
+    g[25][31] = '4'; g[25][35] = '4'
     return g
 
 

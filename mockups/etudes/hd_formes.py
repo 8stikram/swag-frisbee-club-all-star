@@ -35,8 +35,8 @@ def direction(a, b):
     return math.atan2(b[1] - a[1], b[0] - a[0])
 
 
-def rendre(D, parties, L=64, H=80):
-    G = D.rendre(L, H, contour='jingle', interdites=L // 16)
+def rendre(D, parties, L=64, H=80, contour='jingle'):
+    G = D.rendre(L, H, contour=contour, interdites=L // 16)
     rows, pal = D.lignes(G)
     calques, carte = D.calques(G, parties)
     return {'rows': rows, 'pal': pal, 'calques': calques, 'carte': carte}

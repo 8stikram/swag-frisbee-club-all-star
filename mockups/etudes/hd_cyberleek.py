@@ -181,8 +181,8 @@ def bras(leon):
                 g[y][x] = {'P': 'B', 'Q': 'C', 'R': 'D', 'k': 'E', 'q': 'C', 'r': 'C', 's': 'D', 't': 'E'}.get(ch, 'C')
             elif y <= 49:                                                # le poignet navy, son liseré
                 g[y][x] = 'i' if y == 47 else {'q': 'a', 'r': 'b', 's': 'c', 't': 'd', 'u': 'd'}.get(ch, 'b')
-            else:                                                        # les mains qui luisent
-                g[y][x] = {'N': 'h', 'J': 'i', 'K': 'j', 'L': 'j', 'M': 'h'}.get(ch, 'i')
+            else:                                                        # les mains, vert pâle comme le fût (son image)
+                g[y][x] = {'N': 'X', 'J': 'Y', 'K': 'Z', 'L': '0', 'M': 'W'}.get(ch, 'X')
     return g
 
 
@@ -223,7 +223,16 @@ def debout():
     for y in range(H):
         for x in range(38, L):
             if y <= 42 and br[y][x] != '.' and t[y][x] != '.': t[y][x] = '.'
-    calques = [('Jambes', jambes()), ('Pieds', pieds()), ('Torse', t), ('Bras', br), ('Tête', tete())]
+    # le col montant de l'armure, évasé autour du pied du poireau
+    col = {25: (24, "BC          CD"), 26: (24, "BCC        CCD"), 27: (24, "BCCD      DCCD"), 28: (25, "CD        DC")}
+    for y, (x0, motif) in col.items():
+        for i, ch in enumerate(motif):
+            if ch != ' ': t[y][x0 + i] = ch
+    te = tete()
+    for y in col:
+        for x in range(L):
+            if t[y][x] != '.' and te[y][x] != '.' and x in (24, 25, 26, 36, 37, 38): te[y][x] = '.'
+    calques = [('Jambes', jambes()), ('Pieds', pieds()), ('Torse', t), ('Bras', br), ('Tête', te)]
     return LD.assembler(calques, PAL)
 
 
