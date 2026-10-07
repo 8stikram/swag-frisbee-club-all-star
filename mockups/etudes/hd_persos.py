@@ -223,6 +223,12 @@ if __name__ == '__main__':
     import hd_sora_poses
     for k, v in hd_sora_poses.tous().items():
         sortie[k] = v; print('proposition :', k)
+    # « Fais tous les personnages d'un coup » (07/10) : Cyberleek sur la base
+    # du roster ; Isaac, Chopper, Yoshi, Flowser-Two dessinés en formes
+    import hd_cyberleek_poses, hd_isaac, hd_chopper, hd_yoshi, hd_flowser
+    for mod in (hd_isaac, hd_cyberleek_poses, hd_chopper, hd_yoshi, hd_flowser):
+        for k, v in mod.tous().items():
+            sortie[k] = v; print('proposition :', k)
     # Yuki, dessiné de zéro d'après ses images (hd_yuki_v1.py, puis trois poses
     # dans hd_yuki.py) : sa retouche de la pose « fighter » est retenue depuis
     # (hd_valides/yuki-64x80.json).
