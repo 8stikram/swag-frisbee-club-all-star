@@ -35,15 +35,20 @@ MAT = {
     'psy':    ton('#fbeaff', '#d690ff', '#a656ea', '#6e24b4', '#30104e', separe=False),
 }
 
+# Ses proportions, d'un boss façon Bowser : le haut du corps descend (BAS),
+# les pattes sont donc courtes et massives ; la carapace et le corps plus
+# gros ; la tête plus forte (K_TETE), posée sans cou.
+BAS, K_TETE = 2.6, 1.12
+
 POSES = {
     'boss': dict(dy=0, trot=-3, brasA=[(19.4, 29.6), (25.6, 37.6), (32.6, 34.8)], brasB=[(33.0, 29.4), (35.6, 36.4), (27.8, 33.4)],
-                 jambeA=[(21.6, 45.0), (20.6, 51.6), (20.6, 57.0)], jambeB=[(29.8, 45.0), (31.2, 51.6), (31.8, 57.0)],
+                 jambeA=[(21.6, 45.0), (20.6, 49.8), (20.6, 54.4)], jambeB=[(29.8, 45.0), (31.2, 49.8), (31.8, 54.4)],
                  devantB=True, orbe=None, aura=False),
     'psy': dict(dy=0, trot=2, brasA=[(19.4, 29.6), (17.2, 37.4), (18.2, 44.6)], brasB=[(33.0, 29.4), (37.6, 24.4), (40.4, 17.8)],
-                jambeA=[(21.6, 45.0), (19.8, 51.6), (19.4, 57.0)], jambeB=[(29.8, 45.0), (32.0, 51.6), (33.0, 57.0)],
+                jambeA=[(21.6, 45.0), (19.8, 49.8), (19.4, 54.4)], jambeB=[(29.8, 45.0), (32.0, 49.8), (33.0, 54.4)],
                 devantB=True, orbe=(40.8, 11.6), aura=False),
     'levite': dict(dy=-3.6, trot=-4, brasA=[(19.4, 29.6), (13.4, 35.0), (10.4, 40.8)], brasB=[(33.0, 29.4), (39.0, 34.4), (42.2, 40.0)],
-                   jambeA=[(21.6, 45.0), (21.8, 51.4), (20.2, 56.6)], jambeB=[(29.8, 45.0), (31.0, 51.2), (30.0, 56.6)],
+                   jambeA=[(21.6, 45.0), (21.8, 49.6), (20.2, 54.0)], jambeB=[(29.8, 45.0), (31.0, 49.4), (30.0, 54.0)],
                    devantB=True, orbe=None, aura=True),
 }
 
@@ -52,9 +57,10 @@ def dessin(nom='boss'):
     P = POSES[nom]
     dy = P['dy']
     D = Dessin(MAT)
-    Q = lambda p: (p[0], p[1] + dy)
+    Q = lambda p: (p[0], p[1] + dy + BAS)
     Ql = lambda pts: [Q(p) for p in pts]
-    Hr = rotation((26.4, 25.0), P['trot'], 0, dy)
+    Hr0 = rotation((26.4, 25.0), P['trot'], 0, dy + BAS)
+    Hr = lambda p: Hr0((27.6 + (p[0] - 27.6) * K_TETE, 20.0 + (p[1] - 20.0) * K_TETE))   # une tête plus forte
     Hl = lambda pts: [Hr(p) for p in pts]
     el = lambda cx, cy, rx, ry, m, H=False: D.poly((Hl if H else Ql)(ellipse_pts(cx, cy, rx, ry)), m)
 
@@ -64,12 +70,12 @@ def dessin(nom='boss'):
         return pts
 
     def bras(cote, m):
-        pts = membre(P['bras' + cote], (4.8, 4.4), m)
+        pts = membre(P['bras' + cote], (5.6, 5.0), m)
         (ex, ey), (hx, hy) = pts[1], pts[2]
         a = direction(pts[1], pts[2])
         # le bracelet de cuir clouté
         bx, by = ex + (hx - ex) * .55, ey + (hy - ey) * .55
-        D.trait([(ex + (hx - ex) * .35, ey + (hy - ey) * .35), (ex + (hx - ex) * .75, ey + (hy - ey) * .75)], 4.7, 'cuir')
+        D.trait([(ex + (hx - ex) * .35, ey + (hy - ey) * .35), (ex + (hx - ex) * .75, ey + (hy - ey) * .75)], 5.5, 'cuir')
         D.ellipse(bx, by, .5, .5, 'argent')
         D.ellipse(hx + math.cos(a) * 1.2, hy + math.sin(a) * 1.2, 2.4, 2.2, m)          # la main
         for k in (-1, 0, 1):                                                              # les griffes d'os
@@ -79,9 +85,9 @@ def dessin(nom='boss'):
         return hx + math.cos(a) * 1.2, hy + math.sin(a) * 1.2
 
     def jambe(cote, m):
-        pts = membre(P['jambe' + cote], (6.6, 6.0), m)
+        pts = membre(P['jambe' + cote], (8.0, 7.4), m)
         x, y = pts[-1]
-        D.poly(ellipse_pts(x + 1.4, y + 1.6, 4.2, 2.2), m)                                # le pied
+        D.poly(ellipse_pts(x + 1.6, y + 1.6, 4.8, 2.4), m)                                # le pied
         for cx_ in (x + 3.6, x + 4.8, x + 5.8):
             D.poly([(cx_ - .5, y + 2.4), (cx_ + 1.0, y + 2.9), (cx_ - .5, y + 3.4)], 'os')
 
@@ -102,16 +108,16 @@ def dessin(nom='boss'):
         bras('B', 'brasB')
     # ---- la carapace prune, cerclée d'os, ses pointes
     D.calque('Carapace', 'Carapace')
-    el(15.0, 35.6, 9.0, 12.4, 'rebord')
-    el(14.6, 35.4, 7.8, 11.2, 'carap')
+    el(14.6, 35.6, 10.0, 13.0, 'rebord')
+    el(14.2, 35.4, 8.8, 11.8, 'carap')
     for sx, sy in ((7.6, 27.0), (5.6, 35.4), (7.6, 43.6)):
         D.poly(Ql([(sx + 1.6, sy - 2.0), (sx - 3.4, sy), (sx + 1.6, sy + 2.0)]), 'os')
     D.trait(Ql([(12.0, 28.4), (14.8, 32.4), (12.0, 36.8), (14.8, 41.2)]), .45, 'carap:deep')   # les écailles
     # ---- le corps, le ventre clair en plaques
     D.calque('Corps', 'Corps')
-    el(25.4, 37.0, 8.8, 10.6, 'corps')
+    el(25.6, 37.4, 10.0, 10.8, 'corps')
     D.calque('Ventre', 'Corps')
-    el(28.4, 38.6, 5.0, 8.0, 'ventre')
+    el(29.0, 39.0, 5.8, 8.2, 'ventre')
     for y in (33.4, 36.6, 39.8, 43.0):
         D.trait(Ql([(24.2, y), (32.6, y + .2)]), .4, 'ventre:shade')
     # ---- la jambe proche

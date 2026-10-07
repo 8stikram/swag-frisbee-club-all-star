@@ -27,18 +27,22 @@ MAT = {
     'larme':  ton(*LARME, seuils=(.3, .62, .86), groupe='larme'),
 }
 
-EPAULE = {'A': (18.0, 37.6), 'B': (30.4, 37.6)}
-HANCHE = {'A': (21.4, 46.4), 'B': (27.0, 46.4)}
-COU = (24.2, 35.0)
-PIVOT = (24.2, 46.4)
+# Les proportions de son jeu : tout le bas (tronc et jambes) fait à peine la
+# moitié de la hauteur de la tête ; un tronc étroit, des jambes courtes et
+# épaisses, des bras en moignons. C'est un enfant : plus petit que le roster.
+EPAULE = {'A': (18.6, 45.4), 'B': (29.8, 45.4)}
+HANCHE = {'A': (21.6, 52.0), 'B': (26.8, 52.0)}
+COU = (24.2, 43.0)
+PIVOT = (24.2, 52.0)
+TETE_Y = 7.8      # la tête est dessinée à 22.6 : on la descend jusqu'au tronc
 
 POSES = {
-    'pleure': dict(rot=0, trot=0, brasA=[(16.6, 41.6), (16.8, 44.0)], brasB=[(31.8, 41.4), (31.6, 43.8)],
-                   jambeA=[(21.2, 54.6), (21.0, 57.6)], jambeB=[(27.2, 54.6), (27.4, 57.6)], tir=None, peur=False),
-    'larme': dict(rot=5, trot=5, brasA=[(15.4, 40.4), (14.0, 42.4)], brasB=[(32.8, 40.0), (34.4, 42.0)],
-                  jambeA=[(20.4, 54.4), (19.6, 57.6)], jambeB=[(28.0, 54.4), (29.0, 57.6)], tir=(43.0, 26.0), peur=False),
-    'peur': dict(rot=-2, trot=-8, brasA=[(11.4, 35.8), (10.0, 32.0)], brasB=[(37.0, 35.6), (38.4, 31.8)],
-                 jambeA=[(20.6, 54.2), (21.4, 57.6)], jambeB=[(27.8, 54.2), (27.0, 57.6)], tir=None, peur=True),
+    'pleure': dict(rot=0, trot=0, brasA=[(17.4, 48.6), (17.4, 50.6)], brasB=[(31.0, 48.6), (31.0, 50.6)],
+                   jambeA=[(21.6, 55.8), (21.4, 58.0)], jambeB=[(26.8, 55.8), (27.0, 58.0)], tir=None, peur=False),
+    'larme': dict(rot=5, trot=5, brasA=[(16.2, 47.8), (15.0, 49.4)], brasB=[(32.2, 47.6), (33.4, 49.2)],
+                  jambeA=[(20.8, 55.8), (20.2, 58.0)], jambeB=[(27.6, 55.8), (28.4, 58.0)], tir=(43.4, 31.0), peur=False),
+    'peur': dict(rot=-2, trot=-8, brasA=[(14.8, 46.4), (12.6, 44.6)], brasB=[(33.6, 46.2), (35.8, 44.4)],
+                 jambeA=[(20.8, 55.6), (21.4, 58.0)], jambeB=[(27.6, 55.6), (27.0, 58.0)], tir=None, peur=True),
 }
 
 
@@ -46,24 +50,25 @@ def dessin(nom='pleure'):
     P = POSES[nom]
     T = rotation(PIVOT, P['rot'])
     cx, cy = T(COU)
-    Hr = rotation(COU, P['rot'] + P['trot'], cx - COU[0], cy - COU[1] + 3.0)     # la tête posée SUR le corps
+    Hr0 = rotation((24.2, 35.0), P['rot'] + P['trot'], cx - COU[0], cy - COU[1])
+    Hr = lambda p: Hr0((p[0], p[1] + TETE_Y))                                     # la tête posée SUR le tronc
     Hl = lambda pts: [Hr(p) for p in pts]
     D = Dessin(MAT)
 
     def bras(cote, m):
         pts = [T(EPAULE[cote])] + P['bras' + cote]
-        x, y = membre(D, pts, (3.6, 3.4), m)
-        D.ellipse(x, y + .2, 1.9, 1.8, m)                    # le moignon
+        x, y = membre(D, pts, (3.8, 3.6), m)
+        D.ellipse(x, y + .2, 2.0, 1.8, m)                    # le moignon
 
     D.calque('Bras lointain', 'Bras')
     if not P['peur']: bras('B', 'brasB')
     for cote, m in (('B', 'jambeB'), ('A', 'jambeA')):
         D.calque('Jambe ' + ('lointaine' if cote == 'B' else 'proche'), 'Jambes')
         pts = [T(HANCHE[cote])] + P['jambe' + cote]
-        x, y = membre(D, pts, (5.0, 4.8), m)
-        D.ellipse(x + .4, 58.4, 3.0, 1.6, m)
+        x, y = membre(D, pts, (5.6, 5.4), m)
+        D.ellipse(x + .4, 58.6, 3.2, 1.5, m)
     D.calque('Corps', 'Corps')
-    D.poly([T(p) for p in ellipse_pts(24.2, 42.6, 6.8, 6.2)], 'corps')
+    D.poly([T(p) for p in ellipse_pts(24.2, 49.0, 6.6, 5.0)], 'corps')        # un tronc court
     D.calque('Bras proche', 'Bras')
     bras('A', 'brasA')
     if P['peur']:

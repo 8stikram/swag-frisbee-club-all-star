@@ -40,16 +40,20 @@ MAT = {
     'chaine': ton(*ACIER, separe=False),
 }
 
+# Ses proportions (son image) : une PETITE tête enfoncée entre les épaules,
+# un ventre énorme, des bras épais comme des cuisses, des jambes courtes et
+# très écartées.
 EPAULE = {'A': (12.4, 26.0), 'B': (37.6, 25.6)}
-HANCHE = {'A': (19.2, 44.0), 'B': (30.4, 44.0)}
+HANCHE = {'A': (18.0, 47.0), 'B': (31.8, 47.0)}
+K_TETE, Y_TETE = .84, 4.6        # la tête, réduite et descendue entre les épaules
 
 POSES = {
     'crochet': dict(brasA=[(8.6, 33.8), (9.4, 41.6)], brasB=[(41.2, 33.4), (40.8, 41.2)],
-                    jambeA=[(18.4, 51.6), (18.2, 56.8)], jambeB=[(31.2, 51.6), (31.6, 56.8)], crochet='pend'),
+                    jambeA=[(16.0, 52.2), (15.6, 56.8)], jambeB=[(33.8, 52.2), (34.4, 56.8)], crochet='pend'),
     'tournoie': dict(brasA=[(8.4, 33.6), (9.6, 41.4)], brasB=[(41.6, 18.6), (38.4, 11.6)],
-                     jambeA=[(17.6, 51.6), (16.8, 56.8)], jambeB=[(32.2, 51.6), (33.2, 56.8)], crochet='tourne'),
+                     jambeA=[(15.4, 52.2), (14.6, 56.8)], jambeB=[(34.4, 52.2), (35.4, 56.8)], crochet='tourne'),
     'bonbonne': dict(brasA=[(17.4, 34.4), (25.6, 25.6)], brasB=[(41.2, 33.4), (40.8, 41.2)],
-                     jambeA=[(18.4, 51.6), (18.4, 56.8)], jambeB=[(31.2, 51.6), (31.8, 56.8)], crochet='pendB'),
+                     jambeA=[(16.0, 52.2), (15.8, 56.8)], jambeB=[(33.8, 52.2), (34.4, 56.8)], crochet='pendB'),
 }
 
 
@@ -79,12 +83,12 @@ def dessin(nom='crochet'):
 
     def bras(cote, m):
         pts = [EPAULE[cote]] + P['bras' + cote]
-        membre(D, pts, (6.2, 5.6), m)
+        membre(D, pts, (7.2, 6.6), m)
         (ex, ey), (hx, hy) = pts[1], pts[2]
         a = direction(pts[1], pts[2])
         # le brassard d'acier clouté sur l'avant-bras
-        D.trait([(ex + (hx - ex) * .35, ey + (hy - ey) * .35), (ex + (hx - ex) * .8, ey + (hy - ey) * .8)], 5.9, 'acier')
-        D.ellipse(hx + math.cos(a) * 1.4, hy + math.sin(a) * 1.4, 2.8, 2.6, m)     # le gros poing
+        D.trait([(ex + (hx - ex) * .35, ey + (hy - ey) * .35), (ex + (hx - ex) * .8, ey + (hy - ey) * .8)], 6.9, 'acier')
+        D.ellipse(hx + math.cos(a) * 1.4, hy + math.sin(a) * 1.4, 3.2, 3.0, m)     # le gros poing
         return hx + math.cos(a) * 1.6, hy + math.sin(a) * 1.6
 
     # ---- le pneu en travers du dos, la bonbonne derrière l'épaule lointaine
@@ -104,15 +108,15 @@ def dessin(nom='crochet'):
     for cote, m in (('B', 'jambeB'), ('A', 'jambeA')):
         D.calque('Jambe ' + ('lointaine' if cote == 'B' else 'proche'), 'Jambes')
         pts = [HANCHE[cote]] + P['jambe' + cote]
-        x, y = membre(D, pts, (8.0, 7.2), m)
+        x, y = membre(D, pts, (9.0, 8.2), m)
         D.trait([(pts[1][0] - 2.0, pts[1][1] - 3.4), (pts[1][0] + 1.4, pts[1][1] - 3.0)], .5, m + ':deep')   # la poche
         D.calque('Botte ' + ('lointaine' if cote == 'B' else 'proche'), 'Jambes')
         D.poly([(x - 3.8, y - 1.0), (x + 2.6, y - 1.2), (x + 5.2, y + .8), (x + 5.6, 59.9), (x - 4.2, 59.9)], 'botte')
     # ---- le corps : des épaules larges comme une armoire, l'énorme ventre
     D.calque('Corps', 'Corps')
-    D.poly([(12.4, 25.0), (18.6, 21.4), (31.6, 21.2), (37.6, 24.6), (38.4, 30.6), (36.8, 35.0), (16.4, 35.2),
+    D.poly([(12.4, 25.0), (18.0, 20.0), (32.2, 19.8), (37.6, 24.6), (38.4, 30.6), (36.8, 35.0), (16.4, 35.2),
             (11.8, 30.8)], 'corps')
-    D.poly(ellipse_pts(25.2, 38.4, 12.0, 9.0), 'corps')
+    D.poly(ellipse_pts(25.2, 39.6, 12.8, 9.8), 'corps')
     # le tatouage orange sur le ventre : une tête de cochon stylisée
     D.calque('Tatouage', 'Corps')
     D.poly(ellipse_pts(25.8, 38.2, 5.4, 4.2), 'tatou')
@@ -129,27 +133,29 @@ def dessin(nom='crochet'):
     D.trait([(30.4, 22.6), (19.4, 30.8)], 1.2, 'sangle')
     D.ellipse(25.4, 26.8, 1.2, 1.2, 'acier')
     D.calque('Ceinture', 'Corps')
-    D.poly([(14.6, 44.4), (36.0, 44.4), (35.4, 46.6), (15.2, 46.6)], 'sangle')
-    D.poly([(21.6, 44.0), (29.6, 44.0), (29.6, 47.4), (21.6, 47.4)], 'acier')        # la plaque ROADR8GE
-    D.trait([(22.6, 45.8), (28.6, 45.8)], .45, 'sangle')
-    # ---- la tête : le masque à gaz, petit sur ce corps
+    D.poly([(14.0, 47.0), (36.6, 47.0), (36.0, 49.2), (14.6, 49.2)], 'sangle')
+    D.poly([(21.6, 46.6), (29.6, 46.6), (29.6, 50.0), (21.6, 50.0)], 'acier')        # la plaque ROADR8GE
+    D.trait([(22.6, 48.4), (28.6, 48.4)], .45, 'sangle')
+    # ---- la tête : le masque à gaz, PETIT sur ce corps, enfoncé entre les épaules
+    M = lambda x, y: (26.6 + (x - 26.6) * K_TETE, 15.0 + (y - 15.0) * K_TETE + Y_TETE)
+    Ml = lambda pts: [M(*p) for p in pts]
+    Me = lambda cx, cy, rx, ry: Ml(ellipse_pts(cx, cy, rx, ry))
     D.calque('Masque', 'Tête')
-    D.poly(ellipse_pts(26.6, 15.0, 6.2, 6.6), 'masque')
-    D.poly([(22.0, 19.0), (31.6, 18.4), (30.6, 22.6), (23.6, 22.8)], 'masque')
+    D.poly(Me(26.6, 15.0, 6.2, 6.6), 'masque')
+    D.poly(Ml([(22.0, 19.0), (31.6, 18.4), (30.6, 22.6), (23.6, 22.8)]), 'masque')
     D.calque('Groin', 'Tête')
-    D.poly(ellipse_pts(31.4, 19.0, 2.8, 2.4), 'masque')                          # le groin saillant
-    D.ellipse(32.0, 18.8, 1.5, 1.2, 'masque:deep')
-    D.trait([(30.6, 19.0), (33.4, 18.8)], .3, 'masque:out')
+    D.poly(Me(31.4, 19.0, 2.8, 2.4), 'masque')                                   # le groin saillant
+    D.poly(Me(32.0, 18.8, 1.5, 1.2), 'masque:deep')
     for fx, fy in ((22.2, 20.0), (34.6, 20.4)):
-        D.poly(ellipse_pts(fx, fy, 1.4, 1.8), 'filtre')                          # les filtres jaunes
+        D.poly(Me(fx, fy, 1.5, 1.9), 'filtre')                                   # les filtres jaunes
     D.calque('Verres', 'Tête')
     for vx, vy in ((24.6, 14.6), (30.0, 14.4)):
-        D.poly(ellipse_pts(vx, vy, 2.3, 2.3), 'acier')                           # le cerclage de métal
-        D.poly(ellipse_pts(vx, vy, 1.5, 1.5), 'verre')                           # le verre sombre
-        D.ellipse(vx - .5, vy - .5, .45, .45, 'verre:hi')
+        D.poly(Me(vx, vy, 2.4, 2.4), 'acier')                                    # le cerclage de métal
+        D.poly(Me(vx, vy, 1.6, 1.6), 'verre')                                    # le verre sombre
+        D.ellipse(*M(vx - .5, vy - .5), .45, .45, 'verre:hi')
     D.calque('Cheveux', 'Tête')
-    D.poly([(24.2, 9.4), (25.0, 4.0), (26.4, 6.6), (27.6, 1.6), (28.6, 5.8), (30.0, 3.4), (29.8, 9.2)], 'cheveux')
-    D.trait([(27.0, 6.8), (28.2, 6.8)], .5, 'gilet')                           # le lien de la crête
+    D.poly(Ml([(24.2, 9.4), (25.0, 4.0), (26.4, 6.6), (27.6, 1.6), (28.6, 5.8), (30.0, 3.4), (29.8, 9.2)]), 'cheveux')
+    D.trait(Ml([(27.0, 6.8), (28.2, 6.8)]), .5, 'gilet')                       # le lien de la crête
     # ---- l'épaulière à pointes, sur l'épaule proche
     D.calque('Épaulière', 'Bras')
     D.poly(ellipse_pts(14.8, 24.6, 4.4, 3.0), 'gilet')

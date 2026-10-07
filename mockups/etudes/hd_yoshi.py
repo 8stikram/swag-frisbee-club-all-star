@@ -43,56 +43,59 @@ MAT = {
     'pois':   ton(*VERT, separe=False),
 }
 
-EPAULE = {'A': (26.2, 31.0), 'B': (22.0, 30.6)}
-HANCHE = {'A': (23.6, 44.0), 'B': (19.8, 44.0)}
+# Ses proportions (son image) : un corps en POIRE (le bas rond et large), des
+# cuisses courtes et épaisses, de gros souliers, la queue épaisse à la base.
+EPAULE = {'A': (26.4, 34.6), 'B': (22.0, 34.2)}
+HANCHE = {'A': (24.2, 49.4), 'B': (19.6, 49.4)}
 
 POSES = {
-    'content': dict(trot=0, brasA=[(28.6, 34.6), (27.8, 37.6)], brasB=[(24.4, 34.4), (25.2, 37.2)],
-                    jambeA=[(24.4, 50.2), (24.2, 54.8)], jambeB=[(20.0, 50.2), (19.6, 54.8)], langue=False, oeuf=None),
-    'langue': dict(trot=4, brasA=[(29.6, 33.8), (31.6, 36.2)], brasB=[(25.0, 33.6), (26.6, 36.0)],
-                   jambeA=[(25.6, 50.0), (26.4, 54.8)], jambeB=[(19.0, 50.2), (17.6, 54.8)], langue=True, oeuf=None),
-    'oeuf': dict(trot=-3, brasA=[(20.0, 32.0), (13.4, 27.2)], brasB=[(24.6, 34.4), (25.6, 37.0)],
-                 jambeA=[(24.6, 50.0), (25.0, 54.8)], jambeB=[(19.4, 50.2), (18.4, 54.8)], langue=False, oeuf=(9.8, 23.8)),
+    'content': dict(trot=0, brasA=[(28.6, 37.6), (27.8, 40.6)], brasB=[(24.4, 37.4), (25.2, 40.2)],
+                    jambeA=[(25.0, 52.8), (24.8, 54.6)], jambeB=[(19.8, 52.8), (19.4, 54.6)], langue=False, oeuf=None),
+    'langue': dict(trot=4, brasA=[(29.6, 36.8), (31.6, 39.2)], brasB=[(25.0, 36.6), (26.6, 39.0)],
+                   jambeA=[(26.2, 52.6), (27.0, 54.6)], jambeB=[(18.8, 52.8), (17.6, 54.6)], langue=True, oeuf=None),
+    'oeuf': dict(trot=-3, brasA=[(20.0, 35.0), (13.4, 30.2)], brasB=[(24.6, 37.4), (25.6, 40.0)],
+                 jambeA=[(25.2, 52.6), (25.6, 54.6)], jambeB=[(19.2, 52.8), (18.4, 54.6)], langue=False, oeuf=(9.8, 26.8)),
 }
 
 
 def dessin(nom='content'):
     P = POSES[nom]
     COU = (24.0, 26.0)
-    Hr = rotation(COU, P['trot'], 0, 2.6)
+    Hr = rotation(COU, P['trot'], 0, 2.6 + 3.0)
     Hl = lambda pts: [Hr(p) for p in pts]
     D = Dessin(MAT)
 
     def bras(cote, m):
         pts = [EPAULE[cote]] + P['bras' + cote]
-        x, y = membre(D, pts, (2.6, 2.3), m)
-        D.ellipse(x, y, 1.5, 1.4, m)
+        x, y = membre(D, pts, (3.0, 2.7), m)
+        D.ellipse(x, y, 1.9, 1.8, m)                                           # le poing
         return x, y
 
     # ---- la queue, le bras et la jambe lointains
     D.calque('Queue', 'Corps')
-    D.poly([(17.2, 38.6), (18.6, 44.4), (13.0, 47.4), (7.6, 47.6), (11.6, 45.2), (14.6, 42.0)], 'queue')
+    D.poly([(16.4, 42.6), (17.8, 49.8), (12.4, 52.6), (6.8, 52.4), (11.0, 49.6), (13.6, 45.6)], 'queue')
     D.calque('Bras lointain', 'Bras')
     bras('B', 'brasB')
     D.calque('Jambe lointaine', 'Jambes')
     pts = [HANCHE['B']] + P['jambeB']
-    x, y = membre(D, pts, (5.2, 4.4), 'jambeB')
-    D.poly(ellipse_pts(x + 1.8, 57.2, 4.4, 2.8), 'botteB')
-    D.rect(x - 2.4, 59.0, x + 6.0, 59.95, 'semelle')
+    x, y = membre(D, pts, (6.6, 5.8), 'jambeB')
+    D.poly(ellipse_pts(x + 2.0, 57.0, 5.0, 3.2), 'botteB')
+    D.rect(x - 2.8, 59.0, x + 6.8, 59.95, 'semelle')
     # ---- le corps : le dos vert, le ventre blanc, la selle rouge
     D.calque('Corps', 'Corps')
-    D.poly(ellipse_pts(22.4, 37.0, 7.6, 9.4), 'corps')
+    D.poly(ellipse_pts(22.4, 39.4, 7.4, 8.6), 'corps')
+    D.poly(ellipse_pts(22.0, 45.0, 9.0, 6.6), 'corps')                         # le bas en poire
     D.calque('Ventre', 'Corps')
-    D.poly(ellipse_pts(25.8, 38.4, 4.6, 7.4), 'ventre')
+    D.poly(ellipse_pts(26.4, 42.8, 5.4, 8.2), 'ventre')
     D.calque('Selle', 'Corps')
-    D.poly(ellipse_pts(16.4, 34.4, 4.0, 6.2), 'selle')
-    D.trait([(19.4, 28.8), (20.6, 34.4), (19.4, 40.0)], .9, 'bord')
+    D.poly(ellipse_pts(16.4, 37.4, 4.0, 6.2), 'selle')
+    D.trait([(19.4, 31.8), (20.6, 37.4), (19.4, 43.0)], .9, 'bord')
     # ---- la jambe proche, sa grosse botte
     D.calque('Jambe proche', 'Jambes')
     pts = [HANCHE['A']] + P['jambeA']
-    x, y = membre(D, pts, (5.6, 4.8), 'jambeA')
-    D.poly(ellipse_pts(x + 2.0, 57.2, 4.6, 2.9), 'botteA')
-    D.rect(x - 2.4, 59.0, x + 6.6, 59.95, 'semelle')
+    x, y = membre(D, pts, (7.0, 6.2), 'jambeA')
+    D.poly(ellipse_pts(x + 2.2, 57.0, 5.4, 3.3), 'botteA')
+    D.rect(x - 2.8, 59.0, x + 7.6, 59.95, 'semelle')
     # ---- la tête : le crâne, le long museau rond, la joue blanche
     D.calque('Épines', 'Tête')
     for ex, ey in ((16.4, 13.2), (15.6, 17.2), (16.2, 21.2)):
