@@ -214,21 +214,15 @@ if __name__ == '__main__':
     # Mamie Trayette, v2 dessinée à partir de zéro (hd_mamie2.py) : voûtée sur
     # sa canne. (La v1 tirée du corps de Leon, hd_mamie*.py, a été refusée.)
     # (sa retouche de la v2 est retenue depuis : hd_valides/mamie-64x80.json)
-    # 2Hollis d'après ses images : le corps de Leon « debout » et la tête de
-    # Naruto, comme le Gardien (hd_2hollis.py), posé trois fois (hd_2hollis_poses.py)
-    import hd_2hollis_poses
-    for k, v in hd_2hollis_poses.tous().items():
-        sortie[k] = v; print('proposition :', k)
-    # Sora d'après ses images (Kingdom Hearts 1) : même base, trois poses à la Keyblade
-    import hd_sora_poses
-    for k, v in hd_sora_poses.tous().items():
-        sortie[k] = v; print('proposition :', k)
-    # « Fais tous les personnages d'un coup » (07/10) : Cyberleek sur la base
-    # du roster ; Isaac, Chopper, Yoshi, Flowser-Two dessinés en formes
-    import hd_cyberleek_poses, hd_isaac, hd_chopper, hd_yoshi, hd_flowser
-    for mod in (hd_isaac, hd_cyberleek_poses, hd_chopper, hd_yoshi, hd_flowser):
-        for k, v in mod.tous().items():
-            sortie[k] = v; print('proposition :', k)
+    # 2Hollis (hd_2hollis.py, hd_2hollis_poses.py), Sora (hd_sora_poses.py),
+    # Isaac (hd_isaac.py) et Cyberleek (hd_cyberleek_poses.py) : validés le
+    # 08/10, leurs dessins retenus sont dans hd_valides/ — plus de propositions.
+    # Chopper, Yoshi et Flowser-Two (hd_chopper.py, hd_yoshi.py,
+    # hd_flowser.py) : SA retouche du 08/10, avec ce qu'il m'a demandé d'y
+    # faire (hd_retouches.py) — elle remplace mes trois poses.
+    import hd_retouches
+    for k, v in hd_retouches.tous().items():
+        sortie[k] = v; print('sa retouche, corrigée :', k)
     # Yuki, dessiné de zéro d'après ses images (hd_yuki_v1.py, puis trois poses
     # dans hd_yuki.py) : sa retouche de la pose « fighter » est retenue depuis
     # (hd_valides/yuki-64x80.json).

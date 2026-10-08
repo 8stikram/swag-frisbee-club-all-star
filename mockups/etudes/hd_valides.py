@@ -202,8 +202,60 @@ def corriger_jingle_v3(d):
     return d
 
 
+# ---------------------------------------------------------------------------
+# 2HOLLIS, SORA, ISAAC — validés le 08/10/2026 : « ptet vérifier si pixel en
+# trop ou en moins, sinon c'est bon ». Ce que la relecture a trouvé, pixel par
+# pixel (calque, x, y, lettre) — rien d'autre ne bouge :
+#   - 2Hollis : un liseré de fond, en escalier, entre le bras lointain et la
+#     mèche qui tombe derrière (lignes 30 à 36), dont un trou fermé de tous
+#     côtés en (44,35) : bouché dans l'or le plus sombre des cheveux (E), la
+#     mèche passe dans l'ombre du bras ;
+#   - Sora : un trou dans le short sous la ceinture (32,49), et une encoche
+#     sur le dessus de l'épaulière proche (16,31) ;
+#   - Isaac : rien à l'œil. Mais sous ses larmes (leur propre calque), la
+#     tête était vide : sans les larmes, deux trous. La joue est peinte
+#     dessous (et son contour, là où la larme le portait), invisible tant
+#     qu'elles sont là.
+# ---------------------------------------------------------------------------
+PIXELS = {
+    'hollis:64x80:micro': [('Tête', x, y, 'E') for x, y in
+                           ((41, 30), (42, 31), (42, 32), (43, 32), (43, 33), (44, 35), (45, 36))],
+    'sora:64x80:appui': [('Jambes', 32, 49, 'U'), ('Bras', 16, 31, 'Y')],
+}
+
+
+def corriger_pixels(d, cle):
+    cq = {c['nom']: c for c in d['calques']}
+    g = {n: grille(c, L_, H_) for n, c in cq.items()}
+    for n, x, y, l in PIXELS[cle]:
+        assert all(gg[y][x] == '.' for gg in g.values()), (cle, x, y, 'pas un trou')
+        g[n][y][x] = l
+    for n, c in cq.items():
+        c['lignes'] = replier(g[n])
+    d['lignes'] = composer(d, L_, H_)
+    return d
+
+
+def corriger_isaac(d):
+    cq = {c['nom']: c for c in d['calques']}
+    tete, larmes = grille(cq['Tête'], L_, H_), grille(cq['Larmes'], L_, H_)
+    for y in range(H_):
+        for x in range(L_):
+            l = larmes[y][x]
+            if l == '.' or tete[y][x] != '.': continue
+            # le contour reste un contour ; la joue gauche est claire, la
+            # droite dans l'ombre, comme autour
+            tete[y][x] = 'L' if l == 'L' else ('A' if x < 32 else 'B')
+    cq['Tête']['lignes'] = replier(tete)
+    d['lignes'] = composer(d, L_, H_)
+    return d
+
+
 CORRECTIONS = {
     'jingle:64x80:contour': corriger_jingle_v3,
+    'hollis:64x80:micro': lambda d: corriger_pixels(d, 'hollis:64x80:micro'),
+    'sora:64x80:appui': lambda d: corriger_pixels(d, 'sora:64x80:appui'),
+    'isaac:64x80:pleure': corriger_isaac,
 }
 
 
