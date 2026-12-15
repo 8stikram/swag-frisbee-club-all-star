@@ -60,15 +60,37 @@ export function pixeliser(c, n = 48, force = 12) {
   g.putImageData(im, 0, 0);
   return c;
 }
+// Le contour façon pixel art : un pixel nettement plus sombre que son voisin
+// (à droite ou en dessous) s'assombrit encore — les formes se détachent
+function contourer(c, seuil = 46, k = .55) {
+  const g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height), d = im.data, w = c.width;
+  const lum = i => d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11;
+  const marque = new Uint8Array(c.width * c.height);
+  for (let y = 0; y < c.height - 1; y++) for (let x = 0; x < w - 1; x++) {
+    const i = (y * w + x) * 4, l = lum(i);
+    for (const j of [i + 4, i + w * 4]) {
+      const lj = lum(j);
+      if (lj - l > seuil) marque[i / 4] = 1;
+      else if (l - lj > seuil) marque[j / 4] = 1;
+    }
+  }
+  for (let p = 0; p < marque.length; p++) if (marque[p]) { const i = p * 4; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k * 1.1; }
+  g.putImageData(im, 0, 0);
+}
+// Le réglage du rendu : n couleurs, tramage (0 = aplats en bandes), contour, gros pixels
+export const STYLE_PIXEL = { n: 96, tramage: 0, contour: true, gros: 1 };
 const CACHE = new Map();
+export function oublierTout() { CACHE.clear(); }
 function peint(id, fn, n) {
   let c = CACHE.get(id);
   if (!c) {
-    c = toile();
+    const S = STYLE_PIXEL, q = S.gros;
+    c = toile(LW / q, LH / q);
     const g = c.getContext('2d');
-    g.setTransform(1 / PX, 0, 0, 1 / PX, 0, 0);
+    g.setTransform(1 / (PX * q), 0, 0, 1 / (PX * q), 0, 0);
     fn(g);
-    pixeliser(c, n);
+    pixeliser(c, Math.min(n, S.n), S.tramage);
+    if (S.contour) contourer(c);
     CACHE.set(id, c);
   }
   return c;
@@ -96,29 +118,82 @@ export function dessinerEnPixels(g, x, y, fn, l = 170, h = 280, b = 90) {
   g.drawImage(BROUILLON, x0, y0, x1 - x0, y1 - y0, x0 * PX, y0 * PX, (x1 - x0) * PX, (y1 - y0) * PX);
 }
 
+
+// ---- Le pixel art à la main : tout tombe sur la grille (2 unités = 1 pixel) --------
+const S2 = v => Math.round(v / 2) * 2;
+function P(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(S2(x), S2(y), Math.max(2, S2(w)), Math.max(2, S2(h))); }
+const hexRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+function melange(a, b, k) {
+  if (!a.startsWith('#') || !b.startsWith('#')) return k < .5 ? a : b;
+  const A = hexRgb(a), B = hexRgb(b);
+  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
+}
+// une ellipse pleine, en rangées de pixels (pas de bord lissé)
+function ovale(g, cx, cy, rx, ry, c) {
+  g.fillStyle = c;
+  for (let y = -ry; y < ry; y += 2) {
+    const k = 1 - ((y + 1) / ry) ** 2; if (k <= 0) continue;
+    const l = S2(rx * Math.sqrt(k));
+    g.fillRect(S2(cx) - l, S2(cy + y), l * 2, 2);
+  }
+}
+
 // ---- Les briques communes ------------------------------------------------------
 function degrade(g, y0, y1, stops, x0 = 0, x1 = W) {
-  const d = g.createLinearGradient(0, y0, 0, y1);
-  stops.forEach((c, i) => d.addColorStop(i / (stops.length - 1), c));
-  g.fillStyle = d; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+  // des bandes franches (pixel art) avec une rangée tramée à chaque jonction
+  const opaques = stops.every(c => c.startsWith('#'));
+  if (!opaques) {
+    const d = g.createLinearGradient(0, y0, 0, y1);
+    stops.forEach((c, i) => d.addColorStop(i / (stops.length - 1), c));
+    g.fillStyle = d; g.fillRect(x0, y0, x1 - x0, y1 - y0); return;
+  }
+  const n = Math.max(2, Math.min(10, Math.round((y1 - y0) / 26)));
+  const coul = k => { const t = k * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(t)); return melange(stops[i], stops[i + 1], t - i); };
+  const h = (y1 - y0) / n;
+  for (let b = 0; b < n; b++) {
+    const ya = y0 + b * h;
+    P(g, x0, ya, x1 - x0, h + 2, coul(n === 1 ? 0 : b / (n - 1)));
+    if (b > 0) { g.fillStyle = coul((b - 1) / (n - 1)); for (let x = S2(x0); x < x1; x += 4) g.fillRect(x, S2(ya), 2, 2); }
+  }
 }
 function ciel(g, h = 240) {
-  degrade(g, 0, h, ['#06041a', '#1a0d3a', '#3a1450', '#5a1a4a']);
+  degrade(g, 0, h, ['#0a0620', '#1a0d3a', '#3a1450', '#5a1a4a']);
   const r = graine(7);
-  for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,255,${.2 + r() * .5})`; g.fillRect(r() * W, r() * h * .6, 1.5, 1.5); }
+  for (let i = 0; i < 60; i++) {
+    const x = r() * W, y = r() * h * .6, v = r();
+    P(g, x, y, 2, 2, v > .8 ? '#ffffff' : '#9a8ac8');
+    if (v > .95) { P(g, x - 2, y, 2, 2, '#6a5a9a'); P(g, x + 2, y, 2, 2, '#6a5a9a'); P(g, x, y - 2, 2, 2, '#6a5a9a'); P(g, x, y + 2, 2, 2, '#6a5a9a'); }
+  }
+  // la lune, en pixels, avec ses cratères
+  ovale(g, 820, 52, 26, 26, '#3a2a5a'); ovale(g, 820, 50, 22, 22, '#e8dcf0'); ovale(g, 826, 46, 18, 18, '#fff6ff');
+  P(g, 808, 44, 6, 4, '#c8b8dc'); P(g, 822, 58, 8, 4, '#c8b8dc'); P(g, 830, 40, 4, 4, '#d8cce8');
 }
 // une ligne d'immeubles aux fenêtres allumées
 function skyline(g, base, seed, { hmin = 80, hmax = 220, couleur = '#120c24', fen = .45, larg = [40, 90] } = {}) {
   const r = graine(seed);
+  const clair = melange(couleur, '#5a4a8a', .28), sombre = melange(couleur, '#000000', .45);
+  const cols = ['#ffd86a', '#ffb347', '#35e0ff', '#f2698c', '#b45cff'];
   let x = -20;
   while (x < W + 20) {
-    const w = larg[0] + r() * (larg[1] - larg[0]), h = hmin + r() * (hmax - hmin);
-    g.fillStyle = couleur; g.fillRect(x, base - h, w, h);
-    if (r() < .35) { g.fillRect(x + w * .4, base - h - 18, 3, 18); }
-    const cols = ['#ffd86a', '#35e0ff', '#f2698c', '#b45cff'];
-    for (let yy = base - h + 8; yy < base - 6; yy += 9) for (let xx = x + 5; xx < x + w - 6; xx += 8)
-      if (r() < fen) { g.fillStyle = cols[r() < .7 ? 0 : Math.floor(r() * 4)]; g.globalAlpha = .35 + r() * .5; g.fillRect(xx, yy, 4, 5); g.globalAlpha = 1; }
-    x += w + 2 + r() * 6;
+    const w = S2(larg[0] + r() * (larg[1] - larg[0])), h = S2(hmin + r() * (hmax - hmin)), top = base - h;
+    // la tour : contour, arête éclairée à gauche, toit en gradins
+    P(g, x - 2, top - 2, w + 4, h + 2, sombre);
+    P(g, x, top, w, h, couleur);
+    P(g, x, top, 2, h, clair);
+    const forme = r();
+    if (forme < .3) { P(g, x + 6, top - 10, w - 12, 10, couleur); P(g, x + 6, top - 10, w - 12, 2, clair); }
+    else if (forme < .5) { P(g, S2(x + w / 2) - 1, top - 26, 2, 26, sombre); P(g, S2(x + w / 2) - 1, top - 28, 2, 2, '#ff5340'); }
+    else if (forme < .65) { P(g, x + w - 18, top - 12, 12, 12, sombre); P(g, x + w - 16, top - 10, 8, 2, clair); }  // un réservoir
+    P(g, x, top, w, 2, clair);
+    // les fenêtres, en colonnes régulières
+    const pasx = 8, pasy = 10;
+    for (let yy = top + 8; yy < base - 8; yy += pasy) for (let xx = x + 6; xx < x + w - 6; xx += pasx) {
+      if (r() < fen) {
+        const c = cols[r() < .65 ? 0 : 1 + Math.floor(r() * 4)];
+        P(g, xx, yy, 4, 6, c); P(g, xx, yy + 4, 4, 2, melange(c, '#000000', .3));
+      } else P(g, xx, yy, 4, 6, sombre);
+    }
+    x += w + 4 + S2(r() * 6);
   }
 }
 // ---- Une police en pixels (5×7) pour les enseignes ----------------------------
@@ -171,12 +246,11 @@ function neon(g, texte, x, y, couleur, taille = 22, maxL = 1e9) {
   const s = Math.max(1, Math.min(Math.floor(taille / 13), Math.floor(maxL / n)));
   const r = rectsTexte(texte, x, y, s, 'center');
   g.save();
-  g.fillStyle = couleur;
-  g.globalAlpha = .16; remplir(g, r, PX * 3);
-  g.globalAlpha = .3; remplir(g, r, PX * 1.5);
-  g.globalAlpha = 1; remplir(g, r, 0);
-  g.fillStyle = '#ffffff'; g.globalAlpha = .45;
-  g.beginPath(); for (const [px, py, u] of r) g.rect(px + u * .25, py + u * .25, u * .5, u * .5); g.fill();
+  // halo en couleurs pleines (pas de transparence) : sombre, puis le tube, puis le cœur
+  g.fillStyle = '#0a0612'; remplir(g, r, PX * 2);
+  g.fillStyle = melange(couleur, '#0a0612', .55); remplir(g, r, PX);
+  g.fillStyle = couleur; remplir(g, r, 0);
+  if (s > 1) { g.fillStyle = melange(couleur, '#ffffff', .6); g.beginPath(); for (const [px, py, u] of r) g.rect(px, py, u - PX, u - PX); g.fill(); }
   g.restore();
 }
 function cadreNeon(g, x, y, w, h, couleur, e = 3) {
@@ -187,10 +261,19 @@ function cadreNeon(g, x, y, w, h, couleur, e = 3) {
   g.restore();
 }
 function pave(g, y0, couleurs = ['#1c1a2a', '#221f33'], taille = 40, reflets = true) {
-  for (let y = y0; y < H; y += taille / 2) for (let x = -(y / 2 % taille); x < W; x += taille) {
-    g.fillStyle = couleurs[((x / taille | 0) + (y / taille * 2 | 0)) & 1]; g.fillRect(x, y, taille - 2, taille / 2 - 2);
+  const l = S2(taille), h = S2(taille / 2);
+  const joint = melange(couleurs[0], '#000000', .5), lum = melange(couleurs[1], '#8a7aa8', .25);
+  P(g, 0, y0, W, H - y0, joint);
+  for (let y = y0, k = 0; y < H; y += h, k++) for (let x = -(k % 2) * l / 2; x < W; x += l) {
+    const c = couleurs[((x / l | 0) + k) & 1];
+    P(g, x + 2, y + 2, l - 2, h - 2, c);
+    P(g, x + 2, y + 2, l - 2, 2, lum);
   }
-  if (reflets) degrade(g, y0, H, ['rgba(242,105,140,.12)', 'rgba(53,224,255,.06)', 'rgba(0,0,0,.25)']);
+  if (reflets) {
+    // des reflets de néon couchés sur les pavés mouillés
+    const r = graine(y0);
+    for (let i = 0; i < 26; i++) { const x = r() * W, y = y0 + 20 + r() * (H - y0 - 30); P(g, x, y, 10 + r() * 30, 2, r() < .5 ? '#5a2a5a' : '#1e4a6a'); }
+  }
 }
 function parquet(g, y0, c1 = '#5a3a28', c2 = '#4a2e1e') {
   for (let y = y0; y < H; y += 14) {
@@ -200,73 +283,93 @@ function parquet(g, y0, c1 = '#5a3a28', c2 = '#4a2e1e') {
   }
 }
 function ombreSol(g, x, y, rx, ry = 8) {
-  g.fillStyle = 'rgba(0,0,10,.35)'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill();
+  ovale(g, x, y, rx, Math.max(4, ry), 'rgba(0,0,10,.35)');
 }
 function caisse(g, x, y, w = 46, h = 40, c = '#6a4a2a') {
   ombreSol(g, x + w / 2, y + h, w * .6, 7);
-  g.fillStyle = c; g.fillRect(x, y, w, h);
-  g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x, y + h - 8, w, 8);
-  g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, h - 2);
-  g.beginPath(); g.moveTo(x + 3, y + 3); g.lineTo(x + w - 3, y + h - 3); g.moveTo(x + w - 3, y + 3); g.lineTo(x + 3, y + h - 3); g.stroke();
-  g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x, y, w, 4);
+  const cl = melange(c, '#ffe0a0', .3), so = melange(c, '#000000', .4), tr = melange(c, '#000000', .65);
+  P(g, x - 2, y - 2, w + 4, h + 4, tr);
+  P(g, x, y, w, h, c); P(g, x, y, w, 4, cl); P(g, x, y + h - 6, w, 6, so);
+  P(g, x + 4, y + 4, w - 8, 2, so); P(g, x + 4, y + h - 8, w - 8, 2, cl);
+  for (let i = 4; i < w - 4; i += 2) { const yy = y + 4 + (h - 12) * (i - 4) / (w - 8); P(g, x + i, yy, 2, 4, so); }
+  P(g, x + 2, y + h / 2 - 2, 4, 4, '#c9ccd4'); P(g, x + w - 6, y + h / 2 - 2, 4, 4, '#c9ccd4');
 }
 function porte(g, x, y, w = 70, h = 120, c = '#2a2438', lum = null) {
-  g.fillStyle = '#0c0a14'; g.fillRect(x - 5, y - 5, w + 10, h + 5);
-  g.fillStyle = c; g.fillRect(x, y, w, h);
-  g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(x + 6, y + 8, w - 12, h * .4); g.fillRect(x + 6, y + h * .5, w - 12, h * .42);
-  g.fillStyle = '#c9ccd4'; g.fillRect(x + w - 14, y + h * .52, 6, 4);
-  if (lum) { g.fillStyle = lum; g.fillRect(x, y - 9, w, 3); }
+  const cl = melange(c, '#ffffff', .12), so = melange(c, '#000000', .4);
+  P(g, x - 6, y - 6, w + 12, h + 6, '#0c0a14');
+  P(g, x - 4, y - 4, w + 8, 2, '#3a3448');
+  P(g, x, y, w, h, c);
+  P(g, x + 6, y + 8, w - 12, h * .38, cl); P(g, x + 8, y + 10, w - 16, h * .38 - 4, c);
+  P(g, x + 6, y + h * .52, w - 12, h * .4, cl); P(g, x + 8, y + h * .52 + 2, w - 16, h * .4 - 4, c);
+  P(g, x, y + h - 4, w, 4, so);
+  P(g, x + w - 14, y + h * .5, 6, 4, '#e0c070'); P(g, x + w - 14, y + h * .5 + 2, 6, 2, '#8a7040');
+  if (lum) { P(g, x, y - 10, w, 4, lum); P(g, x + 4, y - 8, w - 8, 2, '#ffffff'); }
 }
 function plante(g, x, y, s = 1) {
   ombreSol(g, x, y + 2, 20 * s, 6 * s);
-  g.fillStyle = '#5a3a2a'; g.beginPath(); g.moveTo(x - 14 * s, y - 26 * s); g.lineTo(x + 14 * s, y - 26 * s); g.lineTo(x + 10 * s, y); g.lineTo(x - 10 * s, y); g.fill();
   const r = graine(Math.round(x * 3 + y));
+  // les feuilles : des traits de pixels qui retombent
   for (let i = 0; i < 9; i++) {
-    const a = -Math.PI / 2 + (r() - .5) * 2.2, l = (26 + r() * 22) * s;
-    g.strokeStyle = i % 2 ? '#2f8a4a' : '#3fae5a'; g.lineWidth = 6 * s; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(x, y - 26 * s); g.quadraticCurveTo(x + Math.cos(a) * l * .3, y - 26 * s + Math.sin(a) * l * .8, x + Math.cos(a) * l, y - 26 * s + Math.sin(a) * l); g.stroke();
+    const a = -Math.PI / 2 + (r() - .5) * 2.4, l = (24 + r() * 22) * s;
+    for (let t = 0; t <= 1; t += .08) {
+      const px = x + Math.cos(a) * l * t, py = y - 26 * s + Math.sin(a) * l * t + (t * t) * 14 * s;
+      P(g, px - 2, py - 2, 4 * s + 2, 4, i % 2 ? '#2f8a4a' : '#4fc06a');
+      if (t > .3 && t < .8) P(g, px - 2, py + 2, 2, 2, '#1e5a30');
+    }
   }
+  // le pot
+  P(g, x - 16 * s, y - 28 * s, 32 * s, 6, '#7a4a32'); P(g, x - 16 * s, y - 28 * s, 32 * s, 2, '#a86a48');
+  for (let k = 0; k < 22 * s; k += 2) P(g, x - 13 * s + k * .18, y - 22 * s + k, 26 * s - k * .36, 2, k < 4 ? '#6a3e28' : '#5a3424');
 }
 function lampadaire(g, x, y, h = 190, couleur = '#ffd86a') {
-  g.fillStyle = '#1a1a24'; g.fillRect(x - 3, y - h, 6, h); g.fillRect(x - 3, y - h, 34, 5);
-  g.fillStyle = couleur; g.fillRect(x + 20, y - h + 5, 16, 5);
+  P(g, x - 4, y - 4, 8, 6, '#0a0a12'); P(g, x - 6, y - 2, 12, 4, '#2a2a36');
+  P(g, x - 2, y - h, 4, h, '#2a2a36'); P(g, x - 2, y - h, 2, h, '#4a4a5a');
+  P(g, x - 2, y - h, 36, 4, '#2a2a36'); P(g, x - 2, y - h, 36, 2, '#4a4a5a');
+  P(g, x + 18, y - h + 4, 18, 6, '#1a1a24'); P(g, x + 20, y - h + 8, 14, 4, couleur); P(g, x + 22, y - h + 8, 10, 2, '#ffffff');
+  // le cône de lumière en paliers
+  for (let k = 0; k < 3; k++) { g.globalAlpha = .08; ovale(g, x + 27, y, 40 + k * 18, 8 + k * 4, couleur); }
+  g.globalAlpha = 1;
 }
 function affiche(g, x, y, w, h, fond, titre, couleur) {
-  g.fillStyle = '#0a0814'; g.fillRect(x - 4, y - 4, w + 8, h + 8);
-  const d = g.createLinearGradient(x, y, x + w, y + h); d.addColorStop(0, fond[0]); d.addColorStop(1, fond[1]);
-  g.fillStyle = d; g.fillRect(x, y, w, h);
+  // les pieds, le cadre de métal, le panneau en bandes, les spots
+  P(g, x + w * .25, y + h, 4, 60, '#14121e'); P(g, x + w * .75, y + h, 4, 60, '#14121e');
+  P(g, x - 6, y - 6, w + 12, h + 12, '#0a0814');
+  P(g, x - 4, y - 4, w + 8, 2, '#4a4660');
+  const n = 4;
+  for (let i = 0; i < n; i++) P(g, x, y + i * h / n, w, h / n + 2, melange(melange(fond[0], fond[1], i / (n - 1)), '#000000', .35));
+  for (let i = 0; i < w; i += 8) P(g, x + i, y + h - 4, 4, 2, melange(fond[1], '#000000', .3));
   neon(g, titre, x + w / 2, y + h / 2, couleur, 28, w - 16);
+  for (const sx of [x + 10, x + w - 14]) { P(g, sx, y - 12, 4, 8, '#2a2a36'); P(g, sx - 2, y - 14, 8, 4, '#4a4a5a'); }
 }
 function voiturePolice(g, x, y, dir = 1) {
-  g.save(); g.translate(x, y); g.scale(dir, 1);
+  g.save(); g.translate(S2(x), S2(y)); g.scale(dir, 1);
   ombreSol(g, 0, 18, 76, 10);
-  g.fillStyle = '#e8ecf4'; g.beginPath(); g.roundRect(-74, -22, 148, 36, 10); g.fill();
-  g.fillStyle = '#14161c'; g.fillRect(-74, -4, 148, 10);
-  g.fillStyle = '#1a2a4a'; g.beginPath(); g.roundRect(-36, -42, 70, 24, 8); g.fill();
-  g.fillStyle = '#5a8ac8'; g.fillRect(-30, -38, 26, 16); g.fillRect(2, -38, 26, 16);
-  g.fillStyle = '#14161c'; g.beginPath(); g.arc(-44, 14, 11, 0, TAU); g.arc(44, 14, 11, 0, TAU); g.fill();
-  g.font = '10px "Archivo Black"'; g.fillStyle = '#2a4ab0'; g.textAlign = 'center'; g.fillText('POLICE', 0, 5);
+  P(g, -76, -24, 152, 40, '#0a0c14');
+  P(g, -74, -22, 148, 36, '#e8ecf4'); P(g, -74, -22, 148, 4, '#ffffff'); P(g, -74, 8, 148, 6, '#b8c0d0');
+  P(g, -74, -4, 148, 10, '#14161c');
+  P(g, -38, -44, 74, 24, '#0a0c14'); P(g, -36, -42, 70, 22, '#1a2a4a');
+  P(g, -30, -38, 26, 16, '#5a8ac8'); P(g, 2, -38, 26, 16, '#5a8ac8'); P(g, -30, -38, 8, 4, '#a8d0ff'); P(g, 2, -38, 8, 4, '#a8d0ff');
+  for (const rx of [-44, 44]) { ovale(g, rx, 14, 12, 12, '#0a0a10'); ovale(g, rx, 14, 6, 6, '#6a6e79'); }
+  P(g, 66, -14, 8, 6, '#ffe8a0'); P(g, -74, -14, 6, 6, '#ff3a3a');
   g.restore();
+  textePixel(g, 'POLICE', x, y + 1, '#2a4ab0', 10, { ombre: null });
 }
 function graffiti(g, texte, x, y, couleur, rot = -.06, taille = 30) {
-  g.save(); g.translate(x, y); g.rotate(rot);
-  g.font = `${taille}px "Russo One", "Archivo Black", sans-serif`; g.textAlign = 'center';
-  g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.6)'; g.strokeText(texte, 0, 0);
-  g.fillStyle = couleur; g.fillText(texte, 0, 0);
-  g.fillStyle = couleur; g.globalAlpha = .7;
-  for (let i = 0; i < 5; i++) g.fillRect(-taille * texte.length * .25 + i * taille * .55, 4, 2, 8 + (i * 7) % 14);
-  g.restore();
+  textePixel(g, texte, x, y, couleur, taille * .7, { ombre: '#000000' });
+  // les coulures
+  const l = [...texte].length * 6 * PX * Math.max(1, Math.round(taille * .7 / 10)) / 2;
+  for (let i = 0; i < 5; i++) P(g, x - l + 8 + i * l * .45, y + 8, 2, 6 + (i * 7) % 14, couleur);
 }
 function fenetrePano(g, x, y, w, h, seed) {
   g.save();
   g.beginPath(); g.rect(x, y, w, h); g.clip();
   degrade(g, y, y + h, ['#0a0620', '#2a1048', '#5a1a4a'], x, x + w);
-  g.translate(0, 0);
   skyline(g, y + h, seed, { hmin: h * .3, hmax: h * .9, couleur: '#140c28' });
   skyline(g, y + h + 10, seed + 3, { hmin: h * .2, hmax: h * .5, couleur: '#0a0618', fen: .3 });
   g.restore();
-  g.strokeStyle = '#2a2a3a'; g.lineWidth = 6; g.strokeRect(x, y, w, h);
-  g.lineWidth = 3; for (let xx = x + w / 4; xx < x + w; xx += w / 4) { g.beginPath(); g.moveTo(xx, y); g.lineTo(xx, y + h); g.stroke(); }
+  P(g, x - 4, y - 4, w + 8, 6, '#2a2a3a'); P(g, x - 4, y + h - 2, w + 8, 6, '#2a2a3a');
+  P(g, x - 4, y - 4, 6, h + 8, '#2a2a3a'); P(g, x + w - 2, y - 4, 6, h + 8, '#2a2a3a');
+  for (let xx = x + w / 4; xx < x + w - 4; xx += w / 4) { P(g, xx - 2, y, 4, h, '#2a2a3a'); P(g, xx - 2, y, 2, h, '#4a4a5a'); }
 }
 
 // ---- Les décors ----------------------------------------------------------------------
@@ -361,10 +464,24 @@ const DECORS = {
     g.fillStyle = '#0c0a18'; g.fillRect(0, 238, W, 10);
     pave(g, 248, ['#1e1b2e', '#262238'], 48);
     // la fontaine au centre de la place
-    ombreSol(g, 480, 420, 120, 26);
-    g.fillStyle = '#4a4660'; g.beginPath(); g.ellipse(480, 400, 110, 34, 0, 0, TAU); g.fill();
-    g.fillStyle = '#1a4a6a'; g.beginPath(); g.ellipse(480, 396, 96, 26, 0, 0, TAU); g.fill();
-    g.fillStyle = '#5a5670'; g.fillRect(470, 340, 20, 56);
+    // la place : un grand cercle de pavés clairs autour de la fontaine
+    ovale(g, 480, 404, 200, 64, '#2a2640'); ovale(g, 480, 404, 192, 60, '#322c4a');
+    for (let k = 0; k < 24; k++) { const a = k / 24 * TAU; P(g, 480 + Math.cos(a) * 160, 404 + Math.sin(a) * 50, 4, 2, '#1e1b2e'); }
+    // la fontaine : bassin de pierre, eau, vasque, la statue du lanceur
+    ombreSol(g, 480, 432, 124, 20);
+    ovale(g, 480, 412, 116, 36, '#14121e'); ovale(g, 480, 408, 112, 34, '#6a6684'); ovale(g, 480, 406, 112, 32, '#8a86a4');
+    ovale(g, 480, 404, 98, 24, '#4a4660'); ovale(g, 480, 404, 94, 22, '#1a4a7a'); ovale(g, 480, 402, 86, 18, '#2a6aa0');
+    for (const [dx, dy, l] of [[-50, 0, 24], [20, -8, 30], [40, 8, 18], [-20, 10, 14]]) P(g, 480 + dx, 402 + dy, l, 2, '#7ad0ff');
+    P(g, 468, 360, 24, 42, '#14121e'); P(g, 470, 362, 20, 40, '#6a6684'); P(g, 470, 362, 4, 40, '#9a96b4');
+    ovale(g, 480, 362, 30, 8, '#14121e'); ovale(g, 480, 360, 28, 6, '#8a86a4'); ovale(g, 480, 360, 22, 4, '#2a6aa0');
+    // la statue : un lanceur de disque, bras tendu
+    // jambes écartées, buste, tête, bras tendu qui lâche le disque
+    P(g, 466, 326, 10, 34, '#14121e'); P(g, 484, 326, 10, 34, '#14121e'); P(g, 468, 328, 6, 32, '#b8a060'); P(g, 486, 328, 6, 32, '#9a8448');
+    P(g, 464, 290, 32, 40, '#14121e'); P(g, 466, 292, 28, 36, '#b8a060'); P(g, 466, 292, 8, 36, '#e8d8a0');
+    P(g, 470, 270, 20, 22, '#14121e'); P(g, 472, 272, 16, 18, '#d8c080'); P(g, 472, 272, 6, 18, '#f0e4b0');
+    P(g, 492, 294, 34, 10, '#14121e'); P(g, 494, 296, 30, 6, '#d8c080');
+    P(g, 448, 300, 18, 8, '#14121e'); P(g, 450, 302, 14, 4, '#9a8448');
+    ovale(g, 536, 296, 14, 6, '#14121e'); ovale(g, 536, 296, 12, 4, '#ffd83a'); P(g, 530, 294, 8, 2, '#fff6c8');
     lampadaire(g, 120, 300, 170, '#f2698c'); lampadaire(g, 820, 300, 170, '#35e0ff');
   },
   // Salle 3 : la rue des Étoiles Noires
@@ -581,16 +698,25 @@ function vivant(g, id, t) {
   if (id === 'immeuble') {
     // les gyrophares
     for (const [x, y] of [[170, 426], [800, 386]]) {
-      const a = Math.sin(t * 10) > 0;
-      g.save(); g.globalAlpha = .9; g.fillStyle = a ? '#ff2a3a' : '#2a6aff';
-      g.shadowColor = g.fillStyle; g.shadowBlur = 24; g.fillRect(x - 12, y - 4, 24, 7); g.restore();
+      const a = Math.sin(t * 10) > 0, c = a ? '#ff2a3a' : '#2a6aff';
+      g.save(); g.globalAlpha = .25; ovale(g, x, y, 34, 14, c); g.globalAlpha = .45; ovale(g, x, y, 20, 8, c);
+      g.globalAlpha = 1; P(g, x - 12, y - 4, 24, 8, c); P(g, x - 8, y - 4, 16, 2, '#ffffff'); g.restore();
       g.save(); g.globalAlpha = .08; g.fillStyle = a ? '#ff2a3a' : '#2a6aff'; g.fillRect(0, 0, W, H); g.restore();
     }
   }
   if (id === 'rue') {
     // le lampadaire qui clignote
     const on = (Math.sin(t * 23) + Math.sin(t * 7.3)) > -.4;
-    if (on) { g.save(); const d = g.createRadialGradient(548, 140, 4, 548, 300, 180); d.addColorStop(0, 'rgba(255,216,106,.35)'); d.addColorStop(1, 'rgba(255,216,106,0)'); g.fillStyle = d; g.fillRect(360, 120, 380, 360); g.restore(); }
+    if (on) {
+      // le cône de lumière, en trois paliers nets
+      g.save();
+      for (const [k, a] of [[1, .05], [.7, .06], [.4, .08]]) {
+        g.globalAlpha = a; g.fillStyle = '#ffd86a';
+        for (let y = 150; y < 470; y += 2) { const l = Math.round((20 + (y - 150) * .55) * k / 2) * 2; g.fillRect(548 - l, y, l * 2, 2); }
+      }
+      g.globalAlpha = .12; ovale(g, 548, 470, 150, 22, '#ffd86a');
+      g.restore();
+    }
   }
   if (id === 'centreville' || id === 'toit' || id === 'bureau') {
     // le néon d'une enseigne qui grésille
