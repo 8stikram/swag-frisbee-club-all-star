@@ -1,0 +1,429 @@
+// ---------------------------------------------------------------------------
+// LA COOP EN LIGNE DU MODE HISTOIRE (de 2 à 8 joueurs).
+//
+// L'hôte fait tourner le chapitre, comme en solo : ennemis, dégâts, scripts,
+// dialogues. Chaque coéquipier lui envoie ses gestes (où il est, où il vise,
+// quand il lance, dashe, déclenche l'ultime, parle) et reçoit, quinze fois par
+// seconde, une photo du monde qu'il dessine avec le même moteur de dessin.
+//
+// Le coéquipier calcule lui-même sa position (aucun délai sur ses propres
+// déplacements) ; tout le reste fait foi chez l'hôte. Les phases à un seul
+// joueur (le duel contre Don Kirkito : la visée puis le match) sont jouées par
+// l'hôte, les autres le regardent faire sur un écran d'attente.
+// ---------------------------------------------------------------------------
+import { M, pantin, creerJoueur, majJoueur, gesteDistant, dasher, eclat, dirClavier } from './moteur.js';
+import { ModeLibre } from '../core/mode-libre.js';
+import { heberger, rejoindre, envoyerA } from '../reseau/groupe.js';
+import { persoHeros, portraitHeros } from './heros-hd.js';
+import { C, QUI } from './contexte.js';
+import { apparenceComplete } from './machines.js';
+import { statsEffectives, sauver } from './sauvegarde.js';
+import { OBJETS } from './donnees/objets.js';
+import { SALLES, DESSINS_PROPS, recevoirDon } from './chapitre1.js';
+import {
+  UI_ETAT, ecran, el, echapper, fermerEcrans, toast, objectif, barreBoss, modeCine, fondu, titreSalle,
+  ligneSpectateur, hud, majHud, couches,
+} from './ui.js';
+import { Mouse } from '../game/state.js';
+import { sfx } from '../audio/audio.js';
+
+export const COOP = { role: null, G: null, lien: null, equipe: [], monId: null, hote: '', phase: null };
+const r2 = v => Math.round(v * 100) / 100;
+
+// ---- Les apparences : un numéro par perso composé, envoyé une fois ---------------
+const APPS = new Map(), APPS_VUS = new Map();
+let nApps = 0;
+function appId(p) {
+  if (p.ck && !p.hd) return 'ck:' + p.ck;
+  const a = p.hd && p.hd.apparence;
+  if (!a) return null;
+  const cle = JSON.stringify(a);
+  if (!APPS.has(cle)) { APPS.set(cle, ++nApps); COOP.G && COOP.G.diffuser({ t: 'app', id: nApps, app: a }, true); }
+  return APPS.get(cle);
+}
+
+// ---- Ce qui se lit d'un perso pour le dessiner ----------------------------------------
+// clé courte → champ ; seules les valeurs utiles partent (zéro, faux, vide restent ici)
+const CH = {
+  x: 'x', y: 'y', f: 'face', ff: 'forceFr', dT: 'diveT', dD: 'diveDown', sT: 'dashT', sG: 'dashGap', c: 'charging', k: 'charge',
+  tP: 'throwPoseT', vT: 'viseT', m: 'moving', w: 'walk', st: 'stun', h: 'holding', a: 'alphaHD', sx: 'sixT', v: 'vie', vm: 'vieMax',
+  mo: 'mort', mT: 'mortT', tT: 'touchT', iT: 'invulT', bo: 'bouclier', fx: 'fx', n: 'nom', cn: 'couleurNom', mn: 'montrerNom',
+  ca: 'cache', B: 'boss', ty: 'type', l: 'lourd', u: 'ulti', tp: 'tp',
+};
+// un zéro qui compte (un perso effacé), et ce que vaut un champ absent chez le coéquipier
+const GARDER_ZERO = { alphaHD: 1 };
+const ABSENT = { alphaHD: undefined, montrerNom: undefined, forceFr: null, fx: null, nom: null, couleurNom: null, cache: false, boss: false, mort: false, holding: false, charging: false, moving: false };
+let nUid = 0;
+function emballerPerso(p) {
+  if (!p._u) p._u = ++nUid;
+  const o = { i: p._u, A: appId(p) };
+  for (const [k, champ] of Object.entries(CH)) {
+    let v = p[champ];
+    if (v === undefined || v === null || v === false || v === '' || (v === 0 && !(champ in GARDER_ZERO))) continue;
+    if (typeof v === 'number') v = (k === 'x' || k === 'y') ? Math.round(v) : r2(v);
+    o[k] = v;
+  }
+  if (p.joueur) o.id = p.idNet || 'hote';
+  if (p.reculNet) o.rc = [p.reculNet.n, Math.round(p.reculNet.x), Math.round(p.reculNet.y)];
+  return o;
+}
+
+// =====================================================================================
+// L'HÔTE
+// =====================================================================================
+export async function ouvrirSalon(partie, nom) {
+  COOP.role = 'hote'; COOP.equipe = []; COOP.hote = nom;
+  APPS.clear(); nApps = 0;
+  const G = await heberger({ hote: nom, difficulte: partie.difficulte }, {
+    arrivee() { },
+    message: (pair, m) => messageHote(pair, m),
+    depart: pair => departCoequipier(pair),
+  });
+  COOP.G = G;
+  return G.code;
+}
+function equipeVue() {
+  return [{ id: 'hote', nom: COOP.hote, app: apparenceComplete(C.partie) },
+    ...M.distants.map(j => ({ id: j.idNet, nom: j.nom, app: j.hd.apparence }))];
+}
+export const surEquipe = { fn: null };
+function annoncerEquipe() {
+  COOP.equipe = equipeVue();
+  COOP.G && COOP.G.diffuser({ t: 'equipe', liste: COOP.equipe }, true);
+  if (surEquipe.fn) surEquipe.fn(COOP.equipe);
+}
+function messageHote(pair, m) {
+  if (m.t === 'salut') {
+    if (M.distants.some(j => j.idNet === pair.id)) return;
+    const app = m.app;
+    const j = creerJoueur(persoHeros(app), m.stats, String(m.nom || 'JOUEUR').slice(0, 16).toUpperCase());
+    j.distant = true; j.idNet = pair.id; j.pair = pair; j.ultime = m.ultime === 'meteore' ? 'meteore' : 'nova';
+    j.couleurNom = '#5df08a';
+    M.distants.push(j);
+    if (M.actif && M.salle) {
+      // arrivé en cours de route : il apparaît près de l'hôte
+      const h = M.joueur || { x: 480, y: 420 };
+      j.x = h.x + 40; j.y = h.y; j.tp = (j.tp || 0) + 1;
+      if (!M.joueurs.includes(j)) M.joueurs.push(j);
+    }
+    envoyerA(pair, { t: 'bienvenue', id: pair.id, hote: COOP.hote, difficulte: C.partie.difficulte, lance: !!COOP.lance }, true);
+    annoncerEquipe();
+    if (COOP.lance) { envoyerA(pair, { t: 'go' }, true); renvoyerTout(pair); }
+    toast('👋 ' + j.nom + ' a rejoint la partie', '#5df08a');
+    sfx('select');
+    return;
+  }
+  const j = M.distants.find(q => q.idNet === pair.id);
+  if (!j) return;
+  if (!ModeLibre.actif) return;          // l'hôte joue son match : on ne touche à rien
+  if (m.t === 'in') {
+    // la position, la visée, la charge : on garde le dernier état reçu
+    const E = j.entree || (j.entree = { g: {} });
+    if ((m.n || 0) < (E.n || 0) && (E.n - m.n) < 120) return;
+    Object.assign(E, { n: m.n, x: m.x, y: m.y, face: m.f, bouge: m.b, charge: m.c, niveau: m.k, dx: m.dx, dy: m.dy, vise: { x: m.vx, y: m.vy }, tp: m.tp });
+    // les gestes : des compteurs (un paquet perdu se rattrape au suivant)
+    const g = m.g || {};
+    if ((g.l || 0) > (E.g.l || 0)) { E.g.l = g.l; gesteDistant(j, { a: 'lancer', charge: m.lc || 0, vise: { x: m.lx, y: m.ly } }); }
+    if ((g.d || 0) > (E.g.d || 0)) { E.g.d = g.d; gesteDistant(j, { a: 'dash', dir: { x: m.ddx || j.face, y: m.ddy || 0 } }); }
+    if ((g.u || 0) > (E.g.u || 0)) { E.g.u = g.u; gesteDistant(j, { a: 'ulti' }); }
+    if ((g.e || 0) > (E.g.e || 0)) { E.g.e = g.e; gesteDistant(j, { a: 'e' }); }
+  }
+}
+function departCoequipier(pair) {
+  const i = M.distants.findIndex(j => j.idNet === pair.id);
+  if (i < 0) return;
+  const j = M.distants[i];
+  M.distants.splice(i, 1);
+  const k = M.joueurs.indexOf(j);
+  if (k >= 0) M.joueurs.splice(k, 1);
+  // son disque en vol disparaît avec lui
+  M.projectiles = M.projectiles.filter(p => p.owner !== j);
+  toast('🚪 ' + j.nom + ' a quitté la partie', '#ff5340');
+  annoncerEquipe();
+}
+// La partie commence : plus personne n'entre par le code (mais on garde ceux qui sont là)
+export function lancerCoop() {
+  COOP.lance = true;
+  M.reseau = {
+    role: 'hote',
+    donner(j, quoi) { if (j.pair) envoyerA(j.pair, { t: 'don', quoi }, true); },
+  };
+  COOP.G.diffuser({ t: 'go' }, true);
+}
+function renvoyerTout(pair) {
+  for (const [cle, id] of APPS) envoyerA(pair, { t: 'app', id, app: JSON.parse(cle) }, true);
+  envoyerA(pair, { t: 'ui', ...UI_ETAT }, true);
+  if (phaseEnCours) envoyerA(pair, phaseEnCours, true);
+  dernierProps = '';
+}
+
+// Chaque image de l'hôte : la photo du monde, quinze fois par seconde
+let accu = 0, nPhoto = 0, uiEnvoye = -1, dernierProps = '';
+export function majHote(dt) {
+  if (COOP.role !== 'hote' || !COOP.G || !COOP.lance) return;
+  if (!COOP.G.connectes().length) { M.evts.length = 0; return; }
+  // l'interface : envoyée (fiable) dès qu'elle change
+  if (UI_ETAT.n !== uiEnvoye) { uiEnvoye = UI_ETAT.n; COOP.G.diffuser({ t: 'ui', ...UI_ETAT }, true); }
+  // les accessoires : rarement changés, envoyés (fiable) quand ils changent
+  const props = M.props.filter(p => p.net).map(p => [p.net, Math.round(p.x), Math.round(p.y), p.dy || 0, p.sol ? 1 : 0, p.fait ? 1 : 0]);
+  const sig = (M.salle ? M.salle.id : '') + JSON.stringify(props);
+  if (sig !== dernierProps) { dernierProps = sig; COOP.G.diffuser({ t: 'props', l: props }, true); }
+  accu += dt;
+  if (accu < 1 / 15) return;
+  accu = 0;
+  if (!M.salle) return;
+  const photo = {
+    t: 's', n: ++nPhoto, sa: M.salle.id, tm: r2(M.temps), ct: M.controle ? 1 : 0, so: M.sortieOuverte ? 1 : 0,
+    J: M.joueurs.map(emballerPerso),
+    E: M.ennemis.map(emballerPerso),
+    N: M.pnjs.map(emballerPerso),
+    R: M.projectiles.map(p => [p.camp === 'ennemi' ? 0 : p.camp === 'joueur' ? 1 : p.camp === 'nova' ? 2 : 3, Math.round(p.x), Math.round(p.y), p.r, r2(p.rot), p.camp === 'ennemi' ? p.couleur : (p.charge > .5 ? (p.plein ? 2 : 1) : 0)]),
+    B: M.butins.map(b => [Math.round(b.x), Math.round(b.y), b.type === 'credits' ? 0 : 1]),
+    T: M.textes.map(t => [Math.round(t.x), Math.round(t.y), t.texte, t.couleur, t.taille, r2(t.t), t.vie]),
+    fx: [r2(M.secousse), r2(M.flash), M.flashCouleur],
+    ev: M.evts.splice(0),
+  };
+  COOP.G.diffuser(photo, false);
+}
+// Les moments que l'hôte joue seul (la visée, le match) : les autres patientent
+// (gardées en mémoire : un ami qui arrive à ce moment-là les reçoit aussi)
+let phaseEnCours = null;
+export function annoncerPhase(p, texte) {
+  if (COOP.role !== 'hote' || !COOP.G) return;
+  phaseEnCours = p ? { t: 'phase', p, texte } : null;
+  COOP.G.diffuser({ t: 'phase', p, texte }, true);
+}
+export function annoncerKO() {
+  if (COOP.role !== 'hote' || !COOP.G) return;
+  phaseEnCours = { t: 'ko' };
+  COOP.G.diffuser({ t: 'ko' }, true);
+}
+export function annoncerFin(info) { if (COOP.role === 'hote' && COOP.G) COOP.G.diffuser({ t: 'fin', ...info }, true); }
+
+export async function fermerCoop(raison) {
+  if (COOP.role === 'hote' && COOP.G) {
+    COOP.G.diffuser({ t: 'quitte', raison }, true);
+    const G = COOP.G;
+    setTimeout(() => G.fermer(), 400);
+  }
+  if (COOP.role === 'invite' && COOP.lien) COOP.lien.fermer();
+  COOP.role = null; COOP.G = null; COOP.lien = null; COOP.lance = false; COOP.phase = null; phaseEnCours = null;
+  M.reseau = null; M.distants = []; M.evts.length = 0;
+  if (M.joueurs) M.joueurs = M.joueurs.filter(j => !j.distant);
+}
+
+// =====================================================================================
+// UN COÉQUIPIER
+// =====================================================================================
+const I = { moi: null, photo: null, persos: new Map(), apps: new Map(), g: { l: 0, d: 0, u: 0, e: 0 }, lance: null, dd: null,
+  n: 0, envoiT: 0, rc: 0, tpVu: 0, uiN: -1, titreN: -1, dlgN: -1, quand: null };
+
+export async function rejoindrePartie(code, partie, quand) {
+  COOP.role = 'invite';
+  I.quand = quand;
+  I.persos.clear(); I.apps.clear(); I.photo = null; I.g = { l: 0, d: 0, u: 0, e: 0 }; I.tpVu = 0; I.uiN = -1; I.titreN = -1; I.dlgN = -1;
+  const lien = await rejoindre(code, {
+    message: (pair, m) => messageInvite(m),
+    depart: () => { if (COOP.role === 'invite' && I.quand) I.quand.quitte('L\'hôte a fermé la partie.'); },
+  });
+  COOP.lien = lien;
+  COOP.hote = lien.fiche.hote || 'HÔTE';
+  const app = apparenceComplete(partie);
+  envoyerA(lien.pair, { t: 'salut', nom: partie.heros.nom, app, stats: statsEffectives(partie, OBJETS), ultime: partie.ultime || 'nova' }, true);
+  return lien.fiche;
+}
+
+function persona(A) {
+  if (A === null || A === undefined) return { hd: null };
+  if (typeof A === 'string' && A.startsWith('ck:')) return { ck: A.slice(3), hd: null };
+  const app = I.apps.get(A);
+  return { hd: app ? persoHeros(app) : null };
+}
+function messageInvite(m) {
+  switch (m.t) {
+    case 'bienvenue': COOP.monId = m.id; COOP.hote = m.hote; break;
+    case 'equipe': COOP.equipe = m.liste; if (surEquipe.fn) surEquipe.fn(m.liste); break;
+    case 'app': I.apps.set(m.id, m.app); for (const p of I.persos.values()) if (p._A === m.id) Object.assign(p, persona(m.id)); break;
+    case 'go': if (I.quand) I.quand.go(); break;
+    case 's': if (!I.photo || m.n > I.photo.n || I.photo.n - m.n > 60) I.photo = m, I.photoNeuve = true; break;
+    case 'props': propsInvite(m.l); break;
+    case 'ui': uiInvite(m); break;
+    case 'don': recevoirDon(m.quoi, null); majHud({ credits: C.partie.monnaie }); break;
+    case 'phase': phaseInvite(m.p, m.texte); break;
+    case 'ko': phaseInvite('ko'); break;
+    case 'fin': if (I.quand) I.quand.fin(m); break;
+    case 'quitte': if (I.quand) I.quand.quitte(m.raison || 'L\'hôte a quitté la partie.'); break;
+  }
+}
+function propsInvite(l) {
+  M.props = l.map(([net, x, y, dy, sol, fait]) => {
+    const [nom, ...args] = net;
+    return { x, y, dy, sol: !!sol, fait: !!fait, dessiner(g, p, t) { if (DESSINS_PROPS[nom]) DESSINS_PROPS[nom](g, p, t, ...args); } };
+  });
+}
+function uiInvite(u) {
+  if (u.obj !== UI_ETAT.obj) objectif(u.obj);
+  if (u.boss) barreBoss(u.boss[0], u.boss[1]); else barreBoss(null);
+  modeCine(u.cine); hud(!u.cine);
+  couches().fondu.classList.toggle('noir', !!u.fondu);
+  if (u.titre && u.titre[2] !== I.titreN) { I.titreN = u.titre[2]; titreSalle(u.titre[0], u.titre[1]); }
+  const d = u.dlg;
+  const n = d ? d.n : -1;
+  if (n !== I.dlgN) {
+    I.dlgN = n;
+    let face = null;
+    if (d && d.cle && QUI[d.cle]) try { const q = QUI[d.cle](); face = q.face; if (d.cle === 'heros') { d.qui = q.qui; } } catch (e) { }
+    ligneSpectateur(d, face);
+  }
+}
+let ecranPhase = null;
+function phaseInvite(p, texte) {
+  COOP.phase = p;
+  if (ecranPhase) { ecranPhase.remove(); ecranPhase = null; }
+  if (!p) return;
+  const t = p === 'ko' ? '<div class="gros">K.O.</div><div class="hAide" style="font-size:2.2cqh">Toute l\'équipe est à terre. L\'hôte relance la salle…</div>'
+    : `<div class="gros" style="font-size:5cqh">⚔ DUEL</div><div class="hAide" style="font-size:2.4cqh">${echapper(texte || (COOP.hote + ' affronte Don Kirkito…'))}</div><div class="hAide">Tu reprends la main juste après.</div>`;
+  ecranPhase = ecran(`<div class="hFin">${t}</div>`, 'transparent');
+}
+
+// La boucle d'un coéquipier : son perso bouge chez lui, le reste vient de l'hôte
+export function demarrerInvite(partie) {
+  const app = apparenceComplete(partie);
+  const moi = creerJoueur(persoHeros(app), statsEffectives(partie, OBJETS), partie.heros.nom);
+  moi.local = true; moi.idNet = COOP.monId; moi.ultime = partie.ultime || 'nova';
+  I.moi = moi;
+  M.joueur = moi; M.joueurs = [moi]; M.ennemis = []; M.pnjs = []; M.projectiles = []; M.butins = []; M.textes = []; M.particules = [];
+  M.actif = true; M.controle = false; M.salle = null;
+  M.reseau = { role: 'invite', souris: sourisInvite, touche: toucheInvite };
+  majHud({ nom: partie.heros.nom, vie: moi.vie, vieMax: moi.vieMax, ulti: 0, credits: partie.monnaie, portrait: portraitHeros(app) });
+}
+function sourisInvite(e, bas) {
+  const j = I.moi;
+  if (!j || j.mort) return;
+  if (e.button === 0) {
+    if (bas) { Mouse.down = true; if (j.holding) { j.charging = true; j.charge = 0; } }
+    else {
+      Mouse.down = false;
+      if (j.charging) {
+        I.g.l++; I.lance = { c: j.charge, x: Mouse.x, y: Mouse.y };
+        j.charging = false; j.charge = 0; j.holding = false; j.throwPoseT = .28; j.attenteRetour = 1.2;
+        sfx('throw');
+      }
+    }
+  } else if (e.button === 2 && bas && j.ulti >= 100) I.g.u++;
+}
+function toucheInvite(e) {
+  const j = I.moi;
+  if (!j || j.mort) return false;
+  if (e.code === 'KeyE' || e.code === 'KeyF') { I.g.e++; return true; }
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space') {
+    if (j.dashCd > 0 || j.dashT > 0) return true;
+    dasher(j); I.g.d++; I.dd = j.dashDir; return true;
+  }
+  if (e.code === 'KeyR' && j.ulti >= 100) { I.g.u++; return true; }
+  return false;
+}
+
+export function majInvite(dt) {
+  const j = I.moi;
+  if (!j) return;
+  M.temps += dt;
+  const P = I.photo;
+  if (P && I.photoNeuve) { I.photoNeuve = false; appliquerPhoto(P); }
+  // mes déplacements : calculés ici, tout de suite
+  if (M.salle && M.controle && !j.mort) majJoueur(j, dt);
+  else { j.charging = false; }
+  j.attenteRetour = Math.max(0, (j.attenteRetour || 0) - dt);
+  // les autres : lissés vers leur dernière position connue
+  const k = Math.min(1, dt * 14);
+  for (const p of [...M.ennemis, ...M.pnjs, ...M.joueurs]) {
+    if (p === j && M.controle && !j.mort) continue;
+    if (p.tx === undefined) continue;
+    if (Math.hypot(p.tx - p.x, p.ty - p.y) > 160) { p.x = p.tx; p.y = p.ty; }
+    else { p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; }
+  }
+  // les projectiles avancent entre deux photos
+  for (const p of M.projectiles) { p.rot += dt * 18; }
+  for (const p of M.particules) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; }
+  M.particules = M.particules.filter(p => p.t < p.vie);
+  for (const t of M.textes) { t.t += dt; t.y -= 36 * dt; }
+  M.textes = M.textes.filter(t => t.t < t.vie);
+  M.secousse = Math.max(0, M.secousse - dt * 30);
+  M.flash = Math.max(0, M.flash - dt);
+  M.evts.length = 0;
+  majHud({ vie: j.vie, vieMax: j.vieMax, ulti: j.ulti });
+  // mes gestes, trente fois par seconde
+  I.envoiT -= dt;
+  if (I.envoiT <= 0 && COOP.lien) {
+    I.envoiT = 1 / 30;
+    const d = dirLocale();
+    const m = { t: 'in', n: ++I.n, x: Math.round(j.x), y: Math.round(j.y), f: j.face, b: j.moving ? 1 : 0, c: j.charging ? 1 : 0, k: r2(j.charge || 0),
+      dx: d.x, dy: d.y, vx: Math.round(Mouse.x), vy: Math.round(Mouse.y), tp: I.tpVu, g: I.g };
+    if (I.lance) { m.lc = r2(I.lance.c); m.lx = Math.round(I.lance.x); m.ly = Math.round(I.lance.y); }
+    if (I.dd) { m.ddx = r2(I.dd.x); m.ddy = r2(I.dd.y); }
+    envoyerA(COOP.lien.pair, m, false);
+  }
+}
+const dirLocale = () => dirClavier();
+
+function appliquerPhoto(P) {
+  M.temps = P.tm;
+  M.controle = !!P.ct;
+  M.sortieOuverte = !!P.so;
+  const S = SALLES[P.sa];
+  if (S && (!M.salle || M.salle.id !== P.sa)) { M.salle = S; M.particules = []; }
+  if (!S) return;
+  const vus = new Set();
+  const lire = (o, liste) => {
+    let p = I.persos.get(o.i);
+    if (o.id && o.id === COOP.monId) p = I.moi;
+    if (!p) { p = pantin({}); I.persos.set(o.i, p); }
+    vus.add(o.i);
+    if (p !== I.moi && p._A !== o.A) { p._A = o.A; Object.assign(p, persona(o.A)); }
+    for (const [k, champ] of Object.entries(CH)) {
+      if (p === I.moi && ['x', 'y', 'f', 'w', 'm', 'c', 'k', 'h', 'sT', 'sG', 'tP'].includes(k)) continue;
+      const v = o[k] === undefined ? (champ in ABSENT ? ABSENT[champ] : 0) : o[k];
+      if (k === 'x') { p.tx = v; if (p.x === undefined) p.x = v; continue; }
+      if (k === 'y') { p.ty = v; if (p.y === undefined) p.y = v; continue; }
+      p[champ] = v;
+    }
+    p.ennemi = liste === 'E'; p.pnj = liste === 'N'; p.joueur = liste === 'J';
+    if (p.joueur && p !== I.moi) { p.couleurNom = '#5df08a'; }
+    return p;
+  };
+  M.joueurs = P.J.map(o => lire(o, 'J'));
+  M.ennemis = P.E.map(o => lire(o, 'E'));
+  M.pnjs = P.N.map(o => lire(o, 'N'));
+  for (const id of [...I.persos.keys()]) if (!vus.has(id)) I.persos.delete(id);
+  // moi : ce que l'hôte décide (vie, ultime, disque en main, à terre, placé)
+  const moiP = P.J.find(o => o.id === COOP.monId);
+  const j = I.moi;
+  if (moiP) {
+    if ((moiP.tp || 0) !== I.tpVu || !M.controle || j.mort) {
+      if ((moiP.tp || 0) !== I.tpVu) { I.tpVu = moiP.tp || 0; j.x = moiP.x; j.y = moiP.y; j.recul = { x: 0, y: 0 }; }
+      else { j.tx = moiP.x; j.ty = moiP.y; j.x += (moiP.x - j.x) * .5; j.y += (moiP.y - j.y) * .5; }
+      if (!M.controle) { j.face = moiP.f || j.face; j.moving = !!moiP.m; j.walk = moiP.w || j.walk; }
+    }
+    // le disque : l'hôte dit s'il est revenu ; juste après un lancer on attend sa réponse
+    if (!(j.attenteRetour > 0) || moiP.h) j.holding = !!moiP.h;
+    if (moiP.rc && moiP.rc[0] !== I.rc) { I.rc = moiP.rc[0]; j.recul = { x: moiP.rc[1], y: moiP.rc[2] }; }
+    if (j.mort) { j.charging = false; j.diveDown = .001; }
+  }
+  if (!M.joueurs.includes(j)) M.joueurs.unshift(j);
+  M.projectiles = P.R.map(([c, x, y, r, rot, x2]) => ({
+    camp: ['ennemi', 'joueur', 'nova', 'meteore'][c], x, y, r, rot, vx: 0, vy: 0,
+    couleur: c === 0 ? x2 : '#ffd83a', charge: c === 1 && x2 ? 1 : 0, plein: x2 === 2,
+  }));
+  M.butins = P.B.map(([x, y, t]) => ({ x, y, type: t ? 'objet' : 'credits' }));
+  M.textes = P.T.map(([x, y, texte, couleur, taille, t, vie]) => ({ x, y, texte, couleur, taille, t, vie }));
+  M.secousse = Math.max(M.secousse, P.fx[0]); M.flash = Math.max(M.flash, P.fx[1]); M.flashCouleur = P.fx[2];
+  for (const e of P.ev || []) {
+    if (e[0] === 's') sfx(e[1]);
+    else if (e[0] === 'e') eclat(e[1], e[2], e[3], e[4], e[5]);
+  }
+}
+export function finInvite() {
+  I.moi = null; I.photo = null;
+  if (ecranPhase) { ecranPhase.remove(); ecranPhase = null; }
+  ligneSpectateur(null);
+}

@@ -46,8 +46,13 @@ export function racineHistoire() {
 }
 export const couches = () => { racineHistoire(); return C; };
 
+// Ce que voit l'hôte d'une partie en coop, recopié chez les coéquipiers :
+// chaque changement fait monter n, la coop renvoie l'état quand n bouge.
+export const UI_ETAT = { n: 0, obj: '', boss: null, cine: false, fondu: false, dlg: null, titre: null };
+const changer = (k, v) => { UI_ETAT[k] = v; UI_ETAT.n++; };
+
 export function afficherHistoire(oui) { racineHistoire().classList.toggle('hidden', !oui); }
-export function modeCine(oui) { racineHistoire().classList.toggle('cine', !!oui); }
+export function modeCine(oui) { racineHistoire().classList.toggle('cine', !!oui); changer('cine', !!oui); }
 
 // ---- HUD ----------------------------------------------------------------
 export function hud(visible) {
@@ -69,10 +74,12 @@ export function majHud({ nom, vie, vieMax, ulti, credits, portrait }) {
   if (credits !== undefined) C.credits.textContent = '◈ ' + credits;
   if (portrait && C.portrait.firstChild !== portrait) { C.portrait.innerHTML = ''; C.portrait.appendChild(portrait); }
 }
-export function objectif(texte) { couches(); C.objectif.textContent = texte || ''; }
+export function objectif(texte) { couches(); C.objectif.textContent = texte || ''; if (UI_ETAT.obj !== (texte || '')) changer('obj', texte || ''); }
 export function barreBoss(nom, k) {
   couches();
-  if (nom === null) { C.boss.classList.add('cache'); return; }
+  if (nom === null) { C.boss.classList.add('cache'); if (UI_ETAT.boss) changer('boss', null); return; }
+  const kk = Math.round(Math.max(0, Math.min(1, k)) * 100) / 100;
+  if (!UI_ETAT.boss || UI_ETAT.boss[0] !== nom || UI_ETAT.boss[1] !== kk) changer('boss', [nom, kk]);
   C.boss.classList.remove('cache');
   C.boss.querySelector('.hNom').textContent = nom;
   const p = Math.max(0, Math.min(1, k)) * 100 + '%';
@@ -83,6 +90,7 @@ export async function titreSalle(titre, sous) {
   C.salle.querySelector('b').textContent = titre;
   C.salle.querySelector('i').textContent = sous || '';
   C.salle.classList.add('vu');
+  changer('titre', [titre, sous || '', UI_ETAT.n]);
   await attendre(1700);
   C.salle.classList.remove('vu');
 }
@@ -92,6 +100,7 @@ export const attendre = ms => new Promise(r => setTimeout(r, ms));
 export async function fondu(noir) {
   couches();
   C.fondu.classList.toggle('noir', noir);
+  changer('fondu', !!noir);
   await attendre(480);
 }
 export function toast(texte, couleur) {
@@ -131,6 +140,7 @@ function uneLigne(l) {
     bulle.appendChild(suite);
     d.appendChild(face); d.appendChild(bulle);
     C.dialogues.appendChild(d);
+    changer('dlg', { cle: l.cle || null, qui: l.qui || null, texte: l.texte, couleur: l.couleur || null, droite: !!l.droite, narrateur: !!l.narrateur, n: UI_ETAT.n });
     const plein = echapper(l.texte).replace(/\*(.+?)\*/g, '<em>$1</em>');
     const brut = l.texte.replace(/\*/g, '');
     let i = 0, fini = false;
@@ -143,7 +153,7 @@ function uneLigne(l) {
     function finir() { clearInterval(tic); texte.innerHTML = plein; fini = true; }
     const avancer = () => {
       if (!fini) { finir(); return; }
-      ecoute = null; d.remove(); resolve();
+      ecoute = null; d.remove(); changer('dlg', null); resolve();
     };
     ecoute = avancer;
     d.addEventListener('click', avancer);
@@ -204,4 +214,25 @@ export function viderDialogues() {
   couches();
   C.dialogues.innerHTML = '';
   ecoute = null;
+}
+
+// Chez un coéquipier : la ligne de dialogue de l'hôte, affichée telle quelle
+// (c'est l'hôte qui fait avancer). face : le visage, fabriqué sur place.
+let ligneVue = null;
+export function ligneSpectateur(l, face) {
+  couches();
+  if (ligneVue) { ligneVue.remove(); ligneVue = null; }
+  if (!l) return;
+  const d = el('div', 'hDialogue' + (l.droite ? ' droite' : '') + (l.narrateur ? ' narrateur' : ''));
+  const f = el('div', 'face');
+  if (face) f.appendChild(clonerCanvas(face));
+  if (l.couleur) f.style.background = `radial-gradient(circle at 50% 30%, ${l.couleur}, #0d1222)`;
+  const bulle = el('div', 'bulle');
+  if (l.qui) { const q = el('div', 'qui', echapper(l.qui)); if (l.couleur) q.style.background = l.couleur; bulle.appendChild(q); }
+  bulle.appendChild(el('div', 'texte', echapper(l.texte).replace(/\*(.+?)\*/g, '<em>$1</em>')));
+  bulle.appendChild(el('div', 'suite', 'L\'HÔTE FAIT DÉFILER'));
+  d.appendChild(f); d.appendChild(bulle);
+  C.dialogues.appendChild(d);
+  ligneVue = d;
+  sfx('move');
 }

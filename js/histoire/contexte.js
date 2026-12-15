@@ -56,7 +56,7 @@ export const QUI = {
 export function L(qui, texte, plus = {}) {
   if (!qui) return { narrateur: true, texte, ...plus };
   if (typeof qui === 'object') return { ...qui, texte, ...plus };
-  return { ...QUI[qui](), texte, ...plus };
+  return { ...QUI[qui](), cle: qui, texte, ...plus };
 }
 export const parler = lignes => dialogue(lignes);
 

@@ -9,7 +9,7 @@
 // le match de frisbee contre Don Kirkito, qui est un vrai match du jeu.
 // ---------------------------------------------------------------------------
 import { ModeLibre } from '../core/mode-libre.js';
-import { ctx, showScreen, $ } from '../core/dom.js';
+import { ctx, showScreen, $, W, H } from '../core/dom.js';
 import { G, Mouse } from '../game/state.js';
 import { initMatch } from '../game/state.js';
 import { setMapId, getMapId } from '../data/maps.js';
@@ -23,6 +23,11 @@ import { entrerVaisseau, sourisDeco, majDeco, toucheDeco, DECO } from './vaissea
 import { phaseFPS } from './fps.js';
 import { apparenceComplete, recevoir } from './machines.js';
 import { brancherJouables, brancherPourMatch } from './jouables.js';
+import {
+  COOP, ouvrirSalon, lancerCoop, majHote, annoncerPhase, annoncerKO, annoncerFin, fermerCoop, surEquipe,
+  rejoindrePartie, demarrerInvite, majInvite, finInvite,
+} from './coop.js';
+
 import { CHARS, ROSTER } from '../data/characters.js';
 import { tirer } from './donnees/objets.js';
 import {
@@ -35,12 +40,27 @@ const MONDE = { maj: dt => { majDeco(); majMonde(dt); }, dessiner: g => dessiner
 let scene = MONDE, pause = false;
 
 function frame(dt) {
-  if (C.partie && !pause) C.partie.tempsJeu += dt;
-  if (!pause && !ecranOuvertBloquant()) scene.maj(Math.min(dt, 1 / 20));
+  // en coop, rien ne se fige : les autres continuent de jouer
+  const fige = pause && !COOP.role;
+  if (C.partie && !fige) C.partie.tempsJeu += dt;
+  if (!fige && !ecranOuvertBloquant()) scene.maj(Math.min(dt, 1 / 20));
+  if (COOP.role === 'hote') majHote(dt);
   scene.dessiner(ctx);
 }
 // les écrans pleins (inventaire, caisses…) figent le monde, la déco non
-const ecranOuvertBloquant = () => ecranOuvert() && !DECO.actif;
+const ecranOuvertBloquant = () => ecranOuvert() && !DECO.actif && !COOP.role;
+// Un coéquipier : son monde vient de l'hôte
+const INVITE = {
+  maj: dt => majInvite(dt),
+  dessiner(g) {
+    if (M.salle) { dessinerMonde(g); return; }
+    const k = g.canvas.width / W;
+    g.setTransform(k, 0, 0, k, 0, 0);
+    g.fillStyle = '#0b0d14'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#35e0ff'; g.font = '16px "Archivo Black", system-ui, sans-serif'; g.textAlign = 'center';
+    g.fillText('EN ATTENTE DE L\'HÔTE…', W / 2, H / 2);
+  },
+};
 
 function clavier(e, bas) {
   if (!bas) return;
@@ -82,6 +102,7 @@ export function ouvrirHistoire() {
   ecranEmplacements();
 }
 export function quitterHistoire() {
+  if (COOP.role) { finInvite(); fermerCoop('L\'hôte a quitté la partie.'); }
   nouveauRun();
   viderDialogues(); fermerEcrans(); invite(null);
   afficherHistoire(false);
@@ -97,6 +118,8 @@ function ecranEmplacements() {
   const parties = lister();
   const e = ecran(`<div class="hRangee"><div class="hTitre">MODE HISTOIRE<small>CHOISIS TA SAUVEGARDE · UNE PAR DIFFICULTÉ</small></div></div>
     <div class="hSlots"></div>
+    <div class="hCarte hCoop"><div><b>COOP EN LIGNE</b><small>DE 2 À 8 JOUEURS · CHACUN AVEC SON HÉROS ET SA SAUVEGARDE</small></div>
+      <span style="flex:1"></span><button class="hBtn rejoindre">REJOINDRE</button><button class="hBtn jaune heberger">HÉBERGER</button></div>
     <div class="hPied"><span class="hAide"><kbd>ZQSD</kbd>/<kbd>WASD</kbd> bouger · <kbd>CLIC</kbd> maintenu : charger et lancer le disque · <kbd>MAJ</kbd> dash · <kbd>CLIC DROIT</kbd> ultime · <kbd>E</kbd> parler / ouvrir · <kbd>ÉCHAP</kbd> pause</span><span style="flex:1"></span><button class="hBtn retour">MENU</button></div>`);
   const box = e.querySelector('.hSlots');
   for (const [d, def] of Object.entries(DIFFICULTES)) {
@@ -121,6 +144,147 @@ function ecranEmplacements() {
     box.appendChild(s);
   }
   e.querySelector('.retour').onclick = () => { sfx('select'); quitterHistoire(); };
+  e.querySelector('.heberger').onclick = () => { sfx('select'); choisirHeros('HÉBERGER', 'L\'aventure reprend là où en est cette sauvegarde.', salonHote); };
+  e.querySelector('.rejoindre').onclick = () => { sfx('select'); choisirHeros('REJOINDRE', 'Ton héros rejoint la partie de ton ami. Tu gardes ce que tu gagnes.', salonInvite); };
+}
+
+// ---- La coop : choisir son héros, le salon de l'hôte, rejoindre un ami ----------------------
+function choisirHeros(titre, aide, suite) {
+  const parties = lister();
+  const l = Object.entries(DIFFICULTES).filter(([d]) => parties[d] && parties[d].heros && parties[d].heros.stats);
+  if (!l.length) { toast('Crée d\'abord ton héros : lance une partie solo.', '#ff5340'); return; }
+  if (l.length === 1) { suite(parties[l[0][0]]); return; }
+  fermerEcrans();
+  const e = ecran(`<div class="hRangee"><div class="hTitre">${titre}<small>${echapper(aide)} · AVEC QUEL HÉROS ?</small></div></div>
+    <div class="hSlots"></div><div class="hPied"><span style="flex:1"></span><button class="hBtn retour">RETOUR</button></div>`);
+  const box = e.querySelector('.hSlots');
+  for (const [d, def] of l) {
+    const p = parties[d];
+    const s = el('div', 'hSlot hCarte');
+    s.style.boxShadow = `.7cqh .7cqh 0 ${def.couleur}`;
+    s.innerHTML = `<div class="diff" style="color:${def.couleur};text-shadow:.3cqh .3cqh 0 #111318">${def.nom}</div><div class="apercu"></div><div class="infos"><b>${echapper(p.heros.nom)}</b></div>`;
+    s.querySelector('.apercu').appendChild(miniature(apparenceComplete(p)));
+    s.onclick = () => { sfx('select'); suite(p); };
+    box.appendChild(s);
+  }
+  e.querySelector('.retour').onclick = () => { sfx('select'); ecranEmplacements(); };
+}
+function miniature(app) {
+  const c = apercu(app), big = document.createElement('canvas'); big.width = 64; big.height = 80; big.getContext('2d').drawImage(c, 0, 0);
+  return big;
+}
+function listeEquipe(box, liste) {
+  box.innerHTML = '';
+  liste.forEach((m, i) => {
+    const d = el('div', 'hMembre');
+    if (m.app) d.appendChild(miniature(m.app));
+    d.appendChild(el('div', 'nom', (i === 0 ? '👑 ' : '') + echapper(m.nom)));
+    box.appendChild(d);
+  });
+  for (let i = liste.length; i < 8; i++) box.appendChild(el('div', 'hMembre vide', '<div class="nom">· · ·</div>'));
+}
+async function salonHote(partie) {
+  C.partie = partie;
+  fermerEcrans();
+  const e = ecran(`<div class="hRangee"><div class="hTitre">SALON COOP<small>DONNE CE CODE À TES AMIS · ILS CLIQUENT SUR REJOINDRE</small></div></div>
+    <div class="hSalon"><div class="hCode">· · · · ·</div><div class="hAide etat">Ouverture du salon…</div><div class="hEquipe"></div></div>
+    <div class="hPied"><span class="hAide">Les amis peuvent aussi arriver en cours de partie, avec le même code.</span><span style="flex:1"></span>
+      <button class="hBtn annuler">ANNULER</button><button class="hBtn jaune lancer" disabled>LANCER</button></div>`);
+  const eq = e.querySelector('.hEquipe');
+  surEquipe.fn = liste => {
+    listeEquipe(eq, liste);
+    const n = liste.length;
+    e.querySelector('.etat').textContent = n > 1 ? n + ' joueurs · prêts quand tu veux' : 'En attente de tes amis…';
+    e.querySelector('.lancer').disabled = n < 2;
+  };
+  listeEquipe(eq, [{ nom: partie.heros.nom, app: apparenceComplete(partie) }]);
+  e.querySelector('.annuler').onclick = () => { sfx('select'); surEquipe.fn = null; fermerCoop(); ecranEmplacements(); };
+  let code;
+  try { code = await ouvrirSalon(partie, partie.heros.nom); }
+  catch (err) { toast('Salon impossible : ' + err.message, '#ff5340'); fermerCoop(); ecranEmplacements(); return; }
+  if (!e.isConnected) { fermerCoop(); return; }
+  e.querySelector('.hCode').textContent = code;
+  e.querySelector('.etat').textContent = 'En attente de tes amis…';
+  e.querySelector('.lancer').onclick = () => {
+    sfx('select'); surEquipe.fn = null;
+    lancerCoop();
+    jouerCoop(partie);
+  };
+}
+function jouerCoop(partie) {
+  C.partie = partie;
+  fermerEcrans();
+  brancherButin();
+  M.surMort = () => mort();
+  lancerChapitre(1, partie.progression.salle || null);
+}
+function salonInvite(partie) {
+  C.partie = partie;
+  fermerEcrans();
+  const e = ecran(`<div class="hRangee"><div class="hTitre">REJOINDRE<small>ENTRE LE CODE DU SALON DE TON AMI</small></div></div>
+    <div class="hSalon"><input class="hCodeSaisie" maxlength="5" placeholder="CODE" spellcheck="false" autocomplete="off">
+      <div class="hAide etat">${echapper(partie.heros.nom)} est prêt.</div><div class="hEquipe"></div></div>
+    <div class="hPied"><span style="flex:1"></span><button class="hBtn retour">RETOUR</button><button class="hBtn jaune go">REJOINDRE</button></div>`);
+  const champ = e.querySelector('.hCodeSaisie'), etat = e.querySelector('.etat'), go = e.querySelector('.go');
+  champ.oninput = () => { champ.value = champ.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+  champ.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') go.click(); };
+  setTimeout(() => champ.focus(), 50);
+  e.querySelector('.retour').onclick = () => { sfx('select'); surEquipe.fn = null; fermerCoop(); ecranEmplacements(); };
+  go.onclick = async () => {
+    if (champ.value.length !== 5) { etat.textContent = 'Le code fait 5 caractères.'; return; }
+    sfx('select');
+    go.disabled = true; champ.disabled = true; etat.textContent = 'Connexion…';
+    surEquipe.fn = liste => { listeEquipe(e.querySelector('.hEquipe'), liste); etat.textContent = 'Connecté ! En attente du lancement par ' + (liste[0] ? liste[0].nom : 'l\'hôte') + '…'; };
+    try {
+      await rejoindrePartie(champ.value, partie, {
+        go: () => entrerCoopInvite(partie),
+        fin: m => finCoopInvite(partie, m),
+        quitte: raison => quitterCoopInvite(raison),
+      });
+    } catch (err) {
+      fermerCoop();
+      if (!e.isConnected) return;
+      etat.textContent = 'Échec : ' + err.message; go.disabled = false; champ.disabled = false;
+    }
+  };
+}
+function entrerCoopInvite(partie) {
+  surEquipe.fn = null;
+  nouveauRun();
+  fermerEcrans(); viderDialogues(); invite(null);
+  demarrerInvite(partie);
+  scene = INVITE;
+  hud(true);
+  fondu(false);
+}
+function quitterCoopInvite(raison) {
+  if (COOP.role !== 'invite') return;
+  finInvite(); fermerCoop();
+  scene = MONDE; M.salle = null; M.joueur = null; M.joueurs = [];
+  hud(false); objectif(''); barreBoss(null); modeCine(false); fondu(false);
+  fermerEcrans();
+  const e = ecran(`<div class="hFin"><div class="gros" style="font-size:5cqh">PARTIE TERMINÉE</div><div class="hAide" style="font-size:2.2cqh">${echapper(raison)}</div>
+    <button class="hBtn jaune ok">OK</button></div>`, 'transparent');
+  e.querySelector('.ok').onclick = () => { sfx('select'); ecranEmplacements(); };
+}
+// La fin du chapitre chez un coéquipier : ses récompenses, dans SA sauvegarde, puis son vaisseau
+async function finCoopInvite(partie, m) {
+  const moi = (m.joueurs || {})[COOP.monId] || { di: 0, dr: 0, en: 0 };
+  finInvite(); fermerCoop();
+  scene = MONDE;
+  const p = partie;
+  p.progression.debut = { ...p.stats, tempsJeu: p.tempsJeu - (m.duree || 0) };
+  p.stats.degatsInfliges += moi.di; p.stats.degatsRecus += moi.dr; p.stats.ennemis += moi.en;
+  p.progression.mortsBoss = m.mortsBoss || 0;
+  p.progression.finis = [...new Set([...p.progression.finis, 1])];
+  p.progression.salle = null;
+  for (const id of Object.keys(DEBLOCAGES)) debloquer(id, true);
+  sauver(p);
+  viderDialogues(); objectif(''); barreBoss(null); modeCine(false);
+  entrerVaisseau(FX);
+  await fondu(false);
+  await recompenses();
+  allerAuVaisseau();
 }
 function confirmer(texte, oui) {
   const e = ecran(`<div class="hCarte" style="margin:auto;display:flex;flex-direction:column;gap:2cqh;align-items:center;max-width:50cqw;text-align:center">
@@ -184,11 +348,18 @@ async function lancerChapitre(n, depuis = null) {
       if (id === 'bureau') p.progression.mortsBoss = (p.progression.mortsBoss || 0) + 1;
       const choix = await ecranMort();
       if (choix === 'quitter') { quitterHistoire(); return; }
+      annoncerPhase(null);
     }
     // la salle est passée : sauvegarde automatique, vêtements débloqués
     finSalle(id);
   }
-  // la fin du chapitre
+  // la fin du chapitre ; en coop, chacun rentre dans son vaisseau avec ses récompenses
+  if (COOP.role === 'hote') {
+    const joueurs = {};
+    for (const j of M.distants) joueurs[j.idNet] = j.sNet || { di: 0, dr: 0, en: 0 };
+    annoncerFin({ joueurs, mortsBoss: p.progression.mortsBoss || 0, duree: p.tempsJeu - ((p.progression.debut && p.progression.debut.tempsJeu) || 0) });
+    setTimeout(() => fermerCoop(), 1500);
+  }
   await executer($ => SCRIPTS.fin($, async () => { await finVaisseau($); }));
 }
 // lance un script de salle ; true = fini, false = mort, 'quitte'
@@ -210,6 +381,7 @@ function mort() {
   setTimeout(() => { if (mortEnCours) { const f = mortEnCours; mortEnCours = null; nouveauRun(); f(); } }, 1400);
 }
 function ecranMort() {
+  annoncerKO();
   viderDialogues(); barreBoss(null); objectif(''); hud(false); invite(null);
   scene = MONDE; phaseFPS.courant = null; mortEnCours = null;
   fondu(false);
@@ -236,9 +408,10 @@ const DEBLOCAGES = {
   couloir: [['veste', 'survetement'], ['haut', 'neon']],
   bureau: [['veste', 'kimono'], ['haut', 'uniforme'], ['bas', 'jupe'], ['chaussures', 'derbies'], ['lunettes', 'monocle'], ['lunettes', 'ski'], ['pilosite', 'barbe_longue'], ['arme', 'fusil']],
 };
-function debloquer(id) {
+function debloquer(id, discret) {
   for (const [cat, x] of DEBLOCAGES[id] || []) {
     debloquerVetement(cat, x);
+    if (discret) continue;
     const nom = PIECES[cat] && PIECES[cat][x] ? PIECES[cat][x].nom : x;
     toast('👕 Débloqué : ' + nom, '#5df08a');
   }
@@ -250,11 +423,13 @@ async function fps($) {
   const { APPARENCES } = await import('./personnages.js');
   await fondu(false);
   hud(false); objectif(''); modeCine(false);
+  annoncerPhase('duel', (C.partie.heros.nom || 'L\'hôte') + ' vise Don Kirkito depuis le toit…');
   const pr = phaseFPS(persoHeros(APPARENCES.kirkito), { facile: .8, normal: 1, difficile: 1.25 }[C.partie.difficulte]);
   scene = phaseFPS.courant;
   const r = await pr;
   await fondu(true);
   scene = MONDE;
+  annoncerPhase(null);
   return r;
 }
 function matchKirkito() {
@@ -265,8 +440,10 @@ function matchKirkito() {
     ModeLibre.actif = false;
     const carte = getMapId();
     setMapId('raccoon');
+    annoncerPhase('duel', (p.heros.nom || 'L\'hôte') + ' affronte Don Kirkito au frisbee…');
     G.histoireFin = victoire => {
       G.histoireFin = null;
+      annoncerPhase(null);
       setMapId(carte);
       // Kirkito et le héros ne restent dans le roster que s'ils sont débloqués
       if (!p.progression.finis.includes(1)) for (const ck of ['kirkito', 'heros']) { const i = ROSTER.indexOf(ck); if (i >= 0) ROSTER.splice(i, 1); }
@@ -370,6 +547,10 @@ function ouvrirPause() {
     p.ultime = l[(l.indexOf(p.ultime) + 1) % l.length]; sauver(p); if (M.joueur) M.joueur.ultime = p.ultime;
     u.textContent = 'ULTIME : ' + (p.ultime === 'meteore' ? 'PLUIE DE MÉTÉORES' : 'DISQUE NOVA'); sfx('move');
   };
-  e.querySelector('.quitter').onclick = () => { sauver(p); pause = false; quitterHistoire(); };
+  e.querySelector('.quitter').onclick = () => {
+    sauver(p); pause = false;
+    if (COOP.role === 'invite') { quitterCoopInvite('Tu as quitté la partie.'); fermerEcrans(); ecranEmplacements(); return; }
+    quitterHistoire();
+  };
 }
 function fermerPause() { pause = false; fermerEcrans(); sfx('select'); }

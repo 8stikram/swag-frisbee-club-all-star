@@ -187,3 +187,21 @@
 #histoire .hFin .gros{font:900 8cqh 'Archivo Black',sans-serif;color:#fff;text-shadow:.6cqh .6cqh 0 var(--encre),0 0 3cqh rgba(255,83,64,.7)}
 #histoire .hStatsFin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1cqh 3cqw;font:700 2.2cqh 'Chakra Petch',sans-serif}
 #histoire .hStatsFin span{color:#8fa3cc;font-size:1.7cqh;display:block}
+
+/* ---- la coop en ligne : le bandeau, le salon, l'équipe ---- */
+#histoire .hCoop{display:flex;align-items:center;gap:1.4cqw;padding:1.4cqh 2cqw;background:var(--panneau);color:#fff;
+  box-shadow:.7cqh .7cqh 0 var(--neon)}
+#histoire .hCoop b{display:block;font:900 3cqh 'Archivo Black',sans-serif;color:#fff;letter-spacing:.04em;text-shadow:.3cqh .3cqh 0 var(--encre)}
+#histoire .hCoop small{display:block;font:700 1.5cqh 'Chakra Petch',sans-serif;color:var(--neon);letter-spacing:.12em}
+#histoire .hSalon{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2cqh}
+#histoire .hCode{font:900 13cqh 'Archivo Black',sans-serif;letter-spacing:.18em;color:var(--or);text-shadow:.8cqh .8cqh 0 var(--encre),0 0 3cqh rgba(255,216,58,.55);
+  user-select:all;pointer-events:auto}
+#histoire .hCodeSaisie{font:900 9cqh 'Archivo Black',sans-serif;letter-spacing:.2em;text-align:center;width:44cqh;padding:1cqh 0 1cqh .2em;color:var(--encre);
+  background:#fff;border:.6cqh solid var(--encre);border-radius:2cqh;box-shadow:.8cqh .8cqh 0 var(--neon);text-transform:uppercase;outline:none;pointer-events:auto}
+#histoire .hCodeSaisie::placeholder{color:#c4ccd8}
+#histoire .hEquipe{display:grid;grid-template-columns:repeat(8,1fr);gap:1.2cqh;width:min(92cqw,140cqh)}
+#histoire .hMembre{display:flex;flex-direction:column;align-items:center;gap:.6cqh;padding:1cqh .4cqh;background:rgba(13,18,34,.9);
+  border:.4cqh solid var(--encre);border-radius:1.4cqh;box-shadow:.4cqh .4cqh 0 var(--neon);min-height:15cqh;justify-content:flex-end}
+#histoire .hMembre canvas{height:10cqh;image-rendering:pixelated}
+#histoire .hMembre .nom{font:700 1.5cqh 'Chakra Petch',sans-serif;color:#fff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#histoire .hMembre.vide{opacity:.35;box-shadow:none;border-style:dashed}

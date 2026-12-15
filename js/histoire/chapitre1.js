@@ -9,7 +9,7 @@
 // Chaque salle est un script (async). Si le héros tombe, le contrôleur relance
 // la salle depuis son début ; `$()` coupe net un script devenu périmé.
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, texteFlottant, pantin, blesserJoueur } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, texteFlottant, pantin, blesserJoueur, cibleProche, son } from './moteur.js';
 import { C, L, parler, cine, marcher, attendre, entrerSalle, sauverPoint, preparerMonde } from './contexte.js';
 import { APPARENCES, apparenceSbire, apparenceRobot, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, ecran, fermerEcrans, el } from './ui.js';
@@ -41,21 +41,60 @@ export const SALLES = {
 export const ORDRE = ['hall', 'centreville', 'rue', 'toit', 'couloir', 'bureau'];
 
 // ---- Les accessoires des salles ----------------------------------------------------
+// Chacun est dessiné par un dessin NOMMÉ, avec ses réglages : la coop en ligne
+// envoie ce nom et ces réglages aux coéquipiers, qui le dessinent à l'identique.
+export const DESSINS_PROPS = {
+  caisseFouille(g, p, t, x, y) {
+    caisse(g, x - 24, y - 6, 48, 42, p.fait ? '#4a3420' : '#6a4a2a');
+    if (!p.fait) { g.save(); g.globalAlpha = .4 + .3 * Math.sin(t * 4); g.fillStyle = '#ffd83a'; g.fillRect(x - 24, y - 10, 48, 3); g.restore(); }
+  },
+  bureauConcierge(g) {
+    ombreSol(g, 700, 330, 80, 10);
+    g.fillStyle = '#5a3a22'; g.fillRect(630, 286, 140, 46); g.fillStyle = '#6a4a2a'; g.fillRect(626, 280, 148, 10);
+    g.fillStyle = '#c8c0a8'; g.fillRect(650, 272, 24, 8); g.fillStyle = '#ffd86a'; g.fillRect(740, 266, 8, 14);
+  },
+  plante(g, p, t, x, y, k) { plante(g, x, y, k); },
+  caisse(g, p, t, x, y, w, h, c) { caisse(g, x, y, w, h, c); },
+};
+export function propDessine(nom, args, o = {}) {
+  return ajouterProp({ ...o, net: [nom, ...args], dessiner(g, p, t) { DESSINS_PROPS[nom](g, p, t, ...args); } });
+}
+// Ce qu'un joueur gagne en route : chez lui s'il joue sur cette machine, sinon
+// envoyé à son navigateur par la coop.
+export function donner(j, quoi) {
+  if (j && j.distant && M.reseau && M.reseau.donner) {
+    M.reseau.donner(j, quoi);
+    if (quoi.credits) texteFlottant(j.x, j.y - 80, '+' + quoi.credits + ' ◈', '#ffd83a', 13);
+    return;
+  }
+  recevoirDon(quoi, j || M.joueur);
+}
+export function recevoirDon(quoi, j) {
+  const p = C.partie;
+  if (quoi.caisse) {
+    p.caisses.push(quoi.caisse);
+    sfx('coGain');
+    toast('📦 Caisse ' + quoi.caisse + ' trouvée — à ouvrir dans le vaisseau', '#ffd83a');
+  } else if (quoi.credits) {
+    p.monnaie += quoi.credits;
+    if (j) texteFlottant(j.x, j.y - 80, '+' + quoi.credits + ' ◈', '#ffd83a', 13);
+    sfx('move');
+  } else if (quoi.objet) {
+    recevoir(p, quoi.objet);
+    const d = OBJETS[quoi.objet];
+    toast((d.type === 'armure' ? '🛡 ' : '✚ ') + d.nom + ' (' + RARETES[d.rarete].nom + ')', RARETES[d.rarete].couleur);
+    sfx('coGain');
+  }
+  sauver(p);
+}
 function propCaisse(x, y) {
-  return ajouterProp({
+  return propDessine('caisseFouille', [x, y], {
     x, y, h: 70, portee: 70, invite: 'FOUILLER',
-    dessiner(g, p, t) {
-      caisse(g, x - 24, y - 6, 48, 42, p.fait ? '#4a3420' : '#6a4a2a');
-      if (!p.fait) { g.save(); g.globalAlpha = .4 + .3 * Math.sin(t * 4); g.fillStyle = '#ffd83a'; g.fillRect(x - 24, y - 10, 48, 3); g.restore(); }
-    },
-    action(p) {
+    action(p, j) {
       p.fait = true;
       const t = Math.random() < .5 ? 'armure' : Math.random() < .5 ? 'meuble' : 'bonus';
-      C.partie.caisses.push(t);
-      sfx('coGain');
-      toast('📦 Caisse ' + t + ' trouvée — à ouvrir dans le vaisseau', '#ffd83a');
+      donner(j, { caisse: t });
       eclat(x, y, '#ffd83a', 20, 220);
-      sauver(C.partie);
     },
   });
 }
@@ -72,16 +111,7 @@ function robot(x, y, plus = {}) {
 // Le butin des ennemis et ce qu'on ramasse
 export function brancherButin() {
   M.surButin = e => butin(e.type);
-  M.surRamasser = b => {
-    const p = C.partie;
-    if (b.type === 'credits') { p.monnaie += b.n; texteFlottant(M.joueur.x, M.joueur.y - 80, '+' + b.n + ' ◈', '#ffd83a', 13); sfx('move'); }
-    else {
-      recevoir(p, b.id);
-      const d = OBJETS[b.id];
-      toast((d.type === 'armure' ? '🛡 ' : '✚ ') + d.nom + ' (' + RARETES[d.rarete].nom + ')', RARETES[d.rarete].couleur);
-      sfx('coGain');
-    }
-  };
+  M.surRamasser = (b, j) => donner(j, b.type === 'credits' ? { credits: b.n } : { objet: b.id });
 }
 
 // ---- LA CINÉMATIQUE D'OUVERTURE ---------------------------------------------------
@@ -168,13 +198,9 @@ async function hall($) {
   const S = SALLES.hall;
   entrerSalle(S);
   // le bureau du concierge, les plantes
-  ajouterProp({ x: 700, y: 292, dy: 30, dessiner(g) {
-    ombreSol(g, 700, 330, 80, 10);
-    g.fillStyle = '#5a3a22'; g.fillRect(630, 286, 140, 46); g.fillStyle = '#6a4a2a'; g.fillRect(626, 280, 148, 10);
-    g.fillStyle = '#c8c0a8'; g.fillRect(650, 272, 24, 8); g.fillStyle = '#ffd86a'; g.fillRect(740, 266, 8, 14);
-  } });
-  ajouterProp({ x: 330, y: 262, dessiner(g) { plante(g, 330, 262, 1.1); } });
-  ajouterProp({ x: 880, y: 262, dessiner(g) { plante(g, 880, 262, 1.2); } });
+  propDessine('bureauConcierge', [], { x: 700, y: 292, dy: 30 });
+  propDessine('plante', [330, 262, 1.1], { x: 330, y: 262 });
+  propDessine('plante', [880, 262, 1.2], { x: 880, y: 262 });
   propCaisse(110, 470);
   let parle = false;
   const concierge = ajouterPnj({ x: 700, y: 250, hd: hdDe(APPARENCES.concierge), face: -1, nom: 'CONCIERGE', invite: 'PARLER',
@@ -284,8 +310,9 @@ async function rue($) {
 async function toit($, fps, matchKirkito) {
   const S = SALLES.toit;
   const j = entrerSalle(S);
-  ajouterProp({ x: 220, y: 300, dessiner(g) { caisse(g, 180, 270, 70, 56); caisse(g, 230, 296, 46, 40, '#5a3e22'); } });
-  ajouterProp({ x: 760, y: 330, dessiner(g) { caisse(g, 720, 300, 80, 60, '#5a3e22'); } });
+  propDessine('caisse', [180, 270, 70, 56], { x: 215, y: 300 });
+  propDessine('caisse', [230, 296, 46, 40, '#5a3e22'], { x: 253, y: 302 });
+  propDessine('caisse', [720, 300, 80, 60, '#5a3e22'], { x: 760, y: 330 });
   const k = ajouterPnj({ x: 480, y: 250, hd: hdDe(APPARENCES.kirkito), face: -1, nom: 'DON KIRKITO', couleurNom: '#ffd83a' });
   cine(true);
   await $(fondu(false));
@@ -375,24 +402,22 @@ async function bureau($) {
   neegy.ia = (e, dt) => iaNeegy1(e, dt);
   neegy.renvoie = (e, p) => {
     if (!e.bouclier) return false;
-    p.retour = true; p.vx *= -1; p.vy *= -1; sfx('bounce'); eclat(p.x, p.y, '#ffd83a', 8); return true;
+    p.retour = true; p.vx *= -1; p.vy *= -1; son('bounce'); eclat(p.x, p.y, '#ffd83a', 8); return true;
   };
-  neegy.apres = (g, e, t) => { if (e.bouclier > 0) { g.save(); g.strokeStyle = '#ffd83a'; g.globalAlpha = .5 + .3 * Math.sin(t * 20); g.lineWidth = 4; g.shadowColor = '#ffd83a'; g.shadowBlur = 16; g.beginPath(); g.arc(e.x, e.y - 14, 58, 0, Math.PI * 2); g.stroke(); g.restore(); } };
   await $(quand(() => { majBarre(); return neegy.vie <= neegy.vieMax * .5; }));
   // PHASE 2 : la statue dorée, invulnérable, et ses robots
   neegy.vie = neegy.vieMax * .5; neegy.invuln = true; neegy.bouclier = 0;
-  M.flash = .5; M.flashCouleur = '#ffd83a'; sfx('sixpaths');
+  M.flash = .5; M.flashCouleur = '#ffd83a'; son('sixpaths');
   neegy.forceFr = 'idle'; neegy.charging = false; neegy.sixT = 999;
   texteFlottant(neegy.x, neegy.y - 100, 'STATUE DORÉE', '#ffd83a', 22);
-  const statue = neegy.apres;
-  neegy.apres = (g, e, t) => { g.save(); g.globalAlpha = .25 + .15 * Math.sin(t * 3); g.fillStyle = '#fff6c8'; g.beginPath(); g.ellipse(e.x, e.y - 10, 40, 66, 0, 0, Math.PI * 2); g.fill(); g.restore(); };
+  neegy.fx = 'statue';
   neegy.ia = (e, dt) => iaStatue(e, dt);
   const robots = [];
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; robots.push(robot(480 + Math.cos(a) * 330, 400 + Math.sin(a) * 130)); await $(attendre(250)); }
   objectif('Détruis les robots dorés pour briser la statue');
   await $(quand(() => robots.every(r => r.mort)));
-  neegy.invuln = false; neegy.forceFr = null; neegy.sixT = 0; neegy.apres = statue;
-  sfx('goal'); M.flash = .3;
+  neegy.invuln = false; neegy.forceFr = null; neegy.sixT = 0; neegy.fx = null;
+  son('goal'); M.flash = .3;
   texteFlottant(neegy.x, neegy.y - 100, 'LA STATUE SE FISSURE !', '#fff', 18);
   objectif('Bats Neegy');
   neegy.ia = (e, dt) => iaNeegy1(e, dt, 1.25);
@@ -404,22 +429,17 @@ async function bureau($) {
   const k = ajouterPnj({ x: -40, y: 520, hd: hdDe(APPARENCES.kirkito), face: 1, nom: 'DON KIRKITO' });
   await $(marcher(k, neegy.x - 60, neegy.y + 20, 120));
   await $(parler([L(null, 'Kirkito arrive en douce, couvert de bandages. Il pose la main sur l\'épaule de Neegy…')]));
-  M.flash = 1; M.flashCouleur = '#ffffff'; sfx('special'); M.secousse = 16;
+  M.flash = 1; M.flashCouleur = '#ffffff'; son('special'); M.secousse = 16;
   k.cache = true;
   neegy.hd = hdDe(APPARENCES.fusion);
   neegy.nom = 'NEEGITO';
-  neegy.avant = (g, e, t) => {
-    // le halo lumineux qui flotte derrière eux
-    g.save(); g.translate(e.x, e.y - 62 + Math.sin(t * 2) * 3);
-    g.strokeStyle = '#ffd83a'; g.lineWidth = 5; g.shadowColor = '#ffd83a'; g.shadowBlur = 22;
-    g.beginPath(); g.ellipse(0, 0, 34, 10, 0, 0, Math.PI * 2); g.stroke(); g.restore();
-  };
+  neegy.fx = 'halo';          // le halo lumineux qui flotte derrière eux
   await $(attendre(900));
   await $(parler([L('fusion', 'Je suis bien plus puissant qu\'à notre dernière rencontre. J\'ai survécu, et je ne te dirai jamais où elle est. Elle sert une cause bien plus noble que toi.')]));
   neegy.vieMax = VIE * .7; neegy.vie = neegy.vieMax; neegy.invuln = false;
   cine(false);
   objectif('Bats la fusion — ton ultime est prêt quand la jauge brille');
-  j.ulti = Math.max(j.ulti, 70);
+  for (const q of M.joueurs) q.ulti = Math.max(q.ulti, 70);
   neegy.ia = (e, dt) => iaFusion(e, dt);
   await $(quand(() => { majBarre('NEEGITO'); return neegy.mort; }));
   barreBoss(null);
@@ -427,9 +447,9 @@ async function bureau($) {
 }
 
 // ---- Les comportements de Neegy ---------------------------------------------------
-function versJoueur(e) { const j = M.joueur; const dx = j.x - e.x, dy = j.y - 12 - (e.y - 24), d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d, d }; }
+function versJoueur(e) { const j = cibleProche(e) || M.joueur; const dx = j.x - e.x, dy = j.y - 12 - (e.y - 24), d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d, d }; }
 function iaNeegy1(e, dt, k = 1) {
-  const j = M.joueur; if (!j || j.mort || !M.controle) return;
+  const j = cibleProche(e); if (!j || !M.controle) return;
   e.cd -= dt * 0; e.bouclier = Math.max(0, (e.bouclier || 0) - dt);
   e.face = j.x >= e.x ? 1 : -1;
   // il dérive sur la moitié haute de la pièce
@@ -437,7 +457,7 @@ function iaNeegy1(e, dt, k = 1) {
   if (!e.charging) { const n = Math.hypot(e.but.x - e.x, e.but.y - e.y) || 1; e.dep = { x: (e.but.x - e.x) / n * 140 * k, y: (e.but.y - e.y) / n * 140 * k }; }
   if (e.cd > 0) return;
   const r = Math.random();
-  if (r < .2 && !e.bouclier) { e.bouclier = 2.2; e.cd = 1; sfx('trinite-bouclier'); return; }
+  if (r < .2 && !e.bouclier) { e.bouclier = 2.2; e.cd = 1; son('trinite-bouclier'); return; }
   e.charging = true; e.charge = 0; e.forceFr = 'throw';
   e.cd = 99;
   setTimeout(() => {
@@ -445,7 +465,7 @@ function iaNeegy1(e, dt, k = 1) {
     const v = versJoueur(e), a0 = Math.atan2(v.y, v.x), vit = 380 * k;
     const n = r < .6 ? 3 : 1;
     for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * .28; tirEnnemi({ x: e.x + v.x * 30, y: e.y - 24, vx: Math.cos(a) * vit, vy: Math.sin(a) * vit, degats: 11, r: 11 }); }
-    sfx('throw'); e.charging = false; e.forceFr = null; e.throwPoseT = .28; e.cd = (.9 + Math.random() * .6) / k;
+    son('throw'); e.charging = false; e.forceFr = null; e.throwPoseT = .28; e.cd = (.9 + Math.random() * .6) / k;
   }, 420);
 }
 function iaStatue(e, dt) {
@@ -462,7 +482,7 @@ function iaStatue(e, dt) {
   }
 }
 function iaFusion(e, dt) {
-  const j = M.joueur; if (!j || j.mort || !M.controle) return;
+  const j = cibleProche(e); if (!j || !M.controle) return;
   iaNeegy1(e, dt, 1.35);
   e.spir = (e.spir || 0) + dt;
   e.tirT = (e.tirT || 0) - dt;
@@ -472,7 +492,7 @@ function iaFusion(e, dt) {
     for (let i = 0; i < 10; i++) { const a = e.spir + i / 10 * Math.PI * 2; tirEnnemi({ x: e.x, y: e.y - 24, vx: Math.cos(a) * 230, vy: Math.sin(a) * 190, degats: 9, r: 8, vie: 4, couleur: '#ffe36a' }); }
     const v = versJoueur(e);
     tirEnnemi({ x: e.x + v.x * 30, y: e.y - 30, vx: v.x * 620, vy: v.y * 620, degats: 14, r: 5, couleur: '#ff5340' });
-    sfx('bigbounce');
+    son('bigbounce');
   }
 }
 
@@ -483,7 +503,7 @@ async function fin($, entrerVaisseau) {
   for (const p of M.projectiles) p.mort = true;
   await $(attendre(1200));
   // ils se séparent
-  n.hd = hdDe(APPARENCES.neegy); n.avant = null; n.apres = null;
+  n.hd = hdDe(APPARENCES.neegy); n.fx = null;
   M.flash = .6; M.flashCouleur = '#fff';
   const k = ajouterPnj({ x: n.x + 70, y: n.y + 30, hd: hdDe(APPARENCES.kirkito), face: -1, nom: '', forceFr: 'dive', diveDown: .2 });
   await $(parler([L(null, 'La fusion s\'effondre. Neegy et Kirkito se séparent. Kirkito ne bouge plus.'), L(null, 'Neegy est au sol, affaibli. L\'or de son visage s\'éteint.')]));
