@@ -1,19 +1,19 @@
 // ---------------------------------------------------------------------------
 // CHAPITRE 1 — « LE KIDNAPPING » (le prompt, section 6).
 //
-// Cinématique d'ouverture, puis six salles : le hall, le centre-ville (trente
-// hommes de main), la rue des Étoiles Noires, le toit (Don Kirkito : phase à
+// Cinématique d'ouverture, puis sept salles : le hall, le centre-ville (trente
+// hommes de main), le métro (trois trains, Gros Tony), la rue des Étoiles Noires, le toit (Don Kirkito : phase à
 // la première personne, puis match de frisbee), le couloir des robots dorés,
 // le bureau de Neegy (trois phases). Cinématique de fin, récompenses.
 //
 // Chaque salle est un script (async). Si le héros tombe, le contrôleur relance
 // la salle depuis son début ; `$()` coupe net un script devenu périmé.
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, texteFlottant, pantin, blesserJoueur, cibleProche, son } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, texteFlottant, pantin, blesserJoueur, cibleProche, son, selonGroupe } from './moteur.js';
 import { C, L, parler, cine, marcher, attendre, entrerSalle, sauverPoint, preparerMonde } from './contexte.js';
-import { APPARENCES, apparenceSbire, apparenceRobot, hdDe, faceDe } from './personnages.js';
+import { APPARENCES, apparenceSbire, apparenceRobot, apparenceCostaud, apparenceLanceur, apparenceRapide, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, ecran, fermerEcrans, el } from './ui.js';
-import { caisse, plante, ombreSol, neon, cassable, COULEURS_DEBRIS } from './decors.js';
+import { caisse, plante, ombreSol, neon, cassable, COULEURS_DEBRIS, train, TRAIN_PORTES } from './decors.js';
 import { butin, OBJETS, RARETES } from './donnees/objets.js';
 import { recevoir } from './machines.js';
 import { sauver } from './sauvegarde.js';
@@ -32,17 +32,19 @@ export const SALLES = {
   appartement: { id: 'appartement', decor: 'appartement', bornes: B, depart: [96, 230] },
   hall: { id: 'hall', decor: 'hall', bornes: B, depart: [480, 520], sortie: [130, 196, 240, 226], texteSortie: '▲ SORTIE', titre: 'LE HALL', sous: 'SALLE 1',
     cassables: [['cartons', 820, 520], ['vase', 590, 270]] },
-  centreville: { id: 'centreville', decor: 'centreville', bornes: B, depart: [120, 420], sortie: [870, 300, 960, 520], texteSortie: 'RUE DES ÉTOILES NOIRES ►',
+  centreville: { id: 'centreville', decor: 'centreville', bornes: B, depart: [120, 420], sortie: [870, 300, 960, 520], texteSortie: 'MÉTRO ►',
     murs: [[370, 386, 590, 428]], titre: 'CENTRE-VILLE', sous: 'SALLE 2',
     cassables: [['poubelle', 230, 300], ['borne', 300, 520], ['baril', 700, 300], ['cartons', 820, 470], ['poubelle', 640, 540], ['bouteilles', 150, 520]] },
-  rue: { id: 'rue', decor: 'rue', bornes: B, depart: [80, 420], sortie: [830, 196, 930, 228], texteSortie: '▲ N°42', titre: 'RUE DES ÉTOILES NOIRES', sous: 'SALLE 3',
+  metro: { id: 'metro', decor: 'metro', bornes: B, depart: [80, 420], sortie: [40, 206, 920, 236], texteSortie: '▲ MONTE DANS LE MÉTRO', titre: 'STATION AEROPOLIS-CENTRE', sous: 'SALLE 3',
+    cassables: [['poubelle', 120, 300], ['borne', 560, 290], ['cartons', 840, 520], ['bouteilles', 380, 540]] },
+  rue: { id: 'rue', decor: 'rue', bornes: B, depart: [80, 420], sortie: [830, 196, 930, 228], texteSortie: '▲ N°42', titre: 'RUE DES ÉTOILES NOIRES', sous: 'SALLE 4',
     cassables: [['poubelle', 360, 280], ['poubelle', 400, 290], ['cartons', 700, 290], ['bouteilles', 860, 500], ['baril', 560, 540]] },
-  toit: { id: 'toit', decor: 'toit', bornes: [50, 230, 910, 540], depart: [480, 520], titre: 'LE TOIT', sous: 'SALLE 4 · DON KIRKITO' },
-  couloir: { id: 'couloir', decor: 'couloir', bornes: B, depart: [80, 400], sortie: [860, 196, 950, 228], texteSortie: '▲ BUREAU', titre: 'LE COULOIR DORÉ', sous: 'SALLE 5',
+  toit: { id: 'toit', decor: 'toit', bornes: [50, 230, 910, 540], depart: [480, 520], titre: 'LE TOIT', sous: 'SALLE 5 · DON KIRKITO' },
+  couloir: { id: 'couloir', decor: 'couloir', bornes: B, depart: [80, 400], sortie: [860, 196, 950, 228], texteSortie: '▲ BUREAU', titre: 'LE COULOIR DORÉ', sous: 'SALLE 6',
     cassables: [['vase', 160, 280], ['vase', 520, 280], ['vase', 340, 540], ['vase', 700, 540]] },
-  bureau: { id: 'bureau', decor: 'bureau', bornes: [50, 250, 910, 540], depart: [480, 530], murs: [[340, 290, 620, 322]], titre: 'LE BUREAU DE NEEGY', sous: 'SALLE 6 · BOSS' },
+  bureau: { id: 'bureau', decor: 'bureau', bornes: [50, 250, 910, 540], depart: [480, 530], murs: [[340, 290, 620, 322]], titre: 'LE BUREAU DE NEEGY', sous: 'SALLE 7 · BOSS' },
 };
-export const ORDRE = ['hall', 'centreville', 'rue', 'toit', 'couloir', 'bureau'];
+export const ORDRE = ['hall', 'centreville', 'metro', 'rue', 'toit', 'couloir', 'bureau'];
 
 // ---- Les accessoires des salles ----------------------------------------------------
 // Chacun est dessiné par un dessin NOMMÉ, avec ses réglages : la coop en ligne
@@ -60,6 +62,7 @@ export const DESSINS_PROPS = {
   plante(g, p, t, x, y, k) { plante(g, x, y, k); },
   caisse(g, p, t, x, y, w, h, c) { caisse(g, x, y, w, h, c); },
   cassable(g, p, t, type) { cassable(g, type, p.x, p.y, p.fait, t); },
+  train(g, p, t, t0, reste) { train(g, t, t0, reste); },
 };
 // Les objets qui cassent sous le disque (le moteur les pose à chaque salle)
 M.creerCassable = ([type, x, y]) => propDessine('cassable', [type], { x, y, cassable: true, rayon: type === 'borne' ? 18 : 26, type });
@@ -110,6 +113,31 @@ function propCaisse(x, y) {
 let nSbire = 0;
 function sbire(x, y, plus = {}) {
   return ajouterEnnemi({ type: 'gangster', x, y, hd: hdDe(apparenceSbire(nSbire++)), entree: true, couleur: '#4a7aff', ...plus });
+}
+let nAutre = 0;
+function rapide(x, y, plus = {}) { return ajouterEnnemi({ type: 'rapide', x, y, hd: hdDe(apparenceRapide(nAutre++)), entree: true, couleur: '#35e0ff', ...plus }); }
+function lanceur(x, y, plus = {}) { return ajouterEnnemi({ type: 'lanceur', x, y, hd: hdDe(apparenceLanceur(nAutre++)), entree: true, couleur: '#5df08a', ...plus }); }
+function costaud(x, y, plus = {}) { return ajouterEnnemi({ type: 'costaud', x, y, hd: hdDe(apparenceCostaud(nAutre++)), entree: true, couleur: '#ff9a2a', ...plus }); }
+const FABRIQUE = { g: sbire, r: rapide, l: lanceur, c: costaud, b: (x, y, o) => robot(x, y, o), be: (x, y, o) => robot(x, y, { eventail: true, ...o }) };
+// Une vague : { g: 4, l: 1, … } (batteurs, rapides, lanceurs, costauds, robots),
+// multipliée selon le nombre de joueurs. Jamais plus de MAX debout à la fois :
+// les suivants arrivent au fur et à mesure.
+const MAX_DEBOUT = 16;
+const debout = () => M.ennemis.filter(e => !e.mort).length;
+function composer(v) {
+  const l = [];
+  for (const [k, n] of Object.entries(v)) for (let i = 0; i < selonGroupe(n); i++) l.push(k);
+  // mélangés, pour que les types arrivent ensemble
+  for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+  return l;
+}
+async function lacher($, v, ou, pause = 160) {
+  const l = composer(v);
+  for (const k of l) {
+    await $(quand(() => debout() < MAX_DEBOUT));
+    const [x, y] = ou(k); FABRIQUE[k](x, y); await $(attendre(pause));
+  }
+  return l.length;
 }
 function robot(x, y, plus = {}) {
   return ajouterEnnemi({ type: 'robot', x, y, hd: hdDe(apparenceRobot()), entree: true, lourd: true, couleur: '#ffd83a', rayon: 34, ...plus });
@@ -241,7 +269,9 @@ async function centreville($) {
   cine(false);
   await $(fondu(false));
   titreSalle(S.titre, S.sous);
-  const TOTAL = 30, VAGUES = [4, 5, 6, 7, 8];
+  // cinq vagues qui montent en puissance : batteurs, puis lanceurs, rapides, et un costaud pour finir
+  const VAGUES = [{ g: 4 }, { g: 4, l: 1 }, { g: 3, r: 2, l: 1 }, { g: 4, l: 2, r: 2 }, { g: 5, c: 1, r: 2 }];
+  const TOTAL = VAGUES.reduce((n, v) => n + Object.values(v).reduce((a, k) => a + selonGroupe(k), 0), 0);
   let venus = 0;
   const vaincus = () => M.ennemis.filter(e => e.mort).length;
   const majObj = () => objectif(`Hommes de main de Kirkito : ${vaincus()} / ${TOTAL}`);
@@ -252,12 +282,13 @@ async function centreville($) {
     return [80 + Math.random() * 800, 210];
   };
   await $(attendre(900));
-  await $(parler([L(null, 'Des silhouettes chauves sortent des ruelles. Battes futuristes. Ils l\'attendaient.')]));
-  for (const n of VAGUES) {
-    for (let i = 0; i < n; i++) { const [x, y] = bords(); sbire(x, y); venus++; await $(attendre(160)); }
+  await $(parler([L(null, 'Des silhouettes sortent des ruelles. Bleu et or : les couleurs de Kirkito. Ils l\'attendaient.')]));
+  for (let v = 0; v < VAGUES.length; v++) {
+    if (v === 4) await $(parler([L(null, 'Le sol tremble. Un colosse pousse les autres pour passer devant.')]));
+    venus += await lacher($, VAGUES[v], bords);
     majObj();
     // la vague suivante arrive quand il n'en reste que deux debout
-    await $(quand(() => { majObj(); return M.ennemis.filter(e => !e.mort).length <= (venus >= TOTAL ? 0 : 2); }));
+    await $(quand(() => { majObj(); return debout() <= (venus >= TOTAL ? 0 : 2); }));
   }
   majObj();
   await $(tousVaincus());
@@ -273,13 +304,76 @@ async function centreville($) {
     L(null, 'Il attrape le dernier sbire par le col.'),
     L('heros', 'Toi, tu vas me dire où je peux trouver Kirkito, ou je te fais passer un sale quart d\'heure.'),
     L({ qui: 'SBIRE', face: faceDe(apparenceSbire(3)), couleur: '#2a4ab0', droite: true }, 'D\'accord, d\'accord ! Kirkito est planqué rue des Étoiles Noires, au 42. C\'est un vieux bâtiment, à l\'angle de la rue… mais je vous préviens, il est pas seul.'),
+    L('heros', 'Les Étoiles Noires… c\'est à l\'autre bout de la ville.'),
+    L({ qui: 'SBIRE', face: faceDe(apparenceSbire(3)), couleur: '#2a4ab0', droite: true }, 'Le métro… la ligne 4. Mais Gros Tony tient la station. Personne passe sans payer Gros Tony.'),
   ]));
   fuyard.forceFr = null; fuyard.stun = 0;
   await $(marcher(fuyard, 1040, 200, 420));
   fuyard.cache = true;
   cine(false);
   ouvrirSortie();
-  objectif('Va rue des Étoiles Noires');
+  objectif('Prends le métro');
+  await $(sortir());
+}
+
+// ---- SALLE 3 : LE MÉTRO (trois trains, Gros Tony) -----------------------------------
+async function metro($) {
+  const S = SALLES.metro;
+  const j = entrerSalle(S);
+  propCaisse(860, 330);
+  let trainProp = null;
+  const arriver = (reste = 5) => {
+    if (trainProp) M.props.splice(M.props.indexOf(trainProp), 1);
+    trainProp = propDessine('train', [M.temps, reste], { x: 480, y: 0, sol: true });
+    son('dash'); M.secousse = Math.max(M.secousse, 4);
+  };
+  // ils descendent du train, par les trois portes
+  const porte = () => [TRAIN_PORTES[Math.floor(Math.random() * 3)] + (Math.random() - .5) * 30, 214];
+  const quai = k => k === 'l' ? [Math.random() < .5 ? 60 : 900, 300 + Math.random() * 200] : porte();
+  cine(true);
+  await $(fondu(false));
+  titreSalle(S.titre, S.sous);
+  await $(marcher(j, 200, 420, 150));
+  await $(parler([
+    L(null, 'La station est vide. Trop vide. Un grondement monte du tunnel.'),
+    L('heros', 'Gros Tony… On va voir s\'il fait payer tout le monde.'),
+  ]));
+  cine(false);
+  const TRAINS = [{ g: 3, r: 2 }, { g: 2, l: 2, c: 1, r: 1 }];
+  let n = 0;
+  for (let k = 0; k < TRAINS.length; k++) {
+    objectif(`Train ${k + 1} / 3 : il arrive !`);
+    arriver(6);
+    await $(attendre(1900));
+    n += await lacher($, TRAINS[k], quai, 220);
+    objectif(`Train ${k + 1} / 3 : vide-le !`);
+    await $(tousVaincus());
+    if (k === 0) { toast('Le train repart… le suivant est déjà là.'); await $(attendre(1200)); }
+  }
+  // le troisième train : GROS TONY
+  objectif('Train 3 / 3');
+  arriver(9);
+  await $(attendre(1900));
+  const tony = costaud(486, 230, { nom: 'GROS TONY', vie: selonGroupe(1) * 300, taille: 1.5, degats: 22, entree: true, credits: [60, 90] });
+  cine(true);
+  await $(attendre(900));
+  await $(parler([
+    L({ qui: 'GROS TONY', face: faceDe(apparenceCostaud(0)), couleur: '#ff9a2a', droite: true }, 'C\'est toi qui casses tout dans MA ville ? Le ticket, c\'est ta tête.'),
+    L(null, 'Il fait craquer ses doigts. Quand il gonfle, il va charger : écarte-toi, puis frappe pendant qu\'il souffle.'),
+  ]));
+  cine(false);
+  await $(lacher($, { r: 2 }, porte, 300));
+  M.boss = tony;
+  objectif('Bats Gros Tony');
+  await $(quand(() => { barreBoss('GROS TONY', tony.vie / tony.vieMax); return tony.mort; }));
+  barreBoss(null); M.boss = null;
+  await $(tousVaincus());
+  cine(true);
+  await $(parler([L('heros', 'Personne paie Gros Tony ce soir.'), L(null, 'Le train attend, portes ouvertes. Direction : les Étoiles Noires.')]));
+  arriver(60);
+  cine(false);
+  ouvrirSortie();
+  objectif('Monte dans le métro');
   await $(sortir());
 }
 
@@ -301,10 +395,15 @@ async function rue($) {
   await $(fondu(false));
   titreSalle(S.titre, S.sous);
   await $(quand(() => j.x > 300));
-  for (let i = 0; i < 3; i++) sbire(930, 280 + i * 90);
-  await $(attendre(2200));
-  for (let i = 0; i < 3; i++) sbire(40, 260 + i * 110);
   objectif('Débarrasse-toi des gardes');
+  await $(lacher($, { g: 3 }, () => [930, 280 + Math.random() * 200]));
+  await $(attendre(1800));
+  await $(lacher($, { g: 2, r: 1 }, () => [40, 260 + Math.random() * 220]));
+  await $(tousVaincus());
+  // l'embuscade : ils sortent du bar et jettent des bouteilles depuis l'escalier de secours
+  await $(attendre(600));
+  toast('Ils sortent du BAR 24H !');
+  await $(lacher($, { g: 2, l: 2, c: 1 }, k => k === 'l' ? [480 + Math.random() * 300, 214] : [620 + Math.random() * 60, 230]));
   await $(tousVaincus());
   objectif(parle ? 'Entre au n°42' : 'Parle au sans-abri, puis entre au n°42');
   await $(quand(() => parle));
@@ -364,16 +463,22 @@ async function toit($, fps, matchKirkito) {
 async function couloir($) {
   const S = SALLES.couloir;
   const j = entrerSalle(S);
-  const pos = [[330, 300], [520, 260], [520, 470], [700, 330], [780, 450]];
-  const gardes = pos.map(([x, y]) => robot(x, y, { entree: false, face: -1 }));
+  const pos = [[330, 300], [520, 260], [520, 470], [700, 330], [780, 450], [620, 400], [430, 360], [760, 260]];
+  const gardes = pos.slice(0, Math.min(pos.length, selonGroupe(5))).map(([x, y]) => robot(x, y, { entree: false, face: -1 }));
   cine(true);
   await $(fondu(false));
   titreSalle(S.titre, S.sous);
   await $(marcher(j, 200, 400, 140));
   await $(parler([L({ qui: 'GARDE', face: faceDe(apparenceRobot()), couleur: '#8a5a10', droite: true }, 'LE BOSS SAVAIT QUE TU VIENDRAIS. IL T\'ATTEND.')]));
   cine(false);
-  objectif('Robots dorés : 0 / 5');
-  await $(quand(() => { objectif(`Robots dorés : ${gardes.filter(g => g.mort).length} / 5`); return gardes.every(g => g.mort); }));
+  const total = gardes.length + selonGroupe(3);
+  const majObj = () => objectif(`Robots dorés : ${M.ennemis.filter(e => e.mort && e.type === 'robot').length} / ${total}`);
+  majObj();
+  await $(quand(() => { majObj(); return gardes.filter(g => !g.mort).length <= 1; }));
+  // la relève : les portes du couloir s'ouvrent, des robots à disques en éventail
+  toast('Les portes s\'ouvrent : la relève arrive !');
+  await $(lacher($, { b: 2, be: 1 }, () => [Math.random() < .5 ? 60 : 900, 260 + Math.random() * 240], 400));
+  await $(quand(() => { majObj(); return M.ennemis.every(e => e.mort); }));
   ouvrirSortie();
   objectif('Ouvre la porte du bureau');
   await $(sortir());
@@ -528,4 +633,4 @@ async function fin($, entrerVaisseau) {
   await $(entrerVaisseau(true));
 }
 
-export const SCRIPTS = { ouverture, hall, centreville, rue, toit, couloir, bureau, fin, garde };
+export const SCRIPTS = { ouverture, hall, centreville, metro, rue, toit, couloir, bureau, fin, garde };

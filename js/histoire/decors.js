@@ -559,6 +559,49 @@ const DECORS = {
     for (let i = 0; i < 14; i++) P(g, 60 + r() * 840, 270 + r() * 300, 4 + r() * 6, 2 + r() * 4, ['#8a8a7a', '#5a6a5a', '#c8c0a8', '#c84a3a'][i % 4]);
     lampadaire(g, 520, 300, 170, '#ffd86a');
   },
+  // Salle 3 : la station de métro Aeropolis-Centre
+  metro(g) {
+    // le mur du fond : carreaux blancs biseautés, frise bleue, affiches
+    P(g, 0, 0, W, 112, '#c8ccd8');
+    for (let y = 0; y < 112; y += 12) for (let x = (y / 12) % 2 * 12; x < W; x += 24) { P(g, x, y, 22, 10, '#dde0ea'); P(g, x, y, 22, 2, '#f0f2f8'); P(g, x, y + 8, 22, 2, '#a8acba'); }
+    P(g, 0, 60, W, 12, '#2a4ab0'); P(g, 0, 60, W, 2, '#4a6ad0'); P(g, 0, 70, W, 2, '#1a2a6a');
+    // le panneau de la station
+    P(g, 330, 10, 300, 40, '#0a0c14'); P(g, 334, 14, 292, 32, '#1a2a6a'); P(g, 334, 14, 292, 2, '#4a6ad0');
+    textePixel(g, 'AEROPOLIS-CENTRE', 488, 30, '#f2f2f4', 12);
+    P(g, 344, 22, 16, 16, '#ffd83a'); textePixel(g, 'M', 352, 30, '#0a0c14', 12, { ombre: null });
+    // les affiches (cadres noirs, aplats de couleur)
+    for (const [x, c1, c2, t] of [[40, '#f2698c', '#3a0a4a', 'AERO COLA'], [670, '#35e0ff', '#0a2a4a', 'SWAG CLUB'], [190, '#ffd83a', '#4a2a0a', 'CE SOIR']]) {
+      P(g, x - 2, 8, 128, 48, '#0a0c14'); P(g, x, 10, 124, 44, c2); P(g, x, 40, 124, 14, c1);
+      textePixel(g, t, x + 62, 24, '#f2f2f4', 9);
+    }
+    // les lampes du quai
+    for (let x = 60; x < W; x += 140) { P(g, x - 2, 96, 64, 10, '#0a0c14'); P(g, x, 98, 60, 6, '#fff6c8'); }
+    // la fosse des voies : sombre, rails qui brillent, traverses
+    P(g, 0, 112, W, 136, '#0a0a12');
+    for (let x = 0; x < W; x += 24) P(g, x, 210, 14, 30, '#16141c');
+    P(g, 0, 214, W, 4, '#6a6e7a'); P(g, 0, 214, W, 2, '#c8ccd8'); P(g, 0, 232, W, 4, '#6a6e7a'); P(g, 0, 232, W, 2, '#c8ccd8');
+    P(g, 0, 112, W, 6, '#16141c');
+    // le tunnel à gauche et à droite
+    for (const x of [0, W - 70]) { P(g, x, 112, 70, 136, '#040408'); for (let k = 0; k < 6; k++) P(g, x + 4, 120 + k * 20, 62, 2, '#14121c'); }
+    // le bord du quai : bande jaune à picots, puis le carrelage du quai
+    P(g, 0, 242, W, 10, '#0a0a12'); P(g, 0, 244, W, 8, '#e8c030');
+    for (let x = 0; x < W; x += 8) P(g, x + 2, 246, 2, 2, '#a8861e');
+    pave(g, 252, ['#5a5e6e', '#4e5262'], 48);
+    // les piliers carrelés et les bancs
+    for (const x of [150, 470, 790]) {
+      P(g, x - 2, 252, 44, 8, '#2a2c36');
+    }
+    for (const x of [270, 610]) {
+      ombreSol(g, x + 40, 300, 50, 8);
+      P(g, x - 2, 270, 84, 14, '#0a0c14'); P(g, x, 272, 80, 8, '#c8302a'); P(g, x, 272, 80, 2, '#e8504a');
+      P(g, x + 6, 282, 6, 16, '#0a0c14'); P(g, x + 68, 282, 6, 16, '#0a0c14');
+    }
+    // le distributeur
+    P(g, 880, 250, 50, 70, '#0a0c14'); P(g, 882, 252, 46, 66, '#2a4ab0'); P(g, 888, 258, 34, 26, '#35e0ff'); P(g, 888, 258, 34, 4, '#9ff6ff');
+    for (let k = 0; k < 6; k++) P(g, 888 + (k % 3) * 12, 290 + Math.floor(k / 3) * 10, 8, 6, '#ffd83a');
+    // les flaques d'eau qui gouttent du plafond
+    for (const [x, y] of [[300, 460], [700, 520]]) { ovale(g, x, y, 50, 10, '#3e4252'); P(g, x - 30, y - 2, 50, 2, '#8a92a8'); }
+  },
   // Salle 4 : le toit
   toit(g) {
     ciel(g, 260);
@@ -782,6 +825,14 @@ function vivant(g, id, t) {
   if (id === 'rue') { vapeur(g, t, 760, 556); chat(g, t); enseignesQuiClignotent(g, t); fenetresQuiSAllument(g, t); }
   if (id === 'toit') { pigeons(g, t, 700, 280); feuAntenne(g, t, 867, 296); }
   if (id === 'couloir' || id === 'bureau') poussieresDorees(g, t);
+  if (id === 'metro') {
+    // les néons du quai qui grésillent, et l'horloge des départs
+    if (Math.sin(t * 17) > .9) P(g, 340, 98, 60, 6, '#8a8670');
+    P(g, 840, 16, 90, 30, '#0a0c14'); textePixel(g, 'PROCHAIN', 885, 24, '#ffd83a', 7, { ombre: null });
+    textePixel(g, (Math.floor(t) % 2 ? '00:3' : '00 3') + (9 - Math.floor(t) % 10), 885, 38, '#ff9a2a', 9, { ombre: null });
+    // les gouttes qui tombent du plafond
+    for (const x of [300, 700]) { const ph = (t * .9 + x) % 1; P(g, x, 112 + ph * 340, 2, 4, '#9ab0d0'); }
+  }
   if (id === 'vaisseau') vivantVaisseau(g, t);
 }
 
@@ -940,6 +991,7 @@ const PREMIER_PLAN = {
   hall: [['colonne', -20], ['plante', 560], ['colonne', 940]],
   couloir: [['colonne', -10], ['colonne', 970]],
   bureau: [['colonne', -10], ['colonne', 970]],
+  metro: [['colonne', -10], ['colonne', 970]],
 };
 function premierPlan(g, salle, vueX) {
   const l = PREMIER_PLAN[salle.decor]; if (!l) return;
@@ -953,7 +1005,8 @@ function premierPlan(g, salle, vueX) {
     else if (type === 'poubelle') { P(g, x, 548, 60, H - 548, c); P(g, x - 4, 540, 68, 10, c); P(g, x + 2, 552, 2, H - 552, b); }
     else if (type === 'garde') { P(g, x, 574, 340, 6, c); for (let k = 0; k < 340; k += 40) P(g, x + k, 574, 6, H - 574, c); P(g, x, 574, 340, 2, b); }
     else if (type === 'antenne') { P(g, x, 500, 8, H - 500, c); P(g, x - 20, 520, 48, 4, c); P(g, x - 12, 540, 32, 4, c); }
-    else if (type === 'colonne') { P(g, x, 0, 40, H, c); P(g, x + 4, 0, 4, H, b); P(g, x - 6, 0, 52, 20, c); P(g, x - 6, H - 30, 52, 30, c); }
+    else if (type === 'colonne') { const xc = x0 + Math.round(dec * .25 / 2) * 2 + (x0 < W / 2 ? -14 : 14); P(g, xc, 0, 40, H, c); P(g, xc + 4, 0, 4, H, b); P(g, xc - 6, 0, 52, 20, c); P(g, xc - 6, H - 30, 52, 30, c); }
+    else if (type === 'colonne_old') { P(g, x, 0, 40, H, c); P(g, x + 4, 0, 4, H, b); P(g, x - 6, 0, 52, 20, c); P(g, x - 6, H - 30, 52, 30, c); }
     else if (type === 'plante') { P(g, x, 560, 40, H - 560, c); for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * .4; for (let d = 0; d < 60; d += 4) P(g, x + 20 + Math.cos(a) * d, 560 + Math.sin(a) * d, 6, 6, c); } }
   }
 }
@@ -972,6 +1025,39 @@ function devant(g, salle, t, vueX) {
   const d = g.createRadialGradient(W / 2, H / 2, H * .45, W / 2, H / 2, H * .95);
   d.addColorStop(0, 'rgba(0,0,0,0)'); d.addColorStop(1, salle.decor === 'vaisseau' ? 'rgba(20,40,80,.18)' : 'rgba(0,0,10,.5)');
   g.fillStyle = d; g.fillRect(0, 0, W, H);
+}
+
+// ---- LE MÉTRO QUI ENTRE EN GARE ------------------------------------------------
+// t0 : l'heure de son arrivée. Il entre (1,6 s), reste portes ouvertes, repart.
+export const TRAIN_PORTES = [186, 486, 786];   // le milieu des portes, train à quai
+export function train(g, t, t0, reste = 5) {
+  const k = t - t0;
+  if (k < 0 || k > 1.6 + reste + 1.6) return;
+  let x;
+  if (k < 1.6) { const u = 1 - k / 1.6; x = u * u * 1100; }
+  else if (k < 1.6 + reste) x = 0;
+  else { const u = (k - 1.6 - reste) / 1.6; x = -u * u * 1200; }
+  const ouvert = k > 1.9 && k < 1.6 + reste - .3;
+  const X = Math.round(x / 2) * 2 + 40;
+  // les voitures
+  for (let v = 0; v < 3; v++) {
+    const vx = X + v * 300;
+    P(g, vx - 2, 116, 296, 130, '#0a0c14');
+    P(g, vx, 118, 292, 126, '#d8dce6'); P(g, vx, 118, 292, 8, '#f0f2f8'); P(g, vx, 230, 292, 14, '#8a8e9a');
+    P(g, vx, 196, 292, 10, '#2a4ab0'); P(g, vx, 206, 292, 4, '#ffd83a');
+    // les fenêtres : on voit l'intérieur éclairé
+    for (let w = 0; w < 4; w++) { P(g, vx + 20 + w * 66, 134, 46, 44, '#0a0c14'); P(g, vx + 22 + w * 66, 136, 42, 40, '#fff2c8'); P(g, vx + 22 + w * 66, 136, 42, 6, '#ffffff'); P(g, vx + 26 + w * 66, 156, 10, 20, '#8a6a4a'); }
+    // la porte : coulissante, ouverte quand le train est à quai
+    const dx = vx + 120, o = ouvert ? Math.min(1, (k - 1.9) / .3) * 24 : 0;
+    P(g, dx - 2, 130, 56, 114, '#0a0c14');
+    if (o) { P(g, dx + 4, 132, 44, 110, '#3a3020'); P(g, dx + 4, 132, 44, 8, '#ffd86a'); }
+    P(g, dx - o, 132, 26, 110, '#c8ccd8'); P(g, dx + 26 + o, 132, 26, 110, '#c8ccd8');
+    P(g, dx + 2 - o, 140, 20, 30, '#7ad8ff'); P(g, dx + 30 + o, 140, 20, 30, '#7ad8ff');
+  }
+  // le nez du train, ses phares
+  P(g, X - 30, 130, 30, 114, '#0a0c14'); P(g, X - 26, 134, 26, 108, '#2a4ab0'); P(g, X - 24, 210, 6, 6, '#fff6c8');
+  // les étincelles sur les rails quand il freine ou démarre
+  if ((k < 1.6 || k > 1.6 + reste) && Math.floor(t * 20) % 2) for (let i = 0; i < 6; i++) P(g, X + 100 + i * 140, 236 - (i % 2) * 4, 4, 2, '#ffd86a');
 }
 
 // ---- LES OBJETS QUI CASSENT (le disque les fait voler en éclats) ----------------

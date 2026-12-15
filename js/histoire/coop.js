@@ -48,11 +48,11 @@ const CH = {
   x: 'x', y: 'y', f: 'face', ff: 'forceFr', dT: 'diveT', dD: 'diveDown', sT: 'dashT', sG: 'dashGap', c: 'charging', k: 'charge',
   tP: 'throwPoseT', vT: 'viseT', m: 'moving', w: 'walk', st: 'stun', h: 'holding', a: 'alphaHD', sx: 'sixT', v: 'vie', vm: 'vieMax',
   mo: 'mort', mT: 'mortT', tT: 'touchT', iT: 'invulT', bo: 'bouclier', fx: 'fx', n: 'nom', cn: 'couleurNom', mn: 'montrerNom',
-  ca: 'cache', B: 'boss', ty: 'type', l: 'lourd', u: 'ulti', tp: 'tp',
+  ca: 'cache', B: 'boss', ty: 'type', l: 'lourd', u: 'ulti', tp: 'tp', ta: 'taille', et: 'etat',
 };
 // un zéro qui compte (un perso effacé), et ce que vaut un champ absent chez le coéquipier
 const GARDER_ZERO = { alphaHD: 1 };
-const ABSENT = { alphaHD: undefined, montrerNom: undefined, forceFr: null, fx: null, nom: null, couleurNom: null, cache: false, boss: false, mort: false, holding: false, charging: false, moving: false };
+const ABSENT = { taille: undefined, etat: undefined, alphaHD: undefined, montrerNom: undefined, forceFr: null, fx: null, nom: null, couleurNom: null, cache: false, boss: false, mort: false, holding: false, charging: false, moving: false };
 let nUid = 0;
 function emballerPerso(p) {
   if (!p._u) p._u = ++nUid;

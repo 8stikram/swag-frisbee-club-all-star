@@ -55,6 +55,24 @@ export function apparenceSbire(i) {
     ...structuredClone(DEGAINES[i % DEGAINES.length]),
     arme: ['batte', '#2a2e36', i % 2 ? JA : '#35e0ff'] };
 }
+// Le COSTAUD : le cogneur du gang, gilet pare-balles doré, épaulières, bandana
+export function apparenceCostaud(i = 0) {
+  return { peau: PEAUX_SBIRES[(i + 2) % 5], yeux: '#2a1c12', cheveux: ['chauve', '#1a1210', null], pilosite: i % 2 ? ['barbe', '#1a1210', null] : ['bouc', '#1a1210', null],
+    haut: ['debardeur', '#f2f2f4', null], bas: ['treillis', BL2, NO], chaussures: ['rangers', '#0e0e12', '#24242c'],
+    bandeau: ['bandana', BL, JA], lunettes: ['solaires', '#14161c', JA],
+    armure: [['gilet', BL, JA], ['epaulieres', JA, '#8a5a10'], ['gants', NO, JA]] };
+}
+// Le LANCEUR : il reste loin et jette des bouteilles (cagoule, sweat du gang)
+export function apparenceLanceur(i = 0) {
+  return { peau: PEAUX_SBIRES[(i + 1) % 5], yeux: '#2a1c12', cheveux: ['chauve', '#1a1210', null],
+    haut: ['sweat', BL, JA], bas: ['cargo', '#2a2a34', BL], chaussures: ['baskets', '#f2f2f4', BL], masque: ['cagoule', NO, JA] };
+}
+// Le RAPIDE : petit, nerveux, tenue de sport, lunettes de ski
+export function apparenceRapide(i = 0) {
+  return { peau: PEAUX_SBIRES[(i + 3) % 5], yeux: '#2a1c12', cheveux: ['chauve', '#1a1210', null],
+    haut: ['maillot', JA, BL], bas: ['short', BL, JA], chaussures: ['baskets', JA, BL], lunettes: ['ski', '#14161c', '#35e0ff'],
+    bandeau: ['serre_tete', BL, JA], arme: ['batte', '#2a2e36', '#35e0ff'] };
+}
 // Les robots dorés de Neegy : armure dorée complète, deux modèles qui alternent
 // (masque-plaque à fentes rouges, ou visière laser)
 let nRobot = 0;

@@ -143,8 +143,8 @@ export function ajouterProp(o) { M.props.push(o); return o; }
 // 'boss' (un comportement fourni : o.ia)
 export function ajouterEnnemi(o) {
   const base = TYPES[o.type] || {};
-  // à plusieurs, les ennemis encaissent davantage (difficulté adaptée au groupe)
-  const groupe = 1 + .45 * Math.max(0, M.joueurs.length - 1);
+  // à plusieurs, il y a surtout PLUS d'ennemis (selonGroupe) ; ils encaissent un peu plus
+  const groupe = 1 + .15 * Math.max(0, M.joueurs.length - 1);
   const vie = (o.vie || base.vie || 30) * M.difficulte.vie * (1 + .045 * Math.max(0, M.niveau - 10)) * groupe;
   const e = pantin({
     side: 2, face: -1, ...base, ...o, vie, vieMax: vie, ennemi: true, etat: 'approche', t: 0, cd: rand(.4, 1.2),
@@ -153,8 +153,13 @@ export function ajouterEnnemi(o) {
   M.ennemis.push(e);
   return e;
 }
+// Le nombre d'ennemis selon la taille du groupe : +50 % par joueur en plus
+export function selonGroupe(n) { return Math.max(1, Math.round(n * (1 + .5 * Math.max(0, M.joueurs.length - 1)))); }
 const TYPES = {
   gangster: { vie: 30, vitesse: 150, degats: 9, portee: 64, credits: [4, 9] },
+  rapide: { vie: 18, vitesse: 245, degats: 7, portee: 54, credits: [5, 10], armeT: .22, taille: .9 },
+  lanceur: { vie: 24, vitesse: 120, degats: 8, portee: 270, credits: [6, 12], projCouleur: '#5df08a' },
+  costaud: { vie: 120, vitesse: 90, degats: 18, portee: 70, credits: [18, 30], lourd: true, rayon: 40, taille: 1.22 },
   robot: { vie: 80, vitesse: 85, degats: 11, portee: 300, credits: [10, 20] },
   boss: { vie: 600, vitesse: 120, degats: 12, portee: 280, credits: [0, 0] },
 };
@@ -554,8 +559,9 @@ function majEnnemi(e, dt) {
   const j = cibleProche(e);
   if (e.ia) e.ia(e, dt, M);
   else if (j && !j.mort && e.stun <= 0 && e.bloqueT <= 0 && M.controle) {
-    if (e.type === 'gangster') iaGangster(e, j, dt);
-    else if (e.type === 'robot') iaRobot(e, j, dt);
+    if (e.type === 'gangster' || e.type === 'rapide') iaGangster(e, j, dt);
+    else if (e.type === 'robot' || e.type === 'lanceur') iaRobot(e, j, dt);
+    else if (e.type === 'costaud') iaCostaud(e, j, dt);
   }
   if (e.dep) { mx += e.dep.x * dt; my += e.dep.y * dt; }
   M.dt = dt;
@@ -572,7 +578,7 @@ function iaGangster(e, j, dt) {
   const dx = j.x - e.x, dy = j.y - e.y, d = Math.hypot(dx, dy);
   e.face = dx >= 0 ? 1 : -1;
   if (e.etat === 'arme') {
-    e.forceFr = 'throw'; e.charging = true; e.charge = Math.min(1, (e.charge || 0) + dt / .45);
+    e.forceFr = 'throw'; e.charging = true; e.charge = Math.min(1, (e.charge || 0) + dt / (e.armeT || .45));
     if (e.charge >= 1) {
       e.etat = 'frappe'; e.charging = false; e.charge = 0; e.throwPoseT = .28; e.forceFr = 'throw';
       if (d < e.portee + 18 && Math.sign(dx) === e.face) blesserJoueur(e.degats, e, j);
@@ -610,8 +616,8 @@ function iaRobot(e, j, dt) {
       const v = 340 + 25 * Math.max(0, M.niveau - 10);
       if (e.eventail) for (const off of [-.32, 0, .32]) {
         const a = Math.atan2(n.y, n.x) + off;
-        tirEnnemi({ x: e.x + n.x * 30, y: e.y - 24, vx: Math.cos(a) * v, vy: Math.sin(a) * v, degats: e.degats });
-      } else tirEnnemi({ x: e.x + n.x * 30, y: e.y - 24, vx: n.x * v, vy: n.y * v, degats: e.degats });
+        tirEnnemi({ x: e.x + n.x * 30, y: e.y - 24, vx: Math.cos(a) * v, vy: Math.sin(a) * v, degats: e.degats, couleur: e.projCouleur || '#ffd83a' });
+      } else tirEnnemi({ x: e.x + n.x * 30, y: e.y - 24, vx: n.x * v, vy: n.y * v, degats: e.degats, couleur: e.projCouleur || '#ffd83a' });
       son('throw');
       e.cd = rand(1.3, 2.1);
     }
@@ -623,6 +629,36 @@ function iaRobot(e, j, dt) {
   // ils tournent autour du joueur
   e.dep = { x: n.x * e.vitesse * vers - n.y * 40 * Math.sin(e.t * .7 + e.x), y: n.y * e.vitesse * vers + n.x * 40 * Math.sin(e.t * .7 + e.x) };
   if (e.cd <= 0 && d < e.portee * 1.4) { e.etat = 'vise'; e.charge = 0; }
+}
+
+// Le costaud : il prépare une charge (on la voit venir : il gonfle et rougit),
+// fonce tout droit, puis reste essoufflé un instant : c'est le moment de le punir.
+function iaCostaud(e, j, dt) {
+  const dx = j.x - e.x, dy = j.y - e.y, d = Math.hypot(dx, dy);
+  if (e.etat === 'prepare') {
+    e.charging = true; e.charge = Math.min(1, (e.charge || 0) + dt / .75); e.forceFr = 'throw';
+    e.dep = { x: (Math.random() - .5) * 40, y: 0 };
+    if (e.charge >= 1) {
+      e.etat = 'fonce'; e.charging = false; e.charge = 0; e.fonceT = .6; e.touche = false;
+      const n = norm(dx, dy); e.fonceDir = n; e.face = n.x >= 0 ? 1 : -1; son('dash');
+    }
+    return;
+  }
+  if (e.etat === 'fonce') {
+    e.fonceT -= dt; e.forceFr = 'dash';
+    e.dep = { x: e.fonceDir.x * 560, y: e.fonceDir.y * 560 };
+    if (Math.random() < .6) M.particules.push({ x: e.x + rand(-14, 14), y: e.y + 40, vx: -e.fonceDir.x * 80, vy: -rand(20, 70), vie: .35, t: 0, couleur: '#8a8aa0', r: 4 });
+    for (const p of M.joueurs) if (!e.touche && !p.mort && Math.hypot(p.x - e.x, p.y - e.y) < 56) { e.touche = true; blesserJoueur(e.degats, e, p); M.secousse = Math.max(M.secousse, 9); }
+    if (e.fonceT <= 0) { e.etat = 'souffle'; e.souffleT = 1.1; e.forceFr = null; onde(e.x, e.y + 30, '#ffd83a', 60, .3); }
+    return;
+  }
+  if (e.etat === 'souffle') { e.souffleT -= dt; e.forceFr = 'idle'; if (e.souffleT <= 0) { e.etat = 'approche'; e.cd = rand(.6, 1.2); } return; }
+  e.face = dx >= 0 ? 1 : -1;
+  // de près : un grand coup de poing (même préparation que les batteurs)
+  if (e.etat === 'arme' || e.etat === 'frappe' || (d < e.portee && e.cd <= 0)) { e.armeT = .6; iaGangster(e, j, dt); return; }
+  const n = norm(dx, dy * 1.3);
+  e.dep = { x: n.x * e.vitesse, y: n.y * e.vitesse };
+  if (e.cd <= 0 && d > 140 && d < 380) { e.etat = 'prepare'; e.charge = 0; }
 }
 
 // ---- Le décor qui casse ----------------------------------------------------------
@@ -906,7 +942,14 @@ function dessinerPerso(g, p) {
   }
   if (p.mort && p.ennemi) { g.save(); if (!p.boss) g.globalAlpha = Math.max(0, 1 - Math.max(0, p.mortT - 1.2) / .8); }
   if (p.invulT > 0 && p.joueur && Math.floor(M.temps * 18) % 2) { g.save(); g.globalAlpha = .45; dessinerHD(g, p, null, Gfaux); g.restore(); }
-  else if (persoDe(p)) dessinerHD(g, p, frDe(p), Gfaux);
+  else if (persoDe(p)) {
+    if (p.taille && p.taille !== 1) {
+      g.save(); g.translate(p.x, p.y + PIEDS); g.scale(p.taille, p.taille); g.translate(-p.x, -(p.y + PIEDS));
+      // le costaud qui prépare sa charge gonfle et vire au rouge
+      if (p.etat === 'prepare') g.filter = `saturate(${1 + p.charge}) brightness(${1 + p.charge * .25})`;
+      dessinerHD(g, p, frDe(p), Gfaux); g.restore();
+    } else dessinerHD(g, p, frDe(p), Gfaux);
+  }
   if (p.mort && p.ennemi) g.restore();
   if (p.touchT > 0) g.restore();
   if (p.apres) p.apres(g, p, M.temps);
@@ -920,8 +963,9 @@ function dessinerPerso(g, p) {
   // la barre de vie des ennemis
   if (p.ennemi && !p.mort && !p.boss && p.vie < p.vieMax) {
     const l = 40, k = p.vie / p.vieMax;
-    g.fillStyle = 'rgba(10,8,16,.8)'; g.fillRect(p.x - l / 2 - 1, p.y - 88, l + 2, 6);
-    g.fillStyle = p.type === 'robot' ? '#ffd83a' : '#ff5340'; g.fillRect(p.x - l / 2, p.y - 87, l * k, 4);
+    const hy = p.y - 88 - ((p.taille || 1) - 1) * 80;
+    g.fillStyle = 'rgba(10,8,16,.8)'; g.fillRect(p.x - l / 2 - 1, hy, l + 2, 6);
+    g.fillStyle = p.type === 'robot' ? '#ffd83a' : p.type === 'costaud' ? '#ff9a2a' : '#ff5340'; g.fillRect(p.x - l / 2, hy + 1, l * k, 4);
   }
   // l'arme qui se lève : un éclat rouge prévient du coup
   if (p.ennemi && p.charging && p.charge > .4) {

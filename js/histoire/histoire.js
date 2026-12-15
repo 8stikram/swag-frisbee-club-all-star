@@ -446,7 +446,7 @@ function finSalle(id) {
 import { debloquerVetement } from './sauvegarde.js';
 import { PIECES } from './heros-hd.js';
 const DEBLOCAGES = {
-  hall: [['haut', 'pull'], ['veste', 'manteau']], centreville: [['haut', 'tactique'], ['bas', 'treillis']],
+  hall: [['haut', 'pull'], ['veste', 'manteau']], centreville: [['haut', 'tactique'], ['bas', 'treillis']], metro: [['veste', 'teddy'], ['lunettes', 'solaires']],
   rue: [['veste', 'perfecto'], ['chapeau', 'paille'], ['veste', 'trench']], toit: [['veste', 'costume'], ['bas', 'costume'], ['haut', 'chemise_cravate']],
   couloir: [['veste', 'survetement'], ['haut', 'neon']],
   bureau: [['veste', 'kimono'], ['haut', 'uniforme'], ['bas', 'jupe'], ['chaussures', 'derbies'], ['lunettes', 'monocle'], ['lunettes', 'ski'], ['pilosite', 'barbe_longue'], ['arme', 'fusil']],
