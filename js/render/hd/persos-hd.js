@@ -1,0 +1,627 @@
+// ---------------------------------------------------------------------------
+// LES PERSOS HD (64×80), ANIMÉS, DANS LE JEU.
+//
+// Plan décidé le 29/09/2026 : « le HD n'entre dans le jeu que quand TOUT le
+// roster est fait ». C'est fait le 15/12/2026 : les treize persos ont leur
+// dessin validé (mockups/etudes/hd_valides/) et leurs animations
+// (mockups/etudes/hd_anim_<perso>.py, moteur hd_anim.py), exportées dans
+// js/render/hd/donnees/<id>.js. Rien de ce dossier ne se retouche à la main.
+//
+// Deux façons de poser un perso, essayées côte à côte dans le faux match :
+//   B — IMAGES DESSINÉES (celle qu'il a choisie) : les poses clés figées en
+//       images, nettoyées au pixel, jouées image par image ;
+//   A — PIÈCES ARTICULÉES : le dessin découpé en pièces qui tournent autour
+//       de leurs pivots, reposées à chaque image. Elle sert au héros du mode
+//       histoire, composé à la volée (ses images ne peuvent pas être faites
+//       d'avance).
+//
+// Ce module ne dépend que de constants.js : render.js et l'interface
+// l'appellent, jamais l'inverse.
+// ---------------------------------------------------------------------------
+import { DASH_TIME, DASH_GAP, DIVE_TIME, DIVE_WHIFF_DOWN } from '../../core/constants.js';
+import { NARUTO_HD } from './donnees/naruto.js';
+import { JINGLE_HD } from './donnees/jingle.js';
+import { LEON_HD } from './donnees/leon.js';
+import { GARDIEN_HD } from './donnees/fricadelle.js';
+import { MAMIE_HD } from './donnees/mamie.js';
+import { YUKI_HD } from './donnees/yuki.js';
+import { ISAAC_HD } from './donnees/isaac.js';
+import { CYBERLEEK_HD } from './donnees/cyberleek.js';
+import { CHOPPER_HD } from './donnees/chopper.js';
+import { YOSHI_HD } from './donnees/yoshi.js';
+import { HOLLIS_HD } from './donnees/hollis.js';
+import { FLOWSER_HD } from './donnees/flowser.js';
+import { SORA_HD } from './donnees/sora.js';
+
+export const DONNEES = {
+  naruto: NARUTO_HD, jingle: JINGLE_HD, leon: LEON_HD, fricadelle: GARDIEN_HD, mamie: MAMIE_HD, yuki: YUKI_HD,
+  isaac: ISAAC_HD, cyberleek: CYBERLEEK_HD, chopper: CHOPPER_HD, yoshi: YOSHI_HD, hollis: HOLLIS_HD,
+  flowser: FLOWSER_HD, sora: SORA_HD
+};
+
+const SCALE = 1.6;                 // celui de render.js
+// Les persos HD sont dessinés 25 % plus grands que les 16×20 (demandé le
+// 29/09) : le DESSIN seulement, la zone d'attrapé et tout le jeu restent les
+// mêmes. Tout grandit depuis les pieds.
+export const TAILLE = 1.25;
+const K = 48 * SCALE / 64 * TAILLE; // un pixel du 64×80 en unités du terrain : 1,5
+const LANCER_T = .28;              // p.throwPoseT au lâcher (actions.js)
+const FOULEE = 100;                // unités parcourues par cycle de course (deux pas)
+const FONDU = .09;                 // A : le passage d'une animation à l'autre, en secondes
+const RAD = Math.PI / 180;
+
+// ---- Outils communs -------------------------------------------------------
+function scale2x(g, w, h) {
+  const o = new Uint8Array(4 * w * h), W2 = 2 * w;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const P = g[y * w + x];
+    const A = y > 0 ? g[(y - 1) * w + x] : P, B = x < w - 1 ? g[y * w + x + 1] : P;
+    const C = x > 0 ? g[y * w + x - 1] : P, Dd = y < h - 1 ? g[(y + 1) * w + x] : P;
+    let e1 = P, e2 = P, e3 = P, e4 = P;
+    if (C === A && C !== Dd && A !== B) e1 = A;
+    if (A === B && A !== C && B !== Dd) e2 = B;
+    if (Dd === C && Dd !== B && C !== A) e3 = C;
+    if (B === Dd && B !== A && Dd !== C) e4 = Dd;
+    o[2 * y * W2 + 2 * x] = e1; o[2 * y * W2 + 2 * x + 1] = e2;
+    o[(2 * y + 1) * W2 + 2 * x] = e3; o[(2 * y + 1) * W2 + 2 * x + 1] = e4;
+  }
+  return o;
+}
+function mul(m, n) {
+  return [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+    m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+}
+function autour(px, py, a, sx = 1, sy = 1) {
+  const co = Math.cos(a), si = Math.sin(a);
+  return mul(mul([1, 0, 0, 1, px, py], [co * sx, si * sx, -si * sy, co * sy, 0, 0]), [1, 0, 0, 1, -px, -py]);
+}
+const adoucir = k => k * k * (3 - 2 * k);
+export function melanger(a, b, k) {
+  const o = { angles: {}, decal: {} };
+  for (const [ch, def] of [['x', 0], ['y', 0], ['rot', 0], ['sx', 1], ['sy', 1]]) {
+    const va = a[ch] ?? def, vb = b[ch] ?? def; o[ch] = va + (vb - va) * k;
+  }
+  const aa = a.angles || {}, ba = b.angles || {};
+  for (const n of new Set([...Object.keys(aa), ...Object.keys(ba)])) o.angles[n] = (aa[n] || 0) + ((ba[n] || 0) - (aa[n] || 0)) * k;
+  const ad = a.decal || {}, bd = b.decal || {};
+  for (const n of new Set([...Object.keys(ad), ...Object.keys(bd)])) {
+    const [ax, ay] = ad[n] || [0, 0], [bx, by] = bd[n] || [0, 0];
+    o.decal[n] = [ax + (bx - ax) * k, ay + (by - ay) * k];
+  }
+  o.miroir = ((k >= .5 ? b : a).miroir || []).slice();
+  return o;
+}
+const enBoucle = a => a.type === 'boucle' || a.type === 'foulee';
+export function poseA(anim, t) {
+  let cles = anim.cles;
+  if (enBoucle(anim)) { t = ((t % 1) + 1) % 1; cles = [...cles, [1, cles[0][1]]]; }
+  else t = Math.min(1, Math.max(0, t));
+  for (let i = 0; i < cles.length - 1; i++) {
+    const [t0, a] = cles[i], [t1, b] = cles[i + 1];
+    if (t >= t0 && t <= t1) {
+      const k = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
+      return melanger(a, b, anim.type === 'foulee' ? k : adoucir(k));
+    }
+  }
+  return melanger(cles[cles.length - 1][1], cles[cles.length - 1][1], 0);
+}
+function teteA(anim, t) {
+  let v = 'normale';
+  const tt = enBoucle(anim) ? ((t % 1) + 1) % 1 : t;
+  for (const [t0, nom] of anim.tete || []) if (tt >= t0) v = nom;
+  return v;
+}
+function imageB(anim, t) {
+  const im = anim.images;
+  if (enBoucle(anim)) return Math.floor((((t % 1) + 1) % 1) * im.length) % im.length;
+  let i = 0;
+  for (let j = 0; j < im.length; j++) if (t >= im[j]) i = j;
+  return i;
+}
+function toile(l, h) {
+  const c = document.createElement('canvas'); c.width = l; c.height = h;
+  const g = c.getContext('2d');
+  const img = g.createImageData(l, h);
+  return { c, g, img, px: new Uint32Array(img.data.buffer) };
+}
+const rgbDe = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+// ---- Un perso : son squelette, ses poses, ses images ------------------------
+// `pal` : une palette de remplacement (un chroma), sinon la sienne.
+export function creerPerso(D, pal = D.pal) {
+  const { l: BL, h: BH, ox: OX, oy: OY } = D.boite;
+  const LETTRES = Object.keys(D.pal), IDX = {};
+  const RGBA = new Uint32Array(LETTRES.length + 1);
+  LETTRES.forEach((ch, i) => {
+    IDX[ch] = i + 1;
+    const [r, g, b] = rgbDe(pal[ch] || D.pal[ch]);
+    RGBA[i + 1] = (255 << 24 | b << 16 | g << 8 | r) >>> 0;   // petit-boutiste, comme tous les navigateurs courants
+  });
+  const peindre = (t, grille) => { for (let i = 0; i < grille.length; i++) t.px[i] = RGBA[grille[i]]; t.g.putImageData(t.img, 0, 0); };
+
+  function preparer(boite, lignes) {
+    const [x0, y0, w, h] = boite;
+    const g = new Uint8Array(w * h);
+    lignes.forEach((r, y) => { for (let x = 0; x < w; x++) g[y * w + x] = r[x] === '.' ? 0 : IDX[r[x]]; });
+    let g4 = null;
+    // l'agrandissement (pour la technique A) n'est fait qu'au premier besoin
+    const quatre = () => {
+      if (g4) return g4;
+      g4 = scale2x(scale2x(g, w, h), 2 * w, 2 * h);
+      // le cœur de chaque pixel garde sa couleur : sans rotation, on retombe sur le dessin
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
+        for (let dy = 1; dy <= 2; dy++) for (let dx = 1; dx <= 2; dx++) g4[(4 * y + dy) * 4 * w + 4 * x + dx] = g[y * w + x];
+      return g4;
+    };
+    return { x0, y0, w, h, g, lignes, quatre };
+  }
+  const PIECES = D.pieces.map(p => ({ nom: p.nom, parent: p.parent, pivot: p.pivot, ...preparer(p.boite, p.g) }));
+  const VARIANTES = {};
+  for (const [v, t] of Object.entries(D.tetes)) VARIANTES[v] = preparer(t.boite, t.g);
+  const REDRESSER = {};
+  for (const [n, deg] of Object.entries(D.redresser || {})) REDRESSER[n] = deg * RAD;
+
+  // La pièce qui flotte (la cloche de Jingle), dessinée à part, droite.
+  let FLOTTE = null;
+  if (D.flottant) {
+    const p = PIECES.find(q => q.nom === D.flottant);
+    const t = toile(p.w, p.h);
+    const grille = new Uint8Array(p.w * p.h);
+    p.lignes.forEach((r, y) => { for (let x = 0; x < p.w; x++) if (r[x] !== '.') grille[y * p.w + x] = IDX[r[x]]; });
+    peindre(t, grille);
+    FLOTTE = { c: t.c, px: p.pivot[0] - p.x0, py: p.pivot[1] - p.y0, w: p.w, h: p.h, pivot: p.pivot };
+  }
+
+  function matrices(pose) {
+    const M = {};
+    const [rx, ry] = D.racine.pivot;
+    M[D.racine.nom] = mul([1, 0, 0, 1, OX + (pose.x || 0), OY + (pose.y || 0)],
+      autour(rx, ry, (pose.rot || 0) * RAD, pose.sx ?? 1, pose.sy ?? 1));
+    const ang = pose.angles || {}, decal = pose.decal || {}, miroir = pose.miroir || [];
+    const de = p => {
+      if (M[p.nom]) return M[p.nom];
+      const par = M[p.parent] || de(PIECES.find(q => q.nom === p.parent));
+      const [dx, dy] = decal[p.nom] || [0, 0];
+      const sx = miroir.includes(p.nom) ? -1 : 1;
+      let a = (ang[p.nom] || 0) * RAD;
+      // la tête reste droite tant qu'elle ne penche que de quelques degrés
+      if (REDRESSER[p.nom] !== undefined) {
+        const haut = Math.atan2(par[1], par[0]);
+        if (Math.abs(haut + a) < REDRESSER[p.nom]) a = -haut;
+      }
+      return (M[p.nom] = mul(mul(par, [1, 0, 0, 1, dx, dy]), autour(p.pivot[0], p.pivot[1], a, sx)));
+    };
+    for (const p of PIECES) de(p);
+    // recalage au pixel entier : un pivot ne bouge que de pixels entiers
+    for (const p of PIECES) {
+      const m = M[p.nom], [px, py] = p.pivot;
+      const dX = m[0] * px + m[2] * py + m[4] - (px + OX), dY = m[1] * px + m[3] * py + m[5] - (py + OY);
+      m[4] += Math.floor(dX + .5) - dX; m[5] += Math.floor(dY + .5) - dY;
+    }
+    return M;
+  }
+
+  // Pose -> grille d'indices BL x BH (sans la pièce qui flotte) ; renvoie les matrices
+  function poser(pose, variante, out) {
+    out.fill(0);
+    const M = matrices(pose);
+    for (const p of PIECES) {
+      if (p.nom === D.flottant) continue;
+      const src = (p.nom === D.variante && VARIANTES[variante]) || p;
+      const [a, b, c, d, e, f] = M[p.nom];
+      const det = a * d - b * c;
+      const ia = d / det, ib = -b / det, ic = -c / det, id = a / det;
+      const { x0, y0, w, h } = src, g4 = src.quatre(), W4 = 4 * w, H4 = 4 * h;
+      const cx = [x0, x0 + w, x0, x0 + w], cy = [y0, y0, y0 + h, y0 + h];
+      let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+      for (let i = 0; i < 4; i++) {
+        const X = a * cx[i] + c * cy[i] + e, Y = b * cx[i] + d * cy[i] + f;
+        u0 = Math.min(u0, X); u1 = Math.max(u1, X); v0 = Math.min(v0, Y); v1 = Math.max(v1, Y);
+      }
+      u0 = Math.max(0, Math.floor(u0)); u1 = Math.min(BL - 1, Math.ceil(u1));
+      v0 = Math.max(0, Math.floor(v0)); v1 = Math.min(BH - 1, Math.ceil(v1));
+      for (let v = v0; v <= v1; v++) {
+        for (let u = u0; u <= u1; u++) {
+          const X = u + .5 - e, Y = v + .5 - f;
+          const gx = Math.floor((ia * X + ic * Y - x0) * 4), gy = Math.floor((ib * X + id * Y - y0) * 4);
+          if (gx < 0 || gy < 0 || gx >= W4 || gy >= H4) continue;
+          const k = g4[gy * W4 + gx];
+          if (k) out[v * BL + u] = k;
+        }
+      }
+    }
+    return M;
+  }
+  const point = (M, piece, [x, y]) => { const m = M[piece]; return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; };
+  // Où dessiner le disque tenu (même règle que disque_dans() de sa fiche)
+  function disqueDe(M, nom) {
+    const [piece, pt, dx] = nom.startsWith('dash') ? D.disque.dash : D.disque.defaut;
+    const [x, y] = point(M, piece, pt);
+    return [x + dx, y];
+  }
+
+  // Les images dessinées : peintes au premier besoin, une seule fois.
+  const IMAGES = {};
+  function image(nom, i) {
+    const liste = IMAGES[nom] || (IMAGES[nom] = []);
+    if (liste[i]) return liste[i];
+    const { x, y, l, main, flotte } = D.images[nom][i];
+    const grille = new Uint8Array(BL * BH);
+    l.forEach((r, j) => { for (let k = 0; k < r.length; k++) if (r[k] !== '.') grille[(y + j) * BL + x + k] = IDX[r[k]]; });
+    const t = toile(BL, BH); peindre(t, grille);
+    t.c.main = main; t.c.flotte = flotte;
+    return (liste[i] = t.c);
+  }
+
+  // K propre au perso : sa fiche peut le grandir un peu (Mamie, Isaac), depuis les pieds.
+  const KP = K * (D.echelle || 1);
+  return { D, BL, BH, OX, OY, K: KP, PIECES, FLOTTE, image, poser, peindre, disqueDe, point, toile: () => toile(BL, BH) };
+}
+
+// ---- Les chromas : une tenue qui ne change que les couleurs -----------------
+// Un chroma du 16×20 (le Yoshi rouge, le Flowser abysse…) garde les mêmes
+// pixels et change des couleurs : en comparant son sprite à celui d'origine,
+// on lit quelles couleurs deviennent quoi. Chaque couleur du 64×80 proche
+// d'une couleur changée suit le même décalage (teinte, saturation, clarté) :
+// le Yoshi rouge HD est rouge des pieds à la tête, ombres comprises.
+function hsl([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function rgbDeHsl([h, s, l]) {
+  h = ((h % 360) + 360) % 360 / 360;
+  const f = (p, q, t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  if (s === 0) return [l, l, l].map(v => Math.round(v * 255));
+  const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  return [f(p, q, h + 1 / 3), f(p, q, h), f(p, q, h - 1 / 3)].map(v => Math.round(Math.max(0, Math.min(1, v)) * 255));
+}
+const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+function correspondances(avant, apres) {
+  // couleurs du sprite d'origine -> couleurs du chroma, pixel par pixel
+  const paires = new Map();
+  for (const fr of Object.keys(avant)) {
+    const a = avant[fr], b = apres[fr];
+    if (!a || !b || !a.getContext) continue;
+    const da = a.getContext('2d').getImageData(0, 0, a.width, a.height).data;
+    const db = b.getContext('2d').getImageData(0, 0, b.width, b.height).data;
+    for (let i = 0; i < da.length; i += 4) {
+      if (!da[i + 3] || !db[i + 3]) continue;
+      const ka = (da[i] << 16) | (da[i + 1] << 8) | da[i + 2], kb = (db[i] << 16) | (db[i + 1] << 8) | db[i + 2];
+      if (ka !== kb && !paires.has(ka)) paires.set(ka, [[da[i], da[i + 1], da[i + 2]], [db[i], db[i + 1], db[i + 2]]]);
+    }
+  }
+  return [...paires.values()];
+}
+function paletteChroma(D, avant, apres) {
+  const paires = correspondances(avant, apres).map(([a, b]) => ({ a, b, ha: hsl(a), hb: hsl(b) }));
+  if (!paires.length) return null;
+  const pal = {};
+  for (const [ch, h] of Object.entries(D.pal)) {
+    const c = rgbDe(h), hc = hsl(c);
+    // la couleur d'origine la plus proche (en couleur, pas seulement en clarté)
+    let mieux = null, dm = 1e9;
+    for (const p of paires) {
+      const d = (c[0] - p.a[0]) ** 2 * .3 + (c[1] - p.a[1]) ** 2 * .59 + (c[2] - p.a[2]) ** 2 * .11;
+      const dh = Math.min(Math.abs(hc[0] - p.ha[0]), 360 - Math.abs(hc[0] - p.ha[0]));
+      const score = d + (hc[1] > .12 && p.ha[1] > .12 ? dh * dh * 2 : 0);
+      if (score < dm) { dm = score; mieux = p; }
+    }
+    // trop loin de tout ce qui change : la couleur reste (les yeux, la peau…)
+    if (!mieux || dm > 2600) continue;
+    const [h0, s0, l0] = mieux.ha, [h1, s1, l1] = mieux.hb;
+    const n = rgbDeHsl([hc[0] + (h1 - h0), Math.min(1, s0 > .02 ? hc[1] * s1 / s0 : s1), Math.max(0, Math.min(1, hc[2] + (l1 - l0)))]);
+    pal[ch] = hex(n);
+  }
+  return pal;
+}
+
+// ---- Les persos, créés au premier besoin -------------------------------------
+const PERSOS = new Map();
+// Le chroma porté, pour un perso et une tenue : les tenues qui redessinent le
+// perso n'existent pas encore en 64×80 (elles viendront toutes ensemble, dans
+// un seul gros atelier, après le roster) : elles gardent son dessin d'origine.
+let lireChroma = () => null;
+let lireNature = () => 'defaut';
+// fn(ck, tenue) -> { avant, apres } (les sprites 16×20 d'origine et du chroma)
+// ou null ; nature(ck, tenue) -> 'defaut' | 'chroma' | 'tenue'.
+export function brancherChromas(fn, nature) { lireChroma = fn; if (nature) lireNature = nature; }
+// Le dessin HD montre-t-il fidèlement cette tenue ? (oui pour la tenue
+// d'origine et les chromas ; une tenue redessinée n'a pas encore son 64×80)
+export const tenueEnHD = (ck, tenue) => !tenue || lireNature(ck, tenue) !== 'tenue';
+
+export function hdDe(ck, skin) {
+  const D = DONNEES[ck];
+  if (!D) return null;
+  const ch = skin ? lireChroma(ck, skin) : null;
+  const cle = ck + '|' + (ch ? skin : '');
+  let H = PERSOS.get(cle);
+  if (H === undefined) {
+    let pal = D.pal;
+    if (ch) { const p = paletteChroma(D, ch.avant, ch.apres); if (p) pal = { ...D.pal, ...p }; }
+    H = creerPerso(D, pal);
+    PERSOS.set(cle, H);
+  }
+  return H;
+}
+export const PERSOS_HD = Object.keys(DONNEES);
+// Un perso HD de plus, fabriqué au lancement (le héros du mode histoire, Neegy,
+// Don Vargas) : ses anciennes images en cache s'en vont.
+export function enregistrerHD(ck, D) {
+  DONNEES[ck] = D;
+  if (!PERSOS_HD.includes(ck)) PERSOS_HD.push(ck);
+  for (const cle of [...PERSOS.keys()]) if (cle.startsWith(ck + '|')) PERSOS.delete(cle);
+  for (const cle of [...PORTRAITS.keys()]) if (cle.startsWith(ck + '|')) PORTRAITS.delete(cle);
+}
+
+// ---- Ce que fait le perso, lu dans l'état du jeu ----
+function choisir(p, fr, G, st, D) {
+  const now = G.now;
+  if (p.stun > 0) return ['etourdi', now / D.anims.etourdi.duree];
+  if (fr === 'dive') return p.diveT > 0 ? ['plongeon', 1 - p.diveT / DIVE_TIME] : ['a_terre', 1 - p.diveDown / DIVE_WHIFF_DOWN];
+  if (fr === 'dash') {
+    const av = (p.dashDir ? p.dashDir.x : 1) * p.face;
+    return [av < -.3 ? 'dash_arriere' : 'dash', p.dashT > 0 ? 1 - p.dashT / DASH_TIME : 1];
+  }
+  if (fr === 'throw') return p.charging ? ['charge', Math.min(1, Math.max(0, p.charge))] : ['lancer', 1 - (p.throwPoseT || 0) / LANCER_T];
+  const tenir = p.holding ? '_tenir' : '';
+  if (fr === 'run1' || fr === 'run2') return ['course' + tenir, st.phase];
+  // l'attente suit l'horloge de l'affichage (G.now repart de zéro à chaque engagement)
+  return ['attente' + tenir, performance.now() / 1000 / D.anims.attente.duree + (p.side || 0) * .37];
+}
+
+// La pose que le jeu choisirait (même logique que drawPlayer dans render.js) :
+// le disque se dessine parfois AVANT son porteur, il faut connaître sa main
+// sans attendre que le jeu le dessine.
+export function frDe(p) {
+  if (p.forceFr) return p.forceFr;
+  if (p.viseT > 0) return 'throw';
+  if (p.diveT > 0 || p.diveDown > 0) return 'dive';
+  if (p.dashT > 0 || p.dashGap > DASH_GAP - .28) return 'dash';
+  if (p.holding && (p.charging || p.throwPoseT > 0)) return 'throw';
+  if (p.moving) return (Math.floor(p.walk) % 2) ? 'run1' : 'run2';
+  return 'idle';
+}
+
+// ---- L'état de chaque joueur ----
+const ETATS = new WeakMap();
+function etat(p, H) {
+  let st = ETATS.get(p);
+  if (!st || st.H !== H) {
+    st = { H, phase: 0, derT: null, nom: null, pose: null, depart: null, fondu: 0, grille: null,
+      toile: null, dernier: null, cle: null, main: null, flotte: null, lag: { x: 0, y: 0 }, K: H.K };
+    ETATS.set(p, st);
+  }
+  return st;
+}
+
+// Technique de chaque perso : B (images dessinées) par défaut ; un perso
+// composé à la volée (le héros du mode histoire) porte p.hd = son perso et
+// passe en A.
+export const REGLAGES = { technique: 'B' };
+
+export function persoDe(p) {
+  if (p.hd) return p.hd;
+  return hdDe(p.ck, p.skinId);
+}
+
+// L'image du joueur pour cette frame (un canvas BL x BH), calculée une seule
+// fois par instant du jeu : la main du disque et le dessin la partagent.
+function imageDe(p, fr, G, H) {
+  const st = etat(p, H);
+  const cle = G.now + '|' + fr;
+  if (st.cle === cle && st.dernier) return st.dernier;
+  st.cle = cle;
+  st.dernier = calculer(p, fr, G, st, H);
+  return st.dernier;
+}
+
+function calculer(p, fr, G, st, H) {
+  const now = G.now;
+  let dt = st.derT === null || now < st.derT ? 0 : Math.min(.1, now - st.derT);
+  st.derT = now;
+  // la foulée : la phase avance avec la distance VRAIMENT parcourue
+  const v = Math.hypot(p.mvx || 0, p.mvy || 0);
+  const recule = (p.mvx || 0) * p.face < -.35 * v;
+  st.phase += (recule ? -1 : 1) * v * dt / FOULEE;
+  // la cloche (ou toute pièce qui flotte) prend du retard sur les mouvements
+  const vx = (p.vx || 0) + (p.dashV ? p.dashV.x : 0), vy = (p.vy || 0) + (p.dashV ? p.dashV.y : 0);
+  st.lag.x += (-vx * .012 - st.lag.x) * .18;
+  st.lag.y += (-vy * .010 - st.lag.y) * .18;
+  const [nom, t] = choisir(p, fr, G, st, H.D);
+  const anim = H.D.anims[nom];
+  if (!p.hd && REGLAGES.technique === 'B' && H.D.images[nom]) {
+    st.nom = nom; st.pose = null;
+    const img = H.image(nom, imageB(anim, t));
+    st.main = img.main; st.flotte = img.flotte;
+    return img;
+  }
+  // A : la pose interpolée, et un fondu entre deux animations
+  if (!st.grille) { st.grille = new Uint8Array(H.BL * H.BH); st.toile = H.toile(); }
+  let pose = poseA(anim, t);
+  if (st.nom !== nom) {
+    if (st.pose && st.nom) { st.depart = st.pose; st.fondu = FONDU; }
+    st.nom = nom;
+  }
+  if (st.fondu > 0 && st.depart) {
+    st.fondu = Math.max(0, st.fondu - dt);
+    pose = melanger(st.depart, pose, adoucir(1 - st.fondu / FONDU));
+  }
+  st.pose = pose;
+  const M = H.poser(pose, teteA(anim, t), st.grille);
+  st.main = H.disqueDe(M, nom);
+  st.flotte = H.FLOTTE ? H.point(M, H.D.flottant, H.FLOTTE.pivot) : null;
+  H.peindre(st.toile, st.grille);
+  st.toile.c.cle = (st.toile.c.cle || 0) + 1;       // l'image a changé : sa teinte est à refaire
+  return st.toile.c;
+}
+
+const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * .8;
+
+// Le pixel HD tombe sur un nombre ENTIER de pixels de l'écran : sinon une
+// colonne fait tantôt 1, tantôt 2 pixels et le dessin « grouille ». On arrondit
+// donc la taille d'un pixel HD à l'écran (le perso grandit ou rétrécit d'un
+// poil selon la fenêtre), et l'ancrage tombe lui aussi sur un pixel entier.
+function kNet(g, H) {
+  const m = g.getTransform(), e = Math.hypot(m.a, m.b) || 1;
+  return Math.max(1, Math.round(H.K * e)) / e;
+}
+function cale(g, v, axe) {
+  const m = g.getTransform(), k = Math.abs(axe === 'x' ? m.a : m.d) || 1;
+  return Math.round(v * k) / k;
+}
+
+// La pièce qui flotte, par-dessus le corps : droite, décalée d'un nombre
+// entier de pixels HD.
+function dessinerFlotte(g, p, G, H, st, Kd, sansRetard) {
+  if (!H.FLOTTE || !st.flotte) return;
+  if (G.bell && G.bell.owner === p) return;        // son ultime : la cloche est partie
+  const F = H.FLOTTE;
+  let dx = 0, dy = 0;
+  if (!sansRetard) {
+    const flot = Math.sin(G.now * 2.4 + (p.side || 0)) * 2.4;
+    dx = Math.round(st.lag.x * SCALE * p.face / Kd);  // le repère est retourné quand il regarde à gauche
+    dy = Math.round((st.lag.y * SCALE + flot) / Kd);
+  }
+  const [fx, fy] = st.flotte;
+  const x = Math.round(fx) + dx - F.px, y = Math.round(fy) + dy - F.py;
+  g.drawImage(F.c, (x - H.OX - 32) * Kd, (y - H.OY - 80) * Kd, F.w * Kd, F.h * Kd);
+}
+
+// La silhouette recolorée (traînée, Six Paths) : la couleur posée sur l'image
+// (source-atop : seulement là où il y a des pixels). Gardée tant que l'image
+// ne change pas.
+const TEINTES = new WeakMap();
+function teinter(img, T) {
+  let par = TEINTES.get(img);
+  if (!par) { par = {}; TEINTES.set(img, par); }
+  const cle = T.couleur + T.force;
+  let t = par[cle];
+  if (t && t.cle === img.cle) return t.c;
+  const c = t ? t.c : document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  g.globalAlpha = T.force;
+  g.fillStyle = T.couleur;
+  g.fillRect(0, 0, c.width, c.height);
+  par[cle] = { c, cle: img.cle };
+  return c;
+}
+// Naruto en Six Paths : son dessin HD, doré, au lieu de repasser en 16×20.
+const SIX_PATHS = { couleur: '#ffcf3a', force: .38 };
+
+// Dessine le joueur ; renvoie false si ce n'est pas un perso HD (le jeu
+// dessine alors son sprite 16×20).
+export function dessinerHD(g, p, fr, G) {
+  const H = persoDe(p);
+  if (!H) return false;
+  let img = imageDe(p, fr, G, H);
+  const st = etat(p, H);
+  if (p.sixT > 0) img = teinter(img, SIX_PATHS);
+  g.save();
+  // l'origine aux pieds : le sol du dessin (sa ligne 80) tombe sur p.y + 30*SCALE
+  g.translate(cale(g, p.x, 'x'), cale(g, p.y + 30 * SCALE, 'y'));
+  if (p.face < 0) g.scale(-1, 1);
+  if (p.charging && p.charge > 0 && !G.replay) g.translate(gauss() * p.charge * 2.4, gauss() * p.charge * 2.4);
+  const Kd = st.K = kNet(g, H);
+  g.imageSmoothingEnabled = false;
+  if (p.alphaHD !== undefined) g.globalAlpha *= p.alphaHD;
+  g.drawImage(img, -(H.OX + 32) * Kd, -(H.OY + 80) * Kd, H.BL * Kd, H.BH * Kd);
+  dessinerFlotte(g, p, G, H, st, Kd, false);
+  g.restore();
+  return true;
+}
+
+// Où dessiner le disque qu'il tient, en coordonnées du terrain. null si ce
+// n'est pas un perso HD.
+export function mainHD(p, G) {
+  const H = persoDe(p);
+  if (!H) return null;
+  imageDe(p, frDe(p), G, H);
+  const st = etat(p, H);
+  if (!st.main) return null;
+  const [bx, by] = st.main;
+  return { x: p.x + p.face * (bx - H.OX - 32) * st.K, y: p.y + 30 * SCALE + (by - H.OY - 80) * st.K };
+}
+
+// Les fantômes du dash reprennent l'image du moment, teintée si le perso a
+// une traînée à lui (le Gardien : le rose de ses pouvoirs ; Flowser : le
+// violet psychique…), sinon la silhouette telle quelle.
+export function fantomeHD(g, p, gh, G) {
+  const H = persoDe(p);
+  if (!H) return false;
+  const st = etat(p, H);
+  if (!st.dernier) return false;
+  const k = Math.min(1, Math.max(0, gh.life / .55));
+  const T = H.D.fantome;
+  const img = T ? teinter(st.dernier, T) : st.dernier;
+  g.save();
+  g.globalAlpha = k * k * k * (T ? T.opacite : .22);
+  g.translate(cale(g, gh.x, 'x'), cale(g, gh.y + 30 * SCALE, 'y'));
+  if (gh.face < 0) g.scale(-1, 1);
+  const Kd = kNet(g, H);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(img, -(H.OX + 32) * Kd, -(H.OY + 80) * Kd, H.BL * Kd, H.BH * Kd);
+  dessinerFlotte(g, p, G, H, st, Kd, true);
+  g.restore();
+  return true;
+}
+
+// ---- Pour l'interface : portraits et petites animations ----------------------
+// Une image d'une de ses animations : { c (canvas BL×BH), ox, oy } où (ox, oy)
+// est, dans le canvas, le point entre ses pieds (bas du dessin 64×80).
+export function imageHD(ck, nom = 'attente', t = 0, skin = null) {
+  const H = hdDe(ck, skin);
+  if (!H) return null;
+  const anim = H.D.anims[nom];
+  if (!anim || !H.D.images[nom]) return null;
+  const c = H.image(nom, imageB(anim, t));
+  // la cloche de Jingle (pièce qui flotte) se recolle dans l'image
+  if (H.FLOTTE && c.flotte && !c.avecFlotte) {
+    const d = document.createElement('canvas'); d.width = c.width; d.height = c.height;
+    const g = d.getContext('2d');
+    g.drawImage(c, 0, 0);
+    g.drawImage(H.FLOTTE.c, Math.round(c.flotte[0]) - H.FLOTTE.px, Math.round(c.flotte[1]) - H.FLOTTE.py - 2);
+    d.main = c.main; d.avecFlotte = true;
+    return { c: d, ox: H.OX + 32, oy: H.OY + 80, K: H.K, H };
+  }
+  return { c, ox: H.OX + 32, oy: H.OY + 80, K: H.K, H };
+}
+// Le nombre d'images d'une animation (pour les jouer en boucle dans un menu).
+export function nbImages(ck, nom) {
+  const D = DONNEES[ck];
+  return D && D.images[nom] ? D.images[nom].length : 0;
+}
+
+// Son portrait : la première image de son attente, rognée au cadre 64×80 de
+// son dessin (le même rapport 4/5 que le 16×20 : il prend sa place partout).
+const PORTRAITS = new Map();
+export function portraitHD(ck, skin = null) {
+  const cle = ck + '|' + (skin || '');
+  if (PORTRAITS.has(cle)) return PORTRAITS.get(cle);
+  const im = imageHD(ck, 'attente', 0, skin);
+  let c = null;
+  if (im) {
+    c = document.createElement('canvas'); c.width = 64; c.height = 80;
+    c.getContext('2d').drawImage(im.c, im.ox - 32, im.oy - 80, 64, 80, 0, 0, 64, 80);
+  }
+  PORTRAITS.set(cle, c);
+  return c;
+}
+
+// Dessine une image d'animation dans un canvas d'interface : pieds en (x, y),
+// un pixel HD = k pixels du canvas (entier : net).
+export function poserImageHD(g, im, x, y, k, face = 1) {
+  g.save();
+  g.translate(Math.round(x), Math.round(y));
+  if (face < 0) g.scale(-1, 1);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(im.c, -im.ox * k, -im.oy * k, im.c.width * k, im.c.height * k);
+  g.restore();
+}

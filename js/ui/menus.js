@@ -30,6 +30,7 @@ import {
 import { fermer as fermerLiaison } from '../reseau/connexion.js';
 import { Compte } from '../reseau/compte.js';
 import { Rendu } from '../core/rendu.js';
+import { portraitHD } from '../render/hd/persos-hd.js';
 import { quandChoixFinal, adversairePartiEnFin } from './fin-de-match.js';
 
 let selCharPlayer = 'naruto', selCharCPU = 'leon', diffIdx = 1;
@@ -50,6 +51,19 @@ function drawSprite(canvasEl, ck, scale) {
   // Le portrait porte le skin choisi pour ce personnage, pas sa tenue d'origine.
   const base = CHARS[ck || ROSTER[0]];
   const sk = ck ? skinActif(ck) : null;
+  // Son dessin HD (64×80, même rapport que le 16×20) à un facteur entier :
+  // net, sans pixel de travers. Le 16×20 reste en secours.
+  const hd = portraitHD(ck || ROSTER[0], sk);
+  if (hd) {
+    const f = Math.max(1, Math.round(scale / 4));
+    canvasEl.width = 64 * f; canvasEl.height = 80 * f;
+    const c = canvasEl.getContext('2d');
+    c.clearRect(0, 0, canvasEl.width, canvasEl.height);
+    if (!ck) return;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(hd, 0, 0, canvasEl.width, canvasEl.height);
+    return;
+  }
   const src = (sk && base.skins && base.skins[sk] && base.skins[sk].idle) || base.frames.idle;
   canvasEl.width = src.width * scale;
   canvasEl.height = src.height * scale;
@@ -130,6 +144,8 @@ let roleEnLigne = null;
 export function preparerChoixEnLigne(role) {
   roleEnLigne = role;
   modeEnLigne = true; modeJ2J = false;
+  if (CHARS[selCharPlayer] && CHARS[selCharPlayer].histoire) selCharPlayer = ROSTER[0];
+  if (CHARS[selCharCPU] && CHARS[selCharCPU].histoire) selCharCPU = ROSTER[1];
   musiqueDeMenu();
   resetSelectTurn(role === 'invite' ? 2 : 1);
   showScreen('select'); refreshSelect();
@@ -307,8 +323,13 @@ function preselect(ck) {
   validate(turn);
 }
 
+// Les persos du mode histoire (le héros créé, Neegy, Don Kirkito) n'existent
+// que sur cette machine : l'adversaire en ligne ne saurait pas les dessiner.
+const rosterJouable = () => modeEnLigne ? ROSTER.filter(ck => !(CHARS[ck] && CHARS[ck].histoire)) : ROSTER;
+
 function preselectRandom() {
-  const pick = ROSTER[(Math.random() * ROSTER.length) | 0];
+  const R = rosterJouable();
+  const pick = R[(Math.random() * R.length) | 0];
   if (turn === 1) { selCharPlayer = pick; previewP1 = true; rndP1 = true; }
   else if (turn === 2) { selCharCPU = pick; previewP2 = true; rndP2 = true; }
   else return;
@@ -422,10 +443,11 @@ function renderCharGrid() {
   const grid = $('charGrid');
   grid.innerHTML = '';
   // + 1 : la case aléatoire.
-  const { cols, cell } = miseEnPageGrille(ROSTER.length + 1);
+  const ROSTER_VU = rosterJouable();
+  const { cols, cell } = miseEnPageGrille(ROSTER_VU.length + 1);
   grid.style.setProperty('--cols', cols);
   grid.style.setProperty('--cell', cell.toFixed(2) + 'cqh');
-  for (const ck of ROSTER) {
+  for (const ck of ROSTER_VU) {
     const cell = document.createElement('div');
     cell.className = 'cell';
     const cv = document.createElement('canvas');
@@ -555,6 +577,7 @@ export function refreshSelect() {
 }
 
 export function selectScreenKey(code) {
+  const ROSTER = rosterJouable();
   const i = ROSTER.indexOf(selCharPlayer), j = ROSTER.indexOf(selCharCPU);
   if (code === 'ArrowLeft') pickCPU(ROSTER[(j + ROSTER.length - 1) % ROSTER.length]);
   else if (code === 'ArrowRight') pickCPU(ROSTER[(j + 1) % ROSTER.length]);
@@ -1223,6 +1246,8 @@ export function doAct(act) {
     case 'online': sfx('select'); modeJ2J = false; modeEnLigne = false; musiqueDeMenu(); ouvrirEnLigne(); break;
     case 'learn': sfx('select'); musiqueDeMenu(); ouvrirApprentissage(); break;
     case 'casino': sfx('select'); musiqueDeMenu(); ouvrirCasino(); break;
+    // Le mode histoire se charge à la demande : il n'alourdit pas le démarrage
+    case 'histoire': sfx('select'); import('../histoire/histoire.js').then(m => m.ouvrirHistoire()); break;
     case 'inventaire': sfx('select'); musiqueDeMenu(); ouvrirInventaire(); break;
     case 'training': sfx('select'); jouerMusiqueEntrainement(); lancerEntrainement(); break;
     case 'tuto': sfx('select'); musiqueDeMenu(); ouvrirChapitres(); break;
@@ -1275,7 +1300,7 @@ export function doAct(act) {
       if (demanderChangementPerso()) { retourChoixEnLigne(); break; }
       initMatch(true); showScreen('select'); refreshSelect();
       $('admin-panel').classList.remove('visible'); break;
-    case 'menu': sfx('select'); initMatch(true); showScreen('title'); renderTitleHero(); $('admin-panel').classList.remove('visible'); break;
+    case 'menu': sfx('select'); G.histoireFin = null; initMatch(true); showScreen('title'); renderTitleHero(); $('admin-panel').classList.remove('visible'); break;
   }
 }
 
@@ -1406,3 +1431,11 @@ function setSkinActifDepuisFavori(ck, sid) {
   document.addEventListener('fullscreenchange', suivrePlein);
   suivrePlein();
 })();
+
+// Le retour au menu titre depuis le mode histoire
+export function retourAuTitre() {
+  initMatch(true);
+  musiqueDeMenu();
+  showScreen('title');
+  renderTitleHero();
+}

@@ -4,9 +4,35 @@
     {
       "name": "frisbee",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["serve.py"],
+      "runtimeArgs": [
+        "serve.py"
+      ],
       "port": 8010,
       "autoPort": true
+    },
+    {
+      "name": "khcs2-visu",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8020",
+        "--directory",
+        "C:\\Jeu mata label\\mashup-kh-cs2\\cache"
+      ],
+      "port": 8020
+    },
+    {
+      "name": "khcs2-maquettes",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8021",
+        "--directory",
+        "C:\\Jeu mata label\\mashup-kh-cs2\\maquettes"
+      ],
+      "port": 8021
     }
   ]
 }

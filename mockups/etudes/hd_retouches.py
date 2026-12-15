@@ -8,6 +8,10 @@
 #   - Yoshi : « j'ai un peu adapté sa taille, reprends les ombres à la Naruto,
 #     les ombres seulement, même si je l'ai un peu fait déjà ».
 # (2Hollis, Sora, Isaac et Cyberleek sont validés : hd_valides/.)
+# Ensuite, le même jour : Flowser-Two validé sur SA retouche de ma correction
+# du ventre, et Yoshi validé tel qu'il l'avait fait (« garde celui que j'ai
+# fait ») — ma passe d'ombres à la Naruto est abandonnée. Les deux sont dans
+# hd_valides/ ; il ne reste ici que Chopper.
 import io, json, math, os
 
 L_, H_ = 64, 80
@@ -46,51 +50,6 @@ def refermer(d, g):
 
 def dans(x, y):
     return 0 <= x < L_ and 0 <= y < H_
-
-
-# ---------------------------------------------------------------------------
-# FLOWSER-TWO — le ventre. Il a aminci le bras proche, qui traverse le torse
-# en diagonale ; derrière, rien n'était peint : on voyait la carapace et le
-# fond. Le ventre rose de Mewtwo remplit la place, de la ligne sombre du flanc
-# (son H, qui continue plus bas en bord du ventre) jusqu'au bras.
-# Ombres : lumière en haut à gauche — un trait C collé sous le bras (ombre
-# portée), B juste en dessous et sous l'aisselle, Q le long du flanc éclairé,
-# A ailleurs. Le C qui marquait l'ancien bras, sous le ventre, s'éclaire.
-# ---------------------------------------------------------------------------
-# L'ovale du ventre, calé sur ce qu'il en montre (bord gauche en x 33-34 aux
-# lignes 56-59, bas en ligne 61) ; hors de l'ovale, c'est le torse mauve,
-# dans l'ombre du bras.
-VENTRE = (39.5, 53.5, 6.8, 8.0)
-
-
-def corriger_flowser(d):
-    g = ouvrir(d)
-    corps, bras = g['Corps'], g['Bras']
-    zone = set()
-    for y in range(44, 58):
-        bord = [x for x in range(18, 36) if corps[y][x] == 'H']
-        if not bord: continue
-        x = max(bord) + 1
-        while x < L_ and bras[y][x] == '.' and corps[y][x] in '.QABC':
-            if corps[y][x] == '.': zone.add((x, y))
-            x += 1
-    # les roses déjà là, sous l'ancien bras : l'ombre qu'il y jetait s'en va
-    for y in range(54, 59):
-        for x in range(30, 38):
-            if corps[y][x] in 'QABC' and bras[y][x] == '.': zone.add((x, y))
-    cx, cy, rx, ry = VENTRE
-    ventre = lambda x, y: ((x + .5 - cx) / rx) ** 2 + ((y + .5 - cy) / ry) ** 2 <= 1
-    sous_bras = lambda x, y, n: any(dans(x, y - k) and bras[y - k][x] != '.' for k in range(1, n + 1))
-    for x, y in sorted(zone):
-        if ventre(x, y):
-            if sous_bras(x, y, 1): l = 'C'                       # l'ombre portée du bras, collée dessous
-            elif sous_bras(x, y, 2) or bras[y - 1][x - 1] != '.': l = 'B'
-            elif not ventre(x - 1, y): l = 'Q'                   # le bord éclairé du ventre
-            else: l = 'A'
-        else:
-            l = 'H' if sous_bras(x, y, 1) else 'G'               # le torse, à l'ombre du bras
-        corps[y][x] = l
-    return refermer(d, g)
 
 
 # ---------------------------------------------------------------------------
@@ -223,87 +182,8 @@ def corriger_chopper(d):
     return refermer(d, g)
 
 
-# ---------------------------------------------------------------------------
-# YOSHI — les ombres seulement, à la Naruto. Ses formes, ses contours (D, F,
-# N), ses reflets (O sur le museau et les bords, P, J) et ses détails (yeux,
-# bouche, pics rouges, semelles) ne bougent pas ; seules les ombres sont
-# refaites, comme sur le Naruto validé :
-#   - lumière en haut à gauche ;
-#   - chaque volume (tête, torse, bras, jambes, chaussures) garde son ton de
-#     base côté lumière et prend UN ton d'ombre franc, en aplat, sur le côté
-#     qui s'en détourne (à droite et dessous) — sur environ un tiers de sa
-#     largeur, sans dégradé ni rayures ;
-#   - le ton le plus sombre ne sert qu'aux ombres portées, collées sous ce qui
-#     passe devant (la tête sur le cou, le bras sur le flanc, le ventre sur
-#     les cuisses), et aux traits qu'il avait mis (bord du ventre, contours).
-# ---------------------------------------------------------------------------
-YOSHI_TONS = {
-    # matière : (lumière, ombre, ombre portée), les lettres recalculées, les
-    # lettres gardées telles quelles (reflets)
-    'vert': ('A', 'B', 'C', set('ABC'), set('O')),
-    'blanc': (None, 'E', 'R', set('PQER'), set()),
-    'chaussure': ('K', 'L', 'M', set('KL'), set('J')),
-}
-MATIERE = {l: m for m, (_, _, _, refaites, gardees) in YOSHI_TONS.items() for l in refaites | gardees}
-MATIERE.update({'M': 'chaussure'})
-DEHORS = set('.defgWXYZabc')            # la bouche et les yeux comptent comme du vide pour l'ombre
-
-
-def corriger_yoshi(d):
-    g = ouvrir(d)
-    noms = [c['nom'] for c in d['calques']]          # de l'arrière vers l'avant
-    rang = {}                                         # quel calque se voit, pixel par pixel
-    for i, n in enumerate(noms):
-        for y in range(H_):
-            for x in range(L_):
-                if g[n][y][x] != '.': rang[(x, y)] = i
-    comp = composer(d)
-    for i, n in enumerate(noms):
-        G = g[n]
-        dedans = lambda x, y: dans(x, y) and G[y][x] not in DEHORS
-        avant = [r[:] for r in G]
-        for y in range(H_):
-            for x in range(L_):
-                c = avant[y][x]
-                m = MATIERE.get(c)
-                if not m or rang.get((x, y)) != i: continue
-                lum, omb, portee, refaites, gardees = YOSHI_TONS[m]
-                if c in gardees or c not in refaites: continue
-                if m == 'blanc' and n == 'Tête' and y < 22: continue       # le blanc des yeux
-                # un trait (contour, bord du ventre) reste : le ton sombre qui
-                # touche le vide ou une autre matière
-                if c in (portee, 'C', 'R', 'M') and any(
-                        not dans(x + a, y + b) or MATIERE.get(comp[y + b][x + a]) != m
-                        for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                    continue
-                # l'ombre portée : quelque chose d'un calque de devant juste au-dessus
-                dessus = lambda a, b: dans(x + a, y + b) and rang.get((x + a, y + b), -1) > i
-                if dessus(0, -1) or dessus(-1, -1):
-                    G[y][x] = portee; continue
-                if dessus(0, -2) or dessus(-1, -2) or dessus(-2, -2):
-                    G[y][x] = omb; continue
-                # sous le museau qui avance, la mâchoire est à l'ombre
-                if m == 'blanc' and n == 'Tête' and x >= 32 and any(
-                        dans(x - a, y - b) and MATIERE.get(avant[y - b][x - a]) == 'vert' for a, b in ((0, 1), (1, 1), (0, 2))):
-                    G[y][x] = omb; continue
-                # l'ombre propre : un tiers de la largeur du volume, du côté
-                # opposé à la lumière
-                x0 = x
-                while dedans(x0 - 1, y): x0 -= 1
-                x1 = x
-                while dedans(x1 + 1, y): x1 += 1
-                w = max(1, min(5, round((x1 - x0 + 1) * .3)))
-                ombre = any(not dedans(x + t, y + round(t * .7)) for t in range(1, w + 1))
-                if ombre: G[y][x] = omb
-                elif lum: G[y][x] = lum
-                elif c in 'ER': G[y][x] = 'Q'
-    return refermer(d, g)
-
-
 CORRECTIONS = {
-    'flowser:64x80:boss': corriger_flowser,
     'chopper:64x80:crochet': corriger_chopper,
-    'yoshi:64x80:content': corriger_yoshi,
 }
 
 

@@ -1,4 +1,5 @@
 import { $ } from '../core/dom.js';
+import { portraitHD } from '../render/hd/persos-hd.js';
 import { sfx } from '../audio/audio.js';
 import { CHARS } from '../data/characters.js';
 import {
@@ -40,8 +41,9 @@ const dire = (t, mauvais) => {
 function dessinerPerso(ck) {
   const c = CHARS[ck];
   const cv = document.createElement('canvas');
-  cv.width = 16; cv.height = 20;
-  if (c) cv.getContext('2d').drawImage(c.frames.idle, 0, 0);
+  const hd = c ? portraitHD(ck) : null;
+  cv.width = hd ? 64 : 16; cv.height = hd ? 80 : 20;
+  if (c) cv.getContext('2d').drawImage(hd || c.frames.idle, 0, 0);
   return cv;
 }
 

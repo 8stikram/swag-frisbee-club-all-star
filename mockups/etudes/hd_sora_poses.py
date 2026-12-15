@@ -13,7 +13,7 @@
 import math
 import hd_anim as A
 import hd_leon_poses as P
-import hd_anim_sora as F
+import hd_anim_sora_debout as F
 
 # la Keyblade : l'or de la garde (le reste prend l'argent et le bleu de Sora)
 KEYBLADE = {'g': '#ffe066', 'm': '#e8b018', 'n': '#a87400', 'o': '#4a3200'}
@@ -106,7 +106,7 @@ def retouche(nom, calques):
 
 
 def dessin(nom):
-    d = P.dessin(nom, perso='sora', poses=POSES, retouche=retouche)
+    d = P.dessin(nom, perso='sora_debout', poses=POSES, retouche=retouche)
     import hd_sora
     tout = dict(hd_sora.PAL, **KEYBLADE)
     utilisees = set(''.join(d['rows'])) - {'.'}

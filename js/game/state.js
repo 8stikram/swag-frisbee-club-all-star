@@ -116,6 +116,8 @@ export function makePlayer(ck, side, human, diffIdx) {
   const p = {
     ck, char: c, side, human,
     frames: (c.skins && c.skins[sk]) ? c.skins[sk] : c.frames,
+    // la tenue portée : le dessin HD en tire ses couleurs quand c'est un chroma
+    skinId: sk,
     x: side === 1 ? COURT.left + 120 : COURT.right - 120, y: CY,
     // vx/vy : ce que la commande demande. mvx/mvy : ce qui a réellement
     // déplacé le joueur à la dernière image, dash et sables compris. C'est

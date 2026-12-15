@@ -6,7 +6,7 @@
 #       poing sur la hanche ;
 #   C · les bras croisés : le poireau qu'on ne déplace pas.
 import hd_leon_poses as P
-import hd_anim_cyberleek as F
+import hd_anim_cyberleek_debout as F
 
 
 def pose(*morceaux, **champs):

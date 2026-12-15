@@ -1,4 +1,5 @@
 import { $, showScreen, curScreen } from '../core/dom.js';
+import { portraitHD } from '../render/hd/persos-hd.js';
 import { sfx } from '../audio/audio.js';
 import { getKey } from '../data/keymap.js';
 import { Partie, annoncerChoixFin, quandChoixFinAdversaire } from '../reseau/partie.js';
@@ -39,14 +40,19 @@ const PIECES = { victoire: 10, defaite: 5 };
    et densité d'écran comprises : ajusterPixels() arrondit chaque sprite au
    multiple entier le plus proche de la taille voulue. */
 // hauteur voulue (cqh) : lignes : colonnes
-const PIXELS = { finHero: '84:20:16', finCarteSprite: '16.25:20:16', finSpriteJoueur: '13:20:16', finSpriteAdversaire: '13:20:16' };
+// (le dessin HD des persos : 80 lignes × 64 colonnes, même rapport que le 16×20)
+const PIXELS = { finHero: '84:80:64', finCarteSprite: '16.25:80:64', finSpriteJoueur: '13:80:64', finSpriteAdversaire: '13:80:64' };
 
-function dessine(canvas, source) {
-  canvas.width = 16; canvas.height = 20;
+// `joueur` : un joueur du match (son dessin HD, tenue comprise), sinon un
+// sprite 16×20 tel quel.
+function dessine(canvas, joueur) {
+  const hd = joueur && joueur.ck ? portraitHD(joueur.ck, joueur.skinId) : null;
+  canvas.width = 64; canvas.height = 80;
   const g = canvas.getContext('2d');
   g.imageSmoothingEnabled = false;
-  g.clearRect(0, 0, 16, 20);
-  if (source) g.drawImage(source, 0, 0);
+  g.clearRect(0, 0, 64, 80);
+  if (hd) g.drawImage(hd, 0, 0);
+  else if (joueur) g.drawImage(joueur.frames ? joueur.frames.idle : joueur, 0, 0, 64, 80);
 }
 function echelleCumulee(el) {
   let s = 1;
@@ -216,7 +222,7 @@ function remplirPanneau(cote, joueur, id, gagnant) {
   poserAvatar($('finAv' + suffixe), id);
   $('finRole' + suffixe).textContent = id.role;
   $('finPseudo' + suffixe).textContent = id.pseudo;
-  dessine($('finSprite' + suffixe), joueur.frames.idle);
+  dessine($('finSprite' + suffixe), joueur);
   $('finIssue' + suffixe).textContent = gagnant ? 'VICTOIRE' : 'DÉFAITE';
 }
 
@@ -338,8 +344,8 @@ export function afficherFinDeMatch(d) {
   scene.classList.remove('piecesVolent');
 
   // Phase 1
-  dessine($('finHero'), d.heros.frames.idle);
-  dessine($('finCarteSprite'), d.adversaire.frames.idle);
+  dessine($('finHero'), d.heros);
+  dessine($('finCarteSprite'), d.adversaire);
   $('finNom').textContent = (d.heros.char.short || '').toUpperCase();
   $('finIssueTexte').textContent = $('finIssueLueur').textContent = d.victoire ? 'VICTOIRE' : 'DÉFAITE';
   $('finBadge').textContent = ids.heros.badge;

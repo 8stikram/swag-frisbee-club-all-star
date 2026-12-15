@@ -1,0 +1,759 @@
+// ---------------------------------------------------------------------------
+// LE MOTEUR DES SALLES DU MODE HISTOIRE.
+//
+// Une salle = un écran (le même 960×600 que le terrain), vu comme le match :
+// de trois quarts, les persos HD debout. On s'y déplace (ZQSD/WASD selon les
+// touches réglées), on DASHE (invincible le temps du dash), et l'arme est le
+// disque : clic maintenu pour charger, relâché pour lancer vers le viseur. Il
+// part comme un boomerang, ricoche sur ce qu'il touche et revient dans la main.
+// Clic droit : l'ultime, quand la jauge est pleine. E : parler, ouvrir.
+//
+// Les chapitres (chapitre1.js) pilotent les salles par des promesses :
+//   await M.vague([...]) ; await M.tousVaincus() ; await M.parler(pnj) …
+// ---------------------------------------------------------------------------
+import { W, H, ctx } from '../core/dom.js';
+import { Mouse } from '../game/state.js';
+import { keys } from '../game/input.js';
+import { getKey } from '../data/keymap.js';
+import { dessinerHD, fantomeHD, persoDe, mainHD } from '../render/hd/persos-hd.js';
+import { drawSkinDisc, getSkinId } from '../data/skins.js';
+import { sfx } from '../audio/audio.js';
+import { invite, majHud, toast } from './ui.js';
+import { dessinerDecor, dessinerDevant } from './decors.js';
+
+const PIEDS = 48;                     // les pieds d'un perso HD : p.y + 30 × 1,6
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const norm = (x, y) => { const d = Math.hypot(x, y) || 1; return { x: x / d, y: y / d }; };
+const rand = (a, b) => a + Math.random() * (b - a);
+
+// ---- L'état du monde ---------------------------------------------------------
+export const M = {
+  actif: false, temps: 0, pause: false, salle: null,
+  joueur: null, ennemis: [], pnjs: [], props: [], projectiles: [], butins: [], particules: [], textes: [],
+  attentes: [],               // promesses en attente d'un état du monde
+  gel: 0,                     // arrêt sur image après un coup
+  secousse: 0, flash: 0, flashCouleur: '#fff',
+  controle: true,             // le joueur a la main (pas pendant les cinématiques)
+  surMort: null, surInteraction: null, surButin: null,
+  difficulte: { vie: 1, degats: 1 }, niveau: 10,
+  boss: null,
+};
+const Gfaux = { now: 0, replay: null, bell: null };
+
+// ---- Un pantin : ce que le dessin HD lit sur un joueur du match --------------
+export function pantin(o) {
+  return Object.assign({
+    x: 480, y: 360, face: 1, side: 1, ck: null, hd: null, skinId: null,
+    vx: 0, vy: 0, mvx: 0, mvy: 0, dashV: { x: 0, y: 0 }, dashDir: { x: 1, y: 0 }, dashT: 0, dashGap: 0,
+    stun: 0, diveT: 0, diveDown: 0, holding: false, charging: false, charge: 0, throwPoseT: 0, viseT: 0,
+    forceFr: null, moving: false, walk: 0, sixT: 0, ghosts: [], ghostT: 0,
+  }, o);
+}
+
+// ---- Le joueur ----------------------------------------------------------------
+// stats : celles de la partie (statsEffectives) ; hd : son perso HD composé
+export function creerJoueur(hd, stats, nom) {
+  const s = stats;
+  const vieMax = 100 + 15 * s.sante;
+  const j = pantin({
+    hd, nom, vie: vieMax, vieMax, invulT: 0, dashCd: 0, ulti: 0, holding: true,
+    vitesse: 270 + 12 * s.vitesse,
+    degats: 10 + 3.2 * s.attaque,
+    chargeT: Math.max(.32, .85 - .05 * s.cadence),
+    recharge: Math.max(.12, .38 - .025 * s.cadence),
+    portee: 330 + 34 * s.portee,
+    defense: s.defense || 0, precision: s.precision || 0, recup: s.recuperation || 0,
+    rechargeT: 0, disque: null, ultime: 'nova',
+  });
+  return j;
+}
+
+// ---- Une salle -------------------------------------------------------------------
+// def : { id, decor, bornes: [x0, y0, x1, y1], murs: [[x0,y0,x1,y1]…], depart: [x, y], sortie: [x0,y0,x1,y1] }
+export function chargerSalle(def, joueur) {
+  M.salle = def; M.actif = true;
+  M.ennemis.length = 0; M.pnjs.length = 0; M.props.length = 0; M.projectiles.length = 0; M.butins.length = 0;
+  M.particules.length = 0; M.textes.length = 0; M.attentes.length = 0; M.boss = null;
+  M.sortieOuverte = false;
+  M.joueur = joueur;
+  if (joueur) {
+    joueur.x = def.depart[0]; joueur.y = def.depart[1]; joueur.face = def.face || 1;
+    joueur.disque = null; joueur.holding = true; joueur.dashT = 0; joueur.vx = joueur.vy = 0;
+  }
+  for (const p of def.props || []) M.props.push({ ...p });
+  M.temps = 0;
+}
+
+// ---- Les attentes (pour les scripts) -----------------------------------------------
+function attendreQue(test) {
+  return new Promise(resolve => M.attentes.push({ test, resolve }));
+}
+export const tousVaincus = () => attendreQue(() => M.ennemis.every(e => e.mort));
+export const atteindre = (x0, y0, x1, y1) => attendreQue(() => M.joueur && M.joueur.x >= x0 && M.joueur.x <= x1 && M.joueur.y >= y0 && M.joueur.y <= y1);
+export const quand = test => attendreQue(test);
+export function ouvrirSortie() { M.sortieOuverte = true; }
+export const sortir = () => attendreQue(() => {
+  const s = M.salle && M.salle.sortie, j = M.joueur;
+  return M.sortieOuverte && s && j && j.x >= s[0] && j.x <= s[2] && j.y >= s[1] && j.y <= s[3];
+});
+
+// ---- Les PNJ (on leur parle avec E) -------------------------------------------------
+export function ajouterPnj(o) {
+  const p = pantin({ ...o, pnj: true });
+  M.pnjs.push(p);
+  return p;
+}
+
+// ---- Les accessoires : caisses à ouvrir, obstacles -----------------------------------
+export function ajouterProp(o) { M.props.push(o); return o; }
+
+// ---- Les ennemis -------------------------------------------------------------------
+// type : 'gangster' (mêlée à la batte), 'robot' (lance des disques dorés),
+// 'boss' (un comportement fourni : o.ia)
+export function ajouterEnnemi(o) {
+  const base = TYPES[o.type] || {};
+  const vie = (o.vie || base.vie || 30) * M.difficulte.vie * (1 + .045 * Math.max(0, M.niveau - 10));
+  const e = pantin({
+    side: 2, face: -1, ...base, ...o, vie, vieMax: vie, ennemi: true, etat: 'approche', t: 0, cd: rand(.4, 1.2),
+    frappeT: 0, recul: { x: 0, y: 0 }, touchT: 0, mort: false, entreeT: o.entree ? .9 : 0,
+  });
+  M.ennemis.push(e);
+  return e;
+}
+const TYPES = {
+  gangster: { vie: 30, vitesse: 150, degats: 9, portee: 64, credits: [4, 9] },
+  robot: { vie: 80, vitesse: 85, degats: 11, portee: 300, credits: [10, 20] },
+  boss: { vie: 600, vitesse: 120, degats: 12, portee: 280, credits: [0, 0] },
+};
+export function vague(liste) {
+  for (const o of liste) ajouterEnnemi(o);
+}
+
+// ---- Les projectiles -------------------------------------------------------------------
+// camp 'joueur' : le disque du héros (boomerang) ; camp 'ennemi' : disques
+// dorés, balles, projectiles du boss
+export function tirEnnemi(o) {
+  M.projectiles.push({ camp: 'ennemi', r: 9, vie: 3, rot: 0, couleur: '#ffd83a', degats: 10, ...o });
+}
+
+// ---- Effets ---------------------------------------------------------------------
+function eclat(x, y, couleur, n = 10, v = 220) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, TAU), s = rand(.3, 1) * v;
+    M.particules.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, vie: rand(.3, .6), t: 0, couleur, r: rand(1.5, 3.5) });
+  }
+}
+export function texteFlottant(x, y, texte, couleur = '#fff', taille = 14) {
+  M.textes.push({ x, y, texte, couleur, taille, t: 0, vie: .9 });
+}
+export { eclat };
+
+// ---- Dégâts ----------------------------------------------------------------------
+function blesserJoueur(d, depuis) {
+  const j = M.joueur;
+  if (!j || j.invulT > 0 || j.dashT > 0 || j.mort) return false;
+  const degats = d * M.difficulte.degats * (1 + .02 * Math.max(0, M.niveau - 10)) * (1 - Math.min(.5, .045 * j.defense));
+  j.vie -= degats;
+  j.invulT = .75;
+  M.secousse = Math.max(M.secousse, 7); M.flash = .22; M.flashCouleur = '#ff2a3a';
+  if (depuis) { const n = norm(j.x - depuis.x, j.y - depuis.y); j.recul = { x: n.x * 320, y: n.y * 320 }; }
+  texteFlottant(j.x, j.y - 70, '-' + Math.round(degats), '#ff5340', 16);
+  sfx('bigbounce');
+  if (M.stats) M.stats.degatsRecus += degats;
+  if (j.vie <= 0) { j.vie = 0; j.mort = true; j.stun = 0; j.charging = false; if (M.surMort) M.surMort(); }
+  return true;
+}
+export { blesserJoueur };
+
+export function blesserEnnemi(e, d, depuis) {
+  if (e.mort || e.invuln) return false;
+  const reel = Math.max(0, Math.min(d, e.vie));
+  e.vie -= d;
+  e.touchT = .14; e.bloqueT = Math.max(e.bloqueT || 0, e.lourd ? .05 : .22);
+  if (depuis) { const n = norm(e.x - depuis.x, e.y - depuis.y); e.recul = { x: n.x * (e.lourd ? 120 : 380), y: n.y * (e.lourd ? 120 : 380) }; }
+  texteFlottant(e.x, e.y - 74, Math.round(d), '#ffd83a', 15);
+  eclat(e.x, e.y - 30, '#ffffff', 6, 160);
+  M.gel = .045;
+  if (M.stats) M.stats.degatsInfliges += reel;
+  const j = M.joueur;
+  if (j) j.ulti = Math.min(100, j.ulti + 6);
+  if (e.vie <= 0) mourir(e);
+  else sfx('catch');
+  return true;
+}
+function mourir(e) {
+  e.mort = true; e.vie = 0; e.mortT = 0;
+  e.diveDown = .001; e.stun = 0;          // à terre, pour de bon
+  sfx('goal');
+  eclat(e.x, e.y - 20, e.couleur || '#35e0ff', 18, 260);
+  if (M.stats) M.stats.ennemis++;
+  const j = M.joueur;
+  if (j) j.ulti = Math.min(100, j.ulti + 12);
+  // le butin : des crédits, parfois un objet
+  if (e.credits && e.credits[1] > 0) {
+    const n = Math.round(rand(e.credits[0], e.credits[1]));
+    M.butins.push({ x: e.x, y: e.y + 20, type: 'credits', n, t: 0, vy: -160 });
+  }
+  if (M.surButin) { const o = M.surButin(e); if (o) M.butins.push({ x: e.x + 14, y: e.y + 24, type: 'objet', id: o, t: 0, vy: -200 }); }
+  if (e.surMort) e.surMort(e);
+}
+
+// ---- Le disque du héros ----------------------------------------------------------
+function lancer(j, charge) {
+  const dir0 = norm(Mouse.x - j.x, Mouse.y - (j.y - 22));
+  let dir = dir0;
+  // la précision : le disque file vers l'ennemi le plus proche de la visée
+  if (j.precision > 0) {
+    let mieux = null, am = .12 + .05 * j.precision;
+    for (const e of M.ennemis) {
+      if (e.mort) continue;
+      const d = norm(e.x - j.x, e.y - 30 - (j.y - 22));
+      const a = Math.acos(clamp(d.x * dir0.x + d.y * dir0.y, -1, 1));
+      if (a < am) { am = a; mieux = d; }
+    }
+    if (mieux) dir = mieux;
+  }
+  const v = 560 + 420 * charge;
+  j.disque = {
+    camp: 'joueur', x: j.x + dir.x * 24, y: j.y - 22 + dir.y * 24, vx: dir.x * v, vy: dir.y * v, r: 11,
+    degats: j.degats * (1 + .9 * charge), parcouru: 0, portee: j.portee * (.75 + .45 * charge), retour: false,
+    touches: new Set(), rot: 0, charge, plein: charge >= .98,
+  };
+  M.projectiles.push(j.disque);
+  j.holding = false; j.charging = false; j.charge = 0;
+  j.face = dir.x >= 0 ? 1 : -1;
+  j.throwPoseT = .28;
+  j.rechargeT = j.recharge;
+  sfx(charge >= .98 ? 'perfect' : 'throw');
+}
+function rattraper(j) {
+  const i = M.projectiles.indexOf(j.disque);
+  if (i >= 0) M.projectiles.splice(i, 1);
+  j.disque = null; j.holding = true;
+  sfx('catch');
+}
+
+// ---- L'ultime ---------------------------------------------------------------------
+export const ULTIMES = {
+  nova: { nom: 'DISQUE NOVA', desc: 'Douze disques jaillissent tout autour.' },
+  meteore: { nom: 'PLUIE DE MÉTÉORES', desc: 'Des disques tombent sur chaque ennemi.' },
+};
+function ultime(j) {
+  if (j.ulti < 100 || j.mort) return;
+  j.ulti = 0;
+  M.flash = .35; M.flashCouleur = '#35e0ff'; M.secousse = 10; M.gel = .12;
+  texteFlottant(j.x, j.y - 96, ULTIMES[j.ultime] ? ULTIMES[j.ultime].nom : 'ULTIME !', '#35e0ff', 20);
+  sfx('special');
+  if (j.ultime === 'meteore') {
+    let k = 0;
+    for (const e of M.ennemis) {
+      if (e.mort) continue;
+      M.projectiles.push({ camp: 'meteore', x: e.x + rand(-30, 30), y: -40 - k * 60, cible: e, vx: 0, vy: 900, r: 14, degats: j.degats * 2.6, rot: 0, vie: 2 });
+      k++;
+    }
+    return;
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * TAU;
+    M.projectiles.push({ camp: 'nova', x: j.x, y: j.y - 22, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640, r: 10, degats: j.degats * 1.6, vie: .9, rot: 0, touches: new Set() });
+  }
+  eclat(j.x, j.y - 22, '#35e0ff', 30, 320);
+}
+
+// ---- Les commandes (appelées par le mode libre) -------------------------------------
+export function sourisHistoire(e, bas) {
+  const j = M.joueur;
+  if (!M.actif || !j || !M.controle || M.pause) return;
+  if (e.button === 0) {
+    if (bas) { Mouse.down = true; if (j.holding && j.rechargeT <= 0) { j.charging = true; j.charge = 0; } }
+    else { Mouse.down = false; if (j.charging) lancer(j, j.charge); }
+  } else if (e.button === 2 && bas) ultime(j);
+}
+export function toucheHistoire(e) {
+  const j = M.joueur;
+  if (!M.actif || !j || !M.controle || M.pause) return false;
+  if (e.code === 'KeyE' || e.code === 'KeyF') { interagir(); return true; }
+  if (e.code === getKey('dash') || e.code === 'ShiftLeft') { dasher(j); return true; }
+  if (e.code === 'KeyR' && j.ulti >= 100) { ultime(j); return true; }
+  return false;
+}
+function dasher(j) {
+  if (j.dashCd > 0 || j.dashT > 0 || j.mort) return;
+  let d = dirClavier();
+  if (!d.x && !d.y) d = { x: j.face, y: 0 };
+  d = norm(d.x, d.y);
+  j.dashT = .2; j.dashCd = .55; j.dashDir = d; j.dashV = { x: d.x * 760, y: d.y * 760 }; j.dashGap = .55;
+  j.face = d.x >= 0 ? 1 : (d.x < 0 ? -1 : j.face);
+  sfx('dash');
+}
+function dirClavier() {
+  let x = 0, y = 0;
+  if (keys.has(getKey('moveUp')) || keys.has('ArrowUp')) y -= 1;
+  if (keys.has(getKey('moveDown')) || keys.has('ArrowDown')) y += 1;
+  if (keys.has(getKey('moveLeft')) || keys.has('ArrowLeft')) x -= 1;
+  if (keys.has(getKey('moveRight')) || keys.has('ArrowRight')) x += 1;
+  return { x, y };
+}
+
+// ce qui est à portée de main (PNJ, caisse, porte…)
+function aPortee() {
+  const j = M.joueur;
+  if (!j) return null;
+  let mieux = null, dm = 1e9;
+  for (const p of M.pnjs) {
+    if (!p.parler || p.cache) continue;
+    const d = dist(p, j);
+    if (d < 92 && d < dm) { dm = d; mieux = { type: 'pnj', o: p, x: p.x, y: p.y - 92, texte: p.invite || 'PARLER' }; }
+  }
+  for (const p of M.props) {
+    if (!p.action || p.fait) continue;
+    const d = Math.hypot(p.x - j.x, p.y - j.y);
+    if (d < (p.portee || 80) && d < dm) { dm = d; mieux = { type: 'prop', o: p, x: p.x, y: p.y - (p.h || 50), texte: p.invite || 'OUVRIR' }; }
+  }
+  return mieux;
+}
+function interagir() {
+  const c = aPortee();
+  if (!c || M.interaction) return;
+  M.interaction = true;
+  invite(null);
+  const fin = () => { M.interaction = false; };
+  const r = c.type === 'pnj' ? c.o.parler(c.o) : c.o.action(c.o);
+  if (r && r.then) r.then(fin, fin); else fin();
+}
+
+// ---- La mise à jour ------------------------------------------------------------------
+export function majMonde(dt) {
+  M.temps += dt; Gfaux.now = M.temps;
+  if (M.gel > 0) { M.gel -= dt; dt *= .08; }
+  const j = M.joueur;
+  if (j) majJoueur(j, dt);
+  for (const e of M.ennemis) majEnnemi(e, dt);
+  for (const p of M.pnjs) majPantin(p, dt);
+  majProjectiles(dt);
+  majButins(dt);
+  for (const p of M.particules) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; }
+  M.particules = M.particules.filter(p => p.t < p.vie);
+  for (const t of M.textes) { t.t += dt; t.y -= 36 * dt; }
+  M.textes = M.textes.filter(t => t.t < t.vie);
+  M.secousse = Math.max(0, M.secousse - dt * 30);
+  M.flash = Math.max(0, M.flash - dt);
+  // les promesses des scripts
+  for (const a of [...M.attentes]) if (a.test()) { M.attentes.splice(M.attentes.indexOf(a), 1); a.resolve(); }
+  // l'invite d'interaction
+  if (j && M.controle && !M.interaction) {
+    const c = aPortee();
+    if (c) invite(`<kbd>E</kbd>${c.texte}`, c.x, c.y); else invite(null);
+  } else invite(null);
+  if (j) majHud({ vie: j.vie, vieMax: j.vieMax, ulti: j.ulti });
+}
+
+function majPantin(p, dt) {
+  // ce que lit le dessin HD : vitesse vraiment parcourue, foulée, poses tenues
+  p.throwPoseT = Math.max(0, p.throwPoseT - dt);
+  p.dashGap = Math.max(0, (p.dashGap || 0) - dt);
+  p.viseT = Math.max(0, (p.viseT || 0) - dt);
+  if (p.cible) {
+    // un PNJ qui marche vers un point (les cinématiques)
+    const dx = p.cible.x - p.x, dy = p.cible.y - p.y, d = Math.hypot(dx, dy);
+    const v = p.cible.v || 140;
+    if (d < v * dt + 1) { p.x = p.cible.x; p.y = p.cible.y; const fin = p.cible.fin; p.cible = null; p.mvx = p.mvy = 0; p.moving = false; if (fin) fin(); }
+    else { p.x += dx / d * v * dt; p.y += dy / d * v * dt; p.mvx = dx / d * v; p.mvy = dy / d * v; p.moving = true; p.face = dx >= 0 ? 1 : -1; p.walk += dt * 10; }
+  }
+}
+
+function deplacer(p, dx, dy) {
+  // les bornes de la salle et ses murs (par les pieds : y + 40)
+  const b = M.salle.bornes;
+  let nx = clamp(p.x + dx, b[0], b[2]), ny = clamp(p.y + dy, b[1], b[3]);
+  for (const m of M.salle.murs || []) {
+    const pied = ny + PIEDS;
+    if (nx > m[0] - 14 && nx < m[2] + 14 && pied > m[1] - 6 && pied < m[3] + 6) {
+      // on glisse le long du mur : on garde l'axe qui ne rentre pas dedans
+      const piedX = p.y + PIEDS;
+      if (!(nx > m[0] - 14 && nx < m[2] + 14 && piedX > m[1] - 6 && piedX < m[3] + 6)) ny = p.y;
+      else if (!(p.x > m[0] - 14 && p.x < m[2] + 14 && pied > m[1] - 6 && pied < m[3] + 6)) nx = p.x;
+      else { nx = p.x; ny = p.y; }
+    }
+  }
+  p.mvx = (nx - p.x) / (M.dt || 1 / 60); p.mvy = (ny - p.y) / (M.dt || 1 / 60);
+  p.x = nx; p.y = ny;
+}
+
+function majJoueur(j, dt) {
+  M.dt = dt;
+  majPantin(j, dt);
+  if (j.cible) { for (const g of j.ghosts) g.life -= dt; return; }   // il marche tout seul (cinématique)
+  j.invulT = Math.max(0, j.invulT - dt);
+  j.dashCd = Math.max(0, j.dashCd - dt);
+  j.rechargeT = Math.max(0, j.rechargeT - dt);
+  j.stun = Math.max(0, j.stun - dt);
+  if (j.recup > 0 && !j.mort && j.vie < j.vieMax) j.vie = Math.min(j.vieMax, j.vie + .35 * j.recup * dt);
+  if (j.mort) { j.diveDown = .001; j.mvx = j.mvy = 0; return; }
+  let mx = 0, my = 0;
+  if (j.dashT > 0) {
+    j.dashT -= dt;
+    mx = j.dashV.x * dt; my = j.dashV.y * dt;
+    j.ghostT -= dt;
+    if (j.ghostT <= 0) { j.ghosts.push({ x: j.x, y: j.y, face: j.face, fr: 'dash', life: .55 }); j.ghostT = .035; }
+    if (j.dashT <= 0) j.dashV = { x: 0, y: 0 };
+  } else if (M.controle && j.stun <= 0) {
+    const d = dirClavier();
+    if (d.x || d.y) {
+      const n = norm(d.x, d.y);
+      const v = j.vitesse * (j.charging ? .55 : 1);
+      mx = n.x * v * dt; my = n.y * v * dt;
+      j.walk += dt * 10;
+    }
+  }
+  if (j.recul && (j.recul.x || j.recul.y)) {
+    mx += j.recul.x * dt; my += j.recul.y * dt;
+    j.recul.x *= Math.pow(.002, dt); j.recul.y *= Math.pow(.002, dt);
+    if (Math.abs(j.recul.x) + Math.abs(j.recul.y) < 4) j.recul = { x: 0, y: 0 };
+  }
+  deplacer(j, mx, my);
+  j.moving = Math.abs(mx) + Math.abs(my) > .2 && j.dashT <= 0;
+  for (const g of j.ghosts) g.life -= dt;
+  j.ghosts = j.ghosts.filter(g => g.life > 0);
+  // il regarde vers le viseur
+  if (M.controle && j.dashT <= 0) j.face = Mouse.x >= j.x ? 1 : -1;
+  if (j.charging) j.charge = Math.min(1, j.charge + dt / j.chargeT);
+  // le disque qui revient se rattrape au contact
+  if (j.disque && j.disque.retour && Math.hypot(j.disque.x - j.x, j.disque.y - (j.y - 22)) < 34) rattraper(j);
+}
+
+function majEnnemi(e, dt) {
+  majPantin(e, dt);
+  e.t += dt;
+  e.touchT = Math.max(0, e.touchT - dt);
+  if (e.mort) { e.mortT += dt; e.stun = 0; e.diveDown = .001; e.charging = false; e.forceFr = null; return; }
+  if (e.entreeT > 0) { e.entreeT -= dt; e.alphaHD = 1 - e.entreeT / .9; return; }
+  e.alphaHD = undefined;
+  e.stun = Math.max(0, e.stun - dt);
+  e.bloqueT = Math.max(0, (e.bloqueT || 0) - dt);
+  e.cd = Math.max(0, e.cd - dt);
+  let mx = 0, my = 0;
+  if (e.recul && (e.recul.x || e.recul.y)) {
+    mx += e.recul.x * dt; my += e.recul.y * dt;
+    e.recul.x *= Math.pow(.004, dt); e.recul.y *= Math.pow(.004, dt);
+  }
+  const j = M.joueur;
+  if (e.ia) e.ia(e, dt, M);
+  else if (j && !j.mort && e.stun <= 0 && e.bloqueT <= 0 && M.controle) {
+    if (e.type === 'gangster') iaGangster(e, j, dt);
+    else if (e.type === 'robot') iaRobot(e, j, dt);
+  }
+  if (e.dep) { mx += e.dep.x * dt; my += e.dep.y * dt; }
+  M.dt = dt;
+  deplacer(e, mx, my);
+  e.moving = !!(e.dep && (Math.abs(e.dep.x) + Math.abs(e.dep.y) > 5));
+  if (e.moving) e.walk += dt * 10;
+  e.dep = null;
+  for (const g of e.ghosts) g.life -= dt;
+  e.ghosts = e.ghosts.filter(g => g.life > 0);
+}
+
+// Les hommes de main : ils s'approchent, armen la batte (on la voit venir) et frappent.
+function iaGangster(e, j, dt) {
+  const dx = j.x - e.x, dy = j.y - e.y, d = Math.hypot(dx, dy);
+  e.face = dx >= 0 ? 1 : -1;
+  if (e.etat === 'arme') {
+    e.forceFr = 'throw'; e.charging = true; e.charge = Math.min(1, (e.charge || 0) + dt / .45);
+    if (e.charge >= 1) {
+      e.etat = 'frappe'; e.charging = false; e.charge = 0; e.throwPoseT = .28; e.forceFr = 'throw';
+      if (d < e.portee + 18 && Math.sign(dx) === e.face) blesserJoueur(e.degats, e);
+      sfx('throw');
+      e.cd = rand(.9, 1.4);
+    }
+    return;
+  }
+  if (e.etat === 'frappe') { if (e.throwPoseT <= 0) { e.etat = 'approche'; e.forceFr = null; } return; }
+  // s'écarter un peu des autres, sinon ils se superposent en un seul tas
+  let sx = 0, sy = 0;
+  for (const o of M.ennemis) {
+    if (o === e || o.mort) continue;
+    const od = Math.hypot(e.x - o.x, e.y - o.y);
+    if (od < 46 && od > 0) { sx += (e.x - o.x) / od * 120; sy += (e.y - o.y) / od * 120; }
+  }
+  if (d > e.portee - 6) {
+    const n = norm(dx, dy * 1.3);
+    e.dep = { x: n.x * e.vitesse + sx, y: n.y * e.vitesse + sy };
+  } else {
+    e.dep = { x: sx, y: sy };
+    if (e.cd <= 0) { e.etat = 'arme'; e.charge = 0; }
+  }
+}
+
+// Les robots dorés : ils gardent leurs distances et lancent des disques.
+function iaRobot(e, j, dt) {
+  const dx = j.x - e.x, dy = j.y - e.y, d = Math.hypot(dx, dy);
+  e.face = dx >= 0 ? 1 : -1;
+  if (e.etat === 'vise') {
+    e.forceFr = 'throw'; e.charging = true; e.charge = Math.min(1, (e.charge || 0) + dt / .5);
+    if (e.charge >= 1) {
+      e.etat = 'approche'; e.charging = false; e.charge = 0; e.throwPoseT = .28; e.forceFr = null;
+      const n = norm(dx, dy - 10);
+      const v = 340 + 25 * Math.max(0, M.niveau - 10);
+      if (e.eventail) for (const off of [-.32, 0, .32]) {
+        const a = Math.atan2(n.y, n.x) + off;
+        tirEnnemi({ x: e.x + n.x * 30, y: e.y - 24, vx: Math.cos(a) * v, vy: Math.sin(a) * v, degats: e.degats });
+      } else tirEnnemi({ x: e.x + n.x * 30, y: e.y - 24, vx: n.x * v, vy: n.y * v, degats: e.degats });
+      sfx('throw');
+      e.cd = rand(1.3, 2.1);
+    }
+    return;
+  }
+  const voulu = e.portee * .85;
+  const n = norm(dx, dy);
+  const vers = d > voulu + 40 ? 1 : d < voulu - 60 ? -1 : 0;
+  // ils tournent autour du joueur
+  e.dep = { x: n.x * e.vitesse * vers - n.y * 40 * Math.sin(e.t * .7 + e.x), y: n.y * e.vitesse * vers + n.x * 40 * Math.sin(e.t * .7 + e.x) };
+  if (e.cd <= 0 && d < e.portee * 1.4) { e.etat = 'vise'; e.charge = 0; }
+}
+
+function majProjectiles(dt) {
+  const j = M.joueur;
+  for (const p of M.projectiles) {
+    p.rot += dt * 18;
+    if (p.camp === 'joueur') {
+      if (!p.retour) {
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.parcouru += Math.hypot(p.vx, p.vy) * dt;
+        if (p.parcouru >= p.portee) p.retour = true;
+      } else {
+        const n = norm(j.x - p.x, j.y - 22 - p.y);
+        const v = 720;
+        p.vx += (n.x * v - p.vx) * Math.min(1, dt * 7); p.vy += (n.y * v - p.vy) * Math.min(1, dt * 7);
+        p.x += p.vx * dt; p.y += p.vy * dt;
+      }
+      // les murs de la salle : le disque ricoche
+      const b = M.salle.bornes;
+      if (!p.retour && (p.x < b[0] - 30 || p.x > b[2] + 30)) { p.vx *= -1; p.x = clamp(p.x, b[0] - 30, b[2] + 30); p.parcouru += 60; }
+      if (!p.retour && (p.y < b[1] - 60 || p.y > b[3] + 40)) { p.vy *= -1; p.y = clamp(p.y, b[1] - 60, b[3] + 40); p.parcouru += 60; }
+      for (const e of M.ennemis) {
+        if (e.mort || p.touches.has(e) || e.entreeT > 0) continue;
+        if (Math.hypot(e.x - p.x, e.y - 14 - p.y) < (e.rayon || 32) + p.r) {
+          p.touches.add(e);
+          if (e.renvoie && e.renvoie(e, p)) { continue; }
+          blesserEnnemi(e, p.degats, p);
+          // il ricoche : il repart vers le joueur
+          if (!p.retour) { p.retour = true; p.vx *= -.4; p.vy *= -.4; }
+        }
+      }
+      // un disque en pleine charge fait aussi ricocher les projectiles ennemis
+      if (p.plein) for (const q of M.projectiles) {
+        if (q.camp === 'ennemi' && !q.mort && Math.hypot(q.x - p.x, q.y - p.y) < 22 && !q.indestructible) { q.mort = true; eclat(q.x, q.y, '#ffd83a', 6); }
+      }
+    } else if (p.camp === 'nova') {
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vie -= dt;
+      if (p.vie <= 0) p.mort = true;
+      for (const e of M.ennemis) {
+        if (e.mort || p.touches.has(e)) continue;
+        if (Math.hypot(e.x - p.x, e.y - 14 - p.y) < (e.rayon || 32) + p.r) { p.touches.add(e); blesserEnnemi(e, p.degats, p); }
+      }
+    } else if (p.camp === 'meteore') {
+      if (p.cible && !p.cible.mort) p.x += (p.cible.x - p.x) * Math.min(1, dt * 4);
+      p.y += p.vy * dt; p.vie -= dt;
+      const ty = p.cible ? p.cible.y - 30 : 400;
+      if (p.y >= ty) {
+        p.mort = true;
+        eclat(p.x, p.y, '#ffd83a', 16, 260); M.secousse = Math.max(M.secousse, 5);
+        for (const e of M.ennemis) if (!e.mort && Math.hypot(e.x - p.x, e.y - 30 - p.y) < 70) blesserEnnemi(e, p.degats, p);
+      }
+    } else {
+      // un projectile ennemi
+      if (p.maj) p.maj(p, dt, M);
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vie -= dt;
+      if (p.vie <= 0) p.mort = true;
+      const b = M.salle.bornes;
+      if (p.x < b[0] - 80 || p.x > b[2] + 80 || p.y < b[1] - 120 || p.y > b[3] + 80) p.mort = true;
+      if (j && !j.mort && Math.hypot(j.x - p.x, j.y - 12 - p.y) < 24 + p.r) {
+        if (blesserJoueur(p.degats, p)) { p.mort = true; eclat(p.x, p.y, p.couleur, 8); }
+      }
+    }
+  }
+  M.projectiles = M.projectiles.filter(p => !p.mort);
+}
+
+function majButins(dt) {
+  const j = M.joueur;
+  for (const b of M.butins) {
+    b.t += dt;
+    if (b.vy) { b.y += b.vy * dt; b.vy += 900 * dt; if (b.vy > 0 && b.t > .25) b.vy = 0; }
+    if (j && b.t > .4) {
+      const d = Math.hypot(j.x - b.x, j.y + 20 - b.y);
+      if (d < 120) { const n = norm(j.x - b.x, j.y + 20 - b.y); b.x += n.x * 520 * dt; b.y += n.y * 520 * dt; }
+      if (d < 26) {
+        b.pris = true;
+        if (M.surRamasser) M.surRamasser(b);
+      }
+    }
+  }
+  M.butins = M.butins.filter(b => !b.pris);
+}
+
+// ---- Le dessin --------------------------------------------------------------------
+export function dessinerMonde(g = ctx) {
+  const k = g.canvas.width / W;
+  g.setTransform(k, 0, 0, k, 0, 0);
+  g.imageSmoothingEnabled = false;
+  g.save();
+  if (M.secousse > .3) g.translate((Math.random() - .5) * M.secousse, (Math.random() - .5) * M.secousse);
+  dessinerDecor(g, M.salle, M.temps);
+  // les accessoires posés au sol
+  for (const p of M.props) if (p.sol && p.dessiner) p.dessiner(g, p, M.temps);
+  // la sortie, quand elle est ouverte : une flèche qui pulse
+  if (M.sortieOuverte && M.salle.sortie) dessinerSortie(g, M.salle.sortie);
+  // les butins au sol
+  for (const b of M.butins) dessinerButin(g, b);
+  // tout ce qui se tient debout, rangé par les pieds
+  const debout = [...M.props.filter(p => !p.sol && p.dessiner), ...M.pnjs.filter(p => !p.cache), ...M.ennemis, ...(M.joueur ? [M.joueur] : [])]
+    .sort((a, b) => (a.y + (a.dy || 0)) - (b.y + (b.dy || 0)));
+  for (const o of debout) {
+    if (o.dessiner && !o.ennemi && !o.pnj && o !== M.joueur) { o.dessiner(g, o, M.temps); continue; }
+    dessinerPerso(g, o);
+  }
+  // les projectiles
+  for (const p of M.projectiles) dessinerProjectile(g, p);
+  for (const p of M.particules) {
+    g.globalAlpha = Math.max(0, 1 - p.t / p.vie);
+    g.fillStyle = p.couleur; g.fillRect(p.x - p.r / 2, p.y - p.r / 2, p.r, p.r);
+  }
+  g.globalAlpha = 1;
+  dessinerDevant(g, M.salle, M.temps);
+  // les chiffres qui s'envolent
+  g.textAlign = 'center';
+  for (const t of M.textes) {
+    g.globalAlpha = Math.max(0, 1 - t.t / t.vie);
+    g.font = `${t.taille}px "Archivo Black", system-ui, sans-serif`;
+    g.lineWidth = 3; g.strokeStyle = '#111318'; g.strokeText(t.texte, t.x, t.y); g.fillStyle = t.couleur; g.fillText(t.texte, t.x, t.y);
+  }
+  g.globalAlpha = 1;
+  g.restore();
+  // le flash plein écran
+  if (M.flash > 0) { g.globalAlpha = Math.min(.5, M.flash); g.fillStyle = M.flashCouleur; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+  // le viseur
+  if (M.joueur && M.controle && !M.joueur.mort) dessinerViseur(g);
+}
+
+function dessinerPerso(g, p) {
+  // ombre
+  g.fillStyle = 'rgba(0,0,20,.34)';
+  g.beginPath(); g.ellipse(p.x, p.y + PIEDS - 2, p.lourd ? 30 : 24, 7, 0, 0, TAU); g.fill();
+  // les fantômes du dash
+  for (const gh of p.ghosts || []) fantomeHD(g, p, gh, Gfaux);
+  if (p.avant) p.avant(g, p, M.temps);
+  if (p.touchT > 0) {
+    // touché : il clignote en blanc
+    g.save(); g.globalAlpha = .55 + .45 * Math.sin(M.temps * 60);
+  }
+  if (p.mort && p.ennemi) { g.save(); if (!p.boss) g.globalAlpha = Math.max(0, 1 - Math.max(0, p.mortT - 1.2) / .8); }
+  if (p.invulT > 0 && p === M.joueur && Math.floor(M.temps * 18) % 2) { g.save(); g.globalAlpha = .45; dessinerHD(g, p, null, Gfaux); g.restore(); }
+  else if (persoDe(p)) dessinerHD(g, p, frDe(p), Gfaux);
+  if (p.mort && p.ennemi) g.restore();
+  if (p.touchT > 0) g.restore();
+  if (p.apres) p.apres(g, p, M.temps);
+  // le disque en main du héros
+  if (p === M.joueur && p.holding && !p.mort) {
+    const m = mainHD(p, Gfaux);
+    if (m) try { drawSkinDisc(g, m.x, m.y, 9, getSkinId(), 0); } catch (e) { }
+  }
+  // la barre de vie des ennemis
+  if (p.ennemi && !p.mort && !p.boss && p.vie < p.vieMax) {
+    const l = 40, k = p.vie / p.vieMax;
+    g.fillStyle = 'rgba(10,8,16,.8)'; g.fillRect(p.x - l / 2 - 1, p.y - 88, l + 2, 6);
+    g.fillStyle = p.type === 'robot' ? '#ffd83a' : '#ff5340'; g.fillRect(p.x - l / 2, p.y - 87, l * k, 4);
+  }
+  // l'arme qui se lève : un éclat rouge prévient du coup
+  if (p.ennemi && p.charging && p.charge > .4) {
+    g.save(); g.globalAlpha = .5 + .5 * Math.sin(M.temps * 30);
+    g.fillStyle = p.type === 'robot' ? '#ffd83a' : '#ff2a3a';
+    g.beginPath(); g.arc(p.x + p.face * 22, p.y - 40, 4 + p.charge * 4, 0, TAU); g.fill(); g.restore();
+  }
+  // l'anneau de charge du joueur
+  if (p === M.joueur && p.charging && p.charge > 0) {
+    g.strokeStyle = p.charge >= 1 ? '#ff5340' : '#35e0ff'; g.lineWidth = 3;
+    g.beginPath(); g.arc(p.x, p.y + 4, 36, -Math.PI / 2, -Math.PI / 2 + TAU * p.charge); g.stroke();
+  }
+  // le nom des PNJ
+  if (p.pnj && p.nom && p.montrerNom !== false) {
+    g.font = '9px "Archivo Black", system-ui, sans-serif'; g.textAlign = 'center';
+    g.lineWidth = 3; g.strokeStyle = '#111318'; g.strokeText(p.nom, p.x, p.y - 92); g.fillStyle = p.couleurNom || '#eaf2ff'; g.fillText(p.nom, p.x, p.y - 92);
+  }
+}
+function frDe(p) {
+  if (p.forceFr) return p.forceFr;
+  if (p.diveT > 0 || p.diveDown > 0) return 'dive';
+  if (p.dashT > 0 || p.dashGap > .27) return 'dash';
+  if (p.charging || p.throwPoseT > 0) return 'throw';
+  if (p.moving) return (Math.floor(p.walk) % 2) ? 'run1' : 'run2';
+  return 'idle';
+}
+
+function dessinerProjectile(g, p) {
+  if (p.camp === 'joueur' || p.camp === 'nova' || p.camp === 'meteore') {
+    // le disque du héros, à son skin de disque
+    if (p.camp === 'joueur' && p.charge > .5) {
+      g.save(); g.globalAlpha = .35; g.fillStyle = p.plein ? '#ff5340' : '#35e0ff';
+      g.beginPath(); g.arc(p.x - p.vx * .02, p.y - p.vy * .02, p.r + 5, 0, TAU); g.fill(); g.restore();
+    }
+    try { drawSkinDisc(g, p.x, p.y, p.r, getSkinId(), p.rot); }
+    catch (e) { g.fillStyle = '#ffd83a'; g.beginPath(); g.arc(p.x, p.y, p.r, 0, TAU); g.fill(); }
+    return;
+  }
+  if (p.dessiner) { p.dessiner(g, p, M.temps); return; }
+  // un disque doré ennemi
+  g.save();
+  g.shadowColor = p.couleur; g.shadowBlur = 10;
+  g.fillStyle = p.couleur; g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r * .6, 0, 0, TAU); g.fill();
+  g.shadowBlur = 0;
+  g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(p.x - p.r * .25, p.y - p.r * .2, p.r * .35, p.r * .18, 0, 0, TAU); g.fill();
+  g.strokeStyle = '#8a5a10'; g.lineWidth = 2; g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r * .6, 0, 0, TAU); g.stroke();
+  g.restore();
+}
+
+function dessinerButin(g, b) {
+  const flot = Math.sin(M.temps * 5 + b.x) * 3;
+  if (b.type === 'credits') {
+    g.fillStyle = '#ffd83a'; g.strokeStyle = '#8a5a10'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(b.x, b.y - 9 + flot); g.lineTo(b.x + 7, b.y + flot); g.lineTo(b.x, b.y + 9 + flot); g.lineTo(b.x - 7, b.y + flot); g.closePath(); g.fill(); g.stroke();
+  } else {
+    g.save(); g.shadowColor = '#b45cff'; g.shadowBlur = 14;
+    g.fillStyle = '#b45cff'; g.fillRect(b.x - 9, b.y - 9 + flot, 18, 18);
+    g.restore();
+    g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(b.x - 9, b.y - 9 + flot, 18, 18);
+  }
+}
+
+function dessinerSortie(g, s) {
+  const cx = (s[0] + s[2]) / 2, cy = (s[1] + s[3]) / 2, a = .5 + .5 * Math.sin(M.temps * 5);
+  g.save();
+  g.globalAlpha = .25 + .25 * a; g.fillStyle = '#35e0ff';
+  g.fillRect(s[0], s[1], s[2] - s[0], s[3] - s[1]);
+  g.globalAlpha = .9;
+  g.fillStyle = '#fff'; g.font = '14px "Archivo Black", system-ui, sans-serif'; g.textAlign = 'center';
+  g.lineWidth = 4; g.strokeStyle = '#111318';
+  const t = M.salle.texteSortie || 'SORTIE ►';
+  g.strokeText(t, cx, cy - 6 - a * 4); g.fillText(t, cx, cy - 6 - a * 4);
+  g.restore();
+}
+
+function dessinerViseur(g) {
+  const x = Mouse.x, y = Mouse.y, j = M.joueur;
+  g.save();
+  g.strokeStyle = j.holding ? '#35e0ff' : 'rgba(234,242,255,.45)'; g.lineWidth = 2;
+  g.beginPath(); g.arc(x, y, 9, 0, TAU); g.stroke();
+  g.beginPath(); g.moveTo(x - 15, y); g.lineTo(x - 6, y); g.moveTo(x + 6, y); g.lineTo(x + 15, y);
+  g.moveTo(x, y - 15); g.lineTo(x, y - 6); g.moveTo(x, y + 6); g.lineTo(x, y + 15); g.stroke();
+  // la trajectoire, pendant la charge
+  if (j.charging) {
+    const n = norm(x - j.x, y - (j.y - 22)), l = j.portee * (.75 + .45 * j.charge);
+    g.setLineDash([6, 8]); g.globalAlpha = .55;
+    g.beginPath(); g.moveTo(j.x, j.y - 22); g.lineTo(j.x + n.x * l, j.y - 22 + n.y * l); g.stroke();
+    g.setLineDash([]);
+  }
+  g.restore();
+}

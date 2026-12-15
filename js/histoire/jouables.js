@@ -1,0 +1,82 @@
+// ---------------------------------------------------------------------------
+// LES PERSOS DU MODE HISTOIRE JOUABLES EN VERSUS (le prompt, 2.9 et 6.9) :
+// le héros créé (« jouable dans tous les modes après l'histoire »), Neegy et
+// Don Kirkito (débloqués en finissant le chapitre 1).
+//
+// Ils entrent dans CHARS / ROSTER au lancement s'ils sont débloqués : leur
+// dessin HD est composé (heros-hd.js) et inscrit parmi les persos HD, leur
+// 16×20 (ce que lisent encore quelques écrans) est tiré du 64×80.
+// Pas en ligne : l'adversaire n'aurait pas leur dessin.
+// ---------------------------------------------------------------------------
+import { CHARS, ROSTER } from '../data/characters.js';
+import { SKINS } from '../data/skins-perso.js';
+import { APPARENCES, inscrireJouables } from './personnages.js';
+import { portraitHeros } from './heros-hd.js';
+import { derniereAvecHeros, lister } from './sauvegarde.js';
+import { apparenceComplete } from './machines.js';
+
+// le 16×20 : le 64×80 réduit (un pixel sur quatre, le plus présent du bloc)
+function reduire(c64) {
+  const src = c64.getContext('2d').getImageData(0, 0, 64, 80).data;
+  const c = document.createElement('canvas'); c.width = 16; c.height = 20;
+  const g = c.getContext('2d'), out = g.createImageData(16, 20);
+  for (let y = 0; y < 20; y++) for (let x = 0; x < 16; x++) {
+    const n = new Map();
+    for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 4; dx++) {
+      const i = ((y * 4 + dy) * 64 + x * 4 + dx) * 4;
+      if (src[i + 3] < 128) continue;
+      const k = (src[i] << 16) | (src[i + 1] << 8) | src[i + 2];
+      n.set(k, (n.get(k) || 0) + 1);
+    }
+    if (!n.size || [...n.values()].reduce((a, b) => a + b, 0) < 5) continue;
+    const k = [...n.entries()].sort((a, b) => b[1] - a[1])[0][0], o = (y * 16 + x) * 4;
+    out.data[o] = k >> 16; out.data[o + 1] = (k >> 8) & 255; out.data[o + 2] = k & 255; out.data[o + 3] = 255;
+  }
+  g.putImageData(out, 0, 0);
+  return c;
+}
+function cadres(app) {
+  const s = reduire(portraitHeros(app));
+  return { idle: s, run1: s, run2: s, throw: s, dive: s, dash: s };
+}
+
+const FICHES = {
+  heros: () => ({ name: 'HÉROS', short: 'HÉROS', icon: '★', universe: 'AEROPOLIS', speed: 330, power: 1.05, catchR: 31, chargeT: .85,
+    color: '#35e0ff', accent: '#f2698c', stats: { spd: 4, pow: 4, ctl: 4 }, ult: 'matilda', histoire: true }),
+  neegy: () => ({ name: 'NEEGY', short: 'NEEGY', icon: '🗿', universe: 'AEROPOLIS', speed: 312, power: 1.12, catchR: 33, chargeT: .9,
+    color: '#e8b830', accent: '#ffe36a', stats: { spd: 3, pow: 4, ctl: 5 }, ult: 'bell', histoire: true }),
+  kirkito: () => ({ name: 'DON KIRKITO', short: 'KIRKITO', icon: '🎩', universe: 'AEROPOLIS', speed: 318, power: 1.2, catchR: 30, chargeT: .95,
+    color: '#2a4ab0', accent: '#ffd83a', stats: { spd: 3, pow: 5, ctl: 3 }, ult: 'rafale', histoire: true }),
+};
+
+function ajouter(ck, app, nom) {
+  const f = FICHES[ck]();
+  if (nom) { f.name = nom; f.short = nom; }
+  f.frames = cadres(app);
+  f.skins = { defaut: null };
+  f.skins.defaut = f.frames;
+  CHARS[ck] = f;
+  if (!SKINS[ck]) SKINS[ck] = [{ id: 'defaut', nom: 'TENUE D\'ORIGINE', defaut: true }];
+  if (!ROSTER.includes(ck)) ROSTER.push(ck);
+}
+
+// Au lancement du jeu, et à la fin du chapitre 1
+export function brancherJouables() {
+  try {
+    const p = derniereAvecHeros();
+    const fini = Object.values(lister()).some(x => x && x.progression && x.progression.finis.includes(1));
+    if (!p && !fini) return;
+    const heros = p && fini ? { apparence: apparenceComplete(p), nom: p.heros.nom } : null;
+    inscrireJouables(heros);
+    if (fini) { ajouter('neegy', APPARENCES.neegy); ajouter('kirkito', APPARENCES.kirkito); }
+    if (heros) ajouter('heros', heros.apparence, heros.nom);
+  } catch (e) { console.warn('persos du mode histoire non chargés', e); }
+}
+// Pour le match du toit : Kirkito (et le héros) doivent exister même avant la fin
+export function brancherPourMatch(partie) {
+  const heros = { apparence: apparenceComplete(partie), nom: partie.heros.nom };
+  inscrireJouables(heros);
+  ajouter('kirkito', APPARENCES.kirkito);
+  ajouter('heros', heros.apparence, heros.nom);
+}
+export const estDuModeHistoire = ck => !!(CHARS[ck] && CHARS[ck].histoire);

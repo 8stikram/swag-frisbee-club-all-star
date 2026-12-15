@@ -25,6 +25,7 @@ import {
 import { enTutoriel, quitterTutoriel } from './../ui/tutoriel.js';
 import { toucheFinDeMatch } from '../ui/fin-de-match.js';
 import { toucheActionJ2, monJoueur, jeSimule, demanderGeste } from './commandes.js';
+import { ModeLibre } from '../core/mode-libre.js';
 
 export const keys = new Set();
 export const keysP2 = new Set();
@@ -91,6 +92,8 @@ window.addEventListener('mousemove', e => {
 
 window.addEventListener('mousedown', e => {
   initAudio();
+  // Le mode histoire a ses propres commandes (voir core/mode-libre.js)
+  if (ModeLibre.actif) { if (curScreen === null && ModeLibre.souris) ModeLibre.souris(e, true); return; }
   if (curScreen !== null || G.demo) return;
   // Idem au clic : on consomme l'événement pour qu'aucun tir ne parte derrière.
   if (G.replay) { e.preventDefault(); Mouse.down = false; skipReplay(); return; }
@@ -113,6 +116,7 @@ window.addEventListener('mousedown', e => {
 });
 
 window.addEventListener('mouseup', e => {
+  if (ModeLibre.actif) { Mouse.down = false; if (ModeLibre.souris) ModeLibre.souris(e, false); return; }
   if (e.button === 0) {
     if (dummyEnDeplacement()) { lacherDummy(); Mouse.down = false; return; }
     Mouse.down = false;
@@ -143,6 +147,7 @@ window.addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) { keys.add(e.code); return; }
   keys.add(e.code);
+  if (ModeLibre.actif) { if (ModeLibre.clavier) ModeLibre.clavier(e, true); return; }
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'ShiftRight'].includes(e.code)) keysP2.add(e.code);
   // Gestes ponctuels du deuxième joueur : ils ne font que déposer une intention
   // dans sa fiche, la boucle s'occupe du reste.
@@ -210,6 +215,7 @@ window.addEventListener('keydown', e => {
 
 window.addEventListener('keyup', e => {
   keys.delete(e.code);
+  if (ModeLibre.actif) { if (ModeLibre.clavier) ModeLibre.clavier(e, false); return; }
   // Le joueur 2 tire au relâchement d'Enter (comme P1 avec sa touche de
   // charge), pas tant qu'elle reste enfoncée — sinon impossible de charger.
   // En ligne, le joueur de droite est a l'autre bout de la liaison : son tir

@@ -1,4 +1,5 @@
 import { $, showScreen } from '../core/dom.js';
+import { portraitHD } from '../render/hd/persos-hd.js';
 import { sfx, playTrack, stopTrack } from '../audio/audio.js';
 import { getMap, getMapId } from '../data/maps.js';
 import { semerAlea } from '../core/alea.js';
@@ -293,8 +294,9 @@ surCoupDEnvoi((p1, p2, terrain, graine) => { sfx('go'); lancerMatch(p1, p2, grai
   import('../data/characters.js').then(({ CHARS, ROSTER }) => {
     const carte = (ck) => {
       const c = document.createElement('canvas');
-      c.width = 16; c.height = 20;
-      c.getContext('2d').drawImage(CHARS[ck].frames.idle, 0, 0);
+      const hd = portraitHD(ck);
+      c.width = hd ? 64 : 16; c.height = hd ? 80 : 20;
+      c.getContext('2d').drawImage(hd || CHARS[ck].frames.idle, 0, 0);
       return c;
     };
     const tourne = (host, depart) => {

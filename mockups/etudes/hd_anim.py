@@ -39,7 +39,41 @@ def utiliser(nom):
     sys.path.insert(0, ICI)
     P = importlib.import_module('hd_anim_' + nom)
     RIGS = {}
+    if getattr(P, 'AU_SOL', None) and not getattr(P, '_au_sol_fait', False):
+        caler_au_sol()
+        P._au_sol_fait = True
     return P
+
+
+def caler_au_sol():
+    """Couché par terre (a_terre, la fin du plongeon), le perso repose SUR le
+    sol : les poses communes supposaient le bassin de Leon, à 32 px du sol ;
+    un perso petit (Isaac) s'enfonçait, un grand flottait. On mesure l'image
+    de chaque pose couchée et on la recale pour que son pixel le plus bas
+    touche la ligne du sol (dessin compris : l'ombre et le disque suivent)."""
+    pieces = rig()[0]
+    for nom, quelles in P.AU_SOL:
+        anim = P.ANIMS[nom]
+        cles = anim['cles']
+        lever = quelles == 'pas_dessous'        # seulement remonter ce qui s'enfonce
+        if quelles in ('toutes', 'pas_dessous'):
+            # les images dessinées tombent aussi ENTRE deux poses clés : on y
+            # pose une clé de plus (la pose interpolée), recalée elle aussi
+            for t, _ in instants_b(anim):
+                if all(abs(t - t0) > 1e-6 for t0, _ in cles):
+                    q = pose_a(anim, t)
+                    q['decal'] = {k: list(v) for k, v in q['decal'].items()}
+                    cles.append((t, q))
+            cles.sort(key=lambda c: c[0])
+        for i in (range(len(cles)) if quelles in ('toutes', 'pas_dessous') else quelles):
+            q = cles[i][1]
+            # la boîte de sortie rogne ce qui la dépasse : on recommence
+            # jusqu'à ce que le bas mesuré soit le vrai bas
+            for _ in range(8):
+                img = poser(pieces, en_radians(q))
+                bas = max(y for y, r in enumerate(img) if r.strip('.'))
+                if bas == OY + 79 or (lever and bas < OY + 79): break
+                q['y'] = q.get('y', 0) + (OY + 79 - bas)
 
 
 def sans_accent(s):
@@ -451,12 +485,15 @@ def exporter():
           '// — ne pas retoucher à la main. Le perso HD découpé en pièces (d\'après SON\n'
           '// dessin validé), ses poses clés, et les images dessinées tirées de ces poses.\n'
           'export const ' + P.NOM_JS + ' = ' + json.dumps(donnees, ensure_ascii=False, separators=(',', ':')) + ';\n')
-    sortie = os.path.join(REPO, 'mockups', P.SORTIE)
+    # les données vivent dans le jeu (js/render/hd/donnees/<id du perso>.js)
+    ck = {'gardien': 'fricadelle'}.get(P.__name__[8:], P.__name__[8:])
+    sortie = os.path.join(REPO, 'js', 'render', 'hd', 'donnees', ck + '.js')
+    os.makedirs(os.path.dirname(sortie), exist_ok=True)
     io.open(sortie, 'w', encoding='utf-8', newline='\n').write(js)
     return sortie, len(js)
 
 
-PERSOS = ['naruto', 'jingle', 'leon', 'gardien', 'mamie', 'yuki']
+PERSOS = ['naruto', 'jingle', 'leon', 'gardien', 'mamie', 'yuki', 'isaac', 'cyberleek', 'chopper', 'yoshi', 'hollis', 'flowser', 'sora']
 
 if __name__ == '__main__':
     args = sys.argv[1:]

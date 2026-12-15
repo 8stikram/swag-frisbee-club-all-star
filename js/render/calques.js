@@ -23,10 +23,13 @@ export const Calques = { actifs: true, crees: 0 };
 // ni fondu. Sous le zoom du replay ou pendant une secousse, la copie serait
 // rééchantillonnée et un trait fin de givre y deviendrait flou ou crénelé : on
 // repeint alors en direct, le temps de l'effet.
+// Le canevas du jeu a la définition de l'écran (voir ajusterCanevas) : le jeu
+// y dessine sous une échelle uniforme s. Un calque peint À CETTE ÉCHELLE puis
+// recopié pixel pour pixel reste exact ; il est refait si l'échelle change.
 export function copieExacte(c = ctx) {
   if (!Calques.actifs) return false;
-  const m = c.getTransform();
-  return m.b === 0 && m.c === 0 && (m.a === 1 || m.a === -1) && m.d === 1
+  const m = c.getTransform(), s = Math.abs(m.a);
+  return m.b === 0 && m.c === 0 && s > 0 && m.d === s
     && Number.isInteger(m.e) && Number.isInteger(m.f)
     && c.globalAlpha === 1 && c.globalCompositeOperation === 'source-over'
     && c.shadowBlur === 0;
@@ -35,16 +38,30 @@ export function copieExacte(c = ctx) {
 // Peint `fn` dans un canevas hors écran de la taille du jeu, en y redirigeant
 // le contexte global le temps du dessin — pour les peintres de render.js, qui
 // dessinent tous sur `ctx` sans le recevoir en paramètre.
+export const echelleDe = (c = ctx) => Math.abs(c.getTransform().d) || 1;
 export function peindreHorsEcran(fn) {
+  const s = echelleDe(ctx);
   const cv = document.createElement('canvas');
-  cv.width = W; cv.height = H;
+  cv.width = Math.round(W * s); cv.height = Math.round(H * s);
   const g = cv.getContext('2d');
+  g.setTransform(s, 0, 0, s, 0, 0);
   g.imageSmoothingEnabled = false;
+  cv.echelle = s;
   const avant = ctx;
   viserCanvas(g);
   try { fn(g); } finally { viserCanvas(avant); }
   Calques.crees++;
   return cv;
+}
+
+// Recopie un calque de peindreHorsEcran à sa place, pixel pour pixel (le
+// miroir de l'invité compris).
+export function poserCalque(c, cv) {
+  const m = c.getTransform();
+  c.save();
+  c.setTransform(Math.sign(m.a), 0, 0, 1, m.e, m.f);
+  c.drawImage(cv, 0, 0);
+  c.restore();
 }
 
 // ---------------------------------------------------------------------------
@@ -73,19 +90,20 @@ const sprites = new Map();
 export function memoiserSprite(nom, fn) {
   return function (c, ...args) {
     if (!copieExacte(c)) return fn(c, ...args);
-    const cle = nom + '|' + args.join(',');
+    const e = echelleDe(c);
+    const cle = nom + '|' + e + '|' + args.join(',');
     let s = sprites.get(cle);
-    if (s === undefined) { s = fabriquerSprite(fn, args); sprites.set(cle, s); }
-    if (s) c.drawImage(s.cv, s.x, s.y);
+    if (s === undefined) { s = fabriquerSprite(fn, args, e); sprites.set(cle, s); }
+    if (s) { const m = c.getTransform(); c.save(); c.setTransform(Math.sign(m.a), 0, 0, 1, m.e, m.f); c.drawImage(s.cv, s.x, s.y); c.restore(); }
   };
 }
 
-function fabriquerSprite(fn, args) {
-  const L = W + 2 * MARGE, Ht = H + 2 * MARGE;
+function fabriquerSprite(fn, args, e = 1) {
+  const M = Math.round(MARGE * e), L = Math.round(W * e) + 2 * M, Ht = Math.round(H * e) + 2 * M;
   const brouillon = document.createElement('canvas');
   brouillon.width = L; brouillon.height = Ht;
   const b = brouillon.getContext('2d', { willReadFrequently: true });
-  b.translate(MARGE, MARGE);
+  b.setTransform(e, 0, 0, e, M, M);
   fn(b, ...args);
   const d = b.getImageData(0, 0, L, Ht).data;
   let x0 = L, y0 = Ht, x1 = -1, y1 = -1;
@@ -105,8 +123,8 @@ function fabriquerSprite(fn, args) {
   const cv = document.createElement('canvas');
   cv.width = x1 - x0 + 1; cv.height = y1 - y0 + 1;
   const g = cv.getContext('2d');
-  g.translate(MARGE - x0, MARGE - y0);
+  g.setTransform(e, 0, 0, e, M - x0, M - y0);
   fn(g, ...args);
   Calques.crees++;
-  return { cv, x: x0 - MARGE, y: y0 - MARGE };
+  return { cv, x: x0 - M, y: y0 - M };
 }

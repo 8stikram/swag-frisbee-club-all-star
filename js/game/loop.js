@@ -24,6 +24,7 @@ import { updateTraining, pilotageDummy } from '../ui/training.js';
 import { updateTutoriel, enTutoriel } from '../ui/tutoriel.js';
 import { updateZones } from './zones.js';
 import { majReseau, lisserAffichage, Partie, surSimulationJoueur } from '../reseau/partie.js';
+import { ModeLibre } from '../core/mode-libre.js';
 
 // partie.js a besoin de rejouer updatePlayerHuman+integratePlayer pour
 // rembobiner le joueur invité, mais ne peut pas les importer directement :
@@ -384,6 +385,8 @@ export function frame(t) {
   if (!lastT || !isFinite(ecoule) || ecoule < 0) ecoule = PAS;
   lastT = t;
   if (ecoule > RETARD_MAX) ecoule = RETARD_MAX;
+  // Le mode histoire a sa propre boucle : le match ne tourne pas dessous.
+  if (ModeLibre.actif && ModeLibre.frame) { accu = 0; ModeLibre.frame(ecoule, t); rendusEffectues++; return; }
   accu += ecoule;
   const playing = curScreen === null;
   // L'ecran en ligne laisse voir le match : le fond y est translucide, autant

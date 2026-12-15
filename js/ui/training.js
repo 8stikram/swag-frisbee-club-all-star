@@ -1,4 +1,5 @@
 import { G, Mouse, makePlayer, resetDisc } from '../game/state.js';
+import { portraitHD } from '../render/hd/persos-hd.js';
 import { COURT, CY, applyMap, DIFFS } from '../core/constants.js';
 import { CHARS, ROSTER } from '../data/characters.js';
 import { getKey } from '../data/keymap.js';
@@ -235,9 +236,9 @@ function vignettePerso(ck, actif, onClic) {
   const b = document.createElement('button');
   b.className = 'trPerso' + (actif ? ' on' : '');
   b.title = CHARS[ck].short;
-  const src = CHARS[ck].frames.idle;
+  const src = portraitHD(ck) || CHARS[ck].frames.idle;
   const cv = document.createElement('canvas');
-  cv.width = src.width * 3; cv.height = src.height * 3;
+  cv.width = 48; cv.height = 60;
   const g = cv.getContext('2d');
   g.imageSmoothingEnabled = false;
   g.drawImage(src, 0, 0, cv.width, cv.height);

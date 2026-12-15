@@ -16,6 +16,24 @@ export function viserCanvas(autre) {
 }
 export const W = 960, H = 600;
 
+// Le canevas du jeu a la définition de l'ÉCRAN, pas 960×600 : le jeu reste
+// pensé en 960×600 (render() pose l'échelle d'un bloc), mais les persos HD
+// (64×80) y tombent au pixel près au lieu d'être rééchantillonnés par le
+// navigateur — une colonne de 1 pixel puis de 2, ça « grouillait ». Bornes :
+// jamais moins que 960 (les calques du décor supposent une échelle ≥ 1),
+// jamais plus que 2560 (au-delà, le coût du dessin ne se voit plus).
+export function ajusterCanevas() {
+  const r = cv.getBoundingClientRect();
+  if (!r.width) return;
+  const d = Math.min(window.devicePixelRatio || 1, 2);
+  const l = Math.max(W, Math.min(2560, Math.round(r.width * d)));
+  const h = Math.round(l * H / W);
+  if (cv.width !== l || cv.height !== h) { cv.width = l; cv.height = h; ctxJeu.imageSmoothingEnabled = false; }
+}
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(ajusterCanevas).observe(cv);
+window.addEventListener('resize', ajusterCanevas);
+ajusterCanevas();
+
 export const SCREENS = {
   title: 'scr-title', select: 'scr-select', maps: 'scr-maps', options: 'scr-options',
   pause: 'scr-pause', over: 'scr-over',

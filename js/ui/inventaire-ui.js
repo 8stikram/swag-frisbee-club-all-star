@@ -15,6 +15,7 @@
 // ui/inventaire-visuels.js. Habillage : css/inventaire.css.
 // Réglages issus du mockup mockups/inventaire.html.
 // ---------------------------------------------------------------------------
+import { portraitHD, tenueEnHD } from '../render/hd/persos-hd.js';
 import { $, showScreen, curScreen } from '../core/dom.js';
 import { sfx } from '../audio/audio.js';
 import { CHARS } from '../data/characters.js';
@@ -40,8 +41,11 @@ const cache = new Map();
 function sprite(ck, sid, k = 6) {
   const cle = ck + ':' + sid + ':' + k;
   if (cache.has(cle)) return cache.get(cle);
-  const c = CHARS[ck], src = (c.skins && c.skins[sid] && c.skins[sid].idle) || c.frames.idle;
+  const c = CHARS[ck], hd = tenueEnHD(ck, sid) ? portraitHD(ck, sid) : null;
+  const src = hd || (c.skins && c.skins[sid] && c.skins[sid].idle) || c.frames.idle;
   const cv = document.createElement('canvas');
+  // le dessin HD (64×80) : un facteur entier proche de celui demandé
+  if (hd) k = Math.max(1, Math.round(k / 4));
   cv.width = src.width * k; cv.height = src.height * k;
   const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, cv.width, cv.height);
   const url = cv.toDataURL(); cache.set(cle, url); return url;

@@ -1,3 +1,4 @@
+import { portraitHD, tenueEnHD } from '../render/hd/persos-hd.js';
 import { $ } from '../core/dom.js';
 import { sfx } from '../audio/audio.js';
 import { CHARS } from '../data/characters.js';
@@ -29,6 +30,18 @@ export function panneauSkinsOuvert() { return campOuvert !== null; }
 // Dessine un personnage dans un canvas, avec le skin demandé.
 export function dessinerAvecSkin(canvasEl, ck, skinId, echelle) {
   const c = CHARS[ck];
+  // la tenue d'origine et les chromas : son dessin HD (recoloré) ; une tenue
+  // redessinée garde son dessin 16×20 tant qu'elle n'a pas son 64×80
+  const hd = tenueEnHD(ck, skinId) ? portraitHD(ck, skinId) : null;
+  if (hd) {
+    const f = Math.max(1, Math.round(echelle / 4));
+    canvasEl.width = 64 * f; canvasEl.height = 80 * f;
+    const g = canvasEl.getContext('2d');
+    g.clearRect(0, 0, canvasEl.width, canvasEl.height);
+    g.imageSmoothingEnabled = false;
+    g.drawImage(hd, 0, 0, canvasEl.width, canvasEl.height);
+    return;
+  }
   const src = (c.skins && c.skins[skinId] && c.skins[skinId].idle) || c.frames.idle;
   canvasEl.width = src.width * echelle;
   canvasEl.height = src.height * echelle;

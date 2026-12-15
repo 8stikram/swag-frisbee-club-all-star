@@ -217,10 +217,17 @@ def corriger_jingle_v3(d):
 #     dessous (et son contour, là où la larme le portait), invisible tant
 #     qu'elles sont là.
 # ---------------------------------------------------------------------------
+# Puis Flowser-Two et Yoshi, validés le même jour (« le Yoshi, garde celui que
+# j'ai fait ») : des trous de fond enfermés de tous côtés —
+#   - Flowser : un, entre le bout de la queue et une pointe de carapace ;
+#   - Yoshi : deux sous la mâchoire, à la naissance du bras lointain, et un
+#     entre la queue et la cuisse ; bouchés au contour sombre (D).
 PIXELS = {
     'hollis:64x80:micro': [('Tête', x, y, 'E') for x, y in
                            ((41, 30), (42, 31), (42, 32), (43, 32), (43, 33), (44, 35), (45, 36))],
     'sora:64x80:appui': [('Jambes', 32, 49, 'U'), ('Bras', 16, 31, 'Y')],
+    'flowser:64x80:boss': [('Carapace', 13, 64, 'D')],
+    'yoshi:64x80:content': [('Corps', 38, 39, 'D'), ('Corps', 37, 40, 'D'), ('Corps', 21, 59, 'D')],
 }
 
 
@@ -251,11 +258,42 @@ def corriger_isaac(d):
     return d
 
 
+# ---------------------------------------------------------------------------
+# CHOPPER — validé le 08/10/2026 : « juste le hook est cassé, retire-le, il ne
+# l'a que quand il ult ». Le calque Crochet (chaîne + crochet) s'en va ; le
+# poing proche, qui se refermait AUTOUR de la chaîne, avait un trou : il est
+# refermé, en poing serré qui pend (lumière à gauche, ombre à droite).
+# ---------------------------------------------------------------------------
+POING_CHOPPER = {
+    57: (9, "JIIIJJL"),
+    58: (9, "LIIJJKL"),
+    59: (9, ".LJJKL."),
+    60: (9, "..LLL.."),
+}
+
+
+def corriger_chopper(d):
+    d['calques'] = [c for c in d['calques'] if c['nom'] != 'Crochet']
+    cq = {c['nom']: c for c in d['calques']}
+    bras = grille(cq['Bras'], L_, H_)
+    for y in range(57, 61):
+        for x in range(8, 17): bras[y][x] = '.'
+    for y, (x0, motif) in POING_CHOPPER.items():
+        for i, ch in enumerate(motif):
+            if ch != '.': bras[y][x0 + i] = ch
+    cq['Bras']['lignes'] = replier(bras)
+    d['lignes'] = composer(d, L_, H_)
+    return d
+
+
 CORRECTIONS = {
     'jingle:64x80:contour': corriger_jingle_v3,
+    'chopper:64x80:crochet': corriger_chopper,
     'hollis:64x80:micro': lambda d: corriger_pixels(d, 'hollis:64x80:micro'),
     'sora:64x80:appui': lambda d: corriger_pixels(d, 'sora:64x80:appui'),
     'isaac:64x80:pleure': corriger_isaac,
+    'flowser:64x80:boss': lambda d: corriger_pixels(d, 'flowser:64x80:boss'),
+    'yoshi:64x80:content': lambda d: corriger_pixels(d, 'yoshi:64x80:content'),
 }
 
 

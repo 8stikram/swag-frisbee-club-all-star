@@ -1,3 +1,4 @@
+import { portraitHD, imageHD } from '../render/hd/persos-hd.js';
 import { $ } from '../core/dom.js';
 import { CHARS, ROSTER } from '../data/characters.js';
 import { initAudio, sfx } from '../audio/audio.js';
@@ -101,10 +102,12 @@ function construire(persos) {
     };
   });
 
-  // Le perso du menu est le dernier de la passe, dessiné comme le fait le menu (×16).
-  const src = CHARS[persos[2]].frames.idle;
+  // Le perso du menu est le dernier de la passe, dessiné comme le fait le menu
+  // (son dessin HD ×4, soit la taille du 16×20 ×16).
+  const hd = portraitHD(persos[2]);
+  const src = hd || CHARS[persos[2]].frames.idle, f = hd ? 4 : 16;
   for (const cv of [$('titleHero'), q.heroVol]) {
-    cv.width = src.width * 16; cv.height = src.height * 16;
+    cv.width = src.width * f; cv.height = src.height * f;
     const g = cv.getContext('2d');
     g.imageSmoothingEnabled = false;
     g.drawImage(src, 0, 0, cv.width, cv.height);
@@ -113,7 +116,43 @@ function construire(persos) {
 
 /* Sprite agrandi d'un nombre entier de pixels écran par pixel de sprite, contour
    et ombre dessinés une fois (silhouette dilatée par neuf copies décalées). */
+// Les poses HD de la passe : l'image de ses animations qui dit le mieux
+// chaque geste (au repos, lancée du dash, plongeon à plat, bras qui lance).
+const POSES_HD = { idle: ['attente', 0], dash: ['dash', .3], dive: ['plongeon', .5], throw: ['lancer', 0] };
+function rendreFramesHD(pl, n, m, o, dpr) {
+  const k = Math.max(1, Math.round(n / 4));
+  let main = null;
+  for (const fr of FRAMES) {
+    const [nom, t] = POSES_HD[fr];
+    const im = imageHD(pl.ck, nom, t);
+    const cv = pl.frames[fr];
+    const w = im.c.width * k, h = im.c.height * k;
+    cv.width = w + 2 * m + o; cv.height = h + 2 * m + o;
+    const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+    const sp = document.createElement('canvas'); sp.width = w; sp.height = h;
+    const s = sp.getContext('2d'); s.imageSmoothingEnabled = false;
+    if (pl.miroir) { s.translate(w, 0); s.scale(-1, 1); }
+    s.drawImage(im.c, 0, 0, w, h);
+    const dil = document.createElement('canvas'); dil.width = w + 2 * m; dil.height = h + 2 * m;
+    const d = dil.getContext('2d'); d.imageSmoothingEnabled = false;
+    const decal = m ? [[0,0],[m,0],[-m,0],[0,m],[0,-m],[m,m],[m,-m],[-m,m],[-m,-m]] : [[0,0]];
+    for (const [dx, dy] of decal) d.drawImage(sp, m + dx, m + dy);
+    d.globalCompositeOperation = 'source-in'; d.fillStyle = '#111318'; d.fillRect(0, 0, dil.width, dil.height);
+    if (o) { g.globalAlpha = .34; g.drawImage(dil, o, o); g.globalAlpha = 1; }
+    if (m) g.drawImage(dil, 0, 0);
+    g.drawImage(sp, m, m);
+    cv.style.width = cv.width / dpr + 'px'; cv.style.height = cv.height / dpr + 'px';
+    // l'image déborde du cadre 64×80 de son dessin (bras tendu, plongeon) :
+    // le cadre reste à sa place, l'image se décale autour
+    const ox = pl.miroir ? im.c.width - (im.ox + 32) : im.ox - 32;
+    cv.style.left = -(ox * k) / dpr + 'px'; cv.style.top = -((im.oy - 80) * k) / dpr + 'px';
+    // la main qui lance : le disque part de là (en pixels HD, dans le cadre 64×80)
+    if (fr === 'throw' && im.c.main) main = [im.c.main[0] - (im.ox - 32), im.c.main[1] - (im.oy - 80)];
+  }
+  return { k, main };
+}
 function rendreFrames(pl, n, m, o, dpr) {
+  if (imageHD(pl.ck, 'attente', 0)) return rendreFramesHD(pl, n, m, o, dpr);
   const src = CHARS[pl.ck].frames, w = 16 * n, h = 20 * n;
   for (const fr of FRAMES) {
     const cv = pl.frames[fr];
@@ -149,16 +188,20 @@ function miseEnPage() {
     ax.style.left = cx + 'px'; ax.style.top = cy + 'px'; ax.style.rotate = R.angle + 'deg';
   }
   const n = Math.max(1, Math.round(40 * cqh * PLACEMENT.perso.s * dpr / 20));
-  const wC = 16 * n / dpr, hC = 20 * n / dpr;
+  // en HD : un pixel du 64×80 vaut n/4 pixels de l'écran, arrondi à l'entier
+  const kHD = Math.max(1, Math.round(n / 4));
+  const wC0 = (16 * n) / dpr, hC0 = (20 * n) / dpr;
+  const wH = 64 * kHD / dpr, hH = 80 * kHD / dpr;
   const m = Math.round(R.contourPerso * cqh * dpr), o = Math.round(R.ombrePerso * cqh * dpr);
   const mains = [];
   for (const pl of q.plans) {
-    rendreFrames(pl, n, m, o, dpr);
+    const hd = rendreFrames(pl, n, m, o, dpr);
+    const wC = hd ? wH : wC0, hC = hd ? hH : hC0;
     let x = Wp * PLACEMENT.perso.x / 100, y = Hp * PLACEMENT.perso.y / 100;
     if (pl.miroir) { x = Wp - x - wC; y = 2 * cy - y - hC; }
     x = Math.round(x * dpr) / dpr; y = Math.round(y * dpr) / dpr;
     pl.perso.style.left = (x - m / dpr) + 'px'; pl.perso.style.top = (y - m / dpr) + 'px';
-    const mx = R.mainX / 100, my = R.mainY / 100;
+    const mx = hd && hd.main ? hd.main[0] / 64 : R.mainX / 100, my = hd && hd.main ? hd.main[1] / 80 : R.mainY / 100;
     mains.push({ x: x + (pl.miroir ? 1 - mx : mx) * wC, y: y + my * hC });
     const fs = 7 * cqh * PLACEMENT.nom.s;
     pl.nomTexte.style.fontSize = fs + 'px';

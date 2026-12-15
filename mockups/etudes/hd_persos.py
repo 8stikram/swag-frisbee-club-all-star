@@ -218,11 +218,9 @@ if __name__ == '__main__':
     # Isaac (hd_isaac.py) et Cyberleek (hd_cyberleek_poses.py) : validés le
     # 08/10, leurs dessins retenus sont dans hd_valides/ — plus de propositions.
     # Chopper, Yoshi et Flowser-Two (hd_chopper.py, hd_yoshi.py,
-    # hd_flowser.py) : SA retouche du 08/10, avec ce qu'il m'a demandé d'y
-    # faire (hd_retouches.py) — elle remplace mes trois poses.
-    import hd_retouches
-    for k, v in hd_retouches.tous().items():
-        sortie[k] = v; print('sa retouche, corrigée :', k)
+    # hd_flowser.py) : validés le 08/10 aussi — Chopper sur SA retouche avec
+    # mes ombres du rouleau et le pneu (hd_retouches.py), sans le crochet.
+    # Tout le roster est validé : il ne reste aucune proposition.
     # Yuki, dessiné de zéro d'après ses images (hd_yuki_v1.py, puis trois poses
     # dans hd_yuki.py) : sa retouche de la pose « fighter » est retenue depuis
     # (hd_valides/yuki-64x80.json).

@@ -8,7 +8,7 @@ import { TAU, lerp, clamp, gauss } from '../core/utils.js';
 import { getMap, getMapId, setMapId } from '../data/maps.js';
 import { drawCourtRaccoon, drawBrumeRaccoon } from './terrains/raccoon.js';
 import { drawCourtTemple } from './terrains/temple.js';
-import { copieExacte, peindreHorsEcran } from './calques.js';
+import { copieExacte, peindreHorsEcran, poserCalque, echelleDe } from './calques.js';
 import { getSkinId, drawSkinDisc, deformationDisque, tracerContour, teinteDeCharge, chaufferCouleur, avecAlpha } from '../data/skins.js';
 import { LEG_SPRITE, LEG_SPRITE_SCALE, BELL_SPRITE, SIX_ORBES, SIX_DUREE, GUN_SPRITE, RASENGAN, PIRATAGE_DUREE, CHIEN_VIDEO, CHIEN_DUREE, RUEE_N, TIGRE_SPRITE, WT_CHANT, WT_SORTIE, WT_STUN,
          PS_CHANT, PS_CHUTE, PS_IMPACT, PS_DUREE } from '../data/specials.js';
@@ -16,6 +16,7 @@ import { CHARS } from '../data/characters.js';
 import { dessinerSusanoo } from './susanoo.js';
 import { acteursTrinite, dessinerFeuTrinite } from './trinity-anim.js';
 import { poseIdle, dessinerCorps, decalageTete, IDLE_JEU } from './anim-perso.js';
+import { dessinerHD, fantomeHD, mainHD, persoDe, portraitHD, imageHD, TAILLE as TAILLE_HD } from './hd/persos-hd.js';
 
 // La clarté du sol de la carte en cours, mesurée une fois par carte. Elle sert
 // au Susanoo, qui se peint autrement sur un sol clair. Une couleur qu'on ne
@@ -43,6 +44,10 @@ import { Reseau } from '../reseau/connexion.js';
 
 ctx.imageSmoothingEnabled = false;
 const SCALE = 1.6;
+// Les persos HD (64×80) sont dessinés 25 % plus grands que les 16×20, depuis
+// les pieds : ce qui se place par rapport au sprite (ombre, étiquette, orbes,
+// pistolet, disque tenu) suit. Le jeu, lui, ne change pas.
+const tailleDe = p => (persoDe(p) ? TAILLE_HD : 1);
 
 // Un texte dessiné À L'INTÉRIEUR de la transformation miroir doit rester
 // lisible : sans ce contre-basculement local, chaque lettre s'afficherait à
@@ -1140,7 +1145,7 @@ function drawCourtNoel() {
   nappeAurore(th.aurore2, NOEL.discipline ? .12 : .32, horizon * .44, 40, 17, .5);
 
   // 2. La neige autour du terrain — figée, donc recopiée d'un calque.
-  if (copieExacte()) { preparerCouchesNoel(th, horizon, cw, chh); ctx.drawImage(couchesNoel.dehors, 0, 0); }
+  if (copieExacte()) { preparerCouchesNoel(th, horizon, cw, chh); poserCalque(ctx, couchesNoel.dehors); }
   else peindreDehorsNoel(th, horizon);
 
   // 3. La forêt de sapins, décorée. En hiérarchie de couleur les boules passent
@@ -1189,7 +1194,7 @@ function drawCourtNoel() {
 
   // 5 à 7. La glace, son givre, son marquage et sa nappe chaude — figés eux
   // aussi, donc recopiés d'un second calque.
-  if (copieExacte()) { preparerCouchesNoel(th, horizon, cw, chh); ctx.drawImage(couchesNoel.glace, 0, 0); }
+  if (copieExacte()) { preparerCouchesNoel(th, horizon, cw, chh); poserCalque(ctx, couchesNoel.glace); }
   else peindreGlaceNoel(th, cw, chh);
 
   drawCageNoel(1);
@@ -1216,7 +1221,7 @@ function drawCourtNoel() {
 // ---------------------------------------------------------------------------
 const couchesNoel = { cle: '', dehors: null, glace: null };
 function preparerCouchesNoel(th, horizon, cw, chh) {
-  const cle = getMapId() + '|' + COURT.left + ',' + COURT.top + ',' + COURT.right + ',' + COURT.bottom;
+  const cle = getMapId() + '|' + COURT.left + ',' + COURT.top + ',' + COURT.right + ',' + COURT.bottom + '|' + echelleDe();
   if (couchesNoel.cle === cle) return;
   couchesNoel.cle = cle;
   couchesNoel.dehors = peindreHorsEcran(() => peindreDehorsNoel(th, horizon));
@@ -1632,6 +1637,7 @@ function drawShadow(x, y, r) {
 function drawGhosts(p) {
   const c = p.char;
   for (const g of p.ghosts) {
+    if (fantomeHD(ctx, p, g, G)) continue;
     const img = c.frames[g.fr];
     ctx.save();
     // Les fantômes de dash s'effacent vite : le plus proche reste léger, les
@@ -1655,7 +1661,7 @@ function drawGhosts(p) {
 function dessinerOrbes(p) {
   const c = p.char;
   // Le buste occupe les rangées 10 à 15 du sprite : son milieu tombe ici.
-  const cy = p.y - 30 * SCALE + 13 * 3 * SCALE;
+  const cy = p.y + 30 * SCALE - tailleDe(p) * 21 * SCALE;
   // Montée à l'apparition, repli à la fin.
   const k = Math.min(1, (SIX_DUREE - p.sixT) * 3.5, p.sixT * 2.2);
   if (k <= 0) return;
@@ -1713,6 +1719,21 @@ function poseAttente(p) {
   return poseIdle(IDLE_JEU.variante, performance.now() / 1000 + p.side * 1.9, IDLE_JEU.reglages, info);
 }
 
+// Où se dessine le disque tenu : dans la main du perso HD, avec ce que le jeu
+// ajoute à la place « tenue » (le flottement, la feinte). null : là où il est.
+export function disqueTenuVu(d) {
+  const h = d && d.heldBy;
+  if (!h || !persoDe(h)) return null;
+  const bob = Math.sin(G.now * 6) * 2;
+  const ex = d.x - (h.x + h.face * 20), ey = d.y - h.y - bob;
+  // À l'engagement, le jeu tient le disque ailleurs : on le laisse où il est.
+  if (Math.abs(ex) > 80 || Math.abs(ey) > 80) return null;
+  const fx = h.feintT > 0 ? ex : 0, fy = h.feintT > 0 ? ey : 0;
+  const m = mainHD(h, G);
+  if (m) return { x: m.x + fx, y: m.y + fy };
+  return { x: h.x + h.face * 27 + fx, y: h.y + 3 + bob + fy };
+}
+
 function drawPlayer(p) {
   const c = p.char;
   drawGhosts(p);
@@ -1734,8 +1755,10 @@ function drawPlayer(p) {
   }
   // Seule l'attente est animée pour l'instant : les autres poses gardent leur
   // image telle quelle en attendant leur tour. L'ombre suit la pose.
-  const pose = fr === 'idle' ? poseAttente(p) : null;
-  drawShadow(p.x, p.y, 17 * SCALE * (pose && IDLE_JEU.ombre ? pose.sx * (1 - .25 * pose.haut) : 1));
+  const hd = !!persoDe(p);
+  const T = tailleDe(p);
+  const pose = fr === 'idle' && !hd ? poseAttente(p) : null;
+  drawShadow(p.x, p.y - (T - 1) * 22, T * 17 * SCALE * (pose && IDLE_JEU.ombre ? pose.sx * (1 - .25 * pose.haut) : 1));
   // Les six orbes passent AVANT le sprite : elles gravitent derrière lui, elles
   // ne doivent jamais recouvrir ni son corps ni le disque qu'il tient.
   if (p.sixT > 0) dessinerOrbes(p);
@@ -1744,6 +1767,9 @@ function drawPlayer(p) {
   // devant tout le reste : c'est un état, pas un choix du joueur.
   const jeu = (p.sixT > 0 && c.sixpaths) ? c.sixpaths : (p.frames || c.frames);
   const img = jeu[fr] || c.frames[fr];
+  // Le perso HD se dessine lui-même (ses propres plongeon, étourdi, etc.) ;
+  // le 16×20 ne sert plus qu'en secours.
+  if (!(hd && dessinerHD(ctx, p, fr, G))) {
   ctx.save();
   ctx.translate(p.x, p.y - 30 * SCALE);
   if (p.face < 0) ctx.scale(-1, 1);
@@ -1799,12 +1825,13 @@ function drawPlayer(p) {
     ctx.drawImage(img, -24 * SCALE, 0, 48 * SCALE, 60 * SCALE);
   }
   ctx.restore();
+  }
   // Le pistolet, posé au bout du bras tendu et orienté dans l'axe du tir. Il
   // vient après le sprite : c'est la main qui le tient, il passe donc devant.
   if (p.viseT > 0) {
-    const l = 8 * 3 * SCALE, h = 8 * 3 * SCALE;
+    const l = 8 * 3 * SCALE * T, h = 8 * 3 * SCALE * T;
     ctx.save();
-    ctx.translate(p.x + p.face * 20 * SCALE, p.y + 5 * SCALE);
+    ctx.translate(p.x + p.face * 20 * SCALE * T, p.y + 30 * SCALE - 25 * SCALE * T);
     if (p.face < 0) ctx.scale(-1, 1);
     ctx.drawImage(GUN_SPRITE, 0, 0, 8, 8, -l / 2, -h / 2, l, h);
     ctx.restore();
@@ -1840,7 +1867,7 @@ function drawPlayer(p) {
     ctx.fillStyle = c.accent;
     ctx.font = '8px "Archivo Black", system-ui, sans-serif';
     ctx.textAlign = 'center';
-    texteMonde(etiquetteJoueur(p), p.x, p.y - 48 * SCALE);
+    texteMonde(etiquetteJoueur(p), p.x, p.y - 48 * SCALE - (T - 1) * 96);
   }
   // Le bouclier passe par-dessus le joueur. Dessiné dessous, le sprite en
   // masquait deux anneaux sur trois et il ne restait qu'un arc rouge.
@@ -1852,7 +1879,7 @@ function drawPlayer(p) {
 }
 
 function drawMarqueHack(p) {
-  const y = p.y - 52 * SCALE;
+  const y = p.y - 52 * SCALE - (tailleDe(p) - 1) * 96;
   ctx.save();
   // Décrochage RVB sur le sprite, une image sur trois environ.
   if (Math.sin(G.now * 19) > .55) {
@@ -2176,10 +2203,13 @@ function drawHexPortrait(p, x, y, s, mirror) {
   ctx.fill();
   ctx.save();
   ctx.clip();
-  const img = (p.frames || c.frames).idle, sw = 16, sh = 16; // tête + haut du torse : jambes coupées
+  // tête + haut du torse : jambes coupées. Le dessin HD (64×80) prend la
+  // place du 16×20 (même rapport) ; le 16×20 reste en secours.
+  const hdImg = persoDe(p) ? portraitHD(p.ck, p.skinId) : null;
+  const img = hdImg || (p.frames || c.frames).idle, f = hdImg ? 4 : 1, sw = 16, sh = 16;
   const scale = (s - border * 2) * breathe / sw, dw = sw * scale, dh = sh * scale;
   const dx = x + border + (s - border * 2 - dw) / 2, dy = y + border - (dh - (s - border * 2)) / 2 + bob;
-  ctx.drawImage(img, 0, 0, sw, sh, dx, dy, dw, dh);
+  ctx.drawImage(img, 0, 0, sw * f, sh * f, dx, dy, dw, dh);
   // Lueur interne : mode 'screen' pour éclaircir le perso plutôt que le recouvrir.
   ctx.globalCompositeOperation = 'screen';
   const g = ctx.createRadialGradient(x + s / 2, y + s / 2, s * .18, x + s / 2, y + s / 2, s * .62);
@@ -2597,10 +2627,23 @@ function drawRuee() {
     const y = clamp(COURT.top + HAUT_SPRITE + f * (haut - HAUT_SPRITE - 16)
                       + (rueeAlea(i + 91) - .5) * haut * .1,
                     COURT.top + HAUT_SPRITE, COURT.bottom - 8);
-    const jeu = (yo.skins && yo.skins[RUEE_TEINTES[i % RUEE_TEINTES.length]]) || yo.frames;
+    const teinte = RUEE_TEINTES[i % RUEE_TEINTES.length];
+    // En HD : la vraie course de Yoshi (ses huit images), aux couleurs de ses
+    // chromas. La cadence est décalée d'un Yoshi à l'autre, sinon ils courent
+    // au pas cadencé et ça fait défilé, pas ruée.
+    const im = imageHD('yoshi', 'course', r.t * 1.7 + rueeAlea(i + 17), teinte === 'vert' ? null : teinte);
+    if (im) {
+      const e = echelleDe(ctx), kd = Math.max(1, Math.round(im.K * e)) / e;
+      ctx.save();
+      ctx.translate(Math.round(x * e) / e, Math.round((y + 8 * SCALE) * e) / e);
+      if (r.dir < 0) ctx.scale(-1, 1);
+      ctx.drawImage(im.c, -im.ox * kd, -im.oy * kd, im.c.width * kd, im.c.height * kd);
+      ctx.restore();
+      continue;
+    }
+    const jeu = (yo.skins && yo.skins[teinte]) || yo.frames;
     // Deux poses de jambes qui alternent : c'est ce qui fait qu'une horde
-    // COURT au lieu de glisser. La cadence est décalée d'un Yoshi à l'autre,
-    // sinon ils courent au pas cadencé et ça fait défilé, pas ruée.
+    // COURT au lieu de glisser.
     const spr = (Math.floor(r.t * 9 + rueeAlea(i + 17) * 4) % 2) ? jeu.run2 : jeu.run1;
     ctx.save();
     ctx.translate(x, y - 52 * SCALE);
@@ -3436,6 +3479,11 @@ function drawDebug() {
 
 export function render() {
   piloterVideoChien();
+  // Le jeu se dessine en 960×600 ; le canevas, lui, a la définition de
+  // l'écran (ajusterCanevas, dom.js) : une échelle uniforme, posée d'un bloc.
+  const k = ctx.canvas.width / W;
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.imageSmoothingEnabled = false;
   ctx.save();
   if (G.shake > 0.3) ctx.translate(gauss() * G.shake, gauss() * G.shake);
   // Caméra du replay : serrée sur le lanceur avant le tir, elle suit ensuite le
@@ -3485,11 +3533,19 @@ export function render() {
     // Donald et Dingo (TRINITÉ) se rangent avec les joueurs, par leurs pieds.
     const ps = [G.p1, G.p2, ...acteursTrinite(G.trinite)].sort((a, b) => a.y - b.y);
     let drewDisc = false;
+    // Le disque tenu se DESSINE dans la main du perso HD ; sa position de jeu
+    // ne change pas. Il se range avec les joueurs selon cette place dessinée.
+    const dv = disqueTenuVu(G.disc);
+    const drawDiscVu = () => {
+      if (!dv) return drawDisc();
+      const x = G.disc.x, y = G.disc.y;
+      G.disc.x = dv.x; G.disc.y = dv.y; drawDisc(); G.disc.x = x; G.disc.y = y;
+    };
     for (const p of ps) {
-      if (!drewDisc && G.disc.y < p.y) { drawDisc(); drewDisc = true; }
+      if (!drewDisc && (dv ? dv.y : G.disc.y) < p.y) { drawDiscVu(); drewDisc = true; }
       if (p.dessiner) p.dessiner(ctx); else drawPlayer(p);
     }
-    if (!drewDisc) drawDisc();
+    if (!drewDisc) drawDiscVu();
     // Le Brasier de Donald et le disque en feu passent par-dessus tout le monde.
     dessinerFeuTrinite(ctx, G.trinite, G.disc, G.trail, G.now);
   }

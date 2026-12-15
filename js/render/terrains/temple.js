@@ -28,7 +28,7 @@ import { TAU } from '../../core/utils.js';
 import { G } from '../../game/state.js';
 import { getMap, getMapId } from '../../data/maps.js';
 import { enMiroir } from '../../reseau/partie.js';
-import { copieExacte, peindreHorsEcran, memoiserSprite } from '../calques.js';
+import { copieExacte, peindreHorsEcran, memoiserSprite, poserCalque, echelleDe } from '../calques.js';
 
 const graine = i => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); };
 const alea = (i, a, b) => a + graine(i) * (b - a);
@@ -597,7 +597,7 @@ function peindreFond(c){
 }
 const calque = { cle: '', cv: null };
 function fondTemple(){
-  const cle = getMapId() + '|' + COURT.left + ',' + COURT.top + ',' + COURT.right + ',' + COURT.bottom + '|' + GH + ',' + GOAL_D;
+  const cle = getMapId() + '|' + COURT.left + ',' + COURT.top + ',' + COURT.right + ',' + COURT.bottom + '|' + GH + ',' + GOAL_D + '|' + echelleDe();
   if (calque.cle !== cle){ calque.cle = cle; calque.cv = peindreHorsEcran(g => peindreFond(g)); }
   return calque.cv;
 }
@@ -609,7 +609,7 @@ const idoleFigee = memoiserSprite('temple-idole', c => idoleDressee.peindre(c, 0
 export function drawCourtTemple(){
   const c = ctx, t = G.now;
   accorder();
-  if (copieExacte(c)) c.drawImage(fondTemple(), 0, 0);
+  if (copieExacte(c)) poserCalque(c, fondTemple());
   else peindreFond(c);
   flancsBraseros.anime(c, t);
   pourChaqueCage(c, cc => cageFour.anime(cc, t));

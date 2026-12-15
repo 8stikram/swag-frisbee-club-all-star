@@ -1,75 +1,93 @@
 # -*- coding: utf-8 -*-
 # LA FICHE D'ANIMATION DE 2HOLLIS HD — lue par le moteur hd_anim.py.
-#
-# Pendant le design (29/09/2026), le squelette sert d'abord à le POSER : ses
-# trois poses (hd_2hollis_poses.py) sont des angles sur ce squelette. Il est
-# construit sur le corps de Leon « debout » (hd_2hollis.debout) : mêmes
-# pivots que Leon. Quand son dessin sera validé, c'est lui qui remplacera
-# dessin().
-import math, json
+# Son dessin RETENU (hd_valides : hollis:64x80:micro, le 08/10/2026) : cheveux
+# platine mouillés, bande noire en travers des yeux, torse nu, cuir noir, le
+# micro dans la main proche. Il a peint le bras proche DANS le calque Torse :
+# il est découpé ici par sa place (à gauche de la colonne 22).
+# Ses gestes (« fais-les tous », 08/10) — une rock star hyperpop :
+#   - à l'attente il « vibe » : la tête qui hoche en rythme, le micro qui bat ;
+#   - le dash : la GLISSADE À GENOUX de fin de concert, buste renversé en
+#     arrière, micro levé vers le ciel, traînée or pâle de ses cheveux ;
+#   - il tient le disque de la main libre ; le micro ne le quitte jamais.
+import math
+import hd_anim_commun as C
 
-CLE = 'hollis:64x80:debout'
+CLE = 'hollis:64x80:micro'
 NOM_JS = 'HOLLIS_HD'
 SORTIE = 'hollis-hd-anim.donnees.js'
 FLOTTANT = None
 VARIANTE_PIECE = 'tete'
 VISAGES = {}
-# la tête peut se lever un peu (« le menton levé ») : seuil bas
-REDRESSER = {'tete': 5}
-CONTOURS = set('bLEuvt')
+REDRESSER = {'tete': 8}
+CONTOURS = set('bLEuvtsaGg')
 
+def pied_loin(x, y): return x >= 32 + max(0, y - 74)
+def bras_p(x, y): return x <= 21 or (y >= 47 and x <= 22) or y >= 48
 
-def dessin():
-    import hd_2hollis
-    d = hd_2hollis.debout()
-    return {'rows': d['rows'], 'pal': d['pal'], 'calques': d['calques']}
-
-
-def pied_loin(x, y): return x >= 35 or (y <= 74 and x >= 34)
-
-# L'ordre suit son dessin : le haut du bras lointain derrière le buste ; le
-# bras proche SOUS les cheveux (qui tombent devant l'épaule) ; l'avant-bras
-# lointain DEVANT la tête (le micro à la bouche, la main dans les cheveux).
 PIECES = [
     # nom,            parent,          pivot,          calque,   règle
-    ('bras_l_haut',   'torse',        (42.5, 32.0),  'Bras',   lambda x, y: x >= 38 and y <= 42),
-    ('pied_l',        'tibia_l',      (37.0, 73.5),  'Pieds',  lambda x, y: pied_loin(x, y)),
-    ('tibia_l',       'cuisse_l',     (36.5, 60.0),  'Jambes', lambda x, y: x >= 33 and y >= 60),
-    ('cuisse_l',      'bassin',       (36.5, 49.0),  'Jambes', lambda x, y: x >= 33 and y <= 59),
-    ('pied_p',        'tibia_p',      (27.0, 73.5),  'Pieds',  lambda x, y: not pied_loin(x, y)),
-    ('tibia_p',       'cuisse_p',     (27.0, 60.0),  'Jambes', lambda x, y: x < 33 and x > 22 and y >= 60),
-    ('cuisse_p',      'bassin',       (27.5, 49.0),  'Jambes', lambda x, y: x < 33 and (y <= 59 or x <= 22)),
-    ('torse',         'bassin',       (32.0, 47.5),  'Torse',  lambda x, y: True),
-    ('bras_p_haut',   'torse',        (19.0, 32.0),  'Bras',   lambda x, y: x < 38 and y <= 41),
-    ('bras_p_avant',  'bras_p_haut',  (16.5, 41.5),  'Bras',   lambda x, y: x < 38 and y >= 42),
-    ('tete',          'torse',        (31.5, 27.5),  'Tete',   lambda x, y: True),
-    ('bras_l_avant',  'bras_l_haut',  (43.5, 42.5),  'Bras',   lambda x, y: x >= 38 and y >= 43),
+    ('cuisse_l',      'bassin',       (36.5, 48.0),  'Jambes', lambda x, y: x >= 33 and y <= 59),
+    ('tibia_l',       'cuisse_l',     (36.0, 60.0),  'Jambes', lambda x, y: x >= 33 and y >= 60),
+    ('pied_l',        'tibia_l',      (36.0, 68.5),  'Pieds',  lambda x, y: pied_loin(x, y)),
+    ('cuisse_p',      'bassin',       (27.5, 48.0),  'Jambes', lambda x, y: x < 33 and y <= 59),
+    ('tibia_p',       'cuisse_p',     (27.5, 60.0),  'Jambes', lambda x, y: x < 33 and y >= 60),
+    ('pied_p',        'tibia_p',      (27.0, 68.5),  'Pieds',  lambda x, y: not pied_loin(x, y)),
+    ('torse',         'bassin',       (32.0, 47.0),  'Torse',  lambda x, y: not bras_p(x, y)),
+    ('bras_p_haut',   'torse',        (20.0, 32.0),  'Torse',  lambda x, y: bras_p(x, y) and y <= 40),
+    ('bras_p_avant',  'bras_p_haut',  (19.5, 41.0),  'Torse',  lambda x, y: bras_p(x, y) and y >= 41),
+    ('tete',          'torse',        (31.0, 28.0),  'Tete',   lambda x, y: True),
+    ('bras_l_haut',   'torse',        (40.5, 31.0),  'Bras',   lambda x, y: y <= 41),
+    ('bras_l_avant',  'bras_l_haut',  (42.0, 42.0),  'Bras',   lambda x, y: y >= 42),
 ]
-RACINE = ('bassin', (32.0, 48.5))
+RACINE = ('bassin', (32.0, 48.0))
+# sa traînée de dash : l'or pâle de ses cheveux
+FANTOME = {'couleur': '#f2e6b8', 'force': .7, 'opacite': .4}
+
+MAIN = {'p': (19.0, 51.0), 'l': (40.0, 50.0)}
+REPOS_BRAS = {'p': C.repos_bras((20.0, 32.0), (19.5, 41.0), MAIN['p']),
+              'l': C.repos_bras((40.5, 31.0), (42.0, 42.0), MAIN['l'])}
+bras = C.outil_bras(REPOS_BRAS)
 
 
 def cache_permis(nom, devant):
     jambe = lambda n: n.startswith(('cuisse', 'tibia', 'pied'))
-    return not (jambe(nom) and devant.startswith('bras'))
+    if nom.startswith('pied') and devant.startswith(('tibia', 'cuisse')): return False
+    # le buste ne se prolonge pas sous les cheveux qui tombent devant
+    if nom == 'torse' and devant == 'tete': return False
+    return not (jambe(nom) and (devant.startswith('bras') or devant == 'torse'))
 
 
-# Les bras en angles À L'ÉCRAN (0° = devant, 90° = en bas). Au repos (bras
-# le long du corps) : proche 99° puis 84°, lointain 84° puis 90°.
-REPOS_BRAS = {'p': (99, 84), 'l': (84, 90)}
+def vivant(nom, t):
+    """Il vibe : la tête hoche, le micro bat la mesure."""
+    if nom.startswith('attente'):
+        b = math.sin(4 * math.pi * t)
+        return {'tete': 3 * b, 'bras_p_avant': -5 * max(0, b)}
+    return {}
 
 
-def bras(cote, haut, avant, corps=0):
-    rh, ra = REPOS_BRAS[cote]
-    a_h = haut - rh - corps
-    return {'bras_%s_haut' % cote: a_h, 'bras_%s_avant' % cote: avant - ra - corps - a_h}
+P = C.pose
+# La glissade à genoux : genoux au sol, tibias couchés derrière, buste
+# renversé, micro levé.
+def glisse(x, ar):
+    return P({'cuisse_p': -40, 'tibia_p': 125, 'pied_p': -30, 'cuisse_l': -30, 'tibia_l': 120, 'pied_l': -30,
+              'torse': -14 - ar, 'tete': -14},
+             bras('p', -95, -100, corps=-20 - ar), bras('l', 150, 175, corps=-20 - ar), rot=-6, x=x, y=13)
 
 
-# Les mains au repos (centre de la main, en pixels du dessin) : le micro s'y
-# accroche.
-MAIN = {'p': (18.5, 51.5), 'l': (43.0, 51.0)}
+DASH = [
+    (0, P({'cuisse_p': -14, 'tibia_p': 30, 'cuisse_l': -8, 'tibia_l': 26}, bras('p', 100), bras('l', 110),
+          y=3, sx=1.06, sy=.94)),
+    (.2, glisse(2, 0)),
+    (.55, glisse(4, 4)),
+    (1, glisse(5, 6)),
+]
 
-ANIMS = {}
+ANIMS, TENIR = C.standard(bras, tenir=bras('l', 70, 15), vivant=vivant, dash=DASH)
 
 
 def disque_dans(nom):
-    return 'bras_p_avant', MAIN['p'], 3
+    return 'bras_l_avant', (40.0, 50.0), 4
+
+
+# couché par terre, il repose sur le sol (hd_anim.caler_au_sol)
+AU_SOL = [('a_terre', 'toutes'), ('plongeon', [-1]), ('plongeon', 'pas_dessous'), ('dash', 'pas_dessous')]

@@ -7,6 +7,9 @@ import { lancerIntro } from './ui/intro.js';
 import { brancherDos } from './casino/cartes.js';
 import { equipeDe } from './data/inventaire.js';
 import { dosHTML } from './ui/inventaire-visuels.js';
+import { brancherChromas } from './render/hd/persos-hd.js';
+import { CHARS } from './data/characters.js';
+import { SKINS } from './data/skins-perso.js';
 import './game/input.js';
 import './ui/keybind-ui.js';
 import './ui/admin.js';
@@ -28,6 +31,25 @@ brancherDos(() => {
   const id = (equipeDe('dos') || 'dos:runes').split(':')[1];
   return id === 'runes' ? null : dosHTML(id);
 });
+
+// Les chromas (tenues qui ne changent que les couleurs) passent au dessin HD :
+// le sprite 16×20 du chroma, comparé à celui d'origine, dit quelles couleurs
+// deviennent quoi. Les tenues redessinées attendront leur version 64×80.
+brancherChromas((ck, skin) => {
+  const s = (SKINS[ck] || []).find(x => x.id === skin);
+  const c = CHARS[ck];
+  if (!s || !s.chroma || s.defaut || !c || !c.skins || !c.skins[skin]) return null;
+  return { avant: c.frames, apres: c.skins[skin] };
+}, (ck, skin) => {
+  const s = (SKINS[ck] || []).find(x => x.id === skin);
+  return !s || s.defaut ? 'defaut' : s.chroma ? 'chroma' : 'tenue';
+});
+
+// Les persos débloqués en mode histoire (le héros, Neegy, Don Kirkito)
+// rejoignent le roster s'il y a une sauvegarde : rien n'est chargé sinon.
+if (Object.keys(localStorage).some(k => k.startsWith('sbcbHistoire:'))) {
+  try { (await import('./histoire/jouables.js')).brancherJouables(); } catch (e) { console.warn(e); }
+}
 
 initMatch(true);
 showScreen('title');

@@ -10,7 +10,7 @@
 import math
 import hd_anim as A
 import hd_leon_poses as P
-import hd_anim_hollis as F
+import hd_anim_hollis_debout as F
 
 # le micro : corps noir, grille d'argent
 MICRO = {'f': '#3a3a42', 'g': '#1a1a1f'}
@@ -75,7 +75,7 @@ def retouche(nom, calques):
 
 
 def dessin(nom):
-    d = P.dessin(nom, perso='hollis', poses=POSES, retouche=retouche)
+    d = P.dessin(nom, perso='hollis_debout', poses=POSES, retouche=retouche)
     import hd_2hollis
     tout = dict(hd_2hollis.PAL, **MICRO)
     utilisees = set(''.join(d['rows'])) - {'.'}

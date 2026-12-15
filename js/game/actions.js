@@ -521,6 +521,8 @@ export function gameOver() {
   // victoire de l'autre sous un « DÉFAITE ».
   const heros = j2j ? winner : monJoueur();
   const victoire = heros === winner;
+  // Le match du toit du mode histoire : pas d'écran de fin, l'histoire reprend
+  if (G.histoireFin) { sfx(victoire ? 'win' : 'lose'); setTimeout(() => G.histoireFin && G.histoireFin(victoire), 1600); return; }
   sfx(victoire ? 'win' : 'lose');
   recompenserMatch(victoire);
   // Les compteurs StatTrak™ des objets portés avancent d'un cran : la tenue du

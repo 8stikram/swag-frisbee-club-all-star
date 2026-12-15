@@ -57,6 +57,7 @@
 .menuD .tuile.c-green{background:var(--green)}
 .menuD .tuile.c-learn{background:var(--learn)}
 .menuD .tuile.c-casino{background:#e0574f;color:#2a0509}
+.menuD .tuile.c-histoire{background:#35e0ff}
 /* Survol et sélection au clavier partagent le même rendu, comme les .mbtn. */
 .menuD .tuile:not(.verrou):hover,.menuD .tuile:not(.verrou).sel{background:var(--ink);color:#fff;transform:translate(-2px,-2px);
   box-shadow:calc(var(--ombreTuile) + 2px) calc(var(--ombreTuile) + 2px) 0 var(--ink)}
