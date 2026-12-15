@@ -15,7 +15,7 @@ import { initMatch } from '../game/state.js';
 import { setMapId, getMapId } from '../data/maps.js';
 import { sfx, setDemoMuted, playTrack } from '../audio/audio.js';
 import { M, majMonde, dessinerMonde, sourisHistoire, toucheHistoire } from './moteur.js';
-import { DIFFICULTES, lister, charger, nouvellePartie, sauver, supprimer, POINTS_DEPART, STATS } from './sauvegarde.js';
+import { DIFFICULTES, lister, charger, nouvellePartie, sauver, supprimer, POINTS_DEPART, STATS, chargerCoop, nouvelleCoop } from './sauvegarde.js';
 import { C, cine, preparerMonde } from './contexte.js';
 import { creerHeros, apercu } from './creation.js';
 import { SALLES, ORDRE, SCRIPTS, ANNULE, nouveauRun, brancherButin } from './chapitre1.js';
@@ -24,7 +24,7 @@ import { phaseFPS } from './fps.js';
 import { apparenceComplete, recevoir } from './machines.js';
 import { brancherJouables, brancherPourMatch } from './jouables.js';
 import {
-  COOP, ouvrirSalon, lancerCoop, majHote, annoncerPhase, annoncerKO, annoncerFin, fermerCoop, surEquipe,
+  COOP, ouvrirSalon, lancerCoop, majHote, annoncerPhase, annoncerKO, annoncerFin, fermerCoop, surEquipe, annoncerDifficulte,
   rejoindrePartie, demarrerInvite, majInvite, finInvite,
 } from './coop.js';
 
@@ -118,8 +118,8 @@ function ecranEmplacements() {
   const parties = lister();
   const e = ecran(`<div class="hRangee"><div class="hTitre">MODE HISTOIRE<small>CHOISIS TA SAUVEGARDE · UNE PAR DIFFICULTÉ</small></div></div>
     <div class="hSlots"></div>
-    <div class="hCarte hCoop"><div><b>COOP EN LIGNE</b><small>DE 2 À 8 JOUEURS · CHACUN AVEC SON HÉROS ET SA SAUVEGARDE</small></div>
-      <span style="flex:1"></span><button class="hBtn rejoindre">REJOINDRE</button><button class="hBtn jaune heberger">HÉBERGER</button></div>
+    <div class="hCarte hCoop"><div class="perso"></div><div><b>COOP EN LIGNE</b><small>DE 2 À 8 JOUEURS · TON HÉROS COOP A SA PROPRE SAUVEGARDE</small><div class="qui"></div></div>
+      <span style="flex:1"></span><button class="hBtn monheros"></button><button class="hBtn vaisseau">VAISSEAU</button><button class="hBtn rejoindre">REJOINDRE</button><button class="hBtn jaune heberger">HÉBERGER</button></div>
     <div class="hPied"><span class="hAide"><kbd>ZQSD</kbd>/<kbd>WASD</kbd> bouger · <kbd>CLIC</kbd> maintenu : charger et lancer le disque · <kbd>MAJ</kbd> dash · <kbd>CLIC DROIT</kbd> ultime · <kbd>E</kbd> parler / ouvrir · <kbd>ÉCHAP</kbd> pause</span><span style="flex:1"></span><button class="hBtn retour">MENU</button></div>`);
   const box = e.querySelector('.hSlots');
   for (const [d, def] of Object.entries(DIFFICULTES)) {
@@ -144,30 +144,57 @@ function ecranEmplacements() {
     box.appendChild(s);
   }
   e.querySelector('.retour').onclick = () => { sfx('select'); quitterHistoire(); };
-  e.querySelector('.heberger').onclick = () => { sfx('select'); choisirHeros('HÉBERGER', 'L\'aventure reprend là où en est cette sauvegarde.', salonHote); };
-  e.querySelector('.rejoindre').onclick = () => { sfx('select'); choisirHeros('REJOINDRE', 'Ton héros rejoint la partie de ton ami. Tu gardes ce que tu gagnes.', salonInvite); };
+  // la coop : son héros à elle, créé ici, rangé dans sa propre sauvegarde
+  const pc = chargerCoop();
+  const pret = herosPret(pc);
+  const banniere = e.querySelector('.hCoop');
+  if (pret) {
+    banniere.querySelector('.perso').appendChild(miniature(apparenceComplete(pc)));
+    banniere.querySelector('.qui').innerHTML = `TON HÉROS COOP : <b>${echapper(pc.heros.nom)}</b> · ◈ ${pc.monnaie}${pc.caisses.length ? ' · 📦 ' + pc.caisses.length : ''}`;
+    const x = el('button', 'hBtn petit rouge suppr', '✕'); x.title = 'Effacer le héros coop';
+    x.onclick = ev => { ev.stopPropagation(); confirmer('Effacer ton héros coop et sa sauvegarde ? C\'est définitif.', () => { supprimer('coop'); ecranEmplacements(); }); };
+    banniere.appendChild(x);
+  } else {
+    banniere.querySelector('.perso').innerHTML = '<div class="vide">?</div>';
+    banniere.querySelector('.qui').textContent = 'Crée ton héros coop pour jouer avec tes amis.';
+  }
+  const mh = banniere.querySelector('.monheros');
+  mh.textContent = pret ? 'MON HÉROS' : '+ CRÉER MON HÉROS';
+  if (!pret) mh.classList.add('jaune');
+  banniere.querySelector('.vaisseau').classList.toggle('cache', !pret);
+  mh.onclick = () => {
+    sfx('select');
+    if (!pret) { avecHerosCoop(() => ecranEmplacements()); return; }
+    C.partie = pc;
+    fermerEcrans();
+    creerHeros(pc, () => ecranEmplacements(), { retour: ecranEmplacements, edition: true });
+  };
+  banniere.querySelector('.vaisseau').onclick = () => { sfx('select'); vaisseauCoop(pc); };
+  e.querySelector('.heberger').onclick = () => { sfx('select'); avecHerosCoop(salonHote); };
+  e.querySelector('.rejoindre').onclick = () => { sfx('select'); avecHerosCoop(salonInvite); };
 }
 
-// ---- La coop : choisir son héros, le salon de l'hôte, rejoindre un ami ----------------------
-function choisirHeros(titre, aide, suite) {
-  const parties = lister();
-  const l = Object.entries(DIFFICULTES).filter(([d]) => parties[d] && parties[d].heros && parties[d].heros.stats);
-  if (!l.length) { toast('Crée d\'abord ton héros : lance une partie solo.', '#ff5340'); return; }
-  if (l.length === 1) { suite(parties[l[0][0]]); return; }
+// ---- La coop : le héros coop, le salon de l'hôte, rejoindre un ami ------------------------------
+// Le héros est prêt quand ses points de départ sont tous placés (la création les exige).
+const herosPret = p => !!(p && p.heros && p.heros.stats && Object.values(p.heros.stats).reduce((a, b) => a + b, 0) >= POINTS_DEPART);
+function avecHerosCoop(suite) {
+  const p = chargerCoop() || nouvelleCoop();
+  if (herosPret(p)) { suite(p); return; }
+  C.partie = p;
+  sauver(p);
   fermerEcrans();
-  const e = ecran(`<div class="hRangee"><div class="hTitre">${titre}<small>${echapper(aide)} · AVEC QUEL HÉROS ?</small></div></div>
-    <div class="hSlots"></div><div class="hPied"><span style="flex:1"></span><button class="hBtn retour">RETOUR</button></div>`);
-  const box = e.querySelector('.hSlots');
-  for (const [d, def] of l) {
-    const p = parties[d];
-    const s = el('div', 'hSlot hCarte');
-    s.style.boxShadow = `.7cqh .7cqh 0 ${def.couleur}`;
-    s.innerHTML = `<div class="diff" style="color:${def.couleur};text-shadow:.3cqh .3cqh 0 #111318">${def.nom}</div><div class="apercu"></div><div class="infos"><b>${echapper(p.heros.nom)}</b></div>`;
-    s.querySelector('.apercu').appendChild(miniature(apparenceComplete(p)));
-    s.onclick = () => { sfx('select'); suite(p); };
-    box.appendChild(s);
-  }
-  e.querySelector('.retour').onclick = () => { sfx('select'); ecranEmplacements(); };
+  creerHeros(p, () => { sauver(p); suite(p); }, { retour: ecranEmplacements, finTexte: 'MON HÉROS COOP EST PRÊT ▶' });
+}
+// Le vaisseau du héros coop : ouvrir ses caisses, s'habiller, placer ses points
+function vaisseauCoop(p) {
+  C.partie = p;
+  fermerEcrans();
+  brancherButin();
+  M.surMort = () => mort();
+  nouveauRun();
+  scene = MONDE;
+  entrerVaisseau(FX);
+  fondu(false);
 }
 function miniature(app) {
   const c = apercu(app), big = document.createElement('canvas'); big.width = 64; big.height = 80; big.getContext('2d').drawImage(c, 0, 0);
@@ -187,10 +214,22 @@ async function salonHote(partie) {
   C.partie = partie;
   fermerEcrans();
   const e = ecran(`<div class="hRangee"><div class="hTitre">SALON COOP<small>DONNE CE CODE À TES AMIS · ILS CLIQUENT SUR REJOINDRE</small></div></div>
-    <div class="hSalon"><div class="hCode">· · · · ·</div><div class="hAide etat">Ouverture du salon…</div><div class="hEquipe"></div></div>
-    <div class="hPied"><span class="hAide">Les amis peuvent aussi arriver en cours de partie, avec le même code.</span><span style="flex:1"></span>
+    <div class="hSalon"><div class="hCode">· · · · ·</div><div class="hAide etat">Ouverture du salon…</div>
+      <div class="hRangee hDiffs"><span class="hAide">DIFFICULTÉ</span></div><div class="hEquipe"></div></div>
+    <div class="hPied"><span class="hAide">Les amis peuvent aussi arriver en cours de partie, avec le même code. La difficulté se change aussi en pause.</span><span style="flex:1"></span>
       <button class="hBtn annuler">ANNULER</button><button class="hBtn jaune lancer" disabled>LANCER</button></div>`);
   const eq = e.querySelector('.hEquipe');
+  const diffs = e.querySelector('.hDiffs');
+  const rendreDiffs = () => {
+    diffs.querySelectorAll('button').forEach(b => b.remove());
+    for (const [d, def] of Object.entries(DIFFICULTES)) {
+      const b = el('button', 'hBtn petit' + (partie.difficulte === d ? ' jaune' : ''), def.nom);
+      b.title = def.desc;
+      b.onclick = () => { if (partie.difficulte === d) return; sfx('move'); partie.difficulte = d; sauver(partie); rendreDiffs(); annoncerDifficulte(); };
+      diffs.appendChild(b);
+    }
+  };
+  rendreDiffs();
   surEquipe.fn = liste => {
     listeEquipe(eq, liste);
     const n = liste.length;
@@ -234,7 +273,11 @@ function salonInvite(partie) {
     if (champ.value.length !== 5) { etat.textContent = 'Le code fait 5 caractères.'; return; }
     sfx('select');
     go.disabled = true; champ.disabled = true; etat.textContent = 'Connexion…';
-    surEquipe.fn = liste => { listeEquipe(e.querySelector('.hEquipe'), liste); etat.textContent = 'Connecté ! En attente du lancement par ' + (liste[0] ? liste[0].nom : 'l\'hôte') + '…'; };
+    surEquipe.fn = (liste, diff) => {
+      listeEquipe(e.querySelector('.hEquipe'), liste);
+      const def = DIFFICULTES[diff];
+      etat.innerHTML = 'Connecté ! En attente du lancement par ' + echapper(liste[0] ? liste[0].nom : 'l\'hôte') + '…' + (def ? `<br>Difficulté : <b style="color:${def.couleur}">${def.nom}</b>` : '');
+    };
     try {
       await rejoindrePartie(champ.value, partie, {
         go: () => entrerCoopInvite(partie),
@@ -537,6 +580,7 @@ function ouvrirPause() {
     <button class="hBtn jaune reprendre">REPRENDRE</button>
     <button class="hBtn sauver">SAUVEGARDER</button>
     ${enChapitre ? '' : '<button class="hBtn ulti">ULTIME : ' + (p.ultime === 'meteore' ? 'PLUIE DE MÉTÉORES' : 'DISQUE NOVA') + '</button>'}
+    ${COOP.role === 'hote' ? '<button class="hBtn diff">DIFFICULTÉ : ' + DIFFICULTES[p.difficulte].nom + '</button>' : ''}
     <button class="hBtn rouge quitter">QUITTER AU MENU</button>
     <div class="hAide" style="color:#3a4256;text-align:center">${enChapitre ? 'En chapitre, on reprend au début de la salle.' : ''}</div></div>`, 'transparent');
   e.querySelector('.reprendre').onclick = fermerPause;
@@ -546,6 +590,15 @@ function ouvrirPause() {
     const l = p.ultimes || ['nova'];
     p.ultime = l[(l.indexOf(p.ultime) + 1) % l.length]; sauver(p); if (M.joueur) M.joueur.ultime = p.ultime;
     u.textContent = 'ULTIME : ' + (p.ultime === 'meteore' ? 'PLUIE DE MÉTÉORES' : 'DISQUE NOVA'); sfx('move');
+  };
+  const bd = e.querySelector('.diff');
+  if (bd) bd.onclick = () => {
+    const l = Object.keys(DIFFICULTES);
+    p.difficulte = l[(l.indexOf(p.difficulte) + 1) % l.length];
+    const d = DIFFICULTES[p.difficulte];
+    M.difficulte = { vie: d.vie, degats: d.degats };   // les dégâts tout de suite, la vie aux prochains ennemis
+    sauver(p); annoncerDifficulte(); sfx('move');
+    bd.textContent = 'DIFFICULTÉ : ' + d.nom;
   };
   e.querySelector('.quitter').onclick = () => {
     sauver(p); pause = false;

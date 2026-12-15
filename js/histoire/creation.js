@@ -93,7 +93,7 @@ const CACHES = { masque: ['neegy'], chaussures: ['neegy'] };
 const libre = (cat, id, deb) => PIECES[cat][id].d || deb.has(cat + ':' + id);
 
 // partie.heros = { nom, apparence, stats, pointsLibres } ; fini(partie) à la fin
-export function creerHeros(partie, fini, { retour, edition } = {}) {
+export function creerHeros(partie, fini, { retour, edition, finTexte } = {}) {
   const deb = vetementsDebloques();
   const app = structuredClone(partie.heros ? partie.heros.apparence : APPARENCE_DEFAUT);
   let nom = partie.heros ? partie.heros.nom : '';
@@ -275,7 +275,7 @@ export function creerHeros(partie, fini, { retour, edition } = {}) {
     majSuite();
   }
   function majSuite() {
-    suite.textContent = etape === 'stats' ? (edition ? 'TERMINER' : 'COMMENCER L\'HISTOIRE ▶') : (edition ? 'TERMINER' : 'STATISTIQUES ▶');
+    suite.textContent = etape === 'stats' ? (edition ? 'TERMINER' : finTexte || 'COMMENCER L\'HISTOIRE ▶') : (edition ? 'TERMINER' : 'STATISTIQUES ▶');
     aide.innerHTML = etape === 'stats' ? '' : 'Sauvegarde automatique à chaque changement';
     const reste = POINTS_DEPART - Object.values(stats).reduce((a, b) => a + b, 0);
     suite.disabled = (etape === 'apparence' && !nom.trim()) || (etape === 'stats' && reste > 0);

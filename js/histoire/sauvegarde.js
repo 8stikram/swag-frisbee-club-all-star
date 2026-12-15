@@ -68,7 +68,20 @@ export function charger(difficulte) {
 export function sauver(partie) {
   if (!partie) return false;
   partie.maj = Date.now();
-  return ecrireJSON(cle(partie.difficulte), partie);
+  return ecrireJSON(cle(partie.slot || partie.difficulte), partie);
+}
+
+// ---- La sauvegarde COOP : un héros rien que pour jouer entre amis ------------
+// À part des trois sauvegardes solo ; sa difficulté est celle que l'hôte choisit.
+export function chargerCoop() {
+  const p = charger('coop');
+  if (p) p.slot = 'coop';
+  return p;
+}
+export function nouvelleCoop() {
+  const p = nouvellePartie('normal');
+  p.slot = 'coop';
+  return p;
 }
 
 export function supprimer(difficulte) {
@@ -84,7 +97,7 @@ export function lister() {
 // La dernière partie jouée (pour le héros jouable en versus)
 export function derniereAvecHeros() {
   let mieux = null;
-  for (const p of Object.values(lister())) if (p && p.heros && (!mieux || p.maj > mieux.maj)) mieux = p;
+  for (const p of [...Object.values(lister()), chargerCoop()]) if (p && p.heros && (!mieux || p.maj > mieux.maj)) mieux = p;
   return mieux;
 }
 

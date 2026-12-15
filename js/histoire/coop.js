@@ -17,7 +17,7 @@ import { heberger, rejoindre, envoyerA } from '../reseau/groupe.js';
 import { persoHeros, portraitHeros } from './heros-hd.js';
 import { C, QUI } from './contexte.js';
 import { apparenceComplete } from './machines.js';
-import { statsEffectives, sauver } from './sauvegarde.js';
+import { statsEffectives, sauver, DIFFICULTES } from './sauvegarde.js';
 import { OBJETS } from './donnees/objets.js';
 import { SALLES, DESSINS_PROPS, recevoirDon } from './chapitre1.js';
 import {
@@ -89,9 +89,12 @@ function equipeVue() {
 export const surEquipe = { fn: null };
 function annoncerEquipe() {
   COOP.equipe = equipeVue();
-  COOP.G && COOP.G.diffuser({ t: 'equipe', liste: COOP.equipe }, true);
-  if (surEquipe.fn) surEquipe.fn(COOP.equipe);
+  COOP.diff = C.partie.difficulte;
+  COOP.G && COOP.G.diffuser({ t: 'equipe', liste: COOP.equipe, diff: COOP.diff }, true);
+  if (surEquipe.fn) surEquipe.fn(COOP.equipe, COOP.diff);
 }
+// l'hôte change la difficulté (dans le salon ou en pause) : tout le monde le sait
+export function annoncerDifficulte() { if (COOP.role === 'hote' && COOP.G) annoncerEquipe(); }
 function messageHote(pair, m) {
   if (m.t === 'salut') {
     if (M.distants.some(j => j.idNet === pair.id)) return;
@@ -242,7 +245,11 @@ function persona(A) {
 function messageInvite(m) {
   switch (m.t) {
     case 'bienvenue': COOP.monId = m.id; COOP.hote = m.hote; break;
-    case 'equipe': COOP.equipe = m.liste; if (surEquipe.fn) surEquipe.fn(m.liste); break;
+    case 'equipe':
+      if (I.moi && m.diff && COOP.diff && m.diff !== COOP.diff && DIFFICULTES[m.diff]) toast('⚙ L\'hôte passe en ' + DIFFICULTES[m.diff].nom, DIFFICULTES[m.diff].couleur);
+      COOP.equipe = m.liste; COOP.diff = m.diff;
+      if (surEquipe.fn) surEquipe.fn(m.liste, m.diff);
+      break;
     case 'app': I.apps.set(m.id, m.app); for (const p of I.persos.values()) if (p._A === m.id) Object.assign(p, persona(m.id)); break;
     case 'go': if (I.quand) I.quand.go(); break;
     case 's': if (!I.photo || m.n > I.photo.n || I.photo.n - m.n > 60) I.photo = m, I.photoNeuve = true; break;
