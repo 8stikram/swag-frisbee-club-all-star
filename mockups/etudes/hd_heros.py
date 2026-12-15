@@ -1241,7 +1241,7 @@ def neegy():
 # sport. Mêmes règles : couleur 1 en a-e, couleur 2 en f-j, fixes en capitales.
 # ===========================================================================
 CHIFFRES = {'7': ["AAA", "..A", ".A.", ".A.", ".A."], '1': [".A.", "AA.", ".A.", ".A.", "AAA"],
-            '9': ["AAA", "A.A", "AAA", "..A", "AAA"], 'S': ["AAA", "A..", "AAA", "..A", "AAA"]}
+            '9': ["AAA", "A.A", "AAA", "..A", "AAA"], 'A': [".A.", "A.A", "AAA", "A.A", "A.A"], 'S': ["AAA", "A..", "AAA", "..A", "AAA"]}
 
 
 def _chiffre(p, calque, x0, y0, c, t='A', dedans=None):
@@ -1251,7 +1251,7 @@ def _chiffre(p, calque, x0, y0, c, t='A', dedans=None):
 
 
 def tenues_plus():
-    F = {'A': '#f4f4f6', 'B': '#c9ccd4', 'C': '#3a3a40', 'D': '#1a1a20', 'E': '#e0b040'}
+    F = {'A': '#f4f4f6', 'B': '#c9ccd4', 'C': '#1e6a3a', 'D': '#1a1a20', 'E': '#ffe04a'}
     # MAILLOT DE FRISBEE : numéroté, panneaux de côté et épaules en couleur 2
     p = piece('haut', 'maillot', 'Maillot du club', ('#2a6ad0', '#ffd83a'), fixes=F)
     b, m = _buste(col=ENCOLURE), _manches(jusque=38)
@@ -1269,12 +1269,13 @@ def tenues_plus():
     b, m = _buste(haut=29), _manches(jusque=38)
     b -= {(x, y) for y in range(29, 35) for x in range(29, 35) if abs(x - 31.5) <= (34 - y) * .6}
     _poser_haut(p, b, m)
-    for q in list(b) + list(m):
-        cal = 'Torse' if q in b else 'Bras'
-        x, y = q
-        if (x * 3 + y * 5) % 11 == 0: p.calques[cal][q] = 'f'
-        elif (x * 3 + y * 5) % 11 in (1, 10) and (x + y) % 2: p.calques[cal][q] = 'g'
-        elif (x * 7 + y * 2) % 13 == 0: p.calques[cal][q] = 'A'
+    # des fleurs nettes en quinconce : cœur jaune, quatre pétales, une feuille
+    for k, cy in enumerate(range(30, 50, 5)):
+        for cx in range(16 + (k % 2) * 3, 48, 6):
+            for (dx, dy), t in (((0, 0), 'E'), ((1, 0), 'f'), ((-1, 0), 'f'), ((0, 1), 'f'), ((0, -1), 'g'), ((2, 2), 'C')):
+                q = (cx + dx, cy + dy)
+                if q in b: p.calques['Torse'][q] = t
+                elif q in m: p.calques['Bras'][q] = t
     for y in range(35, 48): p.calques['Torse'][(31, y)] = 'c'
     # HAUT TECHWEAR : manches longues, harnais croisé, boucle
     p = piece('haut', 'techwear', 'Haut techwear', ('#1e2028', '#c8ff3a'), fixes=F)
@@ -1298,7 +1299,7 @@ def tenues_plus():
     for q in m:
         if q[1] in (35, 39, 43): p.calques['Bras'][q] = 'c'
         if q[1] >= 47: p.calques['Bras'][q] = 'h'
-    for y in range(29, 50): p.calques['Torse'][(31, y)] = 'C'
+    for y in range(29, 50): p.calques['Torse'][(31, y)] = 'D'
     # TEDDY (veste de club) : corps couleur 1, manches couleur 2, bords rayés, la lettre
     p = piece('veste', 'teddy', 'Teddy du club', ('#7a1a2a', '#f2ead8'), fixes=F)
     b = _buste(haut=29, bas=49, ampleur=1) - ENCOLURE
@@ -1312,11 +1313,11 @@ def tenues_plus():
         if q[1] >= 46: p.calques['Bras'][q] = 'A' if q[1] == 46 else 'd'
     for y in range(31, 48):
         if y % 3 == 0: p.calques['Torse'][(31, y)] = 'E'
-    _chiffre(p, 'Torse', 34, 34, 'S', t='f', dedans=b)
+    _chiffre(p, 'Torse', 34, 34, 'A', t='f', dedans=b)
     # TRENCH : long, ceinturé, double boutonnage
     p = piece('veste', 'trench', 'Trench', ('#c8a46a', '#5a4024'), fixes=F, depart=False)
     b = _buste(haut=29, bas=49, ampleur=1) - ENCOLURE
-    pans = {(x, y) for y in range(48, 64) for x in range(20 - (y - 48) // 5, 44 + (y - 48) // 5) if not (31 <= x <= 32 and y >= 52)}
+    pans = {(x, y) for y in range(48, 62) for x in range(21 - (y - 48) // 7, 43 + (y - 48) // 7) if not (31 <= x <= 32 and y >= 52)}
     m = _manches(ampleur=1)
     p.poser('Torse', ombrer(b | pans, largeur=.3, sur=M_TETE()))
     p.poser('Bras', ombrer(m, largeur=.3))

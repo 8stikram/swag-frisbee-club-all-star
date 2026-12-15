@@ -447,7 +447,7 @@ import { debloquerVetement } from './sauvegarde.js';
 import { PIECES } from './heros-hd.js';
 const DEBLOCAGES = {
   hall: [['haut', 'pull'], ['veste', 'manteau']], centreville: [['haut', 'tactique'], ['bas', 'treillis']],
-  rue: [['veste', 'perfecto'], ['chapeau', 'paille']], toit: [['veste', 'costume'], ['bas', 'costume'], ['haut', 'chemise_cravate']],
+  rue: [['veste', 'perfecto'], ['chapeau', 'paille'], ['veste', 'trench']], toit: [['veste', 'costume'], ['bas', 'costume'], ['haut', 'chemise_cravate']],
   couloir: [['veste', 'survetement'], ['haut', 'neon']],
   bureau: [['veste', 'kimono'], ['haut', 'uniforme'], ['bas', 'jupe'], ['chaussures', 'derbies'], ['lunettes', 'monocle'], ['lunettes', 'ski'], ['pilosite', 'barbe_longue'], ['arme', 'fusil']],
 };

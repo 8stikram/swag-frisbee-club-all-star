@@ -236,3 +236,9 @@
 #histoire .hCarteMonde canvas:active{cursor:grabbing}
 #histoire .hPin{position:absolute;transform:translate(-50%,-100%);text-align:center;line-height:1.1;white-space:nowrap;transition:opacity .15s}
 #histoire .hPin small{font-size:1.2cqh;opacity:.7}
+
+/* les ensembles tout prêts */
+#histoire .hGrille.ensembles{display:grid;grid-template-columns:repeat(4,1fr);gap:1cqh;overflow:auto;flex:1;min-height:0}
+#histoire .hVignette.ensemble{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:.4cqh;padding:.6cqh;color:#fff;font:700 1.6cqh 'Chakra Petch',sans-serif;letter-spacing:.06em}
+#histoire .hVignette.ensemble canvas{flex:1;min-height:0;width:auto;max-width:100%}
+#histoire .hVignette.ensemble.verrou{opacity:.45;cursor:default}

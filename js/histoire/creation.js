@@ -77,6 +77,7 @@ export function palette(parent, couleur, surChoix, x, y) {
 // ---- Les onglets -----------------------------------------------------------------
 const ONGLETS = [
   { id: 'identite', nom: 'IDENTITÉ' },
+  { id: 'ensembles', nom: 'ENSEMBLES' },
   { id: 'cheveux', nom: 'COIFFURE', cat: 'cheveux' },
   { id: 'visage', nom: 'VISAGE', cats: ['lunettes', 'masque', 'bandeau', 'pilosite'] },
   { id: 'chapeau', nom: 'CHAPEAU', cat: 'chapeau' },
@@ -88,6 +89,17 @@ const ONGLETS = [
 const NOMS_CAT = { lunettes: 'LUNETTES', masque: 'MASQUES', bandeau: 'BANDEAUX', pilosite: 'BARBE' };
 const SANS = new Set(['veste', 'lunettes', 'masque', 'bandeau', 'pilosite', 'chapeau', 'cheveux']);
 
+// Les ensembles tout prêts : une tenue complète en un clic (les couleurs aussi)
+const ENSEMBLES = [
+  { nom: 'CLUB', haut: ['maillot', '#2a6ad0', '#ffd83a'], veste: null, bas: ['short', '#f2f2f4', null], chaussures: ['baskets', null, null] },
+  { nom: 'STREET', haut: ['sweat', '#2a2a30', '#e8e8ec'], veste: ['doudoune', '#e8622a', null], bas: ['baggy', '#4a6aa8', null], chaussures: ['montantes', null, null] },
+  { nom: 'TECHWEAR', haut: ['techwear', '#1e2028', '#c8ff3a'], veste: null, bas: ['techpant', '#24262e', '#c8ff3a'], chaussures: ['rangers', null, null] },
+  { nom: 'VARSITY', haut: ['tshirt', '#f2f2f4', '#7a1a2a'], veste: ['teddy', '#7a1a2a', '#f2ead8'], bas: ['jean', '#2a3a6a', null], chaussures: ['baskets', null, null] },
+  { nom: 'VACANCES', haut: ['hawai', '#1aa89a', '#ff7a8a'], veste: null, bas: ['short', '#d8c39a', null], chaussures: ['baskets', '#f2f2f4', '#1aa89a'] },
+  { nom: 'DÉTECTIVE', haut: ['chemise', '#f2f2f4', '#3a6fd0'], veste: ['trench', '#c8a46a', '#5a4024'], bas: ['costume', '#2a3048', null], chaussures: ['derbies', null, null] },
+  { nom: 'RIDER', haut: ['tshirt', '#1e1e24', '#d63a3a'], veste: ['perfecto', '#1e1e24', null], bas: ['jean', '#1e2430', null], chaussures: ['rangers', null, null] },
+  { nom: 'SPORTIF', haut: ['tshirt', '#f2f2f4', '#2a4ab0'], veste: ['survetement', '#2a4ab0', '#f2f2f4'], bas: ['jogging', '#2a4ab0', '#f2f2f4'], chaussures: ['baskets', null, null] },
+];
 // Ce qu'un PNJ porte et qu'on ne choisit jamais à la création
 const CACHES = { masque: ['neegy'], chaussures: ['neegy'] };
 const libre = (cat, id, deb) => PIECES[cat][id].d || deb.has(cat + ':' + id);
@@ -258,6 +270,22 @@ export function creerHeros(partie, fini, { retour, edition, finTexte } = {}) {
       const n = el('div', 'hAide', 'Un seul gabarit, celui des champions du club. Toutes les couleurs sont libres : la pastille arc-en-ciel ouvre la palette.');
       corps.appendChild(n);
       setTimeout(() => champ.focus(), 50);
+    } else if (o.id === 'ensembles') {
+      corps.appendChild(el('div', 'hAide', 'Une tenue complète en un clic. Tu peux tout retoucher ensuite dans les autres onglets. 🔒 = une pièce à débloquer en jouant.'));
+      const gr = el('div', 'hGrille ensembles');
+      for (const en of ENSEMBLES) {
+        const pieces = ['haut', 'veste', 'bas', 'chaussures'].filter(c => en[c]);
+        const ok = pieces.every(c => PIECES[c][en[c][0]] && libre(c, en[c][0], deb));
+        const b = el('button', 'hVignette ensemble' + (ok ? '' : ' verrou'));
+        const essai = { ...app };
+        for (const c of ['haut', 'veste', 'bas', 'chaussures']) essai[c] = en[c] ? [...en[c]] : null;
+        const c = apercu(essai); c.style.imageRendering = 'pixelated';
+        b.appendChild(c); b.appendChild(el('span', '', (ok ? '' : '🔒 ') + en.nom));
+        b.disabled = !ok;
+        b.onclick = () => { for (const k of ['haut', 'veste', 'bas', 'chaussures']) app[k] = en[k] ? [...en[k]] : null; sfx('select'); sauvegarder(); rebatir(); };
+        gr.appendChild(b);
+      }
+      corps.appendChild(gr);
     } else if (o.cats) {
       // le visage : quatre familles dans le même onglet
       let sous = corps.dataset.sous && o.cats.includes(corps.dataset.sous) ? corps.dataset.sous : o.cats[0];

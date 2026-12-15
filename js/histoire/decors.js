@@ -327,7 +327,21 @@ const DECORS = {
     g.fillStyle = '#ffd86a'; g.fillRect(468, 50, 24, 12);
     g.font = '9px "Archivo Black"'; g.fillStyle = '#3a2a10'; g.textAlign = 'center'; g.fillText('3', 480, 59);
     // carrelage en damier, usé
-    for (let y = 250; y < H; y += 32) for (let x = 0; x < W; x += 32) { g.fillStyle = ((x + y) / 32) % 2 ? '#c8bfa8' : '#8a7e66'; g.fillRect(x, y, 32, 32); }
+    for (let y = 250; y < H; y += 32) for (let x = 0; x < W; x += 32) {
+      const n = (x / 32 + (y - 250) / 32) % 2;
+      g.fillStyle = n ? '#d8ceb4' : '#6a5e4a'; g.fillRect(x, y, 32, 32);
+      g.fillStyle = n ? '#eee4c8' : '#7e715a'; g.fillRect(x, y, 32, 2); g.fillRect(x, y, 2, 32);
+      if ((x * 7 + y * 3) % 5 === 0) { g.fillStyle = 'rgba(40,30,20,.25)'; g.fillRect(x + 8, y + 14, 10, 2); }   // l'usure
+    }
+    // le lambris et les appliques au mur
+    g.fillStyle = '#2a2016'; g.fillRect(0, 170, 398, 66); g.fillRect(562, 170, W - 562, 66);
+    for (let x = 0; x < W; x += 60) { if (x + 54 > 398 && x < 562) continue; g.fillStyle = '#3a2c1e'; g.fillRect(x + 6, 178, 48, 50); g.fillStyle = '#4a3a28'; g.fillRect(x + 6, 178, 48, 2); }
+    g.fillStyle = '#5a4a34'; g.fillRect(0, 168, 398, 4); g.fillRect(562, 168, W - 562, 4);
+    for (const x of [60, 300, 660, 900]) {
+      const d = g.createRadialGradient(x, 70, 2, x, 70, 70); d.addColorStop(0, 'rgba(255,200,120,.55)'); d.addColorStop(1, 'rgba(255,200,120,0)');
+      g.fillStyle = d; g.fillRect(x - 70, 0, 140, 160);
+      g.fillStyle = '#c8a050'; g.fillRect(x - 6, 74, 12, 4); g.fillStyle = '#fff0c8'; g.fillRect(x - 4, 62, 8, 12);
+    }
     degrade(g, 250, H, ['rgba(0,0,0,.05)', 'rgba(0,0,0,.35)']);
     g.fillStyle = '#7a2a2a'; g.fillRect(380, 260, 200, 340);
     g.fillStyle = '#8a3434'; g.fillRect(392, 260, 176, 340);
@@ -381,9 +395,28 @@ const DECORS = {
     ciel(g, 260);
     skyline(g, 262, 51, { hmin: 60, hmax: 200 });
     skyline(g, 262, 57, { hmin: 30, hmax: 90, couleur: '#1a1230', fen: .6 });
+    // le château d'eau et l'enseigne sur les toits voisins
+    g.fillStyle = '#1a1626'; g.fillRect(96, 150, 8, 100); g.fillRect(156, 150, 8, 100);
+    g.fillStyle = '#2a2236'; g.fillRect(84, 100, 92, 56); g.fillStyle = '#3a3046'; for (let x = 88; x < 176; x += 8) g.fillRect(x, 100, 4, 56);
+    g.fillStyle = '#1a1626'; g.beginPath(); g.moveTo(80, 100); g.lineTo(130, 70); g.lineTo(180, 100); g.fill();
     g.fillStyle = '#3a3646'; g.fillRect(0, 250, W, 16);
+    // le parapet et son garde-corps
+    g.fillStyle = '#4a4656'; g.fillRect(0, 244, W, 8); g.fillStyle = '#6a6676'; g.fillRect(0, 244, W, 2);
+    for (let x = 0; x < W; x += 40) { g.fillStyle = '#5a5666'; g.fillRect(x, 222, 4, 24); }
+    g.fillStyle = '#5a5666'; g.fillRect(0, 222, W, 4);
+    // le sol : dalles de béton et gravier
     g.fillStyle = '#2a2836'; g.fillRect(0, 262, W, H - 262);
-    for (let y = 270; y < H; y += 26) { g.fillStyle = 'rgba(255,255,255,.03)'; g.fillRect(0, y, W, 2); }
+    const r = graine(29);
+    for (let y = 266; y < H; y += 48) for (let x = ((y / 48) % 2) * 32; x < W; x += 64) { g.fillStyle = '#322f40'; g.fillRect(x + 2, y + 2, 60, 44); g.fillStyle = '#3a3748'; g.fillRect(x + 2, y + 2, 60, 2); }
+    for (let i = 0; i < 500; i++) { g.fillStyle = r() > .5 ? '#3e3a4e' : '#1e1c28'; g.fillRect(Math.floor(r() * W / 2) * 2, 266 + Math.floor(r() * (H - 266) / 2) * 2, 2, 2); }
+    // les flaques qui reflètent les néons
+    for (const [x, y, c] of [[620, 420, 'rgba(53,224,255,.25)'], [240, 330, 'rgba(242,105,140,.22)'], [760, 540, 'rgba(53,224,255,.18)']]) {
+      g.fillStyle = 'rgba(10,10,24,.6)'; g.beginPath(); g.ellipse(x, y, 60, 14, 0, 0, TAU); g.fill();
+      g.fillStyle = c; g.fillRect(x - 40, y - 2, 80, 2); g.fillRect(x - 20, y + 4, 40, 2);
+    }
+    // le H de l'héliport
+    g.strokeStyle = 'rgba(255,216,58,.5)'; g.lineWidth = 6; g.beginPath(); g.ellipse(480, 420, 120, 52, 0, 0, TAU); g.stroke();
+    g.fillStyle = 'rgba(255,216,58,.5)'; g.fillRect(452, 396, 10, 48); g.fillRect(498, 396, 10, 48); g.fillRect(452, 416, 56, 8);
     // les climatiseurs, les tuyaux, l'antenne
     g.fillStyle = '#5a5e6a'; g.fillRect(40, 470, 90, 70); g.fillStyle = '#3a3e48'; g.beginPath(); g.arc(85, 505, 26, 0, TAU); g.fill();
     g.fillStyle = '#4a4e58'; g.fillRect(860, 300, 14, 220); g.fillRect(820, 300, 80, 10);
@@ -398,8 +431,27 @@ const DECORS = {
       g.fillStyle = '#ffd83a'; g.globalAlpha = .1; g.fillRect(x - 10, 236, 100, 30); g.globalAlpha = 1;
     }
     g.fillStyle = '#ffd83a'; for (let x = 0; x < W; x += 6) g.fillRect(x, 60, 3, 2);
+    // le papier peint à motifs et les tableaux dorés entre les portes
+    for (let y = 70; y < 236; y += 12) for (let x = (y / 12 % 2) * 6; x < W; x += 12) { g.fillStyle = 'rgba(255,216,58,.07)'; g.fillRect(x, y, 4, 4); }
+    for (let x = 120; x < 860; x += 180) {
+      g.fillStyle = '#c89a2a'; g.fillRect(x, 110, 54, 70); g.fillStyle = '#ffd83a'; g.fillRect(x, 110, 54, 2);
+      g.fillStyle = '#1a1426'; g.fillRect(x + 6, 116, 42, 58);
+      g.fillStyle = '#ffd83a'; g.fillRect(x + 21, 128, 12, 12); g.fillRect(x + 17, 142, 20, 22);   // un buste doré
+    }
+    // les lustres
+    for (const x of [210, 570]) {
+      g.fillStyle = '#c89a2a'; g.fillRect(x - 1, 0, 2, 26); g.fillRect(x - 24, 26, 48, 4);
+      for (let k = -2; k <= 2; k++) { g.fillStyle = '#fff2c8'; g.fillRect(x + k * 10 - 2, 18, 4, 8); }
+      const d = g.createRadialGradient(x, 30, 4, x, 30, 120); d.addColorStop(0, 'rgba(255,216,120,.35)'); d.addColorStop(1, 'rgba(255,216,120,0)');
+      g.fillStyle = d; g.fillRect(x - 120, 0, 240, 160);
+    }
     g.fillStyle = '#0a0810'; g.fillRect(0, 238, W, 10);
-    for (let y = 248; y < H; y += 30) { g.fillStyle = (y / 30 | 0) % 2 ? '#1a1622' : '#16131e'; g.fillRect(0, y, W, 30); }
+    // le parquet en point de Hongrie
+    for (let y = 248; y < H; y += 16) for (let x = 0; x < W; x += 32) {
+      const n = ((x / 32) + Math.floor((y - 248) / 16)) % 2;
+      g.fillStyle = n ? '#2a1e18' : '#33251c'; g.fillRect(x, y, 32, 16);
+      g.fillStyle = n ? '#3a2a20' : '#42301f'; g.fillRect(x, y, 32, 2);
+    }
     // le tapis doré jusqu'au bureau
     g.fillStyle = '#4a3a10'; g.fillRect(0, 380, W, 70); g.fillStyle = '#6a5418'; g.fillRect(0, 386, W, 58);
     g.fillStyle = '#ffd83a'; g.globalAlpha = .4; g.fillRect(0, 388, W, 2); g.fillRect(0, 440, W, 2); g.globalAlpha = 1;
@@ -417,6 +469,22 @@ const DECORS = {
     g.strokeStyle = 'rgba(255,216,58,.18)'; g.lineWidth = 1.5;
     const r = graine(13);
     for (let i = 0; i < 16; i++) { g.beginPath(); let x = r() * W, y = 250 + r() * 350; g.moveTo(x, y); for (let j = 0; j < 4; j++) { x += 40 + r() * 60; y += (r() - .5) * 50; g.lineTo(x, y); } g.stroke(); }
+    // les dalles de marbre
+    for (let y = 248; y < H; y += 64) for (let x = 0; x < W; x += 64) { g.fillStyle = 'rgba(255,255,255,.03)'; g.fillRect(x, y, 62, 62); g.fillStyle = 'rgba(255,216,58,.12)'; g.fillRect(x, y, 64, 2); g.fillRect(x, y, 2, 64); }
+    // les colonnes dorées et les statues de Neegy
+    for (const x of [40, 880]) {
+      g.fillStyle = '#2a2014'; g.fillRect(x, 20, 40, 228); g.fillStyle = '#c89a2a'; g.fillRect(x + 4, 20, 6, 228); g.fillStyle = '#ffd83a'; g.fillRect(x, 20, 40, 8); g.fillRect(x, 240, 40, 8);
+    }
+    for (const x of [150, 810]) {
+      ombreSol(g, x, 330, 40, 10);
+      g.fillStyle = '#4a3a20'; g.fillRect(x - 30, 290, 60, 40); g.fillStyle = '#6a5428'; g.fillRect(x - 30, 290, 60, 4);
+      g.fillStyle = '#c89a2a'; g.fillRect(x - 14, 220, 28, 70); g.fillStyle = '#ffd83a'; g.fillRect(x - 14, 220, 8, 70);
+      g.fillStyle = '#c89a2a'; g.fillRect(x - 10, 196, 20, 24); g.fillStyle = '#ffd83a'; g.fillRect(x - 10, 196, 6, 24);
+      g.fillStyle = '#8a6a1a'; g.fillRect(x - 22, 232, 8, 40); g.fillRect(x + 14, 232, 8, 40);
+    }
+    // le tapis rouge jusqu'au bureau
+    g.fillStyle = '#4a0e14'; g.fillRect(420, 300, 120, H - 300); g.fillStyle = '#7a1a22'; g.fillRect(428, 300, 104, H - 300);
+    g.fillStyle = '#ffd83a'; g.fillRect(428, 300, 2, H - 300); g.fillRect(530, 300, 2, H - 300);
     // le grand bureau de verre
     ombreSol(g, 480, 300, 150, 18);
     g.fillStyle = 'rgba(160,220,255,.25)'; g.fillRect(340, 262, 280, 36);
