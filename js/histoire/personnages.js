@@ -33,20 +33,38 @@ export const APPARENCES = {
   femme: { peau: '#f3caa4', yeux: '#2f9a6a', cheveux: ['long_ondule', '#8a3a1a', '#e0a060'], haut: ['chemise', '#f2698c', '#ffffff'], bas: ['jupe', '#2a3a6a', '#1a2a4a'], chaussures: ['baskets', '#ffffff', '#f2698c'] },
 };
 
-// Les hommes de main : chauves, tenue de combat noire, batte futuriste.
-// Quatre variantes de peau, deux de lunettes, pour que la foule ne soit pas
-// trente clones.
-const PEAUX_SBIRES = ['#f3caa4', '#d9a17c', '#9a6440', '#c49464'];
+// Les hommes de main : le gang de Kirkito. Ses couleurs (bleu roi et or) sur des
+// tenues de rue dépareillées : doudoune, débardeur, teddy, chemise à fleurs,
+// perfecto, maillot, blouson, costard. Huit dégaines qui tournent, quatre
+// peaux, deux couleurs de batte : la foule n'est pas trente clones.
+const PEAUX_SBIRES = ['#f3caa4', '#d9a17c', '#9a6440', '#c49464', '#7a4a2a'];
+const BL = '#2a4ab0', BL2 = '#1a2a6a', JA = '#ffd83a', NO = '#16161c';
+const DEGAINES = [
+  { haut: ['sweat', BL, JA], veste: ['doudoune', BL2, JA], bas: ['baggy', '#2a3048', JA], chaussures: ['baskets', '#f2f2f4', BL], chapeau: ['casquette_envers', NO, JA] },
+  { haut: ['debardeur', '#f2f2f4', null], bas: ['jogging', BL2, JA], chaussures: ['montantes', NO, JA], bandeau: ['bandana', BL, JA], pilosite: ['bouc', '#1a1210', null] },
+  { haut: ['tshirt', NO, BL], veste: ['teddy', BL, JA], bas: ['jean', '#2a3a5a', JA], chaussures: ['baskets', NO, '#f2f2f4'], masque: ['cagoule', NO, BL] },
+  { haut: ['hawai', BL2, JA], bas: ['cargo', '#2a2a34', BL], chaussures: ['rangers', '#0e0e12', '#24242c'], lunettes: ['aviateur', '#c8a050', '#3a2a10'], pilosite: ['barbe', '#1a1210', null] },
+  { haut: ['debardeur', '#f2f2f4', null], veste: ['perfecto', BL, JA], bas: ['techpant', BL2, JA], chaussures: ['montantes', NO, JA], lunettes: ['solaires', '#14161c', JA] },
+  { haut: ['maillot', BL, JA], bas: ['short', NO, JA], chaussures: ['baskets', '#f2f2f4', BL], bandeau: ['serre_tete', JA, BL], lunettes: ['wayfarer', '#14161c', '#3a2a10'] },
+  { haut: ['sweat', NO, JA], veste: ['blouson', BL, JA], bas: ['jogging', NO, BL], chaussures: ['baskets', BL, '#f2f2f4'], chapeau: ['bonnet', BL, JA] },
+  { haut: ['chemise_cravate', '#f2f2f4', BL], veste: ['costume', BL2, JA], bas: ['costume', BL2, NO], chaussures: ['derbies', '#1a1210', '#000000'], lunettes: ['solaires', '#14161c', JA] },
+];
 export function apparenceSbire(i) {
-  return { peau: PEAUX_SBIRES[i % 4], yeux: '#2a1c12', cheveux: ['chauve', '#1a1210', null],
-    haut: ['tactique', '#1a1a20', '#2a2a32'], bas: ['treillis', '#16161c', '#24242c'], chaussures: ['rangers', '#0e0e12', '#24242c'],
-    lunettes: i % 3 === 1 ? ['visiere', '#14161c', '#ff2a3a'] : null, arme: ['batte', '#2a2e36', i % 2 ? '#35e0ff' : '#f2698c'] };
+  return { peau: PEAUX_SBIRES[i % 5], yeux: '#2a1c12', cheveux: ['chauve', '#1a1210', null],
+    veste: null, lunettes: null, masque: null, bandeau: null, chapeau: null, pilosite: null,
+    ...structuredClone(DEGAINES[i % DEGAINES.length]),
+    arme: ['batte', '#2a2e36', i % 2 ? JA : '#35e0ff'] };
 }
-// Les robots dorés de Neegy : l'armure dorée complète, une visière rouge
-export function apparenceRobot(i = 0) {
-  return { peau: '#8a8e99', yeux: '#ff2a3a', cheveux: null, haut: ['tactique', '#3a3a44', '#2a2a32'], bas: ['treillis', '#3a3a44', '#2a2a32'],
-    chaussures: ['rangers', '#2a2a30', '#14161c'], lunettes: ['visiere', '#14161c', '#ff2a3a'],
-    armure: [['casque', OR, '#8a5a10'], ['gilet', OR, '#8a5a10'], ['epaulieres', OR, '#8a5a10'], ['gants', OR, '#8a5a10'], ['genouilleres', OR, '#8a5a10'], ['bottes', OR, '#8a5a10']] };
+// Les robots dorés de Neegy : armure dorée complète, deux modèles qui alternent
+// (masque-plaque à fentes rouges, ou visière laser)
+let nRobot = 0;
+const ARMURE_OR = [['casque', OR, '#8a5a10'], ['gilet', OR, '#8a5a10'], ['epaulieres', OR, '#8a5a10'], ['gants', OR, '#8a5a10'], ['genouilleres', OR, '#8a5a10'], ['bottes', OR, '#8a5a10']];
+export function apparenceRobot(i = nRobot++) {
+  return i % 2
+    ? { peau: OR, yeux: '#ff2a3a', cheveux: null, haut: ['tactique', '#3a3a44', '#ff2a3a'], bas: ['techpant', '#3a3a44', '#ff2a3a'],
+      chaussures: ['rangers', '#2a2a30', '#14161c'], lunettes: ['visiere', '#14161c', '#ff2a3a'], armure: structuredClone(ARMURE_OR.filter(a => a[0] !== 'genouilleres')) }
+    : { peau: '#8a8e99', yeux: '#ff2a3a', cheveux: null, haut: ['tactique', '#2a2a34', JA], bas: ['treillis', '#2a2a34', '#1a1a20'],
+      chaussures: ['rangers', '#2a2a30', '#14161c'], masque: ['hockey', OR, '#ff2a3a'], armure: structuredClone(ARMURE_OR) };
 }
 
 export const hdDe = app => persoHeros(app);

@@ -96,6 +96,8 @@ export function chargerSalle(def, joueur) {
   M.ondes.length = 0; M.combo.n = 0; M.combo.t = 0; M.rang = null; M.cutin = null;
   // pour le rang de la salle : quand on y entre, et les dégâts déjà pris
   M.salleT0 = M.temps; M.salleDr = M.stats ? M.stats.degatsRecus : 0; M.salleEnnemis = 0;
+  // les objets qui cassent (seulement chez l'hôte / en solo : les coéquipiers les reçoivent)
+  if (M.creerCassable && !(M.reseau && M.reseau.role === 'invite')) for (const c of def.cassables || []) M.creerCassable(c);
   M.sortieOuverte = false;
   M.joueur = joueur;
   if (joueur) joueur.local = true;
@@ -623,6 +625,26 @@ function iaRobot(e, j, dt) {
   if (e.cd <= 0 && d < e.portee * 1.4) { e.etat = 'vise'; e.charge = 0; }
 }
 
+// ---- Le décor qui casse ----------------------------------------------------------
+const DEBRIS = { baril: ['#2a4ab0', '#ffd83a'], poubelle: ['#6a7088', '#9aa0b8'], cartons: ['#a8784a', '#d8a86a'], bouteilles: ['#3a9a5a', '#7ae0a0'], vase: ['#ffd83a', '#fff2b0'], borne: ['#35e0ff', '#c9ccd4'] };
+function toucherCassables(p) {
+  for (const o of M.props) {
+    if (!o.cassable || o.fait) continue;
+    if (Math.abs(o.x - p.x) < (o.rayon || 26) + p.r && p.y > o.y - 60 && p.y < o.y + 14) casser(o, p);
+  }
+}
+function casser(o, p) {
+  o.fait = true;
+  const [c1, c2] = DEBRIS[o.type] || ['#888888', '#cccccc'];
+  eclat(o.x, o.y - 24, c1, 14, 300); eclat(o.x, o.y - 24, c2, 8, 220);
+  onde(o.x, o.y - 20, c2, 50, .25);
+  M.secousse = Math.max(M.secousse, 5); M.gel = Math.max(M.gel, .04);
+  son(o.type === 'bouteilles' || o.type === 'vase' ? 'perfect' : 'bigbounce');
+  texteFlottant(o.x, o.y - 70, 'CRAC !', c2, 14, { vx: 0, pop: 1.6, vie: .6 });
+  // parfois un peu de butin dedans
+  if (Math.random() < .45) M.butins.push({ x: o.x, y: o.y + 10, type: 'credits', n: 2 + Math.floor(Math.random() * 6), t: 0, vy: -180 });
+}
+
 function majProjectiles(dt) {
   for (const p of M.projectiles) {
     p.rot += dt * 18;
@@ -652,6 +674,7 @@ function majProjectiles(dt) {
           if (!p.retour) { p.retour = true; p.vx *= -.4; p.vy *= -.4; }
         }
       }
+      toucherCassables(p);
       // un disque en pleine charge fait aussi ricocher les projectiles ennemis
       if (p.plein) for (const q of M.projectiles) {
         if (q.camp === 'ennemi' && !q.mort && Math.hypot(q.x - p.x, q.y - p.y) < 22 && !q.indestructible) { q.mort = true; eclat(q.x, q.y, '#ffd83a', 6); }
@@ -771,7 +794,7 @@ export function dessinerMonde(g = ctx) {
     for (let i = 0; i < n; i++) { const a = i / n * TAU; g.fillRect(Math.round((o.x + Math.cos(a) * r) / 2) * 2 - 2, Math.round((o.y + Math.sin(a) * r * .55) / 2) * 2 - 2, 4, 4); }
   }
   g.globalAlpha = 1;
-  dessinerDevant(g, M.salle, M.temps);
+  dessinerDevant(g, M.salle, M.temps, M.joueur ? M.joueur.x : 480);
   // les chiffres qui s'envolent, en police pixel, avec un « pop » à l'apparition
   for (const t of M.textes) {
     g.globalAlpha = Math.max(0, Math.min(1, (1 - t.t / t.vie) * 2));

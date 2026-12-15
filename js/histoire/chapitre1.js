@@ -13,7 +13,7 @@ import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirS
 import { C, L, parler, cine, marcher, attendre, entrerSalle, sauverPoint, preparerMonde } from './contexte.js';
 import { APPARENCES, apparenceSbire, apparenceRobot, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, ecran, fermerEcrans, el } from './ui.js';
-import { caisse, plante, ombreSol, neon } from './decors.js';
+import { caisse, plante, ombreSol, neon, cassable, COULEURS_DEBRIS } from './decors.js';
 import { butin, OBJETS, RARETES } from './donnees/objets.js';
 import { recevoir } from './machines.js';
 import { sauver } from './sauvegarde.js';
@@ -30,12 +30,16 @@ const B = [50, 206, 910, 540];
 export const SALLES = {
   immeuble: { id: 'immeuble', decor: 'immeuble', bornes: [40, 340, 920, 540], depart: [480, 560] },
   appartement: { id: 'appartement', decor: 'appartement', bornes: B, depart: [96, 230] },
-  hall: { id: 'hall', decor: 'hall', bornes: B, depart: [480, 520], sortie: [130, 196, 240, 226], texteSortie: '▲ SORTIE', titre: 'LE HALL', sous: 'SALLE 1' },
+  hall: { id: 'hall', decor: 'hall', bornes: B, depart: [480, 520], sortie: [130, 196, 240, 226], texteSortie: '▲ SORTIE', titre: 'LE HALL', sous: 'SALLE 1',
+    cassables: [['cartons', 820, 520], ['vase', 590, 270]] },
   centreville: { id: 'centreville', decor: 'centreville', bornes: B, depart: [120, 420], sortie: [870, 300, 960, 520], texteSortie: 'RUE DES ÉTOILES NOIRES ►',
-    murs: [[370, 386, 590, 428]], titre: 'CENTRE-VILLE', sous: 'SALLE 2' },
-  rue: { id: 'rue', decor: 'rue', bornes: B, depart: [80, 420], sortie: [830, 196, 930, 228], texteSortie: '▲ N°42', titre: 'RUE DES ÉTOILES NOIRES', sous: 'SALLE 3' },
+    murs: [[370, 386, 590, 428]], titre: 'CENTRE-VILLE', sous: 'SALLE 2',
+    cassables: [['poubelle', 230, 300], ['borne', 300, 520], ['baril', 700, 300], ['cartons', 820, 470], ['poubelle', 640, 540], ['bouteilles', 150, 520]] },
+  rue: { id: 'rue', decor: 'rue', bornes: B, depart: [80, 420], sortie: [830, 196, 930, 228], texteSortie: '▲ N°42', titre: 'RUE DES ÉTOILES NOIRES', sous: 'SALLE 3',
+    cassables: [['poubelle', 360, 280], ['poubelle', 400, 290], ['cartons', 700, 290], ['bouteilles', 860, 500], ['baril', 560, 540]] },
   toit: { id: 'toit', decor: 'toit', bornes: [50, 230, 910, 540], depart: [480, 520], titre: 'LE TOIT', sous: 'SALLE 4 · DON KIRKITO' },
-  couloir: { id: 'couloir', decor: 'couloir', bornes: B, depart: [80, 400], sortie: [860, 196, 950, 228], texteSortie: '▲ BUREAU', titre: 'LE COULOIR DORÉ', sous: 'SALLE 5' },
+  couloir: { id: 'couloir', decor: 'couloir', bornes: B, depart: [80, 400], sortie: [860, 196, 950, 228], texteSortie: '▲ BUREAU', titre: 'LE COULOIR DORÉ', sous: 'SALLE 5',
+    cassables: [['vase', 160, 280], ['vase', 520, 280], ['vase', 340, 540], ['vase', 700, 540]] },
   bureau: { id: 'bureau', decor: 'bureau', bornes: [50, 250, 910, 540], depart: [480, 530], murs: [[340, 290, 620, 322]], titre: 'LE BUREAU DE NEEGY', sous: 'SALLE 6 · BOSS' },
 };
 export const ORDRE = ['hall', 'centreville', 'rue', 'toit', 'couloir', 'bureau'];
@@ -55,7 +59,10 @@ export const DESSINS_PROPS = {
   },
   plante(g, p, t, x, y, k) { plante(g, x, y, k); },
   caisse(g, p, t, x, y, w, h, c) { caisse(g, x, y, w, h, c); },
+  cassable(g, p, t, type) { cassable(g, type, p.x, p.y, p.fait, t); },
 };
+// Les objets qui cassent sous le disque (le moteur les pose à chaque salle)
+M.creerCassable = ([type, x, y]) => propDessine('cassable', [type], { x, y, cassable: true, rayon: type === 'borne' ? 18 : 26, type });
 export function propDessine(nom, args, o = {}) {
   return ajouterProp({ ...o, net: [nom, ...args], dessiner(g, p, t) { DESSINS_PROPS[nom](g, p, t, ...args); } });
 }
@@ -102,7 +109,7 @@ function propCaisse(x, y) {
 // Les hommes de main, les robots
 let nSbire = 0;
 function sbire(x, y, plus = {}) {
-  return ajouterEnnemi({ type: 'gangster', x, y, hd: hdDe(apparenceSbire(nSbire++)), entree: true, couleur: '#f2698c', ...plus });
+  return ajouterEnnemi({ type: 'gangster', x, y, hd: hdDe(apparenceSbire(nSbire++)), entree: true, couleur: '#4a7aff', ...plus });
 }
 function robot(x, y, plus = {}) {
   return ajouterEnnemi({ type: 'robot', x, y, hd: hdDe(apparenceRobot()), entree: true, lourd: true, couleur: '#ffd83a', rayon: 34, ...plus });
@@ -265,7 +272,7 @@ async function centreville($) {
   await $(parler([
     L(null, 'Il attrape le dernier sbire par le col.'),
     L('heros', 'Toi, tu vas me dire où je peux trouver Kirkito, ou je te fais passer un sale quart d\'heure.'),
-    L({ qui: 'SBIRE', face: faceDe(apparenceSbire(3)), couleur: '#3a3a44', droite: true }, 'D\'accord, d\'accord ! Kirkito est planqué rue des Étoiles Noires, au 42. C\'est un vieux bâtiment, à l\'angle de la rue… mais je vous préviens, il est pas seul.'),
+    L({ qui: 'SBIRE', face: faceDe(apparenceSbire(3)), couleur: '#2a4ab0', droite: true }, 'D\'accord, d\'accord ! Kirkito est planqué rue des Étoiles Noires, au 42. C\'est un vieux bâtiment, à l\'angle de la rue… mais je vous préviens, il est pas seul.'),
   ]));
   fuyard.forceFr = null; fuyard.stun = 0;
   await $(marcher(fuyard, 1040, 200, 420));
