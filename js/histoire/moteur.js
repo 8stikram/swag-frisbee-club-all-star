@@ -18,8 +18,8 @@ import { getKey } from '../data/keymap.js';
 import { dessinerHD, fantomeHD, persoDe, mainHD } from '../render/hd/persos-hd.js';
 import { drawSkinDisc, getSkinId } from '../data/skins.js';
 import { sfx } from '../audio/audio.js';
-import { invite, majHud, toast } from './ui.js';
-import { dessinerDecor, dessinerDevant } from './decors.js';
+import { invite, majHud, toast, UI_CAM } from './ui.js';
+import { dessinerDecor, dessinerDevant, dessinerEnPixels, textePixel } from './decors.js';
 
 const PIEDS = 48;                     // les pieds d'un perso HD : p.y + 30 × 1,6
 const TAU = Math.PI * 2;
@@ -31,7 +31,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 // ---- L'état du monde ---------------------------------------------------------
 export const M = {
   actif: false, temps: 0, pause: false, salle: null,
-  joueur: null, joueurs: [], distants: [], ennemis: [], pnjs: [], props: [], projectiles: [], butins: [], particules: [], textes: [],
+  joueur: null, joueurs: [], distants: [], ennemis: [], pnjs: [], props: [], projectiles: [], butins: [], particules: [], textes: [], ondes: [], cam: { z: 1, x: 480, y: 300, cible: null }, combo: { n: 0, t: 0, max: 0 }, cutin: null, rang: null,
   attentes: [],               // promesses en attente d'un état du monde
   gel: 0,                     // arrêt sur image après un coup
   secousse: 0, flash: 0, flashCouleur: '#fff',
@@ -93,6 +93,9 @@ export function chargerSalle(def, joueur) {
   M.salle = def; M.actif = true;
   M.ennemis.length = 0; M.pnjs.length = 0; M.props.length = 0; M.projectiles.length = 0; M.butins.length = 0;
   M.particules.length = 0; M.textes.length = 0; M.attentes.length = 0; M.boss = null;
+  M.ondes.length = 0; M.combo.n = 0; M.combo.t = 0; M.rang = null; M.cutin = null;
+  // pour le rang de la salle : quand on y entre, et les dégâts déjà pris
+  M.salleT0 = M.temps; M.salleDr = M.stats ? M.stats.degatsRecus : 0; M.salleEnnemis = 0;
   M.sortieOuverte = false;
   M.joueur = joueur;
   if (joueur) joueur.local = true;
@@ -172,9 +175,15 @@ function eclat(x, y, couleur, n = 10, v = 220) {
     M.particules.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, vie: rand(.3, .6), t: 0, couleur, r: rand(1.5, 3.5) });
   }
 }
-export function texteFlottant(x, y, texte, couleur = '#fff', taille = 14) {
-  M.textes.push({ x, y, texte, couleur, taille, t: 0, vie: .9 });
+export function texteFlottant(x, y, texte, couleur = '#fff', taille = 14, o = {}) {
+  M.textes.push({ x, y, texte, couleur, taille, t: 0, vie: o.vie || .9, vx: o.vx ?? (Math.random() - .5) * 60, pop: o.pop ?? 1 });
 }
+// une onde de choc en anneau de pixels
+function onde(x, y, couleur, r = 60, vie = .35) {
+  if (M.reseau) M.evts.push(['o', Math.round(x), Math.round(y), couleur, r, vie]);
+  M.ondes.push({ x, y, couleur, r, vie, t: 0 });
+}
+export { onde };
 export { eclat };
 
 // ---- Dégâts ----------------------------------------------------------------------
@@ -209,10 +218,14 @@ export function blesserEnnemi(e, d, depuis) {
   e.vie -= d;
   e.touchT = .14; e.bloqueT = Math.max(e.bloqueT || 0, e.lourd ? .05 : .22);
   if (depuis) { const n = norm(e.x - depuis.x, e.y - depuis.y); e.recul = { x: n.x * (e.lourd ? 120 : 380), y: n.y * (e.lourd ? 120 : 380) }; }
-  texteFlottant(e.x, e.y - 74, Math.round(d), '#ffd83a', 15);
-  eclat(e.x, e.y - 30, '#ffffff', 6, 160);
-  M.gel = .045;
+  const crit = depuis && depuis.plein;
+  texteFlottant(e.x, e.y - 74, Math.round(d) + (crit ? '!' : ''), crit ? '#ff7a2a' : '#ffd83a', crit ? 22 : 15, { pop: crit ? 1.8 : 1.3 });
+  eclat(e.x, e.y - 30, '#ffffff', crit ? 12 : 6, crit ? 240 : 160);
+  if (crit) onde(e.x, e.y - 30, '#ff7a2a', 46, .25);
+  M.gel = crit ? .075 : .045;
   const j = (depuis && depuis.owner) || M.joueur;
+  // le compteur de combo (les coups du héros local qui s'enchaînent)
+  if (!j || j.local) { M.combo.n++; M.combo.t = 2.2; M.combo.max = Math.max(M.combo.max, M.combo.n); }
   // les stats de chacun : chez l'hôte pour lui, mises de côté pour les coéquipiers
   if (j && j.distant) statsNet(j).di += reel; else if (M.stats) M.stats.degatsInfliges += reel;
   if (j) j.ulti = Math.min(100, j.ulti + 6);
@@ -225,6 +238,14 @@ function mourir(e, j = M.joueur) {
   e.diveDown = .001; e.stun = 0;          // à terre, pour de bon
   son('goal');
   eclat(e.x, e.y - 20, e.couleur || '#35e0ff', 18, 260);
+  eclat(e.x, e.y - 20, '#ffffff', 8, 380);
+  onde(e.x, e.y - 20, e.couleur || '#ffffff', e.boss ? 140 : 70, e.boss ? .6 : .32);
+  M.gel = Math.max(M.gel, e.boss ? .3 : .09); M.secousse = Math.max(M.secousse, e.boss ? 16 : 6);
+  // éjecté : il glisse loin du coup (le recul du dernier coup, gonflé)
+  if (!e.boss && !e.lourd) { const r = e.recul || { x: 0, y: 0 }, n = Math.hypot(r.x, r.y) || 1; e.ejecte = { x: r.x / n * 520, y: r.y / n * 260 }; }
+  texteFlottant(e.x, e.y - 100, 'K.O.', '#ffffff', 16, { vx: 0, pop: 1.6, vie: .7 });
+  M.salleEnnemis++;
+  if (!e.boss && M.salleEnnemis >= 3 && M.ennemis.every(x => x.mort) && M.joueur) rangSalle();
   if (j && j.distant) statsNet(j).en++; else if (M.stats) M.stats.ennemis++;
   if (j) j.ulti = Math.min(100, j.ulti + 12);
   // le butin : des crédits, parfois un objet
@@ -282,7 +303,10 @@ function ultime(j) {
   if (j.ulti < 100 || j.mort) return;
   j.ulti = 0;
   M.flash = .35; M.flashCouleur = '#35e0ff'; M.secousse = 10; M.gel = .12;
-  texteFlottant(j.x, j.y - 96, ULTIMES[j.ultime] ? ULTIMES[j.ultime].nom : 'ULTIME !', '#35e0ff', 20);
+  const nomU = ULTIMES[j.ultime] ? ULTIMES[j.ultime].nom : 'ULTIME !';
+  if (j.local) { M.cutin = { j, nom: nomU, t: 0 }; M.gel = .55; }
+  else texteFlottant(j.x, j.y - 96, nomU, '#35e0ff', 20);
+  onde(j.x, j.y - 22, '#35e0ff', 160, .5);
   son('special');
   if (j.ultime === 'meteore') {
     let k = 0;
@@ -369,6 +393,9 @@ function interagir(j = M.joueur) {
 // ---- La mise à jour ------------------------------------------------------------------
 export function majMonde(dt) {
   M.temps += dt; Gfaux.now = M.temps;
+  // le cut-in de l'ultime et le rang avancent en temps réel (pas ralentis)
+  if (M.cutin) { M.cutin.t += dt; if (M.cutin.t > 1.1) M.cutin = null; }
+  if (M.rang) { M.rang.t += dt; if (M.rang.t > 3.2) M.rang = null; }
   if (M.gel > 0) { M.gel -= dt; dt *= .08; }
   const j = M.joueur;
   for (const jj of M.joueurs) majJoueur(jj, dt);
@@ -378,8 +405,11 @@ export function majMonde(dt) {
   majButins(dt);
   for (const p of M.particules) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; }
   M.particules = M.particules.filter(p => p.t < p.vie);
-  for (const t of M.textes) { t.t += dt; t.y -= 36 * dt; }
+  for (const t of M.textes) { t.t += dt; t.y -= 36 * dt; t.x += (t.vx || 0) * dt; }
   M.textes = M.textes.filter(t => t.t < t.vie);
+  for (const o of M.ondes) o.t += dt;
+  M.ondes = M.ondes.filter(o => o.t < o.vie);
+  if (M.combo.t > 0) { M.combo.t -= dt; if (M.combo.t <= 0) M.combo.n = 0; }
   M.secousse = Math.max(0, M.secousse - dt * 30);
   M.flash = Math.max(0, M.flash - dt);
   // les promesses des scripts
@@ -499,7 +529,16 @@ function majEnnemi(e, dt) {
   majPantin(e, dt);
   e.t += dt;
   e.touchT = Math.max(0, e.touchT - dt);
-  if (e.mort) { e.mortT += dt; e.stun = 0; e.diveDown = .001; e.charging = false; e.forceFr = null; return; }
+  if (e.mort) {
+    e.mortT += dt; e.stun = 0; e.diveDown = .001; e.charging = false; e.forceFr = null;
+    if (e.ejecte) {
+      const b = M.salle.bornes;
+      e.x = clamp(e.x + e.ejecte.x * dt, b[0], b[2]); e.y = clamp(e.y + e.ejecte.y * dt, b[1], b[3]);
+      e.ejecte.x *= Math.pow(.002, dt); e.ejecte.y *= Math.pow(.002, dt);
+      if (Math.abs(e.ejecte.x) + Math.abs(e.ejecte.y) > 120 && Math.random() < .5) M.particules.push({ x: e.x + rand(-10, 10), y: e.y + 36, vx: rand(-30, 30), vy: -rand(20, 80), vie: .4, t: 0, couleur: '#8a8aa0', r: 3 });
+    }
+    return;
+  }
   if (e.entreeT > 0) { e.entreeT -= dt; e.alphaHD = 1 - e.entreeT / .9; return; }
   e.alphaHD = undefined;
   e.stun = Math.max(0, e.stun - dt);
@@ -670,15 +709,42 @@ function majButins(dt) {
 }
 
 // ---- Le dessin --------------------------------------------------------------------
+// ---- La caméra des cinématiques : elle s'approche de celui qui parle ----------
+UI_CAM.surLigne = l => {
+  if (!l || l.narrateur || !l.qui) { M.cam.cible = null; return; }
+  if (l.cle === 'heros' && M.joueur) { M.cam.cible = M.joueur; return; }
+  const nom = String(l.qui).toUpperCase();
+  const tous = [...M.joueurs, ...M.pnjs, ...M.ennemis];
+  M.cam.cible = (l.cle && tous.find(p => !p.mort && (p.ck === l.cle || p.cle === l.cle || p.id === l.cle))) || tous.find(p => !p.mort && p.nom && String(p.nom).toUpperCase() === nom)
+    || tous.find(p => !p.mort && p.nom && nom.includes(String(p.nom).toUpperCase())) || null;
+};
+let camAvant = 0;
+function majCamera() {
+  const now = performance.now(), dt = Math.min(.1, (now - (camAvant || now)) / 1000); camAvant = now;
+  const c = M.cam, cb = c.cible && M.actif && !M.controle ? c.cible : null;
+  const z = cb ? 1.28 : 1, x = cb ? cb.x : 480, y = cb ? cb.y + 10 : 300;
+  const k = 1 - Math.pow(.02, dt);
+  c.z += (z - c.z) * k; c.x += (x - c.x) * k; c.y += (y - c.y) * k;
+}
 export function dessinerMonde(g = ctx) {
   const k = g.canvas.width / W;
   g.setTransform(k, 0, 0, k, 0, 0);
   g.imageSmoothingEnabled = false;
   g.save();
+  majCamera();
+  const c = M.cam;
+  if (c.z > 1.001) {
+    // on garde l'image pleine : le centre ne s'approche pas trop des bords
+    const hw = W / 2 / c.z, hh = H / 2 / c.z;
+    // en bas, on peut dépasser un peu : le bandeau et la boîte de dialogue couvrent
+    const cx = clamp(c.x, hw, W - hw), cy = clamp(c.y, hh, H - hh + 90 * (c.z - 1) / .28);
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    g.translate(W / 2, H / 2); g.scale(c.z, c.z); g.translate(-cx, -cy);
+  }
   if (M.secousse > .3) g.translate((Math.random() - .5) * M.secousse, (Math.random() - .5) * M.secousse);
   dessinerDecor(g, M.salle, M.temps);
   // les accessoires posés au sol
-  for (const p of M.props) if (p.sol && p.dessiner) p.dessiner(g, p, M.temps);
+  for (const p of M.props) if (p.sol && p.dessiner) dessinerProp(g, p);
   // la sortie, quand elle est ouverte : une flèche qui pulse
   if (M.sortieOuverte && M.salle.sortie) dessinerSortie(g, M.salle.sortie);
   // les butins au sol
@@ -687,7 +753,7 @@ export function dessinerMonde(g = ctx) {
   const debout = [...M.props.filter(p => !p.sol && p.dessiner), ...M.pnjs.filter(p => !p.cache), ...M.ennemis, ...M.joueurs]
     .sort((a, b) => (a.y + (a.dy || 0)) - (b.y + (b.dy || 0)));
   for (const o of debout) {
-    if (o.dessiner && !o.ennemi && !o.pnj && !o.joueur) { o.dessiner(g, o, M.temps); continue; }
+    if (o.dessiner && !o.ennemi && !o.pnj && !o.joueur) { dessinerProp(g, o); continue; }
     dessinerPerso(g, o);
   }
   // les projectiles
@@ -697,20 +763,110 @@ export function dessinerMonde(g = ctx) {
     g.fillStyle = p.couleur; g.fillRect(p.x - p.r / 2, p.y - p.r / 2, p.r, p.r);
   }
   g.globalAlpha = 1;
+  // les ondes de choc : un anneau de pixels qui s'ouvre
+  for (const o of M.ondes) {
+    const k = o.t / o.vie, r = o.r * (1 - Math.pow(1 - k, 3));
+    g.globalAlpha = 1 - k; g.fillStyle = o.couleur;
+    const n = Math.max(16, Math.round(r * .5));
+    for (let i = 0; i < n; i++) { const a = i / n * TAU; g.fillRect(Math.round((o.x + Math.cos(a) * r) / 2) * 2 - 2, Math.round((o.y + Math.sin(a) * r * .55) / 2) * 2 - 2, 4, 4); }
+  }
+  g.globalAlpha = 1;
   dessinerDevant(g, M.salle, M.temps);
-  // les chiffres qui s'envolent
-  g.textAlign = 'center';
+  // les chiffres qui s'envolent, en police pixel, avec un « pop » à l'apparition
   for (const t of M.textes) {
-    g.globalAlpha = Math.max(0, 1 - t.t / t.vie);
-    g.font = `${t.taille}px "Archivo Black", system-ui, sans-serif`;
-    g.lineWidth = 3; g.strokeStyle = '#111318'; g.strokeText(t.texte, t.x, t.y); g.fillStyle = t.couleur; g.fillText(t.texte, t.x, t.y);
+    g.globalAlpha = Math.max(0, Math.min(1, (1 - t.t / t.vie) * 2));
+    const pop = t.t < .08 ? t.pop || 1 : 1;
+    textePixel(g, t.texte, t.x, t.y, t.couleur, t.taille * pop * 1.15, { ombre: '#0a0612' });
   }
   g.globalAlpha = 1;
   g.restore();
+  dessinerCombo(g);
+  dessinerCutin(g);
+  dessinerRang(g);
   // le flash plein écran
   if (M.flash > 0) { g.globalAlpha = Math.min(.5, M.flash); g.fillStyle = M.flashCouleur; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   // le viseur
   if (M.joueur && M.controle && !M.joueur.mort) dessinerViseur(g);
+}
+
+// Les accessoires sont en pixel art comme le décor (sauf ceux marqués « brut » :
+// un perso HD posé dessus, qui garde sa finesse)
+function dessinerProp(g, p) {
+  if (p.brut) { p.dessiner(g, p, M.temps); return; }
+  if (p.y <= 0) { dessinerEnPixels(g, 480, 300, v => p.dessiner(v, p, M.temps), 480, 300, 300); return; }
+  dessinerEnPixels(g, p.x, p.y, v => p.dessiner(v, p, M.temps));
+}
+
+// ---- Le style du combat : combo, cut-in d'ultime, rang de la salle -----------------
+function dessinerCombo(g) {
+  const c = M.combo;
+  if (c.n < 3) return;
+  const pop = Math.max(0, 1 - (2.2 - c.t) * 6), x = 850, y = 124;
+  g.save(); g.globalAlpha = Math.min(1, c.t * 2);
+  textePixel(g, c.n + ' HITS', x, y, c.n >= 20 ? '#ff5340' : c.n >= 10 ? '#ffd83a' : '#ffffff', 20 + pop * 10, { align: 'center' });
+  // la barre qui fond
+  g.fillStyle = '#0a0612'; g.fillRect(x - 60, y + 22, 120, 6);
+  g.fillStyle = c.n >= 10 ? '#ffd83a' : '#35e0ff'; g.fillRect(x - 58, y + 24, 116 * c.t / 2.2, 2);
+  g.restore();
+}
+const portraitCache = new WeakMap();
+function dessinerCutin(g) {
+  const c = M.cutin;
+  if (!c) return;
+  const t = c.t, ent = Math.min(1, t / .14), sor = Math.max(0, (t - .85) / .25);
+  const h = 150, y = 300 - h / 2;
+  g.save();
+  // le voile sombre et la bande oblique
+  g.globalAlpha = .55 * (1 - sor); g.fillStyle = '#05040c'; g.fillRect(0, 0, W, H);
+  g.globalAlpha = 1;
+  const dx = (1 - ent) * -W + sor * W;
+  g.translate(dx, 0);
+  g.fillStyle = '#111318'; g.beginPath(); g.moveTo(0, y - 10); g.lineTo(W, y - 34); g.lineTo(W, y + h - 10); g.lineTo(0, y + h + 14); g.fill();
+  g.fillStyle = '#35e0ff'; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y - 24); g.lineTo(W, y + h - 20); g.lineTo(0, y + h + 4); g.fill();
+  // les lignes de vitesse
+  g.fillStyle = '#c8f8ff';
+  for (let i = 0; i < 14; i++) { const ly = y + 8 + ((i * 37) % (h - 16)), lx = ((i * 211 - t * 2400) % (W + 300) + W + 300) % (W + 300) - 150; g.fillRect(Math.round(lx / 2) * 2, Math.round(ly / 2) * 2, 120 + (i % 3) * 60, 2); }
+  // le héros, en grand
+  const P = persoDe(c.j);
+  const img = P && P.image ? P.image('attente', 0) : null;
+  if (img) {
+    g.save(); g.imageSmoothingEnabled = false;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(W, y - 24); g.lineTo(W, y + h - 20); g.lineTo(0, y + h + 4); g.clip();
+    const k = 4, ix = 120 + t * 30;
+    g.drawImage(img, Math.round(ix), Math.round(y - 70), img.width * k, img.height * k);
+    g.restore();
+  }
+  // le nom de l'ultime
+  textePixel(g, 'ULTIME', 520, y + 44, '#111318', 20, { align: 'left', ombre: null });
+  textePixel(g, c.nom, 520, y + 88, '#ffffff', 24, { align: 'left', ombre: '#111318' });
+  g.restore();
+}
+// Le rang de fin de salle : temps et dégâts pris dans la salle
+function rangSalle() {
+  const vieMax = M.joueur.vieMax || 100;
+  const dr = (M.stats ? M.stats.degatsRecus : 0) - (M.salleDr || 0);
+  const temps = M.temps - (M.salleT0 || 0);
+  const score = dr / vieMax + temps / 120 - Math.min(.3, M.combo.max / 60);
+  const lettre = score < .2 ? 'S' : score < .5 ? 'A' : score < .9 ? 'B' : 'C';
+  M.rang = { lettre, t: 0, temps, dr: Math.round(dr), combo: M.combo.max };
+  if (M.stats) (M.stats.rangs = M.stats.rangs || []).push(lettre);
+  son(lettre === 'S' ? 'perfect' : 'select');
+}
+const COUL_RANG = { S: '#ffd83a', A: '#5df08a', B: '#35e0ff', C: '#c9ccd4' };
+function dessinerRang(g) {
+  const r = M.rang;
+  if (!r) return;
+  const t = r.t, a = Math.min(1, t * 4) * Math.min(1, (3.2 - t) * 3);
+  const x = 830, y = 210;
+  g.save(); g.globalAlpha = a;
+  g.fillStyle = '#0a0612'; g.fillRect(x - 96, y - 66, 192, 150);
+  g.fillStyle = COUL_RANG[r.lettre]; g.fillRect(x - 92, y - 62, 184, 4); g.fillRect(x - 92, y + 76, 184, 4);
+  textePixel(g, 'SALLE NETTOYÉE', x, y - 44, '#ffffff', 12, { ombre: null });
+  // la lettre tombe et s'écrase
+  const k = t < .25 ? 3 - t / .25 * 2 : t < .35 ? 1 + (.35 - t) * 2 : 1;
+  textePixel(g, r.lettre, x, y + 6, COUL_RANG[r.lettre], 60 * k, { ombre: '#000000' });
+  textePixel(g, `${Math.round(r.temps)}S  -${r.dr}PV  x${r.combo}`, x, y + 60, '#c9ccd4', 10, { ombre: null });
+  g.restore();
 }
 
 function dessinerPerso(g, p) {

@@ -50,6 +50,13 @@
 #histoire .hBoss .hBarre > i{background:linear-gradient(180deg,#ffe36a,#e8a020)}
 #histoire .hSalle{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;opacity:0;transition:opacity .5s}
 #histoire .hSalle.vu{opacity:1}
+#histoire .hSalle.vu b{animation:hSalleB .5s cubic-bezier(.2,1.6,.4,1) both}
+#histoire .hSalle.vu i{animation:hSalleI .7s .18s ease-out both}
+#histoire .hSalle::before{content:'';position:absolute;left:-30cqw;right:-30cqw;top:50%;height:13cqh;transform:translateY(-50%) skewY(-3deg) scaleX(0);
+  background:linear-gradient(90deg,transparent,rgba(13,18,34,.88) 18%,rgba(13,18,34,.88) 82%,transparent);border-block:.5cqh solid var(--neon);z-index:-1;transition:transform .35s ease-out}
+#histoire .hSalle.vu::before{transform:translateY(-50%) skewY(-3deg) scaleX(1)}
+@keyframes hSalleB{0%{transform:scale(2.6);opacity:0;letter-spacing:.5em}60%{transform:scale(.94);opacity:1}100%{transform:none;letter-spacing:.04em}}
+@keyframes hSalleI{0%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0 0 0 0)}}
 #histoire .hSalle b{display:block;font:900 6cqh 'Archivo Black',sans-serif;color:#fff;letter-spacing:.04em;text-shadow:.5cqh .5cqh 0 var(--encre),0 0 2.4cqh rgba(53,224,255,.7)}
 #histoire .hSalle i{display:block;font:700 2.2cqh 'Chakra Petch',sans-serif;color:var(--neon);font-style:normal;letter-spacing:.3em;margin-top:.6cqh}
 #histoire .hInvite{position:absolute;transform:translate(-50%,-100%);font:700 1.6cqh 'Chakra Petch',sans-serif;background:#fff;color:var(--encre);
@@ -70,6 +77,14 @@
 #histoire .hDialogue .suite{position:absolute;right:1.4cqw;bottom:1cqh;font:700 1.6cqh 'Chakra Petch',sans-serif;opacity:.6;animation:hSuite .6s infinite alternate}
 @keyframes hSuite{to{transform:translateY(.4cqh)}}
 #histoire .hDialogue.droite{flex-direction:row-reverse}
+#histoire .hDialogue{animation:hDlgIn .22s cubic-bezier(.2,1.4,.4,1) both}
+#histoire .hDialogue .face{animation:hFaceIn .3s cubic-bezier(.2,1.8,.4,1) both}
+#histoire .hDialogue.parle .face canvas{animation:hParle .16s steps(2) infinite}
+#histoire .hDialogue .qui{animation:hQui .3s .08s cubic-bezier(.2,1.8,.4,1) both}
+@keyframes hDlgIn{from{transform:translateY(40%);opacity:0}}
+@keyframes hFaceIn{from{transform:scale(.3) rotate(-12deg)}}
+@keyframes hParle{to{transform:translateY(-.5cqh)}}
+@keyframes hQui{from{transform:translateX(-2cqw) scale(.5);opacity:0}}
 #histoire .hDialogue.narrateur .face{display:none}
 #histoire .hDialogue.narrateur .bulle{background:rgba(13,18,34,.94);color:#eaf2ff;border-color:var(--neon);box-shadow:0 0 2cqh rgba(53,224,255,.3)}
 #histoire .hChoix{display:flex;flex-direction:column;gap:1cqh;margin-top:1.2cqh}
@@ -214,3 +229,10 @@
 #histoire .hCoop .qui b{display:inline;font:inherit;color:#fff;text-shadow:none}
 #histoire .hCoop .suppr{position:absolute;top:-1.4cqh;right:-1cqw}
 #histoire .hDiffs{gap:1cqw;align-items:center}
+
+/* la carte du monde en pixel art */
+#histoire .hCarteMonde{position:relative;flex:1;min-height:0}
+#histoire .hCarteMonde canvas{position:absolute;inset:0;margin:auto;height:100%;max-width:100%;aspect-ratio:1;image-rendering:pixelated;cursor:grab;touch-action:none}
+#histoire .hCarteMonde canvas:active{cursor:grabbing}
+#histoire .hPin{position:absolute;transform:translate(-50%,-100%);text-align:center;line-height:1.1;white-space:nowrap;transition:opacity .15s}
+#histoire .hPin small{font-size:1.2cqh;opacity:.7}

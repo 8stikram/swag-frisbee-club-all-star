@@ -11,7 +11,7 @@
 // joueur (le duel contre Don Kirkito : la visée puis le match) sont jouées par
 // l'hôte, les autres le regardent faire sur un écran d'attente.
 // ---------------------------------------------------------------------------
-import { M, pantin, creerJoueur, majJoueur, gesteDistant, dasher, eclat, dirClavier } from './moteur.js';
+import { M, pantin, creerJoueur, majJoueur, gesteDistant, dasher, eclat, onde, dirClavier } from './moteur.js';
 import { ModeLibre } from '../core/mode-libre.js';
 import { heberger, rejoindre, envoyerA } from '../reseau/groupe.js';
 import { persoHeros, portraitHeros } from './heros-hd.js';
@@ -427,6 +427,7 @@ function appliquerPhoto(P) {
   for (const e of P.ev || []) {
     if (e[0] === 's') sfx(e[1]);
     else if (e[0] === 'e') eclat(e[1], e[2], e[3], e[4], e[5]);
+    else if (e[0] === 'o') onde(e[1], e[2], e[3], e[4], e[5]);
   }
 }
 export function finInvite() {

@@ -48,6 +48,14 @@ export const couches = () => { racineHistoire(); return C; };
 
 // Ce que voit l'hôte d'une partie en coop, recopié chez les coéquipiers :
 // chaque changement fait monter n, la coop renvoie l'état quand n bouge.
+// Le moteur s'abonne ici pour cadrer la caméra sur celui qui parle
+export const UI_CAM = { surLigne: null };
+let camFin = null;
+function cadrer(l) {
+  clearTimeout(camFin);
+  if (l) { if (UI_CAM.surLigne) UI_CAM.surLigne(l); }
+  else camFin = setTimeout(() => UI_CAM.surLigne && UI_CAM.surLigne(null), 160);
+}
 export const UI_ETAT = { n: 0, obj: '', boss: null, cine: false, fondu: false, dlg: null, titre: null };
 const changer = (k, v) => { UI_ETAT[k] = v; UI_ETAT.n++; };
 
@@ -141,6 +149,8 @@ function uneLigne(l) {
     d.appendChild(face); d.appendChild(bulle);
     C.dialogues.appendChild(d);
     changer('dlg', { cle: l.cle || null, qui: l.qui || null, texte: l.texte, couleur: l.couleur || null, droite: !!l.droite, narrateur: !!l.narrateur, n: UI_ETAT.n });
+    cadrer(l);
+    d.classList.add('parle');
     const plein = echapper(l.texte).replace(/\*(.+?)\*/g, '<em>$1</em>');
     const brut = l.texte.replace(/\*/g, '');
     let i = 0, fini = false;
@@ -149,11 +159,13 @@ function uneLigne(l) {
       i += 2;
       if (i >= brut.length) { finir(); return; }
       texte.textContent = brut.slice(0, i);
+      // le petit bip de voix, toutes les quelques lettres
+      if (!l.narrateur && i % 8 === 0) sfx('move');
     }, 22);
-    function finir() { clearInterval(tic); texte.innerHTML = plein; fini = true; }
+    function finir() { clearInterval(tic); texte.innerHTML = plein; fini = true; d.classList.remove('parle'); }
     const avancer = () => {
       if (!fini) { finir(); return; }
-      ecoute = null; d.remove(); changer('dlg', null); resolve();
+      ecoute = null; d.remove(); changer('dlg', null); cadrer(null); resolve();
     };
     ecoute = avancer;
     d.addEventListener('click', avancer);
@@ -222,6 +234,7 @@ let ligneVue = null;
 export function ligneSpectateur(l, face) {
   couches();
   if (ligneVue) { ligneVue.remove(); ligneVue = null; }
+  cadrer(l);
   if (!l) return;
   const d = el('div', 'hDialogue' + (l.droite ? ' droite' : '') + (l.narrateur ? ' narrateur' : ''));
   const f = el('div', 'face');

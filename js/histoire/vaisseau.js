@@ -15,6 +15,7 @@ import { OBJETS } from './donnees/objets.js';
 import { ecran, el, echapper, fermerEcrans, objectif, toast, hud, invite } from './ui.js';
 import { sauver } from './sauvegarde.js';
 import { ombreSol, neon } from './decors.js';
+import { planete, projeter } from './planete.js';
 import { Mouse } from '../game/state.js';
 import { sfx } from '../audio/audio.js';
 
@@ -24,69 +25,100 @@ export const SALLE_VAISSEAU = { id: 'vaisseau', decor: 'vaisseau', bornes: [50, 
 function station(x, y, nom, couleur, dessin, action, h = 80) {
   return ajouterProp({ x, y, h, portee: 86, invite: nom, dessiner(g, p, t) { dessin(g, x, y, t, couleur); }, action });
 }
-function holoTable(g, x, y, t) {
-  ombreSol(g, x, y + 4, 50, 10);
-  g.fillStyle = '#9aaac0'; g.fillRect(x - 40, y - 26, 80, 26); g.fillStyle = '#c8d4e2'; g.fillRect(x - 44, y - 32, 88, 8);
-  // la planète holographique qui tourne
-  g.save(); g.globalAlpha = .55 + .15 * Math.sin(t * 3);
-  const d = g.createRadialGradient(x, y - 70, 4, x, y - 70, 30); d.addColorStop(0, '#9ff6ff'); d.addColorStop(1, 'rgba(53,224,255,.1)');
-  g.fillStyle = d; g.beginPath(); g.arc(x, y - 70, 28, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = '#35e0ff'; g.lineWidth = 1.5;
-  for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(x, y - 70, 28 * Math.abs(Math.cos(t + i)), 28, 0, 0, Math.PI * 2); g.stroke(); }
-  g.fillStyle = 'rgba(53,224,255,.18)'; g.beginPath(); g.moveTo(x - 30, y - 32); g.lineTo(x - 22, y - 70); g.lineTo(x + 22, y - 70); g.lineTo(x + 30, y - 32); g.fill();
-  g.restore();
+// Tout est posé sur la grille des pixels du décor (2 unités du terrain)
+const S = v => Math.round(v / 2) * 2;
+function P(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(S(x), S(y), S(w), S(h)); }
+// un bloc de métal : face, arête claire en haut, ombre en bas, contour sombre
+function bloc(g, x, y, w, h, face = '#3a4462', clair = '#5a6684', sombre = '#232a3e') {
+  P(g, x - 2, y - 2, w + 4, h + 4, '#0b0d16');
+  P(g, x, y, w, h, face); P(g, x, y, w, 2, clair); P(g, x, y + h - 4, w, 4, sombre); P(g, x, y, 2, h, clair);
 }
-function borne(g, x, y, t, c, ecranTxt) {
-  ombreSol(g, x, y + 2, 34, 8);
-  g.fillStyle = '#e8eef6'; g.beginPath(); g.roundRect(x - 30, y - 96, 60, 96, 10); g.fill();
-  g.strokeStyle = '#9aaac0'; g.lineWidth = 2; g.stroke();
-  g.fillStyle = '#0d1222'; g.fillRect(x - 22, y - 86, 44, 36);
-  g.save(); g.shadowColor = c; g.shadowBlur = 12; g.fillStyle = c; g.font = '9px "Archivo Black"'; g.textAlign = 'center'; g.fillText(ecranTxt, x, y - 64); g.restore();
-  g.fillStyle = c; g.globalAlpha = .6 + .4 * Math.sin(t * 4 + x); g.fillRect(x - 22, y - 44, 44, 4); g.globalAlpha = 1;
+function ombre(g, x, y, l) { P(g, x - l, y - 2, l * 2, 6, 'rgba(0,0,10,.35)'); P(g, x - l + 6, y + 4, l * 2 - 12, 2, 'rgba(0,0,10,.25)'); }
+function holoTable(g, x, y, t) {
+  ombre(g, x, y + 4, 46);
+  bloc(g, x - 42, y - 30, 84, 30);
+  P(g, x - 46, y - 36, 92, 8, '#6a7898'); P(g, x - 46, y - 36, 92, 2, '#9aa8c8');
+  P(g, x - 30, y - 22, 60, 6, '#0a1a24'); for (let k = 0; k < 5; k++) P(g, x - 28 + k * 12, y - 20, 6, 2, Math.floor(t * 4 + k) % 3 ? '#35e0ff' : '#5df08a');
+  // le cône de lumière et la planète holographique qui tourne
+  g.save(); g.globalAlpha = .2; P(g, x - 30, y - 70, 60, 34, '#35e0ff'); g.globalAlpha = .12; P(g, x - 38, y - 104, 76, 34, '#35e0ff'); g.restore();
+  const img = planete(14, t * .6, { nuages: false, villes: false });
+  g.save(); g.globalAlpha = .82 + .12 * Math.sin(t * 5);
+  g.drawImage(img, S(x - 30), S(y - 104), img.width * 2, img.height * 2);
+  g.restore();
+  for (let k = 0; k < 3; k++) if ((Math.floor(t * 10) + k) % 4) P(g, x - 34 + k * 26, y - 40 - ((t * 30 + k * 13) % 50), 2, 2, '#9ff6ff');
+}
+function borne(g, x, y, t, c, icone) {
+  ombre(g, x, y + 2, 32);
+  bloc(g, x - 28, y - 98, 56, 98);
+  P(g, x - 22, y - 90, 44, 40, '#0a0e18');
+  P(g, x - 20, y - 88, 40, 36, '#101a2a');
+  // l'écran : un pinceau et des carrés de couleur qui changent
+  const cs = ['#35e0ff', '#f2698c', '#5df08a', '#ffd83a'];
+  for (let k = 0; k < 4; k++) P(g, x - 16 + (k % 2) * 18, y - 84 + Math.floor(k / 2) * 16, 14, 12, cs[(k + Math.floor(t * 1.5)) % 4]);
+  P(g, x - 22, y - 46, 44, 4, c); P(g, x - 22, y - 46, 44 * (.5 + .5 * Math.sin(t * 3)), 4, '#ffffff');
+  for (let k = 0; k < 3; k++) P(g, x - 18 + k * 14, y - 34, 8, 8, k === Math.floor(t * 2) % 3 ? c : '#232a3e');
 }
 function machineCaisse(g, x, y, t) {
-  ombreSol(g, x, y + 2, 44, 9);
-  g.fillStyle = '#e8eef6'; g.beginPath(); g.roundRect(x - 40, y - 104, 80, 104, 12); g.fill();
-  g.fillStyle = '#0d1222'; g.beginPath(); g.roundRect(x - 30, y - 94, 60, 52, 6); g.fill();
-  // la caisse qui tourne dans la vitrine
-  g.save(); g.translate(x, y - 68); g.scale(Math.cos(t * 2), 1);
-  g.fillStyle = '#6a4a2a'; g.fillRect(-14, -12, 28, 24); g.strokeStyle = '#ffd83a'; g.lineWidth = 2; g.strokeRect(-14, -12, 28, 24); g.restore();
-  g.fillStyle = '#5df08a'; g.fillRect(x - 30, y - 34, 60, 8);
-  g.fillStyle = '#111318'; g.font = '8px "Archivo Black"'; g.textAlign = 'center'; g.fillText('CAISSES', x, y - 27);
+  ombre(g, x, y + 2, 42);
+  bloc(g, x - 40, y - 112, 80, 112, '#2f5a46', '#4a8a6a', '#1e3a2e');
+  P(g, x - 40, y - 112, 80, 14, '#5df08a'); P(g, x - 40, y - 112, 80, 2, '#b8ffd0');
+  // la vitrine et la caisse qui tourne dedans
+  P(g, x - 30, y - 92, 60, 52, '#0a0e18'); P(g, x - 28, y - 90, 56, 48, '#0e1a22');
+  const k = Math.cos(t * 2.2), w = Math.max(4, Math.abs(k) * 30);
+  P(g, x - w / 2, y - 78, w, 26, k > 0 ? '#8a5a2a' : '#6a4420'); P(g, x - w / 2, y - 78, w, 4, '#c8883a');
+  P(g, x - w / 2, y - 68, w, 4, '#ffd83a'); if (w > 12) P(g, x - 2, y - 70, 4, 8, '#ffd83a');
+  // le levier et les lumières
+  P(g, x - 30, y - 34, 60, 10, '#0a0e18'); for (let i = 0; i < 6; i++) P(g, x - 28 + i * 10, y - 32, 6, 6, (Math.floor(t * 6) + i) % 2 ? '#5df08a' : '#1e3a2e');
+  P(g, x + 40, y - 74, 6, 4, '#8a96b4'); P(g, x + 44, y - 92, 4, 20, '#8a96b4'); P(g, x + 40, y - 100, 12, 10, '#ff5340');
 }
 function machineSous(g, x, y, t) {
-  ombreSol(g, x, y + 2, 40, 9);
-  g.fillStyle = '#f2698c'; g.beginPath(); g.roundRect(x - 34, y - 110, 68, 110, [24, 24, 8, 8]); g.fill();
-  g.fillStyle = '#fff'; g.fillRect(x - 26, y - 82, 52, 26);
-  const s = ['❤️', '⚡', '💥'];
-  g.font = '14px system-ui'; g.textAlign = 'center'; for (let i = 0; i < 3; i++) g.fillText(s[(Math.floor(t * 6) + i) % 3], x - 17 + i * 17, y - 63);
-  for (let i = 0; i < 8; i++) { g.fillStyle = Math.floor(t * 8 + i) % 2 ? '#ffd83a' : '#fff6c8'; g.beginPath(); g.arc(x - 28 + i * 8, y - 100, 2.5, 0, Math.PI * 2); g.fill(); }
-  g.strokeStyle = '#c8302a'; g.lineWidth = 4; g.beginPath(); g.moveTo(x + 34, y - 70); g.lineTo(x + 44, y - 90); g.stroke();
-  g.fillStyle = '#c8302a'; g.beginPath(); g.arc(x + 44, y - 92, 5, 0, Math.PI * 2); g.fill();
+  ombre(g, x, y + 2, 38);
+  bloc(g, x - 34, y - 116, 68, 116, '#a8344e', '#f2698c', '#6a1a2e');
+  P(g, x - 30, y - 128, 60, 14, '#ffd83a'); P(g, x - 30, y - 128, 60, 2, '#fff6c8');
+  for (let i = 0; i < 7; i++) P(g, x - 26 + i * 8, y - 124, 4, 4, (Math.floor(t * 8) + i) % 2 ? '#ff5340' : '#fff6c8');
+  // les trois rouleaux
+  P(g, x - 28, y - 96, 56, 30, '#0a0612');
+  const sym = [['#ff5340', '#ff9aa8'], ['#ffd83a', '#fff6c8'], ['#35e0ff', '#c8f8ff'], ['#5df08a', '#c8ffd8']];
+  for (let i = 0; i < 3; i++) {
+    P(g, x - 26 + i * 18, y - 94, 16, 26, '#f4f0ff');
+    const sy = (t * 40 * (1 + i * .3)) % 26;
+    const [c1, c2] = sym[(Math.floor(t * 4 * (1 + i * .3)) + i) % 4];
+    P(g, x - 22 + i * 18, y - 92 + sy * .4, 8, 8, c1); P(g, x - 22 + i * 18, y - 92 + sy * .4, 4, 4, c2);
+  }
+  P(g, x - 28, y - 58, 56, 14, '#2a0a14'); P(g, x - 22, y - 54, 44, 6, '#0a0612');
+  // le bras
+  P(g, x + 34, y - 84, 6, 30, '#c9ccd4'); P(g, x + 32, y - 96, 12, 12, '#ff5340'); P(g, x + 34, y - 94, 4, 4, '#ffb0b8');
 }
 function mannequin(g, x, y, t) {
-  ombreSol(g, x, y + 2, 26, 7);
-  g.fillStyle = '#c9ccd4'; g.fillRect(x - 3, y - 30, 6, 30); g.fillRect(x - 16, y - 2, 32, 4);
-  g.fillStyle = '#e8eef6'; g.beginPath(); g.ellipse(x, y - 62, 18, 30, 0, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#ffd83a'; g.fillRect(x - 18, y - 70, 36, 8);
-  g.beginPath(); g.arc(x, y - 98, 9, 0, Math.PI * 2); g.fillStyle = '#e8eef6'; g.fill();
+  ombre(g, x, y + 2, 26);
+  P(g, x - 20, y - 4, 40, 6, '#3a4462'); P(g, x - 2, y - 34, 4, 30, '#8a96b4');
+  // le buste habillé d'une veste ambrée, qui tourne doucement sur son pied
+  const k = Math.cos(t * .9), w = 20 + Math.abs(k) * 14;
+  P(g, x - w / 2 - 2, y - 92, w + 4, 60, '#0b0d16'); P(g, x - w / 2, y - 90, w, 56, k > 0 ? '#ffb347' : '#c87a2a');
+  P(g, x - w / 2, y - 90, w, 4, '#ffd890'); P(g, x - 2, y - 88, 4, 52, '#7a3a1a');
+  P(g, x - 8, y - 106, 16, 16, '#0b0d16'); P(g, x - 6, y - 104, 12, 12, '#c9ccd4');
+  // le cintre lumineux au-dessus
+  P(g, x - 18, y - 118, 36, 4, '#35e0ff');
 }
 function casier(g, x, y) {
-  ombreSol(g, x, y + 2, 30, 7);
-  g.fillStyle = '#c8d4e2'; g.fillRect(x - 26, y - 90, 52, 90);
-  g.strokeStyle = '#9aaac0'; g.lineWidth = 2; g.strokeRect(x - 26, y - 90, 26, 90); g.strokeRect(x, y - 90, 26, 90);
-  g.fillStyle = '#35e0ff'; g.fillRect(x - 6, y - 50, 3, 10); g.fillRect(x + 3, y - 50, 3, 10);
+  ombre(g, x, y + 2, 30);
+  bloc(g, x - 28, y - 96, 56, 96);
+  P(g, x - 2, y - 94, 4, 92, '#1b2030');
+  for (const dx of [-24, 4]) {
+    for (let k = 0; k < 4; k++) P(g, x + dx + 4, y - 88 + k * 6, 14, 2, '#1b2030');
+    P(g, x + dx + 16, y - 52, 4, 12, '#35e0ff');
+  }
+  P(g, x - 26, y - 20, 52, 4, '#ffb347');
 }
 function litMedical(g, x, y) {
-  ombreSol(g, x, y + 4, 80, 12);
-  g.fillStyle = '#c9ccd4'; g.fillRect(x - 70, y - 30, 140, 30);
-  g.fillStyle = '#f4f8fc'; g.fillRect(x - 70, y - 40, 140, 14);
-  g.fillStyle = '#9aaac0'; g.fillRect(x - 74, y - 60, 8, 60);
+  ombre(g, x, y + 4, 78);
+  bloc(g, x - 72, y - 32, 144, 32, '#3a4462');
+  P(g, x - 72, y - 44, 144, 14, '#dfe8f4'); P(g, x - 72, y - 44, 144, 2, '#ffffff'); P(g, x - 72, y - 32, 144, 2, '#9aa8c4');
+  P(g, x - 78, y - 66, 8, 66, '#5a6684'); P(g, x + 70, y - 52, 8, 52, '#5a6684');
   // le moniteur cardiaque
-  g.fillStyle = '#0d1222'; g.fillRect(x + 76, y - 100, 44, 30);
-  g.strokeStyle = '#5df08a'; g.lineWidth = 1.5; g.beginPath();
-  for (let i = 0; i <= 40; i++) { const v = (i + M.temps * 30) % 40; g.lineTo(x + 78 + i, y - 85 - (v > 18 && v < 22 ? (v - 18) * 4 : 0)); }
-  g.stroke();
+  bloc(g, x + 78, y - 108, 46, 34, '#232a3e');
+  P(g, x + 82, y - 104, 38, 26, '#04140c');
+  for (let i = 0; i < 18; i++) { const v = (i * 2 + Math.floor(M.temps * 30)) % 36; P(g, x + 82 + i * 2, y - 92 - (v > 16 && v < 22 ? (v - 16) * 2 : 0), 2, 2, '#5df08a'); }
 }
 
 // ---- entrer dans le vaisseau --------------------------------------------------
@@ -99,7 +131,7 @@ export function entrerVaisseau(fx) {
   // les meubles du joueur
   for (const m of p.meubles) ajouterProp({ meuble: m, x: m.x, y: m.y, sol: !!(OBJETS[m.id] && OBJETS[m.id].sol), dy: 0, dessiner(g, pr, t) { dessinerMeuble(g, pr.meuble, t); } });
   station(110, 262, 'CARTE DU MONDE', '#35e0ff', holoTable, () => carte(fx.lancerChapitre));
-  station(250, 250, 'DÉCO DU VAISSEAU', '#f2698c', (g, x, y, t, c) => borne(g, x, y, t, c, 'DÉCO'), () => deco(fx.rafraichir));
+  station(250, 250, 'DÉCO DU VAISSEAU', '#f2698c', (g, x, y, t, c) => borne(g, x, y, t, c), () => deco(fx.rafraichir));
   station(600, 250, 'MACHINE À CAISSES', '#5df08a', machineCaisse, () => machineCaisses(p, fx.rafraichir));
   station(700, 250, 'MACHINE À SOUS', '#f2698c', machineSous, () => machineASous(p, fx.rafraichir));
   station(800, 252, 'GARDE-ROBE', '#ffd83a', mannequin, () => gardeRobe(p, fx.rafraichir, (stats) => fx.creation(stats)));
@@ -110,9 +142,9 @@ export function entrerVaisseau(fx) {
   if (chap1) {
     // Neegy, allongé sur son lit médical : le dessin debout, couché sur le côté
     const H = hdDe(APPARENCES.neegy);
-    ajouterProp({ x: 760, y: 470, h: 60, portee: 110, invite: 'PARLER À NEEGY',
+    ajouterProp({ x: 760, y: 470, h: 60, dessiner(g) { litMedical(g, 760, 470); } });
+    ajouterProp({ x: 760, y: 471, h: 60, portee: 110, invite: 'PARLER À NEEGY', brut: true,
       dessiner(g, pr, t) {
-        litMedical(g, 760, 470);
         const img = H.image('attente', 0);
         if (img) {
           g.save(); g.translate(756, 404 + Math.sin(t * 1.6) * .8); g.rotate(-Math.PI / 2);
@@ -120,7 +152,7 @@ export function entrerVaisseau(fx) {
           g.restore();
         }
         // la couverture
-        g.fillStyle = '#9fd8ff'; g.fillRect(770, 418, 54, 26); g.fillStyle = '#c8ecff'; g.fillRect(770, 418, 54, 5);
+        g.fillStyle = '#4a7ab8'; g.fillRect(770, 418, 54, 26); g.fillStyle = '#7aaae0'; g.fillRect(770, 418, 54, 4); g.fillStyle = '#2a4a80'; g.fillRect(770, 440, 54, 4);
       },
       async action() { cine(true); await parler(dialogueNeegy(p)); cine(false); } });
   }
@@ -154,28 +186,72 @@ function dialogueNeegy(p) {
 
 // ---- LA CARTE DU MONDE (cockpit) ---------------------------------------------------
 const CHAPITRES = [
-  { n: 1, nom: 'LE KIDNAPPING', lieu: 'AEROPOLIS', x: 38, y: 46 },
-  { n: 2, nom: '???', lieu: 'BIENTÔT', x: 62, y: 32 },
-  { n: 3, nom: '???', lieu: 'BIENTÔT', x: 58, y: 66 },
+  { n: 1, nom: 'LE KIDNAPPING', lieu: 'AEROPOLIS', lat: 14, lon: -20 },
+  { n: 2, nom: '???', lieu: 'BIENTÔT', lat: 32, lon: 70 },
+  { n: 3, nom: '???', lieu: 'BIENTÔT', lat: -26, lon: 150 },
 ];
+// La carte : la planète en pixel art qui tourne dans l'espace ; on la fait
+// tourner à la souris (glisser) et les chapitres restent épinglés à leur ville
 function carte(lancer) {
   const p = C.partie;
-  const e = ecran(`<div class="hTitre">AEROWORLD<small>CARTE DU MONDE · CHOISIS TA DESTINATION</small></div>
-    <div style="position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center">
-      <div class="planete" style="position:relative;height:100%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 30% 28%,rgba(255,255,255,.45),transparent 22%),radial-gradient(ellipse 16% 11% at 36% 48%,#5df08a 60%,transparent 64%),radial-gradient(ellipse 9% 14% at 44% 56%,#3cbf68 60%,transparent 64%),radial-gradient(ellipse 13% 8% at 64% 33%,#e8d080 60%,transparent 64%),radial-gradient(ellipse 8% 6% at 70% 38%,#c8a860 60%,transparent 64%),radial-gradient(ellipse 12% 9% at 58% 68%,#5df08a 60%,transparent 64%),radial-gradient(ellipse 22% 6% at 50% 12%,#f4fbff 60%,transparent 64%),radial-gradient(circle at 35% 30%,#9ff6ff,#2a6ab0 45%,#0a1a3a 75%);
-        box-shadow:0 0 6cqh rgba(53,224,255,.5), inset -4cqh -3cqh 6cqh rgba(0,0,20,.6);border:.5cqh solid #111318"></div>
-    </div>
+  const e = ecran(`<div class="hTitre">AEROWORLD<small>CARTE DU MONDE · GLISSE POUR FAIRE TOURNER · CHOISIS TA DESTINATION</small></div>
+    <div class="hCarteMonde"><canvas></canvas></div>
     <div class="hPied"><span class="hAide">Le retour au vaisseau n'est possible qu'à la fin d'un chapitre.</span><span style="flex:1"></span><button class="hBtn retour">RETOUR</button></div>`);
-  const pl = e.querySelector('.planete');
-  for (const c of CHAPITRES) {
+  const zone = e.querySelector('.hCarteMonde'), cv = zone.querySelector('canvas'), g = cv.getContext('2d');
+  const LR = 160, R = 96;   // toile 320×320 pixels de jeu, planète de rayon 96
+  cv.width = cv.height = LR * 2;
+  // les étoiles du fond, fixes
+  const etoiles = []; let s = 11;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 140; k++) etoiles.push([Math.floor(r() * LR * 2), Math.floor(r() * LR * 2), r()]);
+  const pins = CHAPITRES.map(c => {
     const ok = c.n === 1, fini = p.progression.finis.includes(c.n);
-    const b = el('button', 'hBtn petit ' + (ok ? (fini ? 'vert' : 'jaune') : ''), `${ok ? (fini ? '✔' : '▶') : '🔒'} CH.${c.n} · ${c.nom}<br><small style="font-size:1.2cqh;opacity:.7">${c.lieu}</small>`);
-    b.style.cssText = `position:absolute;left:${c.x}%;top:${c.y}%;transform:translate(-50%,-50%);text-align:center;line-height:1.1`;
+    const b = el('button', 'hBtn petit hPin ' + (ok ? (fini ? 'vert' : 'jaune') : ''), `${ok ? (fini ? '✔' : '▶') : '🔒'} CH.${c.n} · ${c.nom}<br><small>${c.lieu}</small>`);
     if (!ok) b.disabled = true;
-    b.onclick = () => { sfx('select'); fermerEcrans(); lancer(c.n); };
-    pl.appendChild(b);
+    b.onclick = () => { sfx('select'); fini0(); fermerEcrans(); lancer(c.n); };
+    zone.appendChild(b);
+    return { c, b };
+  });
+  // on vise le chapitre 1 au départ
+  let rot = CHAPITRES[0].lon * Math.PI / 180 - .35, vit = .12, glisse = null, t0 = performance.now(), vivant = true;
+  cv.onpointerdown = ev => { glisse = { x: ev.clientX, rot }; cv.setPointerCapture(ev.pointerId); };
+  cv.onpointermove = ev => { if (glisse) { const k = cv.getBoundingClientRect().width; rot = glisse.rot - (ev.clientX - glisse.x) / k * 4; } };
+  cv.onpointerup = () => { glisse = null; };
+  function image(now) {
+    if (!vivant || !e.isConnected) return;
+    const t = (now - t0) / 1000;
+    if (!glisse) rot += vit / 60;
+    g.clearRect(0, 0, cv.width, cv.height);
+    for (const [x, y, a] of etoiles) { g.fillStyle = a > .85 ? '#ffffff' : a > .5 ? '#7a8ac8' : '#3a4270'; g.fillRect(x, y, a > .93 && Math.sin(t * 3 + x) > 0 ? 2 : 1, 1); }
+    // le halo de l'atmosphère, en anneaux
+    for (const [dr, a] of [[10, .08], [6, .14], [3, .22]]) { g.fillStyle = `rgba(122,240,255,${a})`; g.beginPath(); g.arc(LR, LR, R + dr, 0, Math.PI * 2); g.fill(); }
+    const img = planete(R, rot);
+    g.drawImage(img, LR - R - 1, LR - R - 1);
+    // la lune
+    const la = t * .4, lx = LR + Math.cos(la) * (R + 34), ly = LR + Math.sin(la) * 16 - 10;
+    if (Math.sin(la) > 0 || Math.abs(lx - LR) > R) { g.fillStyle = '#c8c0d8'; g.fillRect(Math.round(lx) - 5, Math.round(ly) - 5, 10, 10); g.fillStyle = '#8a80a8'; g.fillRect(Math.round(lx), Math.round(ly) - 3, 5, 8); }
+    // les épingles
+    const kk = Math.min(zone.clientWidth, zone.clientHeight) / cv.width, oxx = (zone.clientWidth - cv.width * kk) / 2, oyy = (zone.clientHeight - cv.height * kk) / 2;
+    for (const { c, b } of pins) {
+      const q = projeter(c.lat, c.lon, rot);
+      const px = LR + q.x * R, py = LR + q.y * R;
+      // le point de la ville, qui bat
+      if (q.visible) {
+        const on = Math.sin(t * 6) > 0;
+        g.fillStyle = '#0b0d16'; g.fillRect(Math.round(px) - 3, Math.round(py) - 3, 6, 6);
+        g.fillStyle = c.n === 1 ? (on ? '#ffd83a' : '#ff5340') : '#8a96b4'; g.fillRect(Math.round(px) - 2, Math.round(py) - 2, 4, 4);
+        g.fillStyle = '#0b0d16'; g.fillRect(Math.round(px), Math.round(py) - 22, 1, 18);
+      }
+      b.style.left = (oxx + px * kk) + 'px'; b.style.top = (oyy + (py - 24) * kk) + 'px';
+      b.style.opacity = q.visible ? Math.min(1, q.z * 4) : 0;
+      b.style.pointerEvents = q.visible && q.z > .2 ? 'auto' : 'none';
+      b.style.zIndex = Math.round(q.z * 10) + 2;
+    }
+    requestAnimationFrame(image);
   }
-  e.querySelector('.retour').onclick = () => { sfx('select'); fermerEcrans(); };
+  const fini0 = () => { vivant = false; };
+  requestAnimationFrame(image);
+  e.querySelector('.retour').onclick = () => { sfx('select'); fini0(); fermerEcrans(); };
 }
 
 // ---- LA DÉCO : placer les meubles, nommer et colorer le vaisseau ----------------------

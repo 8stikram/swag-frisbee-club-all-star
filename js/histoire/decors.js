@@ -9,24 +9,91 @@
 // où l'on marche commence vers y = 230.
 // ---------------------------------------------------------------------------
 const W = 960, H = 600, TAU = Math.PI * 2;
+import { planete } from './planete.js';
 
 // un hasard semé : le même décor à chaque fois
 function graine(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
+// ---- LE PIXEL ART ------------------------------------------------------------
+// Tout le décor vit dans une image de 480×300 (un pixel du décor = 2 du terrain),
+// agrandie sans lissage : les persos HD ont des pixels de la même taille. Les
+// décors peints une fois passent en plus par une palette réduite tramée
+// (dégradés en trame de Bayer), comme un vrai décor de jeu en pixel art.
+export const PX = 2;
+const LW = W / PX, LH = H / PX;
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16 - .5);
+function toile(w = LW, h = LH) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+// une palette de n couleurs tirée de l'image (découpe médiane)
+function palette(d, n) {
+  const px = [];
+  for (let i = 0; i < d.length; i += 4 * 3) if (d[i + 3] > 0) px.push([d[i], d[i + 1], d[i + 2]]);
+  let boites = [px];
+  while (boites.length < n) {
+    boites.sort((a, b) => b.length - a.length);
+    const b = boites.shift();
+    if (b.length < 2) { boites.push(b); break; }
+    let ch = 0, ec = -1;
+    for (let c = 0; c < 3; c++) { let mi = 255, ma = 0; for (const p of b) { if (p[c] < mi) mi = p[c]; if (p[c] > ma) ma = p[c]; } if (ma - mi > ec) { ec = ma - mi; ch = c; } }
+    b.sort((p, q) => p[ch] - q[ch]);
+    const m = b.length >> 1;
+    boites.push(b.slice(0, m), b.slice(m));
+  }
+  return boites.filter(b => b.length).map(b => { const s = [0, 0, 0]; for (const p of b) { s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; } return s.map(v => Math.round(v / b.length)); });
+}
+export function pixeliser(c, n = 48, force = 12) {
+  const g = c.getContext('2d');
+  const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+  const pal = palette(d, n), memo = new Map();
+  const proche = (r, v, b) => {
+    const k = (r >> 2) << 12 | (v >> 2) << 6 | (b >> 2);
+    let p = memo.get(k);
+    if (!p) { let dm = 1e9; for (const q of pal) { const e = (q[0] - r) ** 2 * .3 + (q[1] - v) ** 2 * .59 + (q[2] - b) ** 2 * .11; if (e < dm) { dm = e; p = q; } } memo.set(k, p); }
+    return p;
+  };
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    const i = (y * c.width + x) * 4;
+    if (d[i + 3] === 0) continue;
+    const t = BAYER[(y & 3) * 4 + (x & 3)] * force;
+    const q = proche(Math.max(0, Math.min(255, d[i] + t)), Math.max(0, Math.min(255, d[i + 1] + t)), Math.max(0, Math.min(255, d[i + 2] + t)));
+    d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; d[i + 3] = d[i + 3] > 127 ? 255 : 0;
+  }
+  g.putImageData(im, 0, 0);
+  return c;
+}
 const CACHE = new Map();
-function peint(id, k, fn) {
-  const cle = id + '|' + k;
-  let c = CACHE.get(cle);
+function peint(id, fn, n) {
+  let c = CACHE.get(id);
   if (!c) {
-    c = document.createElement('canvas');
-    c.width = Math.round(W * k); c.height = Math.round(H * k);
+    c = toile();
     const g = c.getContext('2d');
-    g.setTransform(k, 0, 0, k, 0, 0);
+    g.setTransform(1 / PX, 0, 0, 1 / PX, 0, 0);
     fn(g);
-    for (const cl of [...CACHE.keys()]) if (cl.startsWith(id + '|')) CACHE.delete(cl);
-    CACHE.set(cle, c);
+    pixeliser(c, n);
+    CACHE.set(id, c);
   }
   return c;
+}
+export function oublierDecor(id) { CACHE.delete(id); }
+// Ce qui bouge, dessiné à la même finesse : une toile basse résolution, agrandie
+const VOILE = toile(), VG = VOILE.getContext('2d');
+function enPixels(g, fn) {
+  VG.setTransform(1, 0, 0, 1, 0, 0); VG.clearRect(0, 0, LW, LH);
+  VG.setTransform(1 / PX, 0, 0, 1 / PX, 0, 0);
+  fn(VG);
+  g.drawImage(VOILE, 0, 0, W, H);
+}
+// Un accessoire (une machine, une caisse…) en pixels, dans sa zone seulement
+const BROUILLON = toile(), BG = BROUILLON.getContext('2d');
+export function dessinerEnPixels(g, x, y, fn, l = 170, h = 280, b = 90) {
+  const x0 = Math.max(0, Math.floor((x - l) / PX)), y0 = Math.max(0, Math.floor((y - h) / PX));
+  const x1 = Math.min(LW, Math.ceil((x + l) / PX)), y1 = Math.min(LH, Math.ceil((y + b) / PX));
+  if (x1 <= x0 || y1 <= y0) return;
+  BG.setTransform(1, 0, 0, 1, 0, 0); BG.clearRect(x0, y0, x1 - x0, y1 - y0);
+  BG.setTransform(1 / PX, 0, 0, 1 / PX, 0, 0);
+  BG.save(); BG.beginPath(); BG.rect(x0 * PX, y0 * PX, (x1 - x0) * PX, (y1 - y0) * PX); BG.clip();
+  fn(BG);
+  BG.restore();
+  g.drawImage(BROUILLON, x0, y0, x1 - x0, y1 - y0, x0 * PX, y0 * PX, (x1 - x0) * PX, (y1 - y0) * PX);
 }
 
 // ---- Les briques communes ------------------------------------------------------
@@ -54,17 +121,70 @@ function skyline(g, base, seed, { hmin = 80, hmax = 220, couleur = '#120c24', fe
     x += w + 2 + r() * 6;
   }
 }
-function neon(g, texte, x, y, couleur, taille = 22, police = 'Archivo Black') {
+// ---- Une police en pixels (5×7) pour les enseignes ----------------------------
+const GLYPHES = {
+  A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [28, 18, 17, 17, 17, 18, 28],
+  E: [31, 16, 16, 30, 16, 16, 31], F: [31, 16, 16, 30, 16, 16, 16], G: [14, 17, 16, 23, 17, 17, 15], H: [17, 17, 17, 31, 17, 17, 17],
+  I: [14, 4, 4, 4, 4, 4, 14], J: [7, 2, 2, 2, 2, 18, 12], K: [17, 18, 20, 24, 20, 18, 17], L: [16, 16, 16, 16, 16, 16, 31],
+  M: [17, 27, 21, 21, 17, 17, 17], N: [17, 17, 25, 21, 19, 17, 17], O: [14, 17, 17, 17, 17, 17, 14], P: [30, 17, 17, 30, 16, 16, 16],
+  Q: [14, 17, 17, 17, 21, 18, 13], R: [30, 17, 17, 30, 20, 18, 17], S: [15, 16, 16, 14, 1, 1, 30], T: [31, 4, 4, 4, 4, 4, 4],
+  U: [17, 17, 17, 17, 17, 17, 14], V: [17, 17, 17, 17, 17, 10, 4], W: [17, 17, 17, 21, 21, 21, 10], X: [17, 17, 10, 4, 10, 17, 17],
+  Y: [17, 17, 10, 4, 4, 4, 4], Z: [31, 1, 2, 4, 8, 16, 31],
+  0: [14, 17, 19, 21, 25, 17, 14], 1: [4, 12, 4, 4, 4, 4, 14], 2: [14, 17, 1, 2, 4, 8, 31], 3: [31, 2, 4, 2, 1, 17, 14],
+  4: [2, 6, 10, 18, 31, 2, 2], 5: [31, 16, 30, 1, 1, 17, 14], 6: [6, 8, 16, 30, 17, 17, 14], 7: [31, 1, 2, 4, 8, 8, 8],
+  8: [14, 17, 17, 14, 17, 17, 14], 9: [14, 17, 17, 15, 1, 2, 12],
+  ' ': [0, 0, 0, 0, 0, 0, 0], '.': [0, 0, 0, 0, 0, 12, 12], '·': [0, 0, 0, 12, 12, 0, 0], '-': [0, 0, 0, 14, 0, 0, 0],
+  '!': [4, 4, 4, 4, 4, 0, 4], '?': [14, 17, 1, 2, 4, 0, 4], "'": [4, 4, 8, 0, 0, 0, 0], ':': [0, 12, 12, 0, 12, 12, 0],
+  '&': [12, 18, 20, 8, 21, 18, 13], '/': [1, 1, 2, 4, 8, 16, 16], '$': [4, 15, 20, 14, 5, 30, 4], '#': [10, 10, 31, 10, 31, 10, 10],
+};
+const ACCENTS = { 'É': 'E', 'È': 'E', 'Ê': 'E', 'À': 'A', 'Â': 'A', 'Ô': 'O', 'Ç': 'C', 'Î': 'I', 'Ù': 'U', 'Û': 'U' };
+// les rectangles d'un texte en pixels ; s = taille d'un pixel de lettre (en pixels de décor)
+function rectsTexte(texte, x, y, s, align) {
+  const l = [...String(texte).toUpperCase()];
+  const u = PX * s, larg = (l.length * 6 - 1) * u;
+  const x0 = Math.round((align === 'left' ? x : x - larg / 2) / PX) * PX, y0 = Math.round((y - 3.5 * u) / PX) * PX;
+  const out = [];
+  l.forEach((c, i) => {
+    const acc = ACCENTS[c];
+    const gl = GLYPHES[acc || c] || GLYPHES['?'];
+    for (let r = 0; r < 7; r++) for (let k = 0; k < 5; k++) if (gl[r] >> (4 - k) & 1) out.push([x0 + (i * 6 + k) * u, y0 + r * u, u]);
+    if (acc) out.push([x0 + (i * 6 + 2) * u, y0 - 2 * u, u]);
+  });
+  return out;
+}
+function remplir(g, rects, dil) {
+  g.beginPath();
+  for (const [x, y, u] of rects) g.rect(x - dil, y - dil, u + 2 * dil, u + 2 * dil);
+  g.fill();
+}
+export function textePixel(g, texte, x, y, couleur, taille = 14, { align = 'center', ombre = '#0a0612' } = {}) {
+  const s = Math.max(1, Math.round(taille / 10));
+  const r = rectsTexte(texte, x, y, s, align);
   g.save();
-  g.font = `${taille}px "${police}", system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.shadowColor = couleur; g.shadowBlur = taille * .8;
-  g.fillStyle = couleur; g.fillText(texte, x, y);
-  g.shadowBlur = 0; g.fillStyle = '#ffffff'; g.globalAlpha = .55; g.fillText(texte, x, y);
+  if (ombre) { g.fillStyle = ombre; g.translate(PX, PX); remplir(g, r, 0); g.translate(-PX, -PX); }
+  g.fillStyle = couleur; remplir(g, r, 0);
+  g.restore();
+}
+// une enseigne au néon : halo en paliers, tube coloré, cœur clair
+function neon(g, texte, x, y, couleur, taille = 22, maxL = 1e9) {
+  const n = [...String(texte)].length * 6 * PX;
+  const s = Math.max(1, Math.min(Math.floor(taille / 13), Math.floor(maxL / n)));
+  const r = rectsTexte(texte, x, y, s, 'center');
+  g.save();
+  g.fillStyle = couleur;
+  g.globalAlpha = .16; remplir(g, r, PX * 3);
+  g.globalAlpha = .3; remplir(g, r, PX * 1.5);
+  g.globalAlpha = 1; remplir(g, r, 0);
+  g.fillStyle = '#ffffff'; g.globalAlpha = .45;
+  g.beginPath(); for (const [px, py, u] of r) g.rect(px + u * .25, py + u * .25, u * .5, u * .5); g.fill();
   g.restore();
 }
 function cadreNeon(g, x, y, w, h, couleur, e = 3) {
-  g.save(); g.shadowColor = couleur; g.shadowBlur = 14; g.strokeStyle = couleur; g.lineWidth = e;
-  g.strokeRect(x, y, w, h); g.restore();
+  g.save(); g.strokeStyle = couleur;
+  g.globalAlpha = .18; g.lineWidth = e + PX * 4; g.strokeRect(x, y, w, h);
+  g.globalAlpha = .35; g.lineWidth = e + PX * 2; g.strokeRect(x, y, w, h);
+  g.globalAlpha = 1; g.lineWidth = Math.max(PX, Math.round(e / PX) * PX); g.strokeRect(x, y, w, h);
+  g.restore();
 }
 function pave(g, y0, couleurs = ['#1c1a2a', '#221f33'], taille = 40, reflets = true) {
   for (let y = y0; y < H; y += taille / 2) for (let x = -(y / 2 % taille); x < W; x += taille) {
@@ -115,7 +235,7 @@ function affiche(g, x, y, w, h, fond, titre, couleur) {
   g.fillStyle = '#0a0814'; g.fillRect(x - 4, y - 4, w + 8, h + 8);
   const d = g.createLinearGradient(x, y, x + w, y + h); d.addColorStop(0, fond[0]); d.addColorStop(1, fond[1]);
   g.fillStyle = d; g.fillRect(x, y, w, h);
-  neon(g, titre, x + w / 2, y + h / 2, couleur, Math.min(28, w / titre.length * 1.5));
+  neon(g, titre, x + w / 2, y + h / 2, couleur, 28, w - 16);
 }
 function voiturePolice(g, x, y, dir = 1) {
   g.save(); g.translate(x, y); g.scale(dir, 1);
@@ -305,44 +425,87 @@ const DECORS = {
     cadreNeon(g, 6, 6, W - 12, 240, '#35e0ff', 2);
   },
   // Le vaisseau AEROWORLD
+  // AEROWORLD : un vaisseau habité, coque gris acier rivetée, lumières ambrées,
+  // une grande baie vitrée sur l'espace (la planète y tourne, dessinée à part)
   vaisseau(g) {
-    // le mur blanc courbé, les hublots sur l'espace
-    degrade(g, 0, 250, ['#d8e4f0', '#eef4fa']);
-    for (const x of [70, 330, 590]) {
-      g.fillStyle = '#c0ccd8'; g.beginPath(); g.roundRect(x - 6, 34, 232, 132, 34); g.fill();
-      g.save(); g.beginPath(); g.roundRect(x, 40, 220, 120, 30); g.clip();
-      degrade(g, 40, 160, ['#020210', '#0a0a2a', '#1a0a3a'], x, x + 220);
-      const r = graine(x);
-      for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,255,255,${.3 + r() * .7})`; g.fillRect(x + r() * 220, 40 + r() * 120, 1.5, 1.5); }
-      if (x === 330) { // la planète AEROWORLD
-        const d = g.createRadialGradient(400, 150, 10, 420, 170, 90); d.addColorStop(0, '#5df0ff'); d.addColorStop(.6, '#2a6ab0'); d.addColorStop(1, '#0a1a3a');
-        g.fillStyle = d; g.beginPath(); g.arc(430, 180, 80, 0, TAU); g.fill();
-        g.strokeStyle = 'rgba(255,216,106,.6)'; g.lineWidth = 3; g.beginPath(); g.ellipse(430, 180, 120, 18, -.2, 0, TAU); g.stroke();
-      }
-      g.restore();
-      cadreNeon(g, x, 40, 220, 120, '#35e0ff', 2);
+    const P = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    // --- le plafond : tuyaux, câbles, lampes suspendues
+    P(0, 0, W, 34, '#10131e');
+    for (let x = 0; x < W; x += 6) P(x, 30, 4, 4, '#1a1f30');
+    P(0, 8, W, 6, '#2a3248'); P(0, 8, W, 2, '#4a5672'); P(0, 18, W, 4, '#3a2a20'); P(0, 18, W, 2, '#6a4a30');
+    for (let x = 40; x < W; x += 120) { P(x, 6, 10, 12, '#5a6684'); P(x + 2, 6, 6, 2, '#8a96b4'); }
+    // --- les murs : panneaux rivetés
+    P(0, 34, W, 176, '#1b2030');
+    for (let x = 0; x < W; x += 96) {
+      P(x, 34, 2, 176, '#0e111c'); P(x + 2, 34, 2, 176, '#2c3450');
+      for (let y = 46; y < 206; y += 40) { P(x + 8, y, 4, 4, '#3e4864'); P(x + 8, y, 2, 2, '#6a7898'); P(x + 84, y, 4, 4, '#3e4864'); P(x + 84, y, 2, 2, '#6a7898'); }
     }
-    g.fillStyle = '#9aaac0'; g.fillRect(0, 232, W, 16);
-    g.fillStyle = '#35e0ff'; g.fillRect(0, 240, W, 3);
-    // le sol blanc, ses dalles et ses lignes de lumière
-    degrade(g, 248, H, ['#e4ecf4', '#c8d4e2']);
-    g.strokeStyle = 'rgba(80,110,150,.18)'; g.lineWidth = 2;
-    for (let x = 0; x < W; x += 80) { g.beginPath(); g.moveTo(x, 248); g.lineTo(x - (x - 480) * .25, H); g.stroke(); }
-    for (let y = 290; y < H; y += 50) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-    g.fillStyle = 'rgba(53,224,255,.5)'; g.fillRect(0, 590, W, 3);
+    for (let y = 74; y < 210; y += 40) P(0, y, W, 2, '#151a28');
+    // les grilles d'aération et les écrans de bord, à gauche et à droite
+    for (const x of [24, 852]) {
+      P(x, 60, 84, 52, '#0c0f18'); P(x + 2, 62, 80, 48, '#0a1a24');
+      for (let k = 0; k < 6; k++) P(x + 8, 70 + k * 6, 20 + ((k * 37) % 40), 2, k % 3 ? '#35e0ff' : '#5df08a');
+      P(x + 56, 70, 18, 18, '#123040'); P(x + 60, 74, 10, 10, '#35e0ff');
+      P(x, 124, 84, 36, '#232a3e');
+      for (let k = 0; k < 7; k++) P(x + 6 + k * 11, 130, 6, 24, '#0e111c');
+    }
+    // --- LA BAIE VITRÉE
+    const bx = 232, by = 40, bw = 496, bh = 150;
+    P(bx - 14, by - 10, bw + 28, bh + 22, '#0c0f18');
+    P(bx - 10, by - 6, bw + 20, bh + 14, '#3a4462');
+    P(bx - 10, by - 6, bw + 20, 2, '#6a7898');
+    P(bx - 6, by - 2, bw + 12, bh + 6, '#262d42');
+    // l'espace : bleu nuit, nébuleuse rose et violette
+    degrade(g, by, by + bh, ['#04040e', '#0a0824', '#1a0c36', '#24103e'], bx, bx + bw);
+    const r = graine(91);
+    for (let k = 0; k < 9; k++) {
+      const cx = bx + 60 + r() * (bw - 120), cy = by + 20 + r() * (bh - 40), rr = 30 + r() * 50;
+      const d = g.createRadialGradient(cx, cy, 2, cx, cy, rr);
+      d.addColorStop(0, k % 2 ? 'rgba(242,105,140,.32)' : 'rgba(150,80,255,.3)'); d.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = d; g.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+    }
+    for (let k = 0; k < 120; k++) { const c = r(); P(bx + Math.floor(r() * bw / 2) * 2, by + Math.floor(r() * bh / 2) * 2, 2, 2, c > .9 ? '#ffffff' : c > .6 ? '#9fb4e8' : '#4a5a8a'); }
+    // les montants de la baie
+    for (const x of [bx + bw / 3, bx + 2 * bw / 3]) { P(x - 4, by, 8, bh, '#2c3450'); P(x - 4, by, 2, bh, '#4a5672'); P(x + 2, by, 2, bh, '#151a28'); }
+    P(bx, by, bw, 2, '#35e0ff'); P(bx, by + bh - 2, bw, 2, '#35e0ff');
+    // les rivets du cadre
+    for (let x = bx - 6; x < bx + bw + 6; x += 24) { P(x, by - 6, 4, 4, '#8a96b4'); P(x, by + bh + 4, 4, 4, '#8a96b4'); }
+    // --- la plaque du nom (le néon est dessiné par-dessus)
+    P(330, 190, 300, 20, '#0c0f18'); P(332, 192, 296, 16, '#141826');
+    // --- le bas des murs : plinthe et bande de lumière ambrée
+    P(0, 210, W, 30, '#151a28');
+    for (let x = 0; x < W; x += 32) { P(x, 214, 28, 4, '#1f2638'); P(x, 226, 28, 2, '#0e111c'); }
+    P(0, 236, W, 4, '#ffb347'); P(0, 236, W, 2, '#ffd890');
+    for (let x = 0; x < W; x += 48) P(x, 240, 24, 4, '#c87a2a');
+    P(0, 244, W, 6, '#0b0d16');
+    // --- le pont : tôles larmées, joints, rivets
+    degrade(g, 250, H, ['#2a3044', '#222839', '#1a1f2e'], 0, W);
+    for (let y = 250; y < H; y += 44) {
+      P(0, y, W, 2, '#12151f');
+      const dec = ((y - 250) / 44) % 2 ? 64 : 0;
+      for (let x = -dec; x < W; x += 128) { P(x, y, 2, 44, '#12151f'); P(x + 2, y + 2, 2, 42, '#363e56'); P(x + 6, y + 6, 4, 4, '#4a5570'); P(x + 118, y + 34, 4, 4, '#4a5570'); }
+    }
+    // le motif larmé, en diagonale
+    for (let y = 254; y < H; y += 10) for (let x = (y / 10 % 2) * 10; x < W; x += 20) P(x, y, 4, 2, 'rgba(90,104,140,.22)');
+    // le tapis du salon
+    const tx = 300, ty = 380, tw = 360, th = 128;
+    P(tx - 4, ty - 4, tw + 8, th + 8, '#2a0e18');
+    P(tx, ty, tw, th, '#7a2a3a'); P(tx + 8, ty + 8, tw - 16, th - 16, '#a8443a'); P(tx + 16, ty + 16, tw - 32, th - 32, '#7a2a3a');
+    for (let x = tx + 24; x < tx + tw - 24; x += 24) { P(x, ty + 24, 8, 8, '#e0a050'); P(x + 4, ty + th - 32, 8, 8, '#e0a050'); }
+    P(tx + tw / 2 - 40, ty + th / 2 - 14, 80, 28, '#e0a050'); P(tx + tw / 2 - 32, ty + th / 2 - 8, 64, 16, '#7a2a3a');
+    for (let x = tx; x < tx + tw; x += 8) { P(x, ty + th + 4, 4, 6, '#e0a050'); P(x, ty - 10, 4, 6, '#e0a050'); }
+    // les bandes de sécurité et les lignes de lumière au sol
+    for (let x = 0; x < W; x += 24) { P(x, 250, 12, 6, '#ffb347'); P(x + 12, 250, 12, 6, '#1a1f2e'); }
+    P(0, 586, W, 4, '#35e0ff'); P(0, 590, W, 10, '#0b0d16');
   },
 };
 
 // Les zones du vaisseau, dessinées par-dessus (elles changent avec la partie)
 export function dessinerDecor(g, salle, t) {
   if (!salle) { g.fillStyle = '#05080f'; g.fillRect(0, 0, W, H); return; }
-  const k = g.canvas.width / W;
   const fn = DECORS[salle.decor];
-  if (fn) {
-    const c = peint(salle.decor, k, fn);
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); g.restore();
-  }
-  vivant(g, salle.decor, t);
+  if (fn) g.drawImage(peint(salle.decor, fn, salle.decor === 'vaisseau' ? 64 : 48), 0, 0, W, H);
+  enPixels(g, v => vivant(v, salle.decor, t));
 }
 
 // Ce qui bouge dans chaque décor
@@ -365,19 +528,65 @@ function vivant(g, id, t) {
     // le néon d'une enseigne qui grésille
     if (Math.sin(t * 31) > .93) { g.save(); g.globalAlpha = .06; g.fillStyle = '#f2698c'; g.fillRect(0, 0, W, 240); g.restore(); }
   }
-  if (id === 'vaisseau') {
-    // les lignes de lumière qui courent au sol
-    g.save(); g.fillStyle = 'rgba(53,224,255,.55)';
-    const x = (t * 160) % (W + 200) - 100; g.fillRect(x, 589, 90, 5);
-    g.restore();
+  if (id === 'vaisseau') vivantVaisseau(g, t);
+}
+
+// Le vaisseau : étoiles qui scintillent et défilent, la planète qui tourne, une
+// comète de temps en temps, les lampes et les lignes de lumière
+function vivantVaisseau(g, t) {
+  const bx = 232, by = 40, bw = 496, bh = 150;
+  g.save();
+  g.beginPath(); g.rect(bx, by + 2, bw, bh - 4); g.clip();
+  // les étoiles proches qui défilent (on file dans l'espace)
+  const r = graine(5);
+  for (let k = 0; k < 40; k++) {
+    const v = 6 + r() * 26, y = by + Math.floor(r() * bh / 2) * 2;
+    const x = bx + ((r() * bw - t * v) % bw + bw) % bw;
+    g.fillStyle = r() > .5 ? '#ffffff' : '#bcd0ff';
+    g.fillRect(Math.floor(x / 2) * 2, y, v > 20 ? 4 : 2, 2);
   }
+  // la planète AEROWORLD, en bas à droite de la baie
+  const R = 62;   // en pixels de décor
+  const img = planete(R, t * .05);
+  g.drawImage(img, 560 - R * PX, 150 - R * PX, img.width * PX, img.height * PX);
+  // sa petite lune
+  const la = t * .12;
+  const lx = 560 + Math.cos(la) * 190, ly = 120 + Math.sin(la) * 26;
+  if (Math.sin(la) < 0 || lx < 430 || lx > 690) { g.fillStyle = '#c8c0d8'; g.fillRect(Math.floor(lx / 2) * 2 - 6, Math.floor(ly / 2) * 2 - 6, 12, 12); g.fillStyle = '#8a80a8'; g.fillRect(Math.floor(lx / 2) * 2, Math.floor(ly / 2) * 2 - 2, 6, 8); }
+  // une comète, toutes les 14 s
+  const ct = t % 14;
+  if (ct < 2.2) {
+    const cx = bx + bw - ct / 2.2 * (bw + 120), cy = by + 20 + ct * 22;
+    for (let k = 0; k < 14; k++) { g.globalAlpha = 1 - k / 14; g.fillStyle = k < 2 ? '#ffffff' : '#9ff6ff'; g.fillRect(Math.floor((cx + k * 6) / 2) * 2, Math.floor((cy - k * 1.2) / 2) * 2, 4, 2); }
+    g.globalAlpha = 1;
+  }
+  g.restore();
+  // les lampes du plafond qui respirent
+  for (let x = 40; x < W; x += 120) {
+    const a = .5 + .5 * Math.sin(t * 2 + x);
+    g.fillStyle = `rgba(255,190,110,${.18 + .12 * a})`; g.fillRect(x - 14, 18, 38, 14);
+    g.fillStyle = '#ffd890'; g.fillRect(x, 18, 10, 4);
+  }
+  // les écrans de bord qui défilent
+  for (const x of [24, 852]) for (let k = 0; k < 6; k++) {
+    const l = 10 + ((k * 37 + Math.floor(t * 3) * 13) % 50);
+    g.fillStyle = '#0a1a24'; g.fillRect(x + 8, 70 + k * 6, 60, 2);
+    g.fillStyle = k % 3 ? '#35e0ff' : '#5df08a'; g.fillRect(x + 8, 70 + k * 6, l, 2);
+  }
+  // l'impulsion qui court le long des lignes de lumière
+  const px = Math.floor(((t * 220) % (W + 240) - 120) / 2) * 2;
+  g.fillStyle = '#c8f8ff'; g.fillRect(px, 586, 60, 4);
+  g.fillStyle = '#fff2c8'; g.fillRect(W - px - 60, 236, 60, 2);
 }
 
 // La pluie fine d'Aeropolis et le voile sur les extérieurs
 export function dessinerDevant(g, salle, t) {
   if (!salle) return;
+  enPixels(g, v => devant(v, salle, t));
+}
+function devant(g, salle, t) {
   if (['immeuble', 'centreville', 'rue', 'toit'].includes(salle.decor)) {
-    g.save(); g.strokeStyle = 'rgba(180,200,255,.22)'; g.lineWidth = 1;
+    g.save(); g.strokeStyle = 'rgba(180,200,255,.3)'; g.lineWidth = 2;
     g.beginPath();
     for (let i = 0; i < 90; i++) {
       const x = (i * 97.3 + t * 60) % (W + 40) - 20, y = (i * 53.7 + t * 620) % (H + 40) - 20;

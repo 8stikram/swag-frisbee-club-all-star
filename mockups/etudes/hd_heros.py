@@ -1235,8 +1235,123 @@ def neegy():
         for x in range(x0 - 1, x1 + 6): p.calques['Pieds'][(x, 75)] = 'd'
 
 
+
+# ===========================================================================
+# LES TENUES STYLÉES (mise à jour « méga stylé ») : streetwear, techwear,
+# sport. Mêmes règles : couleur 1 en a-e, couleur 2 en f-j, fixes en capitales.
+# ===========================================================================
+CHIFFRES = {'7': ["AAA", "..A", ".A.", ".A.", ".A."], '1': [".A.", "AA.", ".A.", ".A.", "AAA"],
+            '9': ["AAA", "A.A", "AAA", "..A", "AAA"], 'S': ["AAA", "A..", "AAA", "..A", "AAA"]}
+
+
+def _chiffre(p, calque, x0, y0, c, t='A', dedans=None):
+    for j, rang in enumerate(CHIFFRES[c]):
+        for i, ch in enumerate(rang):
+            if ch == 'A' and (dedans is None or (x0 + i, y0 + j) in dedans): p.calques[calque][(x0 + i, y0 + j)] = t
+
+
+def tenues_plus():
+    F = {'A': '#f4f4f6', 'B': '#c9ccd4', 'C': '#3a3a40', 'D': '#1a1a20', 'E': '#e0b040'}
+    # MAILLOT DE FRISBEE : numéroté, panneaux de côté et épaules en couleur 2
+    p = piece('haut', 'maillot', 'Maillot du club', ('#2a6ad0', '#ffd83a'), fixes=F)
+    b, m = _buste(col=ENCOLURE), _manches(jusque=38)
+    _poser_haut(p, b, m)
+    for q in b:
+        if q[0] <= 24 or q[0] >= 40: p.calques['Torse'][q] = 'g'
+        if any((q[0] + dx, q[1] + dy) in ENCOLURE for dx, dy in ((0, -1), (1, 0), (-1, 0))): p.calques['Torse'][q] = 'h'
+        if q[1] >= 47: p.calques['Torse'][q] = 'h'
+    for q in m:
+        if q[1] <= 32: p.calques['Bras'][q] = 'g'
+        if q[1] >= 37: p.calques['Bras'][q] = 'h'
+    _chiffre(p, 'Torse', 33, 36, '7', dedans=b)
+    # CHEMISE HAWAÏENNE : col ouvert, fleurs en couleur 2, manches courtes
+    p = piece('haut', 'hawai', 'Chemise hawaïenne', ('#1aa89a', '#ff7a8a'), fixes=F)
+    b, m = _buste(haut=29), _manches(jusque=38)
+    b -= {(x, y) for y in range(29, 35) for x in range(29, 35) if abs(x - 31.5) <= (34 - y) * .6}
+    _poser_haut(p, b, m)
+    for q in list(b) + list(m):
+        cal = 'Torse' if q in b else 'Bras'
+        x, y = q
+        if (x * 3 + y * 5) % 11 == 0: p.calques[cal][q] = 'f'
+        elif (x * 3 + y * 5) % 11 in (1, 10) and (x + y) % 2: p.calques[cal][q] = 'g'
+        elif (x * 7 + y * 2) % 13 == 0: p.calques[cal][q] = 'A'
+    for y in range(35, 48): p.calques['Torse'][(31, y)] = 'c'
+    # HAUT TECHWEAR : manches longues, harnais croisé, boucle
+    p = piece('haut', 'techwear', 'Haut techwear', ('#1e2028', '#c8ff3a'), fixes=F)
+    b, m = _buste(haut=29), _manches()
+    _poser_haut(p, b, m, largeur=.25)
+    for y in range(30, 47):
+        for x in (int(25 + (y - 30) * .7), int(38 - (y - 30) * .7)):
+            for k in (0, 1):
+                if (x + k, y) in b: p.calques['Torse'][(x + k, y)] = 'g' if k else 'h'
+    for q in ((31, 41), (32, 41), (31, 42), (32, 42)): p.calques['Torse'][q] = 'B'
+    for q in m:
+        if q[1] in (42, 43): p.calques['Bras'][q] = 'g'
+    # DOUDOUNE : gonflée, les boudins horizontaux, col montant
+    p = piece('veste', 'doudoune', 'Doudoune', ('#e8622a', '#1e1e24'), fixes=F)
+    b = _buste(haut=28, bas=50, ampleur=2) - {q for q in M_TETE() if q[1] < 29}
+    m = _manches(ampleur=2)
+    _poser_haut(p, b, m, largeur=.32)
+    for q in list(b):
+        if q[1] in (33, 37, 41, 45): p.calques['Torse'][q] = 'c'
+        if q[1] <= 29: p.calques['Torse'][q] = 'b'
+    for q in m:
+        if q[1] in (35, 39, 43): p.calques['Bras'][q] = 'c'
+        if q[1] >= 47: p.calques['Bras'][q] = 'h'
+    for y in range(29, 50): p.calques['Torse'][(31, y)] = 'C'
+    # TEDDY (veste de club) : corps couleur 1, manches couleur 2, bords rayés, la lettre
+    p = piece('veste', 'teddy', 'Teddy du club', ('#7a1a2a', '#f2ead8'), fixes=F)
+    b = _buste(haut=29, bas=49, ampleur=1) - ENCOLURE
+    m = _manches(ampleur=1)
+    p.poser('Torse', ombrer(b, largeur=.3, sur=M_TETE()))
+    p.poser('Bras', secondaire(ombrer(m, largeur=.3, sur=M_BRAS())))
+    for q in b:
+        if q[1] >= 48: p.calques['Torse'][q] = 'A' if q[1] == 48 else 'd'
+        if q[1] <= 30: p.calques['Torse'][q] = 'A' if q[1] == 30 else 'd'
+    for q in m:
+        if q[1] >= 46: p.calques['Bras'][q] = 'A' if q[1] == 46 else 'd'
+    for y in range(31, 48):
+        if y % 3 == 0: p.calques['Torse'][(31, y)] = 'E'
+    _chiffre(p, 'Torse', 34, 34, 'S', t='f', dedans=b)
+    # TRENCH : long, ceinturé, double boutonnage
+    p = piece('veste', 'trench', 'Trench', ('#c8a46a', '#5a4024'), fixes=F, depart=False)
+    b = _buste(haut=29, bas=49, ampleur=1) - ENCOLURE
+    pans = {(x, y) for y in range(48, 64) for x in range(20 - (y - 48) // 5, 44 + (y - 48) // 5) if not (31 <= x <= 32 and y >= 52)}
+    m = _manches(ampleur=1)
+    p.poser('Torse', ombrer(b | pans, largeur=.3, sur=M_TETE()))
+    p.poser('Bras', ombrer(m, largeur=.3))
+    for x in range(19, 46):
+        for y in (44, 45):
+            if (x, y) in p.calques['Torse']: p.calques['Torse'][(x, y)] = 'g' if y == 44 else 'h'
+    for x, y in ((31, 44), (32, 44), (31, 45), (32, 45)): p.calques['Torse'][(x, y)] = 'E'
+    for y in (34, 38, 41): p.calques['Torse'][(29, y)] = 'h'; p.calques['Torse'][(34, y)] = 'h'
+    p.motif('Torse', 29, 26, "abb").motif('Torse', 30, 26, "bbbc").motif('Torse', 29, 35, "bba").motif('Torse', 30, 34, "cbbb")
+    # BAGGY : très ample, l'ourlet qui s'empile sur les chaussures
+    p = piece('bas', 'baggy', 'Baggy', ('#4a6aa8', '#e0b040'), fixes={'B': '#c9ccd4', 'C': '#4a3424', 'D': '#2a1c12', 'E': '#e0b040'})
+    m = _jambes(ampleur=2) | {(x, y) for y in range(66, 71) for x in range(19, 45) if not 31 <= x <= 33}
+    p.poser('Jambes', ombrer(m, largeur=.3))
+    for q in m:
+        if q[1] in (65, 68) and p.calques['Jambes'][q] in 'ab': p.calques['Jambes'][q] = 'c'
+    for y in range(50, 64):
+        if (26, y) in m: p.calques['Jambes'][(26, y)] = 'c'
+    ceinture(p)
+    # PANTALON TECHWEAR : sangles sur les cuisses, boucles, chevilles serrées
+    p = piece('bas', 'techpant', 'Pantalon techwear', ('#24262e', '#c8ff3a'), fixes={'B': '#c9ccd4', 'C': '#3a3a40', 'D': '#1a1a20', 'E': '#e0b040'})
+    m = _jambes(ampleur=1)
+    p.poser('Jambes', ombrer(m, largeur=.25))
+    for y in (54, 60):
+        for x in range(19, 46):
+            if (x, y) in m: p.calques['Jambes'][(x, y)] = 'g'
+        for x in (24, 38):
+            if (x, y) in m: p.calques['Jambes'][(x, y)] = 'B'
+    for q in m:
+        if q[1] >= 68: p.calques['Jambes'][q] = 'd'
+    ceinture(p)
+
+
+
 def tout_le_reste():
-    armures(); armes(); costumes(); neegy()
+    armures(); armes(); costumes(); neegy(); tenues_plus()
 
 
 # ===========================================================================
