@@ -60,6 +60,11 @@ export function pixeliser(c, n = 48, force = 12) {
   g.putImageData(im, 0, 0);
   return c;
 }
+function paliers(c, pas) {
+  const g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { for (let k = 0; k < 3; k++) d[i + k] = Math.min(255, Math.round(d[i + k] / pas) * pas); d[i + 3] = d[i + 3] > 127 ? 255 : 0; }
+  g.putImageData(im, 0, 0);
+}
 // Le contour façon pixel art : un pixel nettement plus sombre que son voisin
 // (à droite ou en dessous) s'assombrit encore — les formes se détachent
 function contourer(c, seuil = 46, k = .55) {
@@ -78,7 +83,7 @@ function contourer(c, seuil = 46, k = .55) {
   g.putImageData(im, 0, 0);
 }
 // Le réglage du rendu : n couleurs, tramage (0 = aplats en bandes), contour, gros pixels
-export const STYLE_PIXEL = { n: 96, tramage: 0, contour: true, gros: 1 };
+export const STYLE_PIXEL = { n: 0, tramage: 0, contour: true, gros: 1 };
 const CACHE = new Map();
 export function oublierTout() { CACHE.clear(); }
 function peint(id, fn, n) {
@@ -89,7 +94,9 @@ function peint(id, fn, n) {
     const g = c.getContext('2d');
     g.setTransform(1 / (PX * q), 0, 0, 1 / (PX * q), 0, 0);
     fn(g);
-    pixeliser(c, Math.min(n, S.n), S.tramage);
+    // le décor est dessiné en pixels : on ne fait que poser les couleurs en paliers
+    // (les dégradés et les lueurs deviennent des bandes) sans perdre les néons fins
+    if (S.n) pixeliser(c, Math.min(n, S.n), S.tramage); else paliers(c, 14);
     if (S.contour) contourer(c);
     CACHE.set(id, c);
   }
@@ -247,8 +254,9 @@ function neon(g, texte, x, y, couleur, taille = 22, maxL = 1e9) {
   const r = rectsTexte(texte, x, y, s, 'center');
   g.save();
   // halo en couleurs pleines (pas de transparence) : sombre, puis le tube, puis le cœur
-  g.fillStyle = '#0a0612'; remplir(g, r, PX * 2);
-  g.fillStyle = melange(couleur, '#0a0612', .55); remplir(g, r, PX);
+  // petites lettres : un simple liseré sombre, sinon le halo bouche les trous des lettres
+  if (s === 1) { g.fillStyle = '#0a0612'; remplir(g, r, PX); }
+  else { g.fillStyle = '#0a0612'; remplir(g, r, PX * 2); g.fillStyle = melange(couleur, '#0a0612', .55); remplir(g, r, PX); }
   g.fillStyle = couleur; remplir(g, r, 0);
   if (s > 1) { g.fillStyle = melange(couleur, '#ffffff', .6); g.beginPath(); for (const [px, py, u] of r) g.rect(px, py, u - PX, u - PX); g.fill(); }
   g.restore();
