@@ -124,7 +124,7 @@ export function chargerSalle(def, joueur) {
   M.salle = def; M.actif = true;
   M.ennemis.length = 0; M.pnjs.length = 0; M.props.length = 0; M.projectiles.length = 0; M.butins.length = 0;
   M.particules.length = 0; M.textes.length = 0; M.attentes.length = 0; M.boss = null;
-  M.ondes.length = 0; M.combo.n = 0; M.combo.t = 0; M.rang = null; M.cutin = null;
+  M.ondes.length = 0; M.combo.n = 0; M.combo.t = 0; M.rang = null; M.cutin = null; M.cam.plan = null; M.ralenti = null; M.nuit = 0; M.lumieres = null;
   // pour le rang de la salle : quand on y entre, et les dégâts déjà pris
   M.salleT0 = M.temps; M.salleDr = M.stats ? M.stats.degatsRecus : 0; M.salleEnnemis = 0;
   // les objets qui cassent (seulement chez l'hôte / en solo : les coéquipiers les reçoivent)
@@ -445,6 +445,7 @@ export function majMonde(dt) {
   if (M.cutin) { M.cutin.t += dt; if (M.cutin.t > 1.1) M.cutin = null; }
   if (M.rang) { M.rang.t += dt; if (M.rang.t > 3.2) M.rang = null; }
   if (M.gel > 0) { M.gel -= dt; dt *= .08; }
+  if (M.ralenti) { if (performance.now() > M.ralenti.fin) M.ralenti = null; else dt *= M.ralenti.k; }
   const j = M.joueur;
   for (const jj of M.joueurs) majJoueur(jj, dt);
   majReleve(dt);
@@ -466,7 +467,7 @@ export function majMonde(dt) {
   // l'invite d'interaction
   if (j && !j.mort && M.controle && !M.interaction) {
     const c = aPortee();
-    if (c) invite(`<kbd>E</kbd>${c.texte}`, c.x, c.y); else invite(null);
+    if (c) { const e = versEcran(c.x, c.y); invite(`<kbd>E</kbd>${c.texte}`, e.x, e.y); } else invite(null);
   } else invite(null);
   if (j) majHud({ vie: j.vie, vieMax: j.vieMax, ulti: j.ulti });
 }
@@ -845,8 +846,11 @@ function majCamera() {
   let etal = 0;
   for (const j of vivants) etal = Math.max(etal, Math.abs(j.x - gx) * 2, Math.abs(j.y - gy) * 3.2);
   const zSuit = 1.12 - .12 * Math.min(1, Math.max(0, (etal - 380) / 320));
-  const z = cb ? 1.28 : suit ? zSuit : 1, x = cb ? cb.x : gx, y = cb ? cb.y + 10 : gy;
-  const k = 1 - Math.pow(.02, dt);
+  let z = cb ? 1.28 : suit ? zSuit : 1, x = cb ? cb.x : gx, y = cb ? cb.y + 10 : gy;
+  let k = 1 - Math.pow(.02, dt);
+  // un plan de cinéma (cinema.js) passe avant tout le reste
+  const pl = c.plan;
+  if (pl) { z = pl.z; x = pl.p ? pl.p.x : pl.x; y = pl.p ? pl.p.y + 6 : pl.y; k = 1 - Math.pow(.02, dt * (pl.v || 1)); }
   c.z += (z - c.z) * k; c.x += (x - c.x) * k; c.y += (y - c.y) * k;
 }
 export function dessinerMonde(g = ctx) {
@@ -856,11 +860,13 @@ export function dessinerMonde(g = ctx) {
   g.save();
   majCamera();
   const c = M.cam;
-  if (c.z > 1.001) {
+  const largeur = (M.salle && M.salle.largeur) || W;
+  if (c.z > 1.001 || largeur > W) {
     // on garde l'image pleine : le centre ne s'approche pas trop des bords
     const hw = W / 2 / c.z, hh = H / 2 / c.z;
     // en bas, on peut dépasser un peu : le bandeau et la boîte de dialogue couvrent
-    const cx = clamp(c.x, hw, W - hw), cy = clamp(c.y, hh, H - hh + 90 * (c.z - 1) / .28);
+    const bas = largeur > W ? 0 : 90 * (c.z - 1) / .28;
+    const cx = clamp(c.x, hw, largeur - hw), cy = clamp(c.y, hh, Math.max(hh, H - hh + bas));
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     g.translate(W / 2, H / 2); g.scale(c.z, c.z); g.translate(-cx, -cy);
     c.zv = c.z; c.cx = cx; c.cy = cy;
@@ -912,6 +918,7 @@ export function dessinerMonde(g = ctx) {
     textePixel(g, t.texte, t.x, t.y, t.couleur, t.taille * pop * 1.15, { ombre: '#0a0612' });
   }
   g.globalAlpha = 1;
+  if (M.nuit > 0) dessinerNuit(g);
   g.restore();
   if (M.controle) dessinerReperes(g);
   dessinerCombo(g);
@@ -1282,6 +1289,26 @@ function dessinerReperes(g) {
     const e = versEcran(en.x, en.y - 20);
     if (dehors(e)) fleche(g, e.x, e.y, '#ff5340', null);
   }
+}
+
+// La Nuit Éternelle (chapitre 4) : tout est noir sauf autour des joueurs et des
+// lumières de la salle (M.lumieres : [{ x, y, r }]).
+let nuitC = null;
+function dessinerNuit(g) {
+  const l = (M.salle && M.salle.largeur) || W;
+  if (!nuitC || nuitC.width !== l) { nuitC = document.createElement('canvas'); nuitC.width = l; nuitC.height = H; }
+  const n = nuitC.getContext('2d');
+  n.globalCompositeOperation = 'source-over'; n.clearRect(0, 0, l, H);
+  n.fillStyle = `rgba(6,2,16,${Math.min(.94, M.nuit)})`; n.fillRect(0, 0, l, H);
+  n.globalCompositeOperation = 'destination-out';
+  const trou = (x, y, r) => {
+    const d = n.createRadialGradient(x, y, r * .25, x, y, r);
+    d.addColorStop(0, 'rgba(0,0,0,1)'); d.addColorStop(1, 'rgba(0,0,0,0)');
+    n.fillStyle = d; n.beginPath(); n.arc(x, y, r, 0, TAU); n.fill();
+  };
+  for (const j of M.joueurs) if (!j.mort) trou(j.x, j.y + 10, 95);
+  for (const q of M.lumieres || []) trou(q.x, q.y, q.r);
+  g.drawImage(nuitC, 0, 0);
 }
 
 function dessinerViseur(g) {

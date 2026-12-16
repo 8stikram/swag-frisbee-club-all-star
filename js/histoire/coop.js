@@ -22,7 +22,8 @@ import { OBJETS } from './donnees/objets.js';
 import { SALLES as SALLES1, DESSINS_PROPS, recevoirDon } from './chapitre1.js';
 import { SALLES as SALLES2 } from './chapitre2.js';
 import { SALLES as SALLES3 } from './chapitre3.js';
-const SALLES = { ...SALLES1, ...SALLES2, ...SALLES3 };
+import { SALLES as SALLES4 } from './chapitre4.js';
+const SALLES = { ...SALLES1, ...SALLES2, ...SALLES3, ...SALLES4 };
 import {
   UI_ETAT, ecran, el, echapper, fermerEcrans, toast, objectif, barreBoss, modeCine, fondu, titreSalle,
   ligneSpectateur, hud, majHud, couches,

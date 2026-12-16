@@ -10,6 +10,7 @@ import { sonMatch, forceDeVitesse } from './sons.js';
 import { disqueImmobile, testerPanier } from './zones.js';
 import { burst, dust, addPopup } from './fx.js';
 import { onCatch, scoreGoal, setupServe } from './actions.js';
+import { rayonTriade } from './triade.js';
 import { disqueVuPar, skinDuDisque } from '../reseau/partie.js';
 import { RASENGAN } from '../data/specials.js';
 import { couleurTrainee, semerEnVol, eclatDeRebond } from '../data/disc-fx.js';
@@ -69,6 +70,7 @@ export function updateDisc(dt) {
       c: chaufferCouleur(teinteDeCharge(skinDuDisque()), .5), s: 2, g: 0
     });
   }
+  if (d.gale && Math.random() < .5) G.particles.push({ x: d.x + gauss() * 6, y: d.y + gauss() * 6, vx: gauss() * 30, vy: rand(-20, 40), life: .5, c: Math.random() < .5 ? '#7bff4a' : '#c8ff9a', s: 2, g: 60 });
   if (d.thrower && d.thrower.ck === 'isaac' && Math.random() < .35) G.particles.push({ x: d.x, y: d.y, vx: gauss() * 30, vy: rand(20, 90), life: .5, c: '#7fd8ff', s: 2, g: 400 });
   d.x += d.vx * dt; d.y += d.vy * dt;
   // Hors coups spéciaux, la traînée et ce que le disque sème appartiennent au
@@ -77,6 +79,7 @@ export function updateDisc(dt) {
   G.trail.push({
     x: d.x, y: d.y,
     c: d.kind === 'kurama' ? RASENGAN
+      : d.gale ? (Math.random() < .5 ? '#7bff4a' : '#3ad01a')   // la gale d'Édouard (LA TRIADE)
       : (d.super ? chaufferCouleur(teinteDeCharge(skinDuDisque()), .35)
         : (d.kind === 'matilda' ? '#8dff6a' : couleurTrainee(skinDuDisque(), d.spin)))
   });
@@ -131,7 +134,8 @@ export function updateDisc(dt) {
     // récompense du joueur qui va le chercher.
     // La hitbox élargie vaut pendant le dash et survit brièvement à un Cancel Dash.
     const dashBonus = (p.dashT > 0 || p.cancelCatchT > 0) ? DASH_CATCH_MULT : 1;
-    const r2 = p.char.catchR * CATCH_RADIUS * (d.kind === 'kurama' ? .5 : 1) * (p.lunge > 0 ? 1.45 : 1) * dashBonus + (d.big ? 8 : 0);
+    // rayonTriade : le lasso d'Alberto (LA TRIADE) élargit ses mains un moment.
+    const r2 = p.char.catchR * CATCH_RADIUS * (d.kind === 'kurama' ? .5 : 1) * (p.lunge > 0 ? 1.45 : 1) * dashBonus * rayonTriade(p) + (d.big ? 8 : 0);
     // On juge la réception d'un joueur distant sur le disque qu'IL a vu, pas
     // sur celui d'ici : son personnage, chez l'hôte, avance avec des intentions
     // vieilles d'un aller simple, et le comparer au disque de maintenant lui

@@ -34,6 +34,25 @@ import { FLOWSER_HD } from './donnees/flowser.js';
 import { SORA_HD } from './donnees/sora.js';
 import { LAPIN_HD } from './donnees/lapin.js';
 import { LAPINROI_HD } from './donnees/lapinroi.js';
+// le bestiaire du mode histoire (mockups/etudes/hd_bestiaire.py)
+import { MORDICUS_HD } from './donnees/mordicus.js';
+import { DUCOEBUE_HD } from './donnees/ducoebue.js';
+import { WINSTON_HD } from './donnees/winston.js';
+import { BULLDOZER_HD } from './donnees/bulldozer.js';
+import { POULET_HD } from './donnees/poulet.js';
+// les persos faits main du chapitre 4 (mockups/etudes/hd_anim_<clé>.py)
+import { MARCO_HD } from './donnees/marco.js';
+import { ALBERTO_HD } from './donnees/alberto.js';
+import { EDOUARD_HD } from './donnees/edouard.js';
+import { EDOUARD_POULET_HD } from './donnees/edouard_poulet.js';
+import { JINX_HD } from './donnees/jinx.js';
+import { RAKKOR_HD } from './donnees/rakkor.js';
+import { CHEFFE_RAKKOR_HD } from './donnees/cheffe_rakkor.js';
+import { TAUREAU76_HD } from './donnees/taureau76.js';
+import { MRFEAST_HD } from './donnees/mrfeast.js';
+import { BATISSEUR_HD } from './donnees/batisseur.js';
+import { HURLEUR_HD } from './donnees/hurleur.js';
+import { POMPEUR_HD } from './donnees/pompeur.js';
 
 // Les trois autres Gardiens du Ch'Nord : le dessin HD de la Fricadelle,
 // repeint. Armure (W S T U V et q r s t u), plaques (c d e f g A) et lueur des
@@ -54,7 +73,11 @@ export const DONNEES = {
   biere: BIERE_HD, vafc: VAFC_HD, maroilles: MAROILLES_HD,
   naruto: NARUTO_HD, jingle: JINGLE_HD, leon: LEON_HD, fricadelle: GARDIEN_HD, mamie: MAMIE_HD, yuki: YUKI_HD,
   isaac: ISAAC_HD, cyberleek: CYBERLEEK_HD, chopper: CHOPPER_HD, yoshi: YOSHI_HD, hollis: HOLLIS_HD,
-  flowser: FLOWSER_HD, sora: SORA_HD, lapin: LAPIN_HD, lapinroi: LAPINROI_HD
+  flowser: FLOWSER_HD, sora: SORA_HD, lapin: LAPIN_HD, lapinroi: LAPINROI_HD,
+  mordicus: MORDICUS_HD, ducoebue: DUCOEBUE_HD, winston: WINSTON_HD, bulldozer: BULLDOZER_HD, poulet: POULET_HD,
+  marco: MARCO_HD, alberto: ALBERTO_HD, edouard: EDOUARD_HD, edouard_poulet: EDOUARD_POULET_HD, jinx: JINX_HD,
+  rakkor: RAKKOR_HD, cheffe_rakkor: CHEFFE_RAKKOR_HD, taureau76: TAUREAU76_HD,
+  mrfeast: MRFEAST_HD, batisseur: BATISSEUR_HD, hurleur: HURLEUR_HD, pompeur: POMPEUR_HD
 };
 
 const SCALE = 1.6;                 // celui de render.js

@@ -21,13 +21,16 @@ import { creerHeros, apercu } from './creation.js';
 import { SALLES, ORDRE, SCRIPTS, ANNULE, nouveauRun, brancherButin } from './chapitre1.js';
 import * as CH2 from './chapitre2.js';
 import * as CH3 from './chapitre3.js';
+import * as CH4 from './chapitre4.js';
+import { carteChapitre } from './cinema.js';
 // Les chapitres : salles, ordre, scripts, salle du boss final, vêtements gagnés
 const CHAPS = {
   1: { SALLES, ORDRE, SCRIPTS, BOSS: 'bureau' },
   2: { SALLES: CH2.SALLES, ORDRE: CH2.ORDRE, SCRIPTS: CH2.SCRIPTS, BOSS: CH2.BOSS_FINAL },
   3: { SALLES: CH3.SALLES, ORDRE: CH3.ORDRE, SCRIPTS: CH3.SCRIPTS, BOSS: CH3.BOSS_FINAL },
+  4: { SALLES: CH4.SALLES, ORDRE: CH4.ORDRE, SCRIPTS: CH4.SCRIPTS, BOSS: CH4.BOSS_FINAL },
 };
-const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
+const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH4.SALLES[p.progression.salle] ? 4 : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
 import { entrerVaisseau, sourisDeco, majDeco, toucheDeco, DECO } from './vaisseau.js';
 import { phaseFPS } from './fps.js';
 import { apparenceComplete, recevoir } from './machines.js';
@@ -403,6 +406,7 @@ async function lancerChapitre(n, depuis = null) {
   let i = depuis ? ORDRE.indexOf(depuis) : -1;
   // la cinématique d'ouverture (une seule fois par partie du chapitre)
   if (i < 0) {
+    await carteChapitre(n);
     const ok = await executer(SCRIPTS.ouverture);
     if (!ok) return;
     i = 0;
@@ -479,6 +483,7 @@ const DEBLOCAGES = {
   bureau: [['veste', 'kimono'], ['haut', 'uniforme'], ['bas', 'jupe'], ['chaussures', 'derbies'], ['lunettes', 'monocle'], ['lunettes', 'ski'], ['pilosite', 'barbe_longue'], ['arme', 'fusil']],
   ...CH2.DEBLOCAGES,
   ...CH3.DEBLOCAGES,
+  ...CH4.DEBLOCAGES,
 };
 function debloquer(id, discret) {
   for (const [cat, x] of DEBLOCAGES[id] || []) {
@@ -542,7 +547,15 @@ async function finVaisseau($, n = 1) {
   j.x = 640; j.y = 300; j.face = 1;
   cine(true);
   await $(fondu(false));
-  if (n === 3) {
+  if (n === 4) {
+    await $(parler([
+      L(null, 'Plus tard. À bord du vaisseau. Il y a des paillettes partout. Dans les conduits d\'aération, dans le café, dans les cheveux de Léon.'),
+      L('leon', 'Une pièce d\'un centime de Piltover. Ça ne vaut rien. Garde-la quand même, elle te va bien.'),
+      L('heros', 'Et Marco ? Sa dette ?'),
+      L('neegy', 'Une dette envers Jingle Bells, ça ne s\'efface pas. Ça se paie. Et le créancier vient d\'ouvrir les yeux.'),
+      L(null, 'Sur la carte du monde, tout au nord, une petite cloche dorée s\'est mise à clignoter.'),
+    ]));
+  } else if (n === 3) {
     const { portraitHD } = await import('../render/hd/persos-hd.js');
     const { APPARENCES, faceDe } = await import('./personnages.js');
     const MA = { qui: 'MAÏA', face: faceDe(APPARENCES.femme), couleur: '#f2698c', droite: true };
@@ -581,6 +594,7 @@ function recompenses(n = 1) {
   const p = C.partie;
   if (n === 2) return recompenses2();
   if (n === 3) return recompenses3();
+  if (n === 4) return recompenses4();
   const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
   const sansMourir = !(p.progression.mortsBoss > 0);
   // 2 caisses : une meuble, une armure ou bonus
@@ -605,6 +619,53 @@ function recompenses(n = 1) {
         🗿 <b>NEEGY</b> et 🎩 <b>DON KIRKITO</b> jouables en versus — ton héros aussi<br>
         ☄ Nouvel ultime : PLUIE DE MÉTÉORES (à choisir dans le menu pause du vaisseau)<br>
         ${sansMourir ? '★ Boss battu sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre le boss)'}
+      </div>
+      <div class="pts"></div>
+      <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');
+    const pts = e.querySelector('.pts');
+    const rendre = () => {
+      pts.innerHTML = '';
+      if (!(p.heros.pointsBonus > 0)) return;
+      pts.appendChild(el('div', 'hAide', `Place tes ${p.heros.pointsBonus} point(s) :`));
+      const r2 = el('div', 'hRangee');
+      for (const [k, s] of Object.entries(STATS)) {
+        const b = el('button', 'hBtn petit', `${s.icone} ${s.nom} (${p.heros.stats[k]})`);
+        b.onclick = () => { p.heros.stats[k]++; p.heros.pointsBonus--; sfx('select'); sauver(p); rendre(); };
+        r2.appendChild(b);
+      }
+      pts.appendChild(r2);
+    };
+    rendre();
+    e.querySelector('.ok').onclick = () => { sfx('select'); fermerEcrans(); r(); };
+  });
+}
+
+// Les récompenses du chapitre 4 : 3 caisses, la Triade jouable en versus, la pièce d'Alphonse
+function recompenses4() {
+  const p = C.partie;
+  const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
+  const sansMourir = !(p.progression.mortsBoss > 0);
+  p.caisses.push('meuble', 'armure', 'bonus');
+  if (sansMourir) p.heros.pointsBonus = (p.heros.pointsBonus || 0) + 3;
+  p.jouables = [...new Set([...(p.jouables || []), 'triade'])];
+  p.trophees = [...new Set([...(p.trophees || []), 'piece_piltover'])];
+  sauver(p);
+  brancherJouables();
+  const t = Math.round((p.tempsJeu - d.tempsJeu) / 60);
+  return new Promise(r => {
+    const e = ecran(`<div class="hFin" style="gap:2.4cqh">
+      <div class="gros" style="font-size:6cqh;text-shadow:.6cqh .6cqh 0 #111318,0 0 3cqh rgba(160,80,255,.7)">FIN DU CHAPITRE 4</div>
+      <div class="hStatsFin">
+        <div><span>DÉGÂTS INFLIGÉS</span>${Math.round(p.stats.degatsInfliges - d.degatsInfliges)}</div>
+        <div><span>DÉGÂTS PRIS</span>${Math.round(p.stats.degatsRecus - d.degatsRecus)}</div>
+        <div><span>ENNEMIS VAINCUS</span>${p.stats.ennemis - d.ennemis}</div>
+        <div><span>TEMPS</span>${t} min</div>
+      </div>
+      <div class="hCarte" style="text-align:left;font:700 2cqh 'Chakra Petch';line-height:1.6">
+        📦 3 caisses à ouvrir dans le vaisseau<br>
+        🐹 <b>LA TRIADE</b> jouable en versus : Marco, Alberto et Edouard, l'ultime les fait tourner<br>
+        🪙 Trophée : la pièce d'un centime de Piltover<br>
+        ${sansMourir ? '★ Ducoe Bue battu sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre Ducoe Bue)'}
       </div>
       <div class="pts"></div>
       <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');

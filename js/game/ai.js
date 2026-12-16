@@ -70,7 +70,13 @@ const STYLES = {
   lapinroi: { agressivite: .55, ruse: .5, puissance: .9, sangFroid: .55, mobilite: .35, profondeur: .55, plongeon: .3, nervosite: .4 },
   biere: { agressivite: .45, ruse: .35, puissance: .85, sangFroid: .6, mobilite: .4, profondeur: .5, plongeon: .4, nervosite: .35 },
   vafc: { agressivite: .8, ruse: .5, puissance: .45, sangFroid: .45, mobilite: .9, profondeur: .35, plongeon: .7, nervosite: .55 },
-  maroilles: { agressivite: .35, ruse: .7, puissance: .55, sangFroid: .9, mobilite: .5, profondeur: .65, plongeon: .6, nervosite: .15 }
+  maroilles: { agressivite: .35, ruse: .7, puissance: .55, sangFroid: .9, mobilite: .5, profondeur: .65, plongeon: .6, nervosite: .15 },
+  // LA TRIADE : le style suit le membre en jeu (le relais change p.ck).
+  // Marco dort à moitié mais cogne ; Alberto attend le disque au lasso ;
+  // Édouard harcèle et court partout.
+  marco: { agressivite: .45, ruse: .3, puissance: .9, sangFroid: .7, mobilite: .25, profondeur: .4, plongeon: .3, nervosite: .1 },
+  alberto: { agressivite: .5, ruse: .45, puissance: .55, sangFroid: .65, mobilite: .5, profondeur: .55, plongeon: .6, nervosite: .3 },
+  edouard: { agressivite: .85, ruse: .6, puissance: .3, sangFroid: .4, mobilite: .9, profondeur: .65, plongeon: .55, nervosite: .6 }
 };
 const STYLE_NEUTRE = { agressivite: .5, ruse: .5, puissance: .5, sangFroid: .5, mobilite: .5, profondeur: .5, plongeon: .5, nervosite: .5 };
 const style = p => STYLES[p.ck] || STYLE_NEUTRE;

@@ -15,6 +15,7 @@ import { buildSprite } from './characters.js';
 // aurait fermé un cycle (specials -> actions -> partie -> specials).
 import { construireTerminal } from './hack-terminal.js';
 import { lancerTrinite } from '../game/trinite.js';
+import { relaisTriade, entreeTriade, entreeDe } from '../game/triade.js';
 
 // Commentaire de déclenchement d'un ultime : varié, et cite le pseudo en
 // ligne plutôt qu'un texte générique — en multi les deux joueurs sont de
@@ -647,6 +648,23 @@ export const SPECIALS = {
       sfx('trinite'); commentUlti(p,
         ['DONALD ET DINGO DÉBARQUENT !', 'TRINITÉ !!', 'LE TRIO EST RÉUNI !'],
         n => [`${n} APPELLE DONALD ET DINGO !`, `LA TRINITÉ DE ${n} !!`, `${n} N'EST PLUS SEUL !`]);
+    }
+  },
+
+  // LA TRIADE : le relais. Le membre suivant entre (Marco → Alberto →
+  // Édouard → Marco), avec ses stats, son dessin et son truc (game/triade.js).
+  relais: {
+    name: 'RELAIS DE LA TRIADE',
+    desc: 'Le suivant entre en jeu, avec ses stats et son truc : Marco tire en double (9 mm), Alberto sort le lasso et Bulldozer rote, Édouard file la gale à l\'adversaire.',
+    // Pas besoin du disque : on peut passer le relais n'importe quand.
+    needsDisc: false,
+    cast(p) {
+      if (!relaisTriade(p)) return;
+      p.meter = 0; p.stats.specials++;
+      entreeTriade(p);
+      const E = entreeDe(p.ck);
+      commentUlti(p, E ? E.coms : [p.char.short + ' ENTRE EN JEU !'],
+        n => [`${n} PASSE LE RELAIS À ${p.char.short} !`, `${p.char.short} ENTRE POUR ${n} !`, `LA TRIADE DE ${n} TOURNE !`]);
     }
   },
 

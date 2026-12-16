@@ -14,6 +14,7 @@ import { getDashAim, toggleDashAim, getAnimReduites, toggleAnimReduites } from '
 import { initAudio, sfx, toggleMusic } from '../audio/audio.js';
 import { sonMatch } from './sons.js';
 import { addPopup, dust } from './fx.js';
+import { TR } from './triade.js';
 import { doThrowHuman, throwDisc, skipReplay, doDive, viseVersAvant } from './actions.js';
 import { trySpecial } from './specials.js';
 import { isCapturing } from '../ui/keybind-ui.js';
@@ -432,7 +433,10 @@ export function integratePlayer(p, dt) {
   // peut s'y élancer, on n'en sort pas plus vite pour autant — c'est ce qui
   // fait qu'ils se contournent au lieu de se traverser.
   const boue = dansLesSables(p.x, p.y) ? RALENTI_SABLES : 1;
-  const mvx = (p.vx * inv + p.dashV.x) * boue, mvy = (p.vy * inv + p.dashV.y) * boue;
+  // La gale de Bobigny (LA TRIADE, game/triade.js) : on se gratte au lieu de
+  // courir, la course perd 30 %. L'élan d'un dash, lui, reste entier.
+  const gale = p.gale > 0 ? 1 - TR.galeLenteur : 1;
+  const mvx = (p.vx * inv * gale + p.dashV.x) * boue, mvy = (p.vy * inv * gale + p.dashV.y) * boue;
   // La vitesse RÉELLE de déplacement, celle qui vient de bouger le joueur.
   // Elle est retenue parce que c'est la seule qui permette de prédire où il
   // sera : `vx`/`vy` ne portent que la commande, sans l'élan du dash, sans
@@ -452,7 +456,7 @@ export function integratePlayer(p, dt) {
   // « feintT: -115 », ce qui ne cassait rien mais rendait toute inspection de
   // l'état d'un joueur illisible.
   for (const k of ['throwCd', 'throwPoseT', 'lunge', 'lungeCd', 'dashCd', 'dashT',
-    'dashGap', 'dashThrowT', 'diveT', 'diveDown', 'cancelCatchT', 'feintT', 'feintCd', 'dizzy', 'feintBoostT']) {
+    'dashGap', 'dashThrowT', 'diveT', 'diveDown', 'cancelCatchT', 'feintT', 'feintCd', 'dizzy', 'feintBoostT', 'gale', 'lassoT']) {
     if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
   }
   // La cloche fait vaciller sa course sans jamais le bloquer.
@@ -460,6 +464,8 @@ export function integratePlayer(p, dt) {
   // Tiré au hasard libre, les deux machines faisaient vaciller le joueur dans
   // des directions différentes et divergeaient à chaque coup de cloche.
   if (p.dizzy > 0) { p.vx += gaussJeu() * 90 * dt * 60 * .016; p.vy += gaussJeu() * 90 * dt * 60 * .016; }
+  // …et ça démange : la course tressaute (hasard semé, comme la cloche).
+  if (p.gale > 0) { p.vx += gaussJeu() * TR.galeTremble * dt; p.vy += gaussJeu() * TR.galeTremble * dt; }
   if (p.stun > 0) p.stun -= dt;
   // Pendant le dash la vitesse est maintenue constante, ce qui garantit la
   // distance fixe. À la fin on la coupe net : sans ça elle décroît en douceur et

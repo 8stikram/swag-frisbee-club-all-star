@@ -14,6 +14,7 @@ import { APPARENCES, inscrireJouables } from './personnages.js';
 import { portraitHeros } from './heros-hd.js';
 import { derniereAvecHeros, lister } from './sauvegarde.js';
 import { apparenceComplete } from './machines.js';
+import { DONNEES, enregistrerHD, portraitHD } from '../render/hd/persos-hd.js';
 
 // le 16×20 : le 64×80 réduit (un pixel sur quatre, le plus présent du bloc)
 function reduire(c64) {
@@ -71,6 +72,8 @@ export function brancherJouables() {
     // dans le code (data/characters.js), il suffit de les ouvrir au roster.
     if (Object.values(lister()).some(x => x && x.progression && x.progression.finis.includes(2))) ouvrirGardiens();
     if (Object.values(lister()).some(x => x && x.progression && x.progression.finis.includes(3))) ouvrirLapins();
+    // La Triade (Marco, Alberto, Édouard), au bout du chapitre 4
+    if (Object.values(lister()).some(x => x && x.progression && x.progression.finis.includes(4))) ouvrirTriade();
     if (!p && !fini) return;
     const heros = p && fini ? { apparence: apparenceComplete(p), nom: p.heros.nom } : null;
     inscrireJouables(heros);
@@ -94,4 +97,57 @@ export function ouvrirGardiens() {
 export const estDuModeHistoire = ck => !!(CHARS[ck] && CHARS[ck].histoire);
 export function ouvrirLapins() {
   for (const ck of ['lapin', 'lapinroi']) if (CHARS[ck] && !ROSTER.includes(ck)) ROSTER.push(ck);
+}
+
+// ---- LA TRIADE (chapitre 4) -------------------------------------------------
+// Trois amis dans UNE case du roster, façon Dresseur Pokémon : on joue l'un
+// après l'autre, l'ultime passe le relais au suivant (game/triade.js). La case
+// `triade` n'est qu'une étiquette : au coup d'envoi, makePlayer (state.js) met
+// Marco sur le terrain, et chaque relais change le perso pour de bon (ck,
+// stats, dessin). Les trois fiches ne sont PAS au roster.
+// Leurs dessins HD (clés marco / alberto / edouard) sont faits main et vivent
+// dans render/hd/persos-hd.js ; le 16×20 de secours en est tiré, ou à défaut
+// de l'apparence du mode histoire.
+export const TRIADE = ['marco', 'alberto', 'edouard'];
+const FICHES_TRIADE = {
+  // Le bras le plus lourd de la Triade, les pieds les plus lents.
+  marco: { name: 'MARCO', short: 'MARCO', icon: '💤', universe: 'LA TRIADE', speed: 300, power: 1.18, catchR: 29, chargeT: .9,
+    color: '#5a6270', accent: '#35e0ff', stats: { spd: 2, pow: 5, ctl: 3 } },
+  // L'équilibré aux grandes mains (le lasso n'est jamais loin).
+  alberto: { name: 'ALBERTO', short: 'ALBERTO', icon: '🤠', universe: 'LA TRIADE', speed: 328, power: 1.02, catchR: 35, chargeT: .8,
+    color: '#c8302a', accent: '#ff8ad0', stats: { spd: 3, pow: 3, ctl: 5 } },
+  // Le plus rapide des trois, le bras le plus léger.
+  edouard: { name: 'ÉDOUARD', short: 'ÉDOUARD', icon: '✊', universe: 'LA TRIADE', speed: 364, power: .9, catchR: 28, chargeT: .7,
+    color: '#d8262c', accent: '#7bff4a', stats: { spd: 5, pow: 2, ctl: 3 } },
+};
+function cadresTriade(ck) {
+  let src = null;
+  try { src = portraitHD(ck); } catch (e) { src = null; }
+  if (!src) src = portraitHeros(APPARENCES[ck]);
+  const s = reduire(src);
+  return { idle: s, run1: s, run2: s, throw: s, dive: s, dash: s };
+}
+export function ouvrirTriade() {
+  for (const ck of TRIADE) {
+    if (!CHARS[ck]) {
+      const f = { ...FICHES_TRIADE[ck], ult: 'relais', histoire: true, triade: true };
+      f.frames = cadresTriade(ck);
+      f.skins = { defaut: f.frames };
+      CHARS[ck] = f;
+    }
+    if (!SKINS[ck]) SKINS[ck] = [{ id: 'defaut', nom: 'TENUE D\'ORIGINE', defaut: true }];
+  }
+  if (!CHARS.triade) {
+    // La case du roster : les stats affichées sont la moyenne des trois, le
+    // portrait est celui de Marco (le premier à entrer).
+    CHARS.triade = { name: 'LA TRIADE', short: 'LA TRIADE', icon: '🔺', universe: 'LA TRIADE',
+      speed: CHARS.marco.speed, power: CHARS.marco.power, catchR: CHARS.marco.catchR, chargeT: CHARS.marco.chargeT,
+      color: '#35e0ff', accent: '#7bff4a', stats: { spd: 3, pow: 3, ctl: 4 },
+      ult: 'relais', histoire: true, membres: TRIADE,
+      frames: CHARS.marco.frames, skins: { defaut: CHARS.marco.frames } };
+  }
+  if (!SKINS.triade) SKINS.triade = [{ id: 'defaut', nom: 'TENUE D\'ORIGINE', defaut: true }];
+  // Le portrait HD de la case : celui de Marco, s'il est déjà dessiné.
+  if (DONNEES.marco && DONNEES.triade !== DONNEES.marco) enregistrerHD('triade', DONNEES.marco);
+  if (!ROSTER.includes('triade')) ROSTER.push('triade');
 }

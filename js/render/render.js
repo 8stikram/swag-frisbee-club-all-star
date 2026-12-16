@@ -16,6 +16,7 @@ import { LEG_SPRITE, CHIOTTE_SPRITE, STATUE_SPRITE, DISQUE_SPRITE, LEG_SPRITE_SC
 import { CHARS } from '../data/characters.js';
 import { dessinerSusanoo } from './susanoo.js';
 import { acteursTrinite, dessinerFeuTrinite } from './trinity-anim.js';
+import { dessinerTriadeMonde, dessinerTriadeEcran } from './triade-fx.js';
 import { poseIdle, dessinerCorps, decalageTete, IDLE_JEU } from './anim-perso.js';
 import { dessinerHD, fantomeHD, mainHD, persoDe, portraitHD, imageHD, TAILLE as TAILLE_HD } from './hd/persos-hd.js';
 
@@ -2092,7 +2093,7 @@ function drawDecoys() {
   // Même look que le vrai disque Matilda : le leurre doit tromper l'œil.
   for (const o of G.decoys) {
     drawShadow(o.x, o.y - 12, DISC_RADIUS + 2);
-    drawDiscObj(o.x, o.y, G.now * 6, 1, '#8dff6a', DISC_RADIUS);
+    drawDiscObj(o.x, o.y, G.now * 6, 1, o.c || '#8dff6a', DISC_RADIUS);
   }
 }
 
@@ -3568,6 +3569,8 @@ export function render() {
   if (G.tigre) drawTigre();
   if (G.grappin) drawGrappin();
   if (G.ondesBut.length) drawOndesBut();
+  // LA TRIADE : relais, rot de Bulldozer, lasso, gale, Zzz (triade-fx.js)
+  dessinerTriadeMonde(ctx, G);
   drawParticles();
   // Le viseur suit la souris EN ESPACE MONDE (Mouse.x/y sont déjà corrigés à
   // la capture, voir input.js) : il doit donc rester dans ce même repère pour
@@ -3578,6 +3581,8 @@ export function render() {
   // Pas de HUD à l'entraînement : il n'y a ni score ni objectif à suivre, et le
   // bandeau mangerait la place de l'historique des actions.
   if (G.p1 && !G.demo && !G.training) drawHUD();
+  // Le bandeau du relais de LA TRIADE, en espace écran
+  if (G.triade) dessinerTriadeEcran(ctx, G, W, H);
   drawTexts();
   drawCommentator();
   ctx.restore();

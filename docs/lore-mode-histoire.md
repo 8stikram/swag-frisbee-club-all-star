@@ -255,3 +255,9 @@ La colle qui fait tout tenir :
 - **L'or** : si un truc est doré, c'est qu'il est figé ou qu'il se fige.
 
 Pour un nouveau perso, une seule question à se poser : **qu'est-ce qui est drôle ?** Le reste (son monde, comment il est arrivé) tient en une phrase. Son ultime raconte sa blague.
+
+## Chapitres 4 à 6 (décidés le 16/12)
+
+- **Chapitre 4 — Le Projet Alphonse** (Zaun, Targon, Ecopoint) : la Triade (Marco, Alberto, Edouard) et Ducoe Bue, le singe savant d'Umbra. Marco y contracte une **dette céleste** envers Jingle Bells pour un tiramisu.
+- **Chapitre 5 — Jingle Bells** (le Pôle) : le chapitre le plus épique. Jingle est le GOAT : une puissance que tout le monde admire, qu'on l'aime ou qu'on le déteste. Il finit allié. Secret : il n'est pas venu réclamer la dette pour lui. Sa puissance est canalisée, presque enfermée, par **le Croupier**, le patron d'un casino cosmique, qui l'envoie recouvrer ses dettes.
+- **Chapitre 6 — La Maison Gagne Toujours** : une ville-casino (quartier des jeux, quartier de la finance et de la crypto, palais du Croupier tout en haut). En coop, il faut réunir un quota de jetons commun. Cyberleek y vend son $CYBERLEEK, qui grimpe puis s'écroule. Clins d'œil : jeux d'enfance mortels façon Squid Game, poker à jokers multiplicateurs façon Balatro, un parieur accro qui hurle à chaque tirage façon Uncut Gems. Boss : le Croupier, un des êtres du Public qui parient sur les mondes.

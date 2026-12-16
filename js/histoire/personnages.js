@@ -31,6 +31,31 @@ export const APPARENCES = {
     haut: ['sweat', '#5a5a4a', '#3a3a2a'], veste: ['manteau', '#5a4a30', '#3a2e1e'], bas: ['jogging', '#3a3a40', '#2a2a30'],
     chaussures: ['baskets', '#5a5a5a', '#3a3a3a'], chapeau: ['bonnet', '#6a2a2a', '#4a1a1a'] },
   femme: { peau: '#f3caa4', yeux: '#2f9a6a', cheveux: ['long_ondule', '#8a3a1a', '#e0a060'], haut: ['chemise', '#f2698c', '#ffffff'], bas: ['jupe', '#2a3a6a', '#1a2a4a'], chaussures: ['baskets', '#ffffff', '#f2698c'] },
+  // ---- Chapitre 4 : LA TRIADE (Marco, Alberto, Edouard) et leur monde ----
+  // MARCO : le narcoleptique, les lunettes d'Alphonse (cyan) sur le nez
+  marco: { peau: '#e8b48a', yeux: '#3a2414', cheveux: ['court', '#2a1a12', null], haut: ['sweat', '#5a6270', '#35e0ff'], bas: ['jogging', '#2a2e38', '#5a6270'],
+    chaussures: ['baskets', '#f4f4f6', '#35e0ff'], lunettes: ['carrees', '#35e0ff', '#1a8aa8'], pilosite: ['bouc', '#2a1a12', null] },
+  // ALBERTO : le cow-boy du grappin, hamster Bulldozer sur l'épaule
+  alberto: { peau: '#d9a17c', yeux: '#2a5a2a', cheveux: ['court', '#1a1210', null], haut: ['chemise', '#c8302a', '#f2e0b0'], veste: ['gilet', '#6a4a2a', '#3a2614'],
+    bas: ['jean', '#2a4a7a', '#1a2a4a'], chaussures: ['rangers', '#4a3020', '#2a1a10'], chapeau: ['cowboy', '#8a5a2a', '#3a2614'], pilosite: ['moustache', '#1a1210', null] },
+  // EDOUARD : le révolutionnaire de Bobigny
+  edouard: { peau: '#8a5a3a', yeux: '#2a1a12', cheveux: ['afro_court', '#120c0a', null], haut: ['tshirt', '#d8262c', '#ffd83a'], veste: ['survetement', '#1a1a20', '#f4f4f6'],
+    bas: ['jogging', '#1a1a20', '#f4f4f6'], chaussures: ['baskets', '#f4f4f6', '#d8262c'], bandeau: ['bandana', '#d8262c', '#f4f4f6'] },
+  // la cheffe des Rakkors
+  rakkor: { peau: '#b8805a', yeux: '#ffd83a', cheveux: ['tresses', '#1a1210', '#ffd83a'], haut: ['debardeur', '#a8542a', '#ffd83a'], armure: ['epaulieres', '#e0b040', '#8a6a20'],
+    bas: ['treillis', '#7a4a2a', '#4a2a14'], chaussures: ['rangers', '#4a3020', '#2a1a10'] },
+  // la fusion d'Alberto et de la cheffe : TAUREAU NOIR 76
+  taureau76: { peau: '#c8906a', yeux: '#ff5340', cheveux: ['rase', '#e8e8ec', null], haut: ['tactique', '#1a1a24', '#d8262c'], veste: ['perfecto', '#1a1a24', '#e0b040'],
+    bas: ['treillis', '#2a2a34', '#1a1a24'], chaussures: ['rangers', '#1a1a20', '#0a0a10'], lunettes: ['visiere', '#ff5340', '#8a1a10'], armure: ['epaulieres', '#e0b040', '#8a6a20'], chapeau: ['cowboy', '#1a1a24', '#e0b040'] },
+  // la tête brûlée aux tresses bleues, sur sa roquette
+  jinx: { peau: '#f3d8c8', yeux: '#f2698c', cheveux: ['tresses', '#3a7aff', '#7ab0ff'], haut: ['debardeur', '#1a1a24', '#f2698c'], bas: ['short', '#7a3aa0', '#3a1a5a'],
+    chaussures: ['montantes', '#1a1a24', '#f2698c'] },
+  // MRFEAST (le rêve de Marco) et LA BOÎTE ROUGE : des parodies
+  mrfeast: { peau: '#f3caa4', yeux: '#2f7fe0', cheveux: ['raie', '#5a3a1a', null], haut: ['sweat', '#1a6aff', '#f4f4f6'], bas: ['jean', '#2a3a5a', '#1a2a4a'], chaussures: ['baskets', '#f4f4f6', '#1a6aff'] },
+  batisseur: { peau: '#f0c8a0', yeux: '#3a2414', cheveux: ['court', '#3a2414', null], haut: ['tshirt', '#d8262c', '#f4f4f6'], veste: ['gilet', '#ff8a1a', '#ffd83a'], bas: ['cargo', '#4a4e58', '#2a2e38'],
+    chaussures: ['rangers', '#6a4a2a', '#3a2614'], chapeau: ['casquette', '#d8262c', '#f4f4f6'], pilosite: ['barbe', '#3a2414', null] },
+  hurleur: { peau: '#f3caa4', yeux: '#3a2414', cheveux: ['meche_haute', '#2a1a12', null], haut: ['sweat', '#ffd83a', '#1a1a20'], bas: ['jogging', '#1a1a20', '#ffd83a'], chaussures: ['baskets', '#1a1a20', '#ffd83a'] },
+  pompeur: { peau: '#e8b48a', yeux: '#2a5a2a', cheveux: ['rase', '#c8a060', null], haut: ['debardeur', '#f4f4f6', '#d8262c'], bas: ['short', '#d8262c', '#8a1a10'], chaussures: ['baskets', '#f4f4f6', '#d8262c'], pilosite: ['barbe', '#c8a060', null] },
 };
 
 // Les hommes de main : le gang de Kirkito. Ses couleurs (bleu roi et or) sur des

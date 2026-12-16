@@ -49,7 +49,10 @@ export const TIMBRES = {
   lapinroi: { poids: .7, clair: .1 },
   biere: { poids: .65, clair: -.3 },
   vafc: { poids: .35, clair: .1 },
-  maroilles: { poids: .55, clair: -.25 }
+  maroilles: { poids: .55, clair: -.25 },
+  marco: { poids: .5, clair: -.35 },
+  alberto: { poids: .3, clair: .05 },
+  edouard: { poids: -.25, clair: .45 }
 };
 
 // --- Ressources partagées par contexte audio --------------------------------

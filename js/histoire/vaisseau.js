@@ -6,26 +6,44 @@
 //   à droite   la MACHINE À CAISSES, la MACHINE À SOUS juste à côté,
 //              la GARDE-ROBE (mannequin) et le casier (inventaire)
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterProp, chargerSalle, texteFlottant, onde } from './moteur.js';
+import { M, ajouterPnj, ajouterProp, chargerSalle, texteFlottant, onde, sourisMonde } from './moteur.js';
+const SM = () => sourisMonde();
 import { C, L, parler, cine, entrerSalle, nouveauJoueur, preparerMonde } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { portraitHD } from '../render/hd/persos-hd.js';
 const QUI_FRIC = () => ({ qui: 'GARDIEN ÉTERNEL DE LA FRICADELLE', face: portraitHD('fricadelle'), couleur: '#c24f9a', droite: true });
 import { machineCaisses, machineASous, gardeRobe, inventaire } from './machines.js';
-import { dessinerMeuble } from './meubles.js';
-import { OBJETS } from './donnees/objets.js';
+import { peindreMeuble, peindreTexte, boiteMeuble, boiteTexte, auSol, COULEURS_DECO, COUL_ORIGINE, couleurDe, teinteDe, avecTeinte,
+  STYLES_TEXTE, TAILLES_TEXTE, apercuTexte, iconeObjet } from './meubles.js';
+import { OBJETS, RARETES } from './donnees/objets.js';
 import { ecran, el, echapper, fermerEcrans, objectif, toast, hud, invite } from './ui.js';
-import { sauver } from './sauvegarde.js';
+import { sauver, nouvelUid } from './sauvegarde.js';
+import { palette } from './creation.js';
+import { keys } from '../game/input.js';
+import { getKey } from '../data/keymap.js';
+import { W } from '../core/dom.js';
 import { ombreSol, neon } from './decors.js';
 import { planete, projeter } from './planete.js';
 import { Mouse } from '../game/state.js';
 import { sfx } from '../audio/audio.js';
+import * as V from './decors-hd/vaisseau.js';
 
-export const SALLE_VAISSEAU = { id: 'vaisseau', decor: 'vaisseau', fixe: true, bornes: [50, 206, 910, 540], depart: [480, 470] };
+// Le vaisseau fait trois écrans de large (decors-hd/vaisseau.js) : cockpit, salon,
+// quartiers et moteurs. La caméra suit le héros ; les meubles du décor sont des murs.
+// Le décor donne tout en coordonnées de PIEDS ; le moteur place les persos par leur
+// centre, 48 px plus haut.
+const PIED = 48, cen = ([x, y]) => [x, y - PIED];
+export const SALLE_VAISSEAU = { id: 'vaisseau', decor: 'vaisseau', largeur: V.LARGEUR,
+  bornes: [V.BORNES[0], V.BORNES[1] - PIED, V.BORNES[2], V.BORNES[3] - PIED], murs: V.OBSTACLES, depart: cen(V.DEPART) };
 
 // ---- les stations, dessinées au canvas ---------------------------------------
 function station(x, y, nom, couleur, dessin, action, h = 80) {
   return ajouterProp({ x, y, h, portee: 86, invite: nom, dessiner(g, p, t) { dessin(g, x, y, t, couleur); }, action });
+}
+// les machines sont peintes dans le décor : ici, seulement l'endroit où on les utilise
+function poste(cle, nom, action) {
+  const [x, y] = cen(V.STATIONS[cle]);
+  return ajouterProp({ x, y, h: 60, portee: 96, invite: nom, action });
 }
 // Tout est posé sur la grille des pixels du décor (2 unités du terrain)
 const S = v => Math.round(v / 2) * 2;
@@ -128,48 +146,45 @@ export function entrerVaisseau(fx) {
   const p = C.partie;
   const j = entrerSalle(SALLE_VAISSEAU);
   const chap1 = p.progression.finis.includes(1);
-  // le nom du vaisseau, au mur (on le change à la console DÉCO)
-  ajouterProp({ x: 480, y: 0, sol: true, dessiner(g) { neon(g, p.vaisseau.nom, 480, 198, p.vaisseau.coque, 15); } });
-  // les meubles du joueur
-  for (const m of p.meubles) ajouterProp({ meuble: m, x: m.x, y: m.y, sol: !!(OBJETS[m.id] && OBJETS[m.id].sol), dy: 0, dessiner(g, pr, t) { dessinerMeuble(g, pr.meuble, t); } });
-  station(110, 262, 'CARTE DU MONDE', '#35e0ff', holoTable, () => carte(fx.lancerChapitre));
-  station(250, 250, 'DÉCO DU VAISSEAU', '#f2698c', (g, x, y, t, c) => borne(g, x, y, t, c), () => deco(fx.rafraichir));
-  station(600, 250, 'MACHINE À CAISSES', '#5df08a', machineCaisse, () => machineCaisses(p, fx.rafraichir));
-  station(700, 250, 'MACHINE À SOUS', '#f2698c', machineSous, () => machineASous(p, fx.rafraichir));
-  station(800, 252, 'GARDE-ROBE', '#ffd83a', mannequin, () => gardeRobe(p, fx.rafraichir, (stats) => fx.creation(stats)));
-  station(888, 252, 'INVENTAIRE', '#35e0ff', casier, () => inventaire(p, fx.rafraichir));
+  // le nom du vaisseau, les textes et les meubles du joueur (on les change à la console DÉCO)
+  remettreEnPlace(p);
+  poserDeco(p);
+  poste('carte', 'CARTE DU MONDE', () => carte(fx.lancerChapitre));
+  poste('deco', 'DÉCO DU VAISSEAU', () => deco(fx.rafraichir));
+  poste('caisses', 'MACHINE À CAISSES', () => machineCaisses(p, fx.rafraichir));
+  poste('sous', 'MACHINE À SOUS', () => machineASous(p, fx.rafraichir));
+  poste('garderobe', 'GARDE-ROBE', () => gardeRobe(p, fx.rafraichir, (stats) => fx.creation(stats)));
+  poste('inventaire', 'INVENTAIRE', () => inventaire(p, fx.rafraichir));
+  const ou = k => { const [x, y] = cen(V.PNJ[k]); return { x, y }; };
   // Léon (fixe), et Neegy blessé après le chapitre 1
-  const leon = ajouterPnj({ ck: 'leon', x: 200, y: 420, face: 1, nom: 'LÉON', couleurNom: '#9fe8ff', invite: 'PARLER',
+  const leon = ajouterPnj({ ck: 'leon', ...ou('leon'), face: 1, nom: 'LÉON', couleurNom: '#9fe8ff', invite: 'PARLER',
     async parler() { cine(true); await parler(dialogueLeon(p)); cine(false); } });
   lapinDeCompagnie(p);
   const chap2 = p.progression.finis.includes(2);
   if (chap2) {
     // après le Ch'Nord : Neegy est debout, et le Gardien Éternel de la Fricadelle est à bord
-    ajouterPnj({ x: 640, y: 400, hd: hdDe(APPARENCES.neegy), face: -1, nom: 'NEEGY', invite: 'PARLER',
+    ajouterPnj({ ...ou('neegy'), hd: hdDe(APPARENCES.neegy), face: -1, nom: 'NEEGY', invite: 'PARLER',
       async parler() { cine(true); await parler(dialogueNeegy(p)); cine(false); } });
-    ajouterPnj({ ck: 'fricadelle', x: 300, y: 505, face: 1, nom: 'GARDIEN DE LA FRICADELLE', couleurNom: '#ff7fd0', invite: 'PARLER',
+    ajouterPnj({ ck: 'fricadelle', ...ou('fricadelle'), face: 1, nom: 'GARDIEN DE LA FRICADELLE', couleurNom: '#ff7fd0', invite: 'PARLER',
       async parler() { cine(true); await parler(dialogueFricadelle(p)); cine(false); } });
     if (p.progression.finis.includes(3)) {
       // après l'île : Maïa et Sora sont à bord
-      ajouterPnj({ x: 520, y: 330, hd: hdDe(APPARENCES.femme), face: 1, nom: 'MAÏA', couleurNom: '#f2698c', invite: 'PARLER',
+      ajouterPnj({ ...ou('maia'), hd: hdDe(APPARENCES.femme), face: 1, nom: 'MAÏA', couleurNom: '#f2698c', invite: 'PARLER',
         async parler() { cine(true); await parler(dialogueMaia(p)); cine(false); } });
-      ajouterPnj({ ck: 'sora', x: 860, y: 470, face: -1, nom: 'SORA', couleurNom: '#ff5a5a', invite: 'PARLER',
+      ajouterPnj({ ck: 'sora', ...ou('sora'), face: 1, nom: 'SORA', couleurNom: '#ff5a5a', invite: 'PARLER',
         async parler() { cine(true); await parler(dialogueSora(p)); cine(false); } });
     }
   } else if (chap1) {
     // Neegy, allongé sur son lit médical : le dessin debout, couché sur le côté
-    const H = hdDe(APPARENCES.neegy);
-    ajouterProp({ x: 760, y: 470, h: 60, dessiner(g) { litMedical(g, 760, 470); } });
-    ajouterProp({ x: 760, y: 471, h: 60, portee: 110, invite: 'PARLER À NEEGY', brut: true,
+    const H = hdDe(APPARENCES.neegy), [lx, ly] = V.STATIONS.lit;
+    ajouterProp({ x: lx, y: ly - PIED, h: 60, portee: 120, invite: 'PARLER À NEEGY', brut: true,
       dessiner(g, pr, t) {
         const img = H.image('attente', 0);
         if (img) {
-          g.save(); g.translate(756, 404 + Math.sin(t * 1.6) * .8); g.rotate(-Math.PI / 2);
+          g.save(); g.translate(lx - 4, ly - 70 + Math.sin(t * 1.6) * .8); g.rotate(-Math.PI / 2);
           g.imageSmoothingEnabled = false; g.drawImage(img, -32 * 1.5, -40 * 1.5, 64 * 1.5, 80 * 1.5);
           g.restore();
         }
-        // la couverture
-        g.fillStyle = '#4a7ab8'; g.fillRect(770, 418, 54, 26); g.fillStyle = '#7aaae0'; g.fillRect(770, 418, 54, 4); g.fillStyle = '#2a4a80'; g.fillRect(770, 440, 54, 4);
       },
       async action() { cine(true); await parler(dialogueNeegy(p)); cine(false); } });
   }
@@ -247,7 +262,8 @@ const CHAPITRES = [
   { n: 1, nom: 'LE KIDNAPPING', lieu: 'AEROPOLIS', lat: 14, lon: -20 },
   { n: 2, nom: 'LES GARDIENS DU CH\'NORD', lieu: 'LE CH\'NORD', lat: 32, lon: 70 },
   { n: 3, nom: 'L\'ÎLE DES LAPINS', lieu: 'ÎLE DES LAPINS', lat: -26, lon: 150 },
-  { n: 4, nom: '???', lieu: 'BIENTÔT', lat: 62, lon: -120 },
+  { n: 4, nom: 'LE PROJET ALPHONSE', lieu: 'ZAUN · TARGON', lat: 62, lon: -120 },
+  { n: 5, nom: '???', lieu: 'BIENTÔT · LE PÔLE', lat: 80, lon: 20 },
 ];
 // La carte : la planète en pixel art qui tourne dans l'espace ; on la fait
 // tourner à la souris (glisser) et les chapitres restent épinglés à leur ville
@@ -264,7 +280,7 @@ function carte(lancer) {
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let k = 0; k < 140; k++) etoiles.push([Math.floor(r() * LR * 2), Math.floor(r() * LR * 2), r()]);
   const pins = CHAPITRES.map(c => {
-    const ok = c.n === 1 || (c.n <= 3 && p.progression.finis.includes(c.n - 1)), fini = p.progression.finis.includes(c.n);
+    const ok = c.n === 1 || (c.n <= 4 && p.progression.finis.includes(c.n - 1)), fini = p.progression.finis.includes(c.n);
     const b = el('button', 'hBtn petit hPin ' + (ok ? (fini ? 'vert' : 'jaune') : ''), `${ok ? (fini ? '✔' : '▶') : '🔒'} CH.${c.n} · ${c.nom}<br><small>${c.lieu}</small>`);
     if (!ok) b.disabled = true;
     b.onclick = () => { sfx('select'); fini0(); fermerEcrans(); lancer(c.n); };
@@ -313,58 +329,660 @@ function carte(lancer) {
   e.querySelector('.retour').onclick = () => { sfx('select'); fini0(); fermerEcrans(); };
 }
 
-// ---- LA DÉCO : placer les meubles, nommer et colorer le vaisseau ----------------------
-export const DECO = { actif: false, prise: null };
-function deco(rafraichir) {
-  const p = C.partie;
-  DECO.actif = true; DECO.prise = null;
-  M.controle = false; hud(false); invite(null);
-  const e = ecran(`<div class="hCarte" style="margin-top:auto;display:flex;gap:1.4cqw;align-items:center;padding:1.4cqh 1.4cqw">
-      <b style="font:900 2.4cqh 'Archivo Black'">DÉCO</b>
-      <span class="hAide" style="color:#3a4256;flex:1">Glisse un meuble à la souris · <kbd>R</kbd> ou clic droit : le retourner. ${p.meubles.length ? '' : 'Ouvre des caisses meuble pour en avoir !'}</span>
-      <span class="hEtiquette" style="color:#3a4256;min-width:0">NOM</span><input class="hChamp nom" maxlength="16" style="width:16cqw;font-size:2cqh;padding:.4cqh .6cqw">
-      <span class="hEtiquette" style="color:#3a4256;min-width:0">NÉONS</span><div class="hCouleurs neons"></div>
-      <button class="hBtn vert fini">TERMINÉ</button></div>`, 'transparent');
-  e.style.background = 'none'; e.style.pointerEvents = 'none';
-  e.firstElementChild.style.pointerEvents = 'auto';
-  const nom = e.querySelector('.nom'); nom.value = p.vaisseau.nom;
-  nom.oninput = () => { p.vaisseau.nom = nom.value.toUpperCase() || 'AEROWORLD'; sauver(p); };
-  const box = e.querySelector('.neons');
-  for (const c of ['#35e0ff', '#f2698c', '#5df08a', '#ffd83a', '#b45cff', '#ff5340']) {
-    const d = el('div', 'hPastille' + (p.vaisseau.coque === c ? ' on' : '')); d.style.background = c;
-    d.onclick = () => { p.vaisseau.coque = c; sauver(p); box.querySelectorAll('.hPastille').forEach(x => x.classList.toggle('on', x === d)); sfx('move'); };
-    box.appendChild(d);
-  }
-  e.querySelector('.fini').onclick = () => { DECO.actif = false; sauver(p); fermerEcrans(); M.controle = true; hud(true); sfx('select'); rafraichir(); };
+// ---- LA DÉCO : placer les meubles, les textes, nommer et colorer le vaisseau ------------
+// Tout se fait à la souris, dans le vaisseau même : la caméra se promène d'un bout à
+// l'autre (glisser le vide, ◀ ▶, la molette, ou approcher un objet du bord), on clique
+// un objet pour le choisir (cadre doré), on le glisse pour le déplacer (rouge = pas de
+// place), le panneau de droite le recolore, le retourne, le range… La bande du bas
+// contient ce qui reste à poser (meubles de l'inventaire, et les textes). Ctrl+Z annule.
+//
+// Sauvegarde : p.meubles[i] = { uid, id, x, y, rot, coul, z, v2 } ;
+//   p.vaisseau.textes[i] = { uid, texte, style, taille, couleur, x, y, z } ;
+//   p.vaisseau.enseigne = { x, y, style, taille, z } (le nom du vaisseau, au mur).
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const XMIN = 40, XMAX = V.LARGEUR - 30;
+const MUR = [44, 294], SOLY = [304, 578];
+const PAS = 16;                               // la grille magnétique
+// la profondeur au sol de chaque meuble debout (son empreinte)
+const PROF = { canape: 26, table_basse: 16, plante: 12, lampe: 10, borne: 18, aquarium: 18, trophee: 10, juke_box: 18 };
+// les places à garder libres : là où l'on se sert des machines, où se tiennent les PNJ
+const RESERVES = [...Object.values(V.STATIONS), ...Object.values(V.PNJ), V.DEPART].map(([x, y]) => [x - 30, y - 34, x + 30, y + 12]);
+const ZONES = [['COCKPIT', 480], ['SALON', 1440], ['QUARTIERS', 2400]];
+const COUL_TEXTE = { neon: '#f2698c', peint: '#f2f2f4', pixel: '#ffd83a' };
+const COUL_NOM = ['#35e0ff', '#f2698c', '#5df08a', '#ffd83a', '#b45cff', '#ff5340', '#ff8c1a', '#f2f2f4'];
+
+export const DECO = { actif: false, prise: null, sel: null, survol: null, pan: null, camX: 1440, glisse: false, surUI: false,
+  grille: (() => { try { return localStorage.getItem('sbcbDecoGrille') === '1'; } catch (e) { return false; } })(),
+  pile: [], refaire: [], ens: null, ui: null };
+
+const estMural = m => !!(OBJETS[m.id] && OBJETS[m.id].mural);
+const estPlat = m => !!(OBJETS[m.id] && (OBJETS[m.id].mural || OBJETS[m.id].sol));
+const chevauche = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+const rectDe = b => [b.x0, b.y0, b.x0 + b.w, b.y0 + b.h];
+const boiteDe = (type, o) => type === 'meuble' ? boiteMeuble(o) : boiteTexte(o);
+function empreinte(m) { const [w] = OBJETS[m.id].taille, d = PROF[m.id] || 14; return [m.x - w * .45, m.y - d, m.x + w * .45, m.y + 2]; }
+
+// Le nom du vaisseau, vu comme un texte (on le déplace, on change sa taille, son style…)
+function enseigne(p) {
+  const v = p.vaisseau;
+  if (!v.enseigne) v.enseigne = { x: V.NOM[0], y: V.NOM[1] + 10, style: 'neon', taille: 3, z: 0 };
+  const e = v.enseigne;
+  return {
+    nom: true, uid: 'nom',
+    get texte() { return v.nom; }, set texte(s) { v.nom = String(s).toUpperCase() || 'AEROWORLD'; },
+    get couleur() { return v.coque; }, set couleur(c) { v.coque = c; },
+    get style() { return e.style; }, set style(s) { e.style = s; },
+    get taille() { return e.taille; }, set taille(s) { e.taille = s; },
+    get x() { return e.x; }, set x(n) { e.x = n; }, get y() { return e.y; }, set y(n) { e.y = n; },
+    get z() { return e.z || 0; }, set z(n) { e.z = n; },
+  };
 }
-// la souris pendant la déco (appelée par le contrôleur)
+
+// ---- Où l'on peut poser quoi ----------------------------------------------------------
+function borner(o, type) {
+  const b = boiteDe(type, o);
+  o.x = clamp(o.x, XMIN + b.w / 2, XMAX - b.w / 2);
+  if (type !== 'meuble') { o.y = clamp(o.y, MUR[0] + b.h / 2, 582 - b.h / 2); return; }
+  if (estMural(o)) o.y = clamp(o.y, MUR[0] + b.h, MUR[1]);
+  else if (o.id === 'tapis') o.y = clamp(o.y, 300 + b.h / 2, 582 - b.h / 2);
+  else o.y = clamp(o.y, SOLY[0], SOLY[1]);
+}
+function placeLibre(p, o, type) {
+  const b = boiteDe(type, o);
+  if (b.x0 < XMIN - 1 || b.x0 + b.w > XMAX + 1) return false;
+  if (type !== 'meuble') return auSol(o) ? b.y0 >= 300 && b.y0 + b.h <= 584 : b.y0 >= MUR[0] - 1 && b.y0 + b.h <= 297;
+  if (estMural(o)) {
+    if (b.y0 < MUR[0] - 1 || b.y0 + b.h > MUR[1] + 1) return false;
+    const r = rectDe(b);
+    // ni sur un autre meuble du mur, ni sur le nom du vaisseau
+    if (chevauche(r, rectDe(boiteTexte(DECO.ens || enseigne(p))))) return false;
+    return !p.meubles.some(m => m !== o && OBJETS[m.id] && estMural(m) && chevauche(r, rectDe(boiteMeuble(m))));
+  }
+  if (o.id === 'tapis') return b.y0 >= 299 && b.y0 + b.h <= 584;
+  if (o.y < SOLY[0] - 1 || o.y > SOLY[1] + 1) return false;
+  const e = empreinte(o);
+  if (V.OBSTACLES.some(r => chevauche(e, r)) || RESERVES.some(r => chevauche(e, r))) return false;
+  return !p.meubles.some(m => m !== o && OBJETS[m.id] && !estPlat(m) && chevauche(e, empreinte(m)));
+}
+// la place libre la plus proche (en spirale)
+function placeProche(p, o, type, rmax = 400) {
+  const x0 = o.x, y0 = o.y;
+  for (let r = 0; r <= rmax; r += 8) {
+    const n = r ? Math.max(8, Math.round(r / 5)) : 1;
+    for (let k = 0; k < n; k++) {
+      const a = k / n * TAU;
+      o.x = x0 + Math.cos(a) * r; o.y = y0 + Math.sin(a) * r * .6;
+      borner(o, type);
+      if (placeLibre(p, o, type)) return true;
+    }
+  }
+  o.x = x0; o.y = y0; borner(o, type);
+  return false;
+}
+// À l'entrée du vaisseau : les meubles des anciennes sauvegardes (un vaisseau d'un seul
+// écran, 960 de large) passent dans le salon, au milieu ; tout ce qui serait dans un mur
+// glisse à la place libre la plus proche.
+export function remettreEnPlace(p) {
+  if (!p.vaisseau.textes) p.vaisseau.textes = [];
+  DECO.ens = enseigne(p);
+  let change = false;
+  for (const m of p.meubles) {
+    if (!OBJETS[m.id]) continue;
+    const ax = m.x, ay = m.y;
+    if (!Number.isFinite(m.x) || !Number.isFinite(m.y)) { m.x = 1440; m.y = estMural(m) ? 200 : 440; }
+    if (!m.v2) { m.x += 960; m.v2 = 1; }
+    borner(m, 'meuble');
+    if (!placeLibre(p, m, 'meuble')) placeProche(p, m, 'meuble', 700);
+    if (m.x !== ax || m.y !== ay || !m.v2) change = true;
+  }
+  for (const t of p.vaisseau.textes) { const ax = t.x, ay = t.y; borner(t, 'texte'); if (t.x !== ax || t.y !== ay) change = true; }
+  if (change) sauver(p);
+}
+
+// ---- Les objets de la déco dans le monde ---------------------------------------------------
+function etatDe(o) {
+  const pr = DECO.prise;
+  if (!DECO.actif || !pr || pr.attente || pr.o !== o) return {};
+  return { alpha: .92, teinte: pr.ok ? null : 'rgba(255,48,64,.55)' };
+}
+function propDe(type, o, sol) {
+  return { deco: type, obj: o, get x() { return o.x; }, set x(n) { o.x = n; }, get y() { return o.y; }, set y(n) { o.y = n; },
+    sol, dy: sol ? 0 : -PIED, brut: true,
+    dessiner(g, pr, t) { if (!enMain(o)) dessinerObjet(g, type, o, t); } };
+}
+// l'objet qu'on tient est dessiné par-dessus tout (dans la surcouche), pour toujours le voir
+const enMain = o => DECO.actif && DECO.prise && !DECO.prise.attente && DECO.prise.o === o;
+function dessinerObjet(g, type, o, t) { if (type === 'meuble') peindreMeuble(g, o, t, etatDe(o)); else peindreTexte(g, o, t, etatDe(o)); }
+// (re)pose tout : les objets plats (au mur, au sol) dans l'ordre de leurs calques,
+// les meubles debout rangés par leurs pieds avec les persos, et le calque des cadres
+export function poserDeco(p) {
+  for (let i = M.props.length; i--;) if (M.props[i].deco) M.props.splice(i, 1);
+  if (!p.vaisseau.textes) p.vaisseau.textes = [];
+  DECO.ens = enseigne(p);
+  const plats = [['nom', DECO.ens], ...p.vaisseau.textes.map(o => ['texte', o]), ...p.meubles.filter(m => OBJETS[m.id] && estPlat(m)).map(o => ['meuble', o])];
+  plats.sort((a, b) => (a[1].z || 0) - (b[1].z || 0));
+  for (const [type, o] of plats) ajouterProp(propDe(type, o, true));
+  for (const m of p.meubles) if (OBJETS[m.id] && !estPlat(m)) ajouterProp(propDe('meuble', m, false));
+  ajouterProp({ deco: 'calque', x: 0, y: 1e5, brut: true, dessiner(g, pr, t) { surcouche(g, t); } });
+}
+function trouver(sel) {
+  if (!sel) return null;
+  const p = C.partie;
+  if (sel.type === 'nom') return DECO.ens;
+  if (sel.type === 'meuble') return p.meubles.find(m => m.uid === sel.uid) || null;
+  return p.vaisseau.textes.find(t => t.uid === sel.uid) || null;
+}
+// l'objet sous la souris : le meuble debout le plus en avant, sinon le plat du dessus
+function sous(x, y) {
+  let mieux = null, cle = -Infinity;
+  M.props.forEach((pr, i) => {
+    if (!pr.deco || pr.deco === 'calque') return;
+    const b = boiteDe(pr.deco, pr.obj), mg = 3;
+    if (x < b.x0 - mg || x > b.x0 + b.w + mg || y < b.y0 - mg || y > b.y0 + b.h + mg) return;
+    const k = pr.sol ? i - 1e6 : pr.obj.y;
+    if (k > cle) { cle = k; mieux = pr; }
+  });
+  return mieux ? { type: mieux.deco, o: mieux.obj } : null;
+}
+const nomDe = (type, o) => type === 'meuble' ? OBJETS[o.id].nom.toUpperCase() : type === 'nom' ? 'NOM DU VAISSEAU' : 'TEXTE';
+const libres = (p, id) => {
+  const poses = new Set(p.meubles.map(m => m.uid));
+  return p.inventaire.filter(o => OBJETS[o.id] && OBJETS[o.id].type === 'meuble' && !poses.has(o.uid) && (!id || o.id === id));
+};
+const zMax = p => Math.max(0, ...p.meubles.map(m => m.z || 0), ...p.vaisseau.textes.map(t => t.z || 0), DECO.ens ? DECO.ens.z : 0);
+const zMin = p => Math.min(0, ...p.meubles.map(m => m.z || 0), ...p.vaisseau.textes.map(t => t.z || 0), DECO.ens ? DECO.ens.z : 0);
+
+// ---- Annuler / refaire -------------------------------------------------------------------
+const instantane = p => JSON.stringify({ m: p.meubles, t: p.vaisseau.textes, n: p.vaisseau.nom, c: p.vaisseau.coque, e: p.vaisseau.enseigne || null });
+function memoriser(avant = instantane(C.partie)) {
+  DECO.pile.push(avant); if (DECO.pile.length > 50) DECO.pile.shift();
+  DECO.refaire.length = 0; majBoutons();
+}
+function retablir(s) {
+  const p = C.partie, e = JSON.parse(s);
+  p.meubles.splice(0, Infinity, ...e.m); p.vaisseau.textes = e.t; p.vaisseau.nom = e.n; p.vaisseau.coque = e.c;
+  if (e.e) p.vaisseau.enseigne = e.e; else delete p.vaisseau.enseigne;
+}
+function annuler(refaire = false) {
+  const p = C.partie, de = refaire ? DECO.refaire : DECO.pile, vers = refaire ? DECO.pile : DECO.refaire;
+  if (!de.length) { sfx('move'); return; }
+  if (DECO.prise) lacher(true);
+  vers.push(instantane(p)); retablir(de.pop());
+  poserDeco(p); sauver(p);
+  if (!trouver(DECO.sel)) DECO.sel = null;
+  panneau(); bande(); majBoutons(); sfx('select');
+  toast(refaire ? '↷ Refait' : '↶ Annulé');
+}
+
+// ---- Les gestes ----------------------------------------------------------------------------
+function choisir(type, o) {
+  DECO.sel = o ? { type, uid: o.uid } : null;
+  if (DECO.ui) DECO.ui.querySelectorAll('.hPalette').forEach(x => x.remove());
+  panneau();
+}
+function prendre(type, o, sm, avant, neuf = false) {
+  DECO.prise = { type, o, dx: o.x - sm.x, dy: o.y - sm.y, x0: o.x, y0: o.y, ok: true, avant, neuf, bouge: neuf };
+  DECO.glisse = false;
+}
+// relâcher l'objet tenu (annule = Échap : il revient où il était)
+function lacher(annule = false) {
+  const p = C.partie, pr = DECO.prise;
+  DECO.prise = null;
+  if (!pr) return;
+  if (pr.attente) { if (!annule && pr.clic && DECO.surUI) placerAuCentre(pr.carte); return; }
+  const o = pr.o;
+  if (annule || (pr.neuf && DECO.surUI)) {
+    if (pr.neuf) { retirer(pr.type, o); if (!annule) toast('Remis dans la bande'); }
+    else { o.x = pr.x0; o.y = pr.y0; }
+    sfx('move'); bande(); return;
+  }
+  if (!placeLibre(p, o, pr.type) && !placeProche(p, o, pr.type, 56)) {
+    if (pr.neuf && placeProche(p, o, pr.type, 900)) toast('Posé à la place libre la plus proche');
+    else { o.x = pr.x0; o.y = pr.y0; toast('Pas de place ici : il revient à sa place'); sfx('bigbounce'); return; }
+  }
+  if (pr.neuf || o.x !== pr.x0 || o.y !== pr.y0) memoriser(pr.avant);
+  sauver(p); sfx('catch'); panneau(); bande();
+}
+function retirer(type, o) {
+  const p = C.partie;
+  if (type === 'meuble') { const i = p.meubles.indexOf(o); if (i >= 0) p.meubles.splice(i, 1); }
+  else if (type === 'texte') { const i = p.vaisseau.textes.indexOf(o); if (i >= 0) p.vaisseau.textes.splice(i, 1); }
+  if (DECO.sel && DECO.sel.uid === o.uid) DECO.sel = null;
+  poserDeco(p); panneau();
+}
+function nouvelObjet(carte, x, y) {
+  const p = C.partie;
+  if (carte.kind === 'meuble') {
+    const l = libres(p, carte.id)[0];
+    if (!l) return null;
+    const d = OBJETS[carte.id], h = d.taille[1];
+    const m = { uid: l.uid, id: carte.id, x, y: carte.id === 'tapis' ? y : y + h / 2, rot: 1, v2: 1, z: zMax(p) + 1 };
+    if (carte.coul) m.coul = carte.coul;
+    p.meubles.push(m);
+    return ['meuble', m];
+  }
+  const t = { uid: nouvelUid(), texte: carte.texte || 'MON TEXTE', style: carte.style, taille: carte.taille || 2, couleur: carte.couleur || COUL_TEXTE[carte.style], x, y, z: zMax(p) + 1 };
+  p.vaisseau.textes.push(t);
+  return ['texte', t];
+}
+// la carte de la bande est sortie dans le vaisseau : l'objet apparaît sous la souris
+function sortirCarte(pr) {
+  const p = C.partie, sm = SM(), avant = instantane(p);
+  const r = nouvelObjet(pr.carte, sm.x, sm.y);
+  if (!r) { DECO.prise = null; return; }
+  poserDeco(p);
+  prendre(r[0], r[1], sm, avant, true);
+  DECO.sel = { type: r[0], uid: r[1].uid };
+  sfx('select');
+}
+// un simple clic sur une carte : posé au milieu de ce qu'on voit
+function placerAuCentre(carte) {
+  const p = C.partie, avant = instantane(p);
+  const mural = carte.kind === 'meuble' ? estMural({ id: carte.id }) : true;
+  const r = nouvelObjet(carte, DECO.camX + (Math.random() - .5) * 120, mural ? 180 : 450);
+  if (!r) return;
+  borner(r[1], r[0]);
+  if (!placeLibre(p, r[1], r[0])) placeProche(p, r[1], r[0], 900);
+  memoriser(avant); poserDeco(p); sauver(p); sfx('catch');
+  choisir(r[0], r[1]); bande();
+  if (r[0] === 'texte') focusTexte();
+}
+function retourner(o) { o.rot = -(o.rot || 1); sfx('move'); }
+function dupliquer() {
+  const p = C.partie, s = DECO.sel, o = trouver(s);
+  if (!o || s.type === 'nom') return;
+  const avant = instantane(p);
+  let r;
+  if (s.type === 'meuble') {
+    const l = libres(p, o.id)[0];
+    if (!l) { toast('Tu n\'en as pas d\'autre : ouvre des caisses meuble !'); sfx('move'); return; }
+    r = ['meuble', { ...o, uid: l.uid, x: o.x + 36, z: zMax(p) + 1 }];
+    p.meubles.push(r[1]);
+  } else {
+    r = ['texte', { ...o, uid: nouvelUid(), x: o.x + 24, y: o.y + 24, z: zMax(p) + 1 }];
+    p.vaisseau.textes.push(r[1]);
+  }
+  borner(r[1], r[0]); if (!placeLibre(p, r[1], r[0])) placeProche(p, r[1], r[0], 600);
+  memoriser(avant); poserDeco(p); sauver(p); sfx('catch'); choisir(r[0], r[1]); bande();
+}
+function supprimer() {
+  const p = C.partie, s = DECO.sel, o = trouver(s);
+  if (!o || s.type === 'nom') return;
+  memoriser(); retirer(s.type, o); sauver(p); bande(); sfx('move');
+  toast(s.type === 'meuble' ? '📦 Rangé dans la bande du bas' : 'Texte effacé · Ctrl+Z pour le retrouver');
+}
+function calque(sens) {
+  const p = C.partie, o = trouver(DECO.sel);
+  if (!o) return;
+  memoriser(); o.z = sens > 0 ? zMax(p) + 1 : zMin(p) - 1;
+  poserDeco(p); sauver(p); sfx('move');
+}
+
+// ---- La souris, le clavier, la molette (appelés par le contrôleur) ---------------------------
+const SEL_UI = '.hDecoUI, .hPalette';
 export function sourisDeco(ev, bas) {
   if (!DECO.actif) return false;
-  const p = C.partie;
+  const surUI = !!(ev.target && ev.target.closest && ev.target.closest(SEL_UI));
   if (bas) {
-    let mieux = null, dm = 60;
-    for (const pr of M.props) if (pr.meuble) {
-      const d = OBJETS[pr.meuble.id], [w, h] = d.taille;
-      const dx = Math.abs(Mouse.x - pr.x), dy = pr.y - Mouse.y;
-      if (dx < w / 2 + 6 && dy > -10 && dy < h + 10 && dx < dm) { dm = dx; mieux = pr; }
+    if (surUI) return true;
+    const sm = SM(), h = sous(sm.x, sm.y);
+    if (ev.button === 2) {
+      if (DECO.prise && DECO.prise.type === 'meuble') retourner(DECO.prise.o);
+      else if (h && h.type === 'meuble') { memoriser(); retourner(h.o); sauver(C.partie); choisir(h.type, h.o); }
+      return true;
     }
-    if (mieux && ev.button === 2) { mieux.meuble.rot = -(mieux.meuble.rot || 1); sfx('move'); sauver(p); return true; }
-    DECO.prise = mieux ? { pr: mieux, dx: mieux.x - Mouse.x, dy: mieux.y - Mouse.y } : null;
-    if (mieux) sfx('select');
-  } else if (DECO.prise) { DECO.prise = null; sauver(p); sfx('catch'); }
+    if (ev.button !== 0) return true;
+    if (h) { choisir(h.type, h.o); prendre(h.type, h.o, sm, instantane(C.partie)); sfx('select'); }
+    else DECO.pan = { mx: Mouse.x, camX: DECO.camX, bouge: false };
+  } else if (ev.button === 0 || ev.button === undefined) {
+    if (DECO.prise) lacher();
+    else if (DECO.pan) { if (!DECO.pan.bouge && !surUI) choisir(null); DECO.pan = null; }
+  }
   return true;
 }
+export function toucheDeco() { return DECO.actif; }
+function clavierDeco(e) {
+  if (!DECO.actif) return;
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) { if (e.code === 'Enter' || e.code === 'Escape') t.blur(); return; }
+  const k = (e.key || '').toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && k === 'z') { e.preventDefault(); annuler(e.shiftKey); return; }
+  if (ctrl && k === 'y') { e.preventDefault(); annuler(true); return; }
+  if (ctrl && k === 'd') { e.preventDefault(); dupliquer(); return; }
+  if (e.repeat || ctrl) return;
+  if (k === 'r') {
+    const o = DECO.prise && !DECO.prise.attente ? DECO.prise.o : trouver(DECO.sel), type = DECO.prise ? DECO.prise.type : DECO.sel && DECO.sel.type;
+    if (o && type === 'meuble') { if (!DECO.prise) { memoriser(); sauver(C.partie); } retourner(o); }
+  } else if (e.code === 'Delete' || e.code === 'Backspace') { e.preventDefault(); if (!DECO.prise) supprimer(); }
+  else if (k === 'g') basculerGrille();
+  else if (e.code === 'Escape') { if (DECO.prise) lacher(true); else if (DECO.sel) choisir(null); else terminer(); }
+}
+function moletteDeco(e) {
+  if (!DECO.actif) return;
+  const bandeau = e.target.closest && e.target.closest('.hDecoBande');
+  if (bandeau) { bandeau.scrollLeft += e.deltaY + e.deltaX; e.preventDefault(); return; }
+  if (e.target.closest && e.target.closest(SEL_UI)) return;
+  DECO.camX += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * 1.3; DECO.glisse = false;
+  e.preventDefault();
+}
+function survolUI(e) { DECO.surUI = !!(e.target && e.target.closest && e.target.closest(SEL_UI)); }
+function basculerGrille() {
+  DECO.grille = !DECO.grille;
+  try { localStorage.setItem('sbcbDecoGrille', DECO.grille ? '1' : '0'); } catch (e) { }
+  majBoutons(); sfx('move');
+}
+
+// ---- Chaque image -----------------------------------------------------------------------------
+let avantT = 0;
 export function majDeco() {
-  if (!DECO.actif || !DECO.prise) return;
-  const { pr, dx, dy } = DECO.prise, d = OBJETS[pr.meuble.id];
-  pr.x = pr.meuble.x = Math.max(40, Math.min(920, Mouse.x + dx));
-  pr.y = pr.meuble.y = Math.max(d.mural ? 60 : 250, Math.min(d.mural ? 230 : 590, Mouse.y + dy));
+  if (!DECO.actif) return;
+  const now = performance.now(), dt = Math.min(.05, (now - (avantT || now)) / 1000); avantT = now;
+  // la caméra : clavier, glisser le vide, bord de l'écran quand on tient un objet
+  let v = 0;
+  if (keys.has(getKey('moveLeft')) || keys.has('ArrowLeft')) v -= 1;
+  if (keys.has(getKey('moveRight')) || keys.has('ArrowRight')) v += 1;
+  if (v) { DECO.camX += v * 900 * dt; DECO.glisse = false; }
+  if (DECO.pan) {
+    if (Math.abs(Mouse.x - DECO.pan.mx) > 4) DECO.pan.bouge = true;
+    if (DECO.pan.bouge) { DECO.camX = DECO.pan.camX - (Mouse.x - DECO.pan.mx); DECO.glisse = false; }
+  }
+  const pr = DECO.prise;
+  if (pr && !pr.attente) {
+    const bord = 64;
+    if (Mouse.x < bord) DECO.camX -= 800 * dt * (1.2 - Mouse.x / bord);
+    else if (Mouse.x > W - bord) DECO.camX += 800 * dt * (1.2 - (W - Mouse.x) / bord);
+  }
+  DECO.camX = clamp(DECO.camX, W / 2, V.LARGEUR - W / 2);
+  M.cam.plan = { z: 1, x: DECO.camX, y: 300, v: DECO.glisse ? 3 : 40 };
+  M.cam.cible = null;
+  // l'objet tenu suit la souris
+  if (pr && pr.attente && !DECO.surUI) sortirCarte(pr);
+  const q = DECO.prise;
+  if (q && !q.attente) {
+    const sm = SM(), o = q.o;
+    let x = sm.x + q.dx, y = sm.y + q.dy;
+    if (DECO.grille) { x = Math.round(x / PAS) * PAS; y = Math.round(y / PAS) * PAS; }
+    o.x = x; o.y = y; borner(o, q.type);
+    q.ok = placeLibre(C.partie, o, q.type);
+  }
+  DECO.survol = DECO.prise || DECO.pan || DECO.surUI ? null : (() => { const sm = SM(); return sous(sm.x, sm.y); })();
+  majBandeau();
 }
-export function toucheDeco(code) {
-  if (!DECO.actif) return false;
-  if (code === 'KeyR' && DECO.prise) { DECO.prise.pr.meuble.rot = -(DECO.prise.pr.meuble.rot || 1); sfx('move'); }
-  return true;
+
+// ---- Les cadres dessinés par-dessus le monde ----------------------------------------------------
+function cadre(g, b, couleur, t, pointille) {
+  g.save();
+  g.lineWidth = 2; g.strokeStyle = '#07060e';
+  g.strokeRect(Math.round(b.x0) - 4, Math.round(b.y0) - 4, Math.round(b.w) + 8, Math.round(b.h) + 8);
+  g.strokeStyle = couleur;
+  if (pointille) { g.setLineDash([6, 4]); g.lineDashOffset = -t * 24; }
+  g.strokeRect(Math.round(b.x0) - 3, Math.round(b.y0) - 3, Math.round(b.w) + 6, Math.round(b.h) + 6);
+  if (!pointille) {
+    g.fillStyle = couleur;
+    for (const [x, y] of [[b.x0, b.y0], [b.x0 + b.w, b.y0], [b.x0, b.y0 + b.h], [b.x0 + b.w, b.y0 + b.h]]) g.fillRect(Math.round(x) - 6, Math.round(y) - 6, 6, 6);
+  }
+  g.restore();
 }
+function etiquette(g, b, texte, fond, encre) {
+  g.save();
+  g.font = '700 11px "Chakra Petch", sans-serif';
+  const l = Math.ceil(g.measureText(texte).width) + 12, h = 17;
+  let x = Math.round(b.x0 + b.w / 2 - l / 2), y = Math.round(b.y0 - h - 10);
+  if (y < 46) y = Math.round(b.y0 + b.h + 10);
+  x = clamp(x, DECO.camX - W / 2 + 4, DECO.camX + W / 2 - l - 4);
+  g.fillStyle = '#07060e'; g.fillRect(x + 2, y + 2, l, h);
+  g.fillStyle = fond; g.fillRect(x, y, l, h);
+  g.strokeStyle = '#07060e'; g.lineWidth = 2; g.strokeRect(x, y, l, h);
+  g.fillStyle = encre; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(texte, x + l / 2, y + h / 2 + 1);
+  g.restore();
+}
+function surcouche(g, t) {
+  if (!DECO.actif) return;
+  const pr = DECO.prise && !DECO.prise.attente ? DECO.prise : null;
+  if (pr) {
+    const o = pr.o, b = boiteDe(pr.type, o);
+    // la grille magnétique, sur le mur ou le sol où l'on se trouve
+    if (DECO.grille) {
+      const mur = pr.type === 'meuble' ? estMural(o) : !auSol(o);
+      const [ya, yb] = mur ? [48, 292] : [304, 576];
+      g.fillStyle = 'rgba(255,255,255,.28)';
+      for (let x = Math.ceil((DECO.camX - W / 2) / PAS) * PAS; x < DECO.camX + W / 2; x += PAS)
+        for (let y = Math.ceil(ya / PAS) * PAS; y <= yb; y += PAS) g.fillRect(x - 1, y - 1, 2, 2);
+    }
+    // là où il était
+    if (!pr.neuf) {
+      const ax = o.x, ay = o.y; o.x = pr.x0; o.y = pr.y0;
+      const b0 = boiteDe(pr.type, o); o.x = ax; o.y = ay;
+      g.save(); g.globalAlpha = .55; g.setLineDash([4, 4]); g.strokeStyle = '#ffffff'; g.lineWidth = 2;
+      g.strokeRect(Math.round(b0.x0), Math.round(b0.y0), Math.round(b0.w), Math.round(b0.h)); g.restore();
+    }
+    // son empreinte au sol (verte : libre, rouge : bloquée)
+    if (pr.type === 'meuble' && !estPlat(o)) {
+      const e = empreinte(o);
+      g.save(); g.fillStyle = pr.ok ? 'rgba(93,240,138,.35)' : 'rgba(255,48,64,.45)'; g.fillRect(e[0], e[1], e[2] - e[0], e[3] - e[1]);
+      g.strokeStyle = pr.ok ? '#5df08a' : '#ff3040'; g.lineWidth = 2; g.strokeRect(e[0], e[1], e[2] - e[0], e[3] - e[1]); g.restore();
+    }
+    dessinerObjet(g, pr.type, o, t);
+    cadre(g, b, pr.ok ? '#ffd83a' : '#ff3040', t, false);
+    if (!pr.ok) etiquette(g, b, '✖ PAS ICI', '#ff3040', '#ffffff');
+    return;
+  }
+  const so = trouver(DECO.sel), sv = DECO.survol;
+  if (sv && sv.o !== so) { const b = boiteDe(sv.type, sv.o); cadre(g, b, '#ffffff', t, true); etiquette(g, b, nomDe(sv.type, sv.o), '#ffffff', '#111318'); }
+  if (so) { const b = boiteDe(DECO.sel.type, so); cadre(g, b, '#ffd83a', t, false); etiquette(g, b, nomDe(DECO.sel.type, so), '#ffd83a', '#111318'); }
+}
+
+// ---- L'écran de la DÉCO ---------------------------------------------------------------------------
+let RAFRAICHIR = null;
+function deco(rafraichir) {
+  const p = C.partie;
+  RAFRAICHIR = rafraichir;
+  Object.assign(DECO, { actif: true, prise: null, sel: null, survol: null, pan: null, glisse: false, surUI: false, pile: [], refaire: [] });
+  DECO.camX = clamp(M.cam.cx || (M.joueur ? M.joueur.x : 1440), W / 2, V.LARGEUR - W / 2);
+  M.controle = false; hud(false); invite(null); objectif('');
+  const e = ecran(`
+    <div class="hDecoHaut hDecoUI">
+      <b class="titre">DÉCO</b>
+      <div class="hDecoZones">${ZONES.map(([n], i) => `<button data-z="${i}">${n}</button>`).join('')}</div>
+      <span class="hDecoAide"></span>
+      <button class="hBtn petit grille" title="Grille magnétique (G)">▦ GRILLE</button>
+      <button class="hBtn petit annuler" title="Annuler (Ctrl+Z)">↶</button>
+      <button class="hBtn petit refaire" title="Refaire (Ctrl+Y)">↷</button>
+      <button class="hBtn vert fini">TERMINER ✔</button>
+    </div>
+    <div class="hDecoPanneau hDecoUI"></div>
+    <div class="hDecoBas hDecoUI"><div class="hDecoEtiq">À POSER<small>glisse-les dans le vaisseau</small></div><div class="hDecoBande"></div></div>
+    <div class="hDecoFleche g">◀</div><div class="hDecoFleche d">▶</div>`, 'hDeco');
+  e.style.pointerEvents = 'none';
+  DECO.ui = e;
+  e.querySelectorAll('.hDecoZones button').forEach(b => b.onclick = () => { DECO.camX = ZONES[+b.dataset.z][1]; DECO.glisse = true; sfx('move'); });
+  e.querySelector('.grille').onclick = basculerGrille;
+  e.querySelector('.annuler').onclick = () => annuler(false);
+  e.querySelector('.refaire').onclick = () => annuler(true);
+  e.querySelector('.fini').onclick = terminer;
+  window.addEventListener('keydown', clavierDeco, true);
+  window.addEventListener('wheel', moletteDeco, { passive: false });
+  window.addEventListener('pointermove', survolUI, true);
+  panneau(); bande(); majBoutons();
+  sfx('select');
+}
+function terminer() {
+  if (!DECO.actif) return;
+  const p = C.partie;
+  if (DECO.prise) lacher(true);
+  DECO.actif = false; DECO.prise = null; DECO.pan = null; DECO.sel = null; DECO.ui = null;
+  window.removeEventListener('keydown', clavierDeco, true);
+  window.removeEventListener('wheel', moletteDeco, { passive: false });
+  window.removeEventListener('pointermove', survolUI, true);
+  M.cam.plan = null;
+  sauver(p); fermerEcrans(); M.controle = true; hud(true); sfx('select');
+  if (RAFRAICHIR) RAFRAICHIR();
+}
+function majBoutons() {
+  const e = DECO.ui; if (!e) return;
+  e.querySelector('.grille').classList.toggle('cyan', DECO.grille);
+  e.querySelector('.annuler').disabled = !DECO.pile.length;
+  e.querySelector('.refaire').disabled = !DECO.refaire.length;
+}
+// l'aide en haut, la zone en cours, les flèches de bord : seulement quand ça change
+let derniereAide = '';
+function majBandeau() {
+  const e = DECO.ui; if (!e) return;
+  const pr = DECO.prise && !DECO.prise.attente ? DECO.prise : null;
+  const aide = pr ? `<b>Lâche</b> pour poser · approche du bord pour aller plus loin · <kbd>R</kbd> retourner · <kbd>Échap</kbd> annuler${pr.ok ? '' : ' · <b class="non">PAS ICI : c\'est bloqué</b>'}`
+    : DECO.sel ? `<b>Glisse-le</b> pour le déplacer · réglages à droite · <kbd>Suppr</kbd> ranger · <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler`
+      : `<b>Clique</b> un objet pour le choisir · <b>glisse</b> le vide, <kbd>◀</kbd> <kbd>▶</kbd> ou la molette pour parcourir le vaisseau`;
+  if (aide !== derniereAide) { derniereAide = aide; e.querySelector('.hDecoAide').innerHTML = aide; }
+  const z = DECO.camX < 960 ? 0 : DECO.camX < 1920 ? 1 : 2;
+  e.querySelectorAll('.hDecoZones button').forEach((b, i) => b.classList.toggle('on', i === z));
+  e.classList.toggle('glisse', !!pr);
+  // le panneau passe à gauche quand l'objet choisi est dans la moitié droite (pour ne pas le cacher)
+  const so = trouver(DECO.sel);
+  const xs = so ? so.x - DECO.camX + W / 2 : 0;
+  const gauche = !!so && (e.classList.contains('gauche') ? xs > W * .42 : xs > W * .55);
+  e.classList.toggle('gauche', gauche);
+  e.classList.toggle('vide', !so);
+}
+
+// la rangée de pastilles de couleur (+ la couleur d'origine, + la couleur libre)
+function pastilles(actuelle, origine, liste, surChoix) {
+  const box = el('div', 'hCouleurs');
+  const marquer = c => box.querySelectorAll('.hPastille').forEach(x => x.classList.toggle('on', x.dataset.c === c));
+  const ajouter = (c, cls, titre) => {
+    const d = el('div', 'hPastille ' + cls); if (c) { d.style.background = c; d.dataset.c = c; } d.title = titre || '';
+    box.appendChild(d); return d;
+  };
+  if (origine) ajouter(origine, 'origine', 'Couleur d\'origine').onclick = () => { memoriser(); surChoix(null); marquer(origine); sfx('move'); };
+  for (const c of liste) ajouter(c, '').onclick = () => { memoriser(); surChoix(c); marquer(c); sfx('move'); };
+  ajouter(null, 'libre', 'Couleur libre').onclick = ev => {
+    memoriser();
+    const r = DECO.ui.getBoundingClientRect(), pn = DECO.ui.querySelector('.hDecoPanneau').getBoundingClientRect();
+    const pl = palette(DECO.ui, actuelle(), (c) => { surChoix(c); marquer(c); }, 0, 0);
+    pl.classList.add('hDecoUI');
+    pl.style.left = Math.max(4, pn.left - r.left - pl.offsetWidth - 10) + 'px'; pl.style.top = (pn.top - r.top) + 'px';
+  };
+  marquer(actuelle());
+  return box;
+}
+// le curseur de teinte (on garde la clarté et la saturation, on tourne la couleur)
+function curseurTeinte(actuelle, surChoix) {
+  const r = el('div', 'hDecoTeinte', `<span class="hEtiquette">TEINTE</span><input type="range" min="0" max="359">`);
+  const i = r.querySelector('input'); let base = null;
+  i.value = teinteDe(actuelle());
+  i.onpointerdown = () => { memoriser(); base = actuelle(); };
+  i.oninput = () => surChoix(avecTeinte(base || actuelle(), +i.value));
+  i.onchange = () => { base = null; sauver(C.partie); };
+  return r;
+}
+function boutons(liste) {
+  const r = el('div', 'hDecoActions');
+  for (const [txt, cls, fn, off, titre] of liste) {
+    const b = el('button', 'hBtn petit ' + (cls || ''), txt); b.onclick = () => { fn(); }; if (off) b.disabled = true; if (titre) b.title = titre;
+    r.appendChild(b);
+  }
+  return r;
+}
+function focusTexte() { setTimeout(() => { const i = DECO.ui && DECO.ui.querySelector('.hDecoPanneau input.texte'); if (i) { i.focus(); i.select(); } }, 30); }
+
+// Le panneau de droite : le vaisseau, le meuble choisi ou le texte choisi
+function panneau() {
+  const e = DECO.ui; if (!e) return;
+  const p = C.partie, box = e.querySelector('.hDecoPanneau');
+  box.innerHTML = '';
+  const s = DECO.sel, o = trouver(s);
+  const titre = (t, sous, c) => box.appendChild(el('div', 'hDecoTete', `<div><b>${echapper(t)}</b>${sous ? `<small style="color:${c || '#3a4256'}">${sous}</small>` : ''}</div>`));
+  const etiq = t => box.appendChild(el('div', 'hEtiquette', t));
+  if (!o) {
+    titre('TON VAISSEAU', 'Rien de choisi');
+    etiq('NOM');
+    const nom = el('input', 'hChamp'); nom.maxLength = 16; nom.value = p.vaisseau.nom;
+    nom.onfocus = () => memoriser();
+    nom.oninput = () => { p.vaisseau.nom = nom.value.toUpperCase() || 'AEROWORLD'; sauver(p); };
+    box.appendChild(nom);
+    etiq('COULEUR DU NOM');
+    box.appendChild(pastilles(() => p.vaisseau.coque, null, COUL_NOM, c => { p.vaisseau.coque = c || '#35e0ff'; sauver(p); }));
+    box.appendChild(el('div', 'hDecoAstuces', `<b>COMMENT ÇA MARCHE</b>
+      <p><i>1</i> <b>Glisse</b> un meuble ou un texte de la bande du bas dans le vaisseau.</p>
+      <p><i>2</i> <b>Clique</b> un objet : il se cerne d'or. Change sa couleur, retourne-le, range-le…</p>
+      <p><i>3</i> <b>Glisse-le</b> pour le déplacer. <span class="non">Rouge</span> = pas de place.</p>
+      <p><i>4</i> Tu t'es trompé ? <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</p>`));
+    return;
+  }
+  if (s.type === 'meuble') {
+    const d = OBJETS[o.id], r = RARETES[d.rarete];
+    const tete = titre(d.nom.toUpperCase(), (d.mural ? 'Au mur · ' : d.sol ? 'Au sol · ' : '') + r.nom, r.couleur);
+    const ic = el('div', 'ic'); ic.appendChild(iconeObjet(o.id, o.coul)); tete.prepend(ic);
+    const peindre = c => { if (c) o.coul = c; else delete o.coul; ic.innerHTML = ''; ic.appendChild(iconeObjet(o.id, o.coul)); sauver(p); };
+    etiq('COULEUR');
+    box.appendChild(pastilles(() => couleurDe(o), COUL_ORIGINE[o.id], COULEURS_DECO, peindre));
+    box.appendChild(curseurTeinte(() => couleurDe(o), peindre));
+    const n = libres(p, o.id).length;
+    box.appendChild(boutons([
+      ['↔ RETOURNER', '', () => { memoriser(); retourner(o); sauver(p); }, false, 'R ou clic droit'],
+      [`⧉ DUPLIQUER${n ? ' (' + n + ')' : ''}`, '', dupliquer, !n, n ? 'Ctrl+D' : 'Il faut en avoir un autre dans la bande'],
+      ...(estPlat(o) ? [['▲ DEVANT', '', () => calque(1)], ['▼ DERRIÈRE', '', () => calque(-1)]] : []),
+      ['📦 RANGER', 'rouge', supprimer, false, 'Suppr : le remettre dans la bande'],
+    ]));
+    if (!estPlat(o)) box.appendChild(el('div', 'hAide hDecoNote', 'Debout, il passe devant ou derrière selon sa place au sol.'));
+    return;
+  }
+  // un texte (ou le nom du vaisseau)
+  titre(s.type === 'nom' ? 'NOM DU VAISSEAU' : 'TEXTE', auSol(o) ? 'Peint au sol' : 'Au mur');
+  const champ = el('input', 'hChamp texte'); champ.maxLength = s.type === 'nom' ? 16 : 24; champ.value = o.texte;
+  champ.onfocus = () => memoriser();
+  champ.oninput = () => { o.texte = s.type === 'nom' ? champ.value : champ.value; sauver(p); };
+  box.appendChild(champ);
+  const choix = (liste, actuel, fn) => {
+    const r = el('div', 'hDecoChoix');
+    for (const [v, txt] of liste) {
+      const b = el('button', 'hOnglet' + (v === actuel ? ' on' : ''), txt);
+      b.onclick = () => { memoriser(); fn(v); r.querySelectorAll('.hOnglet').forEach(x => x.classList.toggle('on', x === b)); borner(o, s.type); sauver(p); sfx('move'); };
+      r.appendChild(b);
+    }
+    box.appendChild(r);
+  };
+  etiq('STYLE'); choix(Object.entries(STYLES_TEXTE), o.style, v => { o.style = v; });
+  etiq('TAILLE'); choix(TAILLES_TEXTE.map((t, i) => [i + 1, t]), o.taille, v => { o.taille = v; });
+  etiq('COULEUR');
+  const peindre = c => { o.couleur = c || COUL_TEXTE[o.style]; sauver(p); };
+  box.appendChild(pastilles(() => o.couleur, null, COULEURS_DECO, peindre));
+  box.appendChild(curseurTeinte(() => o.couleur, peindre));
+  box.appendChild(boutons(s.type === 'nom' ? [['▲ DEVANT', '', () => calque(1)], ['▼ DERRIÈRE', '', () => calque(-1)]] : [
+    ['⧉ DUPLIQUER', '', dupliquer, false, 'Ctrl+D'],
+    ['▲ DEVANT', '', () => calque(1)], ['▼ DERRIÈRE', '', () => calque(-1)],
+    ['🗑 EFFACER', 'rouge', supprimer, false, 'Suppr'],
+  ]));
+}
+
+// La bande du bas : les textes à poser, puis les meubles de l'inventaire pas encore posés
+function bande() {
+  const e = DECO.ui; if (!e) return;
+  const p = C.partie, box = e.querySelector('.hDecoBande');
+  const sx = box.scrollLeft;
+  box.innerHTML = '';
+  const carte = (cls, ic, nom, info, carteDef) => {
+    const c = el('div', 'hDecoCarte ' + cls, `<div class="ic"></div><div class="n">${nom}</div>${info ? `<div class="x">${info}</div>` : ''}`);
+    c.querySelector('.ic').appendChild(ic);
+    c.title = 'Glisse-le dans le vaisseau (ou clique pour le poser au milieu)';
+    c.ondragstart = ev => ev.preventDefault();
+    c.onpointerdown = ev => { if (ev.button !== 0) return; ev.preventDefault(); DECO.prise = { attente: true, carte: carteDef, clic: true }; DECO.surUI = true; sfx('move'); };
+    box.appendChild(c);
+    return c;
+  };
+  for (const st of Object.keys(STYLES_TEXTE)) carte('texte', apercuTexte(st, COUL_TEXTE[st]), '+ TEXTE<br>' + STYLES_TEXTE[st], null, { kind: 'texte', style: st });
+  const groupes = new Map();
+  for (const o of libres(p)) groupes.set(o.id, (groupes.get(o.id) || 0) + 1);
+  for (const [id, n] of groupes) {
+    const d = OBJETS[id], c = carte('', iconeObjet(id), echapper(d.nom), n > 1 ? '×' + n : null, { kind: 'meuble', id });
+    c.style.borderBottomColor = RARETES[d.rarete].couleur;
+  }
+  if (!groupes.size) box.appendChild(el('div', 'hDecoVide', p.meubles.length
+    ? 'Tous tes meubles sont posés.<br>Ouvre des <b>CAISSES MEUBLE</b> pour en avoir d\'autres !'
+    : 'Pas encore de meuble.<br>Ouvre des <b>CAISSES MEUBLE</b> à la machine à caisses !'));
+  box.scrollLeft = sx;
+}
+
 
 // ---- Le lapin de compagnie --------------------------------------------------------------
 // Un lapin crétin clandestin a élu domicile à bord : il colle aux basques du héros,
@@ -378,7 +996,7 @@ const PAROLES_LAPIN = [
 function lapinDeCompagnie(p) {
   const nom = (p.lapin && p.lapin.nom) || 'BWABWA';
   let criT = 4 + Math.random() * 6, n = 0;
-  const l = ajouterPnj({ ck: 'lapin', x: 470, y: 480, face: 1, taille: .62, nom, couleurNom: '#ffffff', invite: 'CARESSER',
+  const l = ajouterPnj({ ck: 'lapin', x: V.DEPART[0] - 60, y: V.DEPART[1] - PIED + 20, face: 1, taille: .62, nom, couleurNom: '#ffffff', invite: 'CARESSER',
     async parler() {
       const [t, c] = PAROLES_LAPIN[n++ % PAROLES_LAPIN.length];
       texteFlottant(l.x, l.y - 70, t, c, 13); onde(l.x, l.y + 30, '#ff7fd0', 60, .35); sfx('catch');

@@ -115,15 +115,17 @@ function enPixels(g, fn) {
 // Un accessoire (une machine, une caisse…) en pixels, dans sa zone seulement
 const BROUILLON = toile(), BG = BROUILLON.getContext('2d');
 export function dessinerEnPixels(g, x, y, fn, l = 170, h = 280, b = 90) {
-  const x0 = Math.max(0, Math.floor((x - l) / PX)), y0 = Math.max(0, Math.floor((y - h) / PX));
-  const x1 = Math.min(LW, Math.ceil((x + l) / PX)), y1 = Math.min(LH, Math.ceil((y + b) / PX));
-  if (x1 <= x0 || y1 <= y0) return;
-  BG.setTransform(1, 0, 0, 1, 0, 0); BG.clearRect(x0, y0, x1 - x0, y1 - y0);
-  BG.setTransform(1 / PX, 0, 0, 1 / PX, 0, 0);
-  BG.save(); BG.beginPath(); BG.rect(x0 * PX, y0 * PX, (x1 - x0) * PX, (y1 - y0) * PX); BG.clip();
+  // une fenêtre autour de l'objet, n'importe où dans le monde (les salles larges
+  // dépassent l'écran) : on dessine dans le brouillon décalé de wx0
+  const wx0 = Math.floor((x - l) / PX), w = Math.min(LW, Math.ceil((x + l) / PX) - wx0);
+  const y0 = Math.max(0, Math.floor((y - h) / PX)), y1 = Math.min(LH, Math.ceil((y + b) / PX));
+  if (w <= 0 || y1 <= y0) return;
+  BG.setTransform(1, 0, 0, 1, 0, 0); BG.clearRect(0, y0, w, y1 - y0);
+  BG.setTransform(1 / PX, 0, 0, 1 / PX, -wx0, 0);
+  BG.save(); BG.beginPath(); BG.rect(wx0 * PX, y0 * PX, w * PX, (y1 - y0) * PX); BG.clip();
   fn(BG);
   BG.restore();
-  g.drawImage(BROUILLON, x0, y0, x1 - x0, y1 - y0, x0 * PX, y0 * PX, (x1 - x0) * PX, (y1 - y0) * PX);
+  g.drawImage(BROUILLON, 0, y0, w, y1 - y0, wx0 * PX, y0 * PX, w * PX, (y1 - y0) * PX);
 }
 
 

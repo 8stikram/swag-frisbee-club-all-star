@@ -56,6 +56,8 @@ export const G = {
   chien: null,
   // TRINITÉ de Sora : Dingo, Donald et leurs horloges (voir game/trinite.js).
   trinite: null,
+  // LA TRIADE : les effets du relais (rots, lasso, cut-in), voir game/triade.js.
+  triade: null,
   // Mise en scène du Piratage de Cyberleek : le terminal qui défile.
   hack: null,
   // Cercles bonus au sol du Swag Frisbee Stadium. Vide partout ailleurs.
@@ -109,12 +111,18 @@ export const G = {
 })();
 
 export function makePlayer(ck, side, human, diffIdx) {
+  // LA TRIADE : la case du roster n'est qu'une étiquette. Son premier membre
+  // entre sur le terrain, et `slot` garde la case pour ce qui la crédite (fin
+  // de match, compteurs). Chaque relais change ensuite le perso pour de bon
+  // (game/triade.js) : ck, fiche, stats et dessin.
+  let slot = null;
+  if (CHARS[ck] && CHARS[ck].membres && CHARS[CHARS[ck].membres[0]]) { slot = ck; ck = CHARS[ck].membres[0]; }
   const c = CHARS[ck];
   // Jeu de sprites effectivement porté : celui du skin choisi, ou la tenue
   // d'origine. Résolu une fois ici plutôt qu'à chaque image du rendu.
   const sk = skinActif(ck);
   const p = {
-    ck, char: c, side, human,
+    ck, char: c, side, human, slot, membre: 0,
     frames: (c.skins && c.skins[sk]) ? c.skins[sk] : c.frames,
     // la tenue portée : le dessin HD en tire ses couleurs quand c'est un chroma
     skinId: sk,
@@ -204,6 +212,7 @@ export function initMatch(demo, ck, cpu, diffIdx, j2j) {
   G.demo = demo; G.now = 0; G.winner = null; G.banner = null; G.cine = null; G.leg = null; G.bell = null; G.replay = null;
   G.hack = null;
   G.rafale = null; G.balles.length = 0; G.grappin = null; G.chien = null; G.trinite = null;
+  G.triade = null;
   G.particles.length = 0; G.popups.length = 0; G.trail.length = 0; G.decoys.length = 0; G.rec.length = 0;
   // `tsTimer`, `goalT` et `pendingServe` manquaient à cette remise à zéro, et
   // ça se voyait : un match relancé juste après un but héritait du ralenti du

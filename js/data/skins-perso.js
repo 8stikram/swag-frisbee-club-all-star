@@ -99,6 +99,12 @@ export const SKINS = {
   ],
   lapin: [{ id: 'lapin', nom: 'CRÉTIN', defaut: true }],
   lapinroi: [{ id: 'roi', nom: 'ROI', defaut: true }],
+  // LA TRIADE (chapitre 4) : la case du roster et ses trois membres (leurs
+  // fiches arrivent au déblocage, voir histoire/jouables.js ouvrirTriade).
+  triade: [{ id: 'defaut', nom: 'TENUE D\'ORIGINE', defaut: true }],
+  marco: [{ id: 'defaut', nom: 'TENUE D\'ORIGINE', defaut: true }],
+  alberto: [{ id: 'defaut', nom: 'TENUE D\'ORIGINE', defaut: true }],
+  edouard: [{ id: 'defaut', nom: 'TENUE D\'ORIGINE', defaut: true }],
   biere: [{ id: 'gardien', nom: 'GARDIEN', defaut: true }],
   vafc: [{ id: 'gardien', nom: 'GARDIEN', defaut: true }],
   maroilles: [{ id: 'gardien', nom: 'GARDIEN', defaut: true }],

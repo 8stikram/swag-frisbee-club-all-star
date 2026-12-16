@@ -50,6 +50,8 @@ export const couches = () => { racineHistoire(); return C; };
 // chaque changement fait monter n, la coop renvoie l'état quand n bouge.
 // Le moteur s'abonne ici pour cadrer la caméra sur celui qui parle
 export const UI_CAM = { surLigne: null };
+// cinema.js s'y branche : la carte d'entrée d'un boss la première fois qu'on le voit
+export const UI_HOOKS = { boss: null };
 let camFin = null;
 function cadrer(l) {
   clearTimeout(camFin);
@@ -88,6 +90,7 @@ export function barreBoss(nom, k) {
   if (nom === null) { C.boss.classList.add('cache'); if (UI_ETAT.boss) changer('boss', null); return; }
   const kk = Math.round(Math.max(0, Math.min(1, k)) * 100) / 100;
   if (!UI_ETAT.boss || UI_ETAT.boss[0] !== nom || UI_ETAT.boss[1] !== kk) changer('boss', [nom, kk]);
+  if (C.boss.querySelector('.hNom').textContent !== nom || C.boss.classList.contains('cache')) { if (UI_HOOKS.boss) UI_HOOKS.boss(nom); }
   C.boss.classList.remove('cache');
   C.boss.querySelector('.hNom').textContent = nom;
   const p = Math.max(0, Math.min(1, k)) * 100 + '%';

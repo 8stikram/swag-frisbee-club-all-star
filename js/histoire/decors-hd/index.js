@@ -22,7 +22,9 @@ const W = 960, H = 600, PAS = 1 / 30;
 export const DECORS_HD = new Set([
   'immeuble', 'appartement', 'hall', 'centreville', 'metro', 'rue', 'toit', 'couloir', 'bureau',
   'gare', 'coron', 'estaminet', 'stade', 'cave', 'beffroi',
-  'epave', 'foire', 'gonflable', 'wc', 'labo', 'trone'
+  'epave', 'foire', 'gonflable', 'wc', 'labo', 'trone',
+  'vaisseau',
+  'zaun', 'targon', 'ecopoint', 'labopoulet', 'sommet',
 ]);
 
 const etat = new Map();   // id -> { r, toile canvas, t } | 'charge' | 'echec'
@@ -30,8 +32,10 @@ const etat = new Map();   // id -> { r, toile canvas, t } | 'charge' | 'echec'
 function charger(id) {
   etat.set(id, 'charge');
   import('./' + id + '.js').then(m => {
-    const c = document.createElement('canvas'); c.width = W; c.height = H;
-    etat.set(id, { r: m.creer(), c, g: c.getContext('2d'), t: -1, img: null });
+    // un décor peut être plus large que l'écran (le vaisseau : trois écrans)
+    const l = m.LARGEUR || W;
+    const c = document.createElement('canvas'); c.width = l; c.height = H;
+    etat.set(id, { r: m.creer(), c, g: c.getContext('2d'), t: -1, img: null, l });
   }).catch(e => { console.warn('décor HD', id, e); etat.set(id, 'echec'); });
 }
 
@@ -43,11 +47,11 @@ export function dessinerDecorHD(g, id, t) {
   if (typeof e === 'string') return false;
   if (e.t < 0 || t < e.t || t - e.t >= PAS) {
     const toile = e.r.image(t);
-    if (!e.img || e.img.data.buffer !== toile.px.buffer) e.img = new ImageData(new Uint8ClampedArray(toile.px.buffer), W, H);
+    if (!e.img || e.img.data.buffer !== toile.px.buffer) e.img = new ImageData(new Uint8ClampedArray(toile.px.buffer), e.l, H);
     e.g.putImageData(e.img, 0, 0);
     e.t = t;
   }
-  g.drawImage(e.c, 0, 0, W, H);
+  g.drawImage(e.c, 0, 0, e.l, H);
   return true;
 }
 export const decorHDPret = id => { const e = etat.get(id); return !!e && typeof e !== 'string'; };

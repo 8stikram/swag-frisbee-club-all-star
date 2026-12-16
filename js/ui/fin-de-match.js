@@ -1,5 +1,6 @@
 import { $, showScreen, curScreen } from '../core/dom.js';
 import { portraitHD } from '../render/hd/persos-hd.js';
+import { CHARS } from '../data/characters.js';
 import { sfx } from '../audio/audio.js';
 import { getKey } from '../data/keymap.js';
 import { Partie, annoncerChoixFin, quandChoixFinAdversaire } from '../reseau/partie.js';
@@ -346,7 +347,9 @@ export function afficherFinDeMatch(d) {
   // Phase 1
   dessine($('finHero'), d.heros);
   dessine($('finCarteSprite'), d.adversaire);
-  $('finNom').textContent = (d.heros.char.short || '').toUpperCase();
+  // LA TRIADE : c'est la case qui gagne (ou perd), pas le dernier entré.
+  const nomCase = d.heros.slot && CHARS[d.heros.slot] ? CHARS[d.heros.slot].short : d.heros.char.short;
+  $('finNom').textContent = (nomCase || '').toUpperCase();
   $('finIssueTexte').textContent = $('finIssueLueur').textContent = d.victoire ? 'VICTOIRE' : 'DÉFAITE';
   $('finBadge').textContent = ids.heros.badge;
   $('finPieces').textContent = M.pieces.heros === null ? '' : '+' + M.pieces.heros + ' 🪙';

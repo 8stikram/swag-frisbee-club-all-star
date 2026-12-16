@@ -10,6 +10,7 @@ import { majCommandes, appliquerActions } from './commandes.js';
 import { updateAI } from './ai.js';
 import { updateDisc, updateDecoys } from './disc.js';
 import { updateTrinite } from './trinite.js';
+import { updateTriade } from './triade.js';
 import { updateLeg, updateBell, updateHack, updateRafale, updateGrappin, updateChien, updateRuee, updateTigre, updatePsycho, updateLame, gelerJaugeLame, launchCine } from './specials.js';
 import { updateDesert } from './desert.js';
 import { updateBrume } from './brume.js';
@@ -154,6 +155,7 @@ export function update(dt) {
   updateChien(wdt);
   updateRuee(wdt);
   updateTrinite(wdt);
+  updateTriade(wdt);
   updateTigre(wdt);
   updatePsycho(wdt);
   updateLame(wdt);

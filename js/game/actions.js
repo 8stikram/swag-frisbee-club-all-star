@@ -17,6 +17,7 @@ import { cv } from '../core/dom.js';
 import { signalerPerfectDive } from './moves.js';
 import { getSkinId } from '../data/skins.js';
 import { afficherFinDeMatch } from '../ui/fin-de-match.js';
+import { vitesseTirTriade, apresTirTriade, attrapeTriade } from './triade.js';
 
 // Commentaire personnalisé : varié, et cite le pseudo en ligne plutôt qu'un
 // texte générique — en multi les deux joueurs sont de vraies personnes, pas
@@ -82,7 +83,8 @@ export function throwDisc(p, dir, speed, kind = 'normal') {
   }
   // Tous les tirs passent par ici — lancers, plongeons, Perfect Dive et
   // ultimes — donc un seul facteur suffit à régler la vitesse du disque.
-  const finalSpeed = speed * bonus * DISC_SPEED;
+  // LA TRIADE : les balles de 9 mm de Marco partent plus vite (game/triade.js)
+  const finalSpeed = speed * bonus * DISC_SPEED * vitesseTirTriade(p, kind);
   d.x = p.x + dir.x * 22; d.y = p.y + dir.y * 22;
   d.vx = dir.x * finalSpeed; d.vy = dir.y * finalSpeed;
   d.heldBy = null; d.free = true; d.thrower = p; d.thrownAt = G.now; d.bounced = false;
@@ -91,6 +93,8 @@ export function throwDisc(p, dir, speed, kind = 'normal') {
   d.kind = kind; d.stall = 0;
   d.big = (kind === 'kurama'); d.kSpeed = (kind === 'kurama') ? finalSpeed : 0;
   d.super = (kind === 'normal' && p.charge >= .98) || feu;
+  // …et sont doublées ; les tirs d'Édouard sèment la gale
+  apresTirTriade(p, d, kind);
   p.holding = false; p.charging = false; p.wasCharging = false; p.charge = 0; p.fullFlash = false;
   p.throwCd = .32; p.throwPoseT = .28; p.stats.thrown++; p.holdTimer = 0;
   sonMatch(d.super ? 'superthrow' : 'throw', forceDeVitesse(finalSpeed), p);
@@ -289,6 +293,8 @@ export function onCatch(p, sp, dirx, diry) {
   // un effet que personne n'a réellement déclenché.
   if (!jeSimule()) return;
   const d = G.disc;
+  // LA TRIADE : attraper un tir d'Édouard, ça gratte
+  attrapeTriade(p, d);
   // Mesuré avant que le recul de l'attrapé ne vienne gonfler dashV.
   const enDash = Math.hypot(p.dashV.x, p.dashV.y) > 130 || p.lunge > 0;
   const kb = clamp(sp * .22, 26, 260);
@@ -529,7 +535,7 @@ export function gameOver() {
   // perso joué et le disque emporté, s'ils en ont un. Compté pour tous les
   // matchs, contre l'IA comme en ligne.
   import('../data/inventaire.js').then(inv => {
-    inv.compterMatch(heros.ck, inv.equipeDe('disque'), victoire);
+    inv.compterMatch(heros.slot || heros.ck, inv.equipeDe('disque'), victoire);
   }).catch(() => { /* l'inventaire n'est pas chargé : rien à compter */ });
   const duree = G.debutMatch ? (performance.now() - G.debutMatch) / 1000 : null;
   // Match en ligne : chacun enregistre le sien, de son point de vue. Seuls les
