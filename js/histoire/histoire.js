@@ -15,7 +15,7 @@ import { initMatch } from '../game/state.js';
 import { setMapId, getMapId } from '../data/maps.js';
 import { sfx, setDemoMuted, playTrack } from '../audio/audio.js';
 import { M, majMonde, dessinerMonde, sourisHistoire, toucheHistoire, OPTS, reglerOpaciteAllies, couleurIdParmi, MAX_COOP } from './moteur.js';
-import { DIFFICULTES, lister, charger, nouvellePartie, sauver, supprimer, POINTS_DEPART, STATS, chargerCoop, nouvelleCoop } from './sauvegarde.js';
+import { DIFFICULTES, lister, charger, nouvellePartie, sauver, supprimer, POINTS_DEPART, POINTS_MAX_PAR_STAT, STATS, chargerCoop, nouvelleCoop } from './sauvegarde.js';
 import { C, cine, preparerMonde } from './contexte.js';
 import { creerHeros, apercu } from './creation.js';
 import { SALLES, ORDRE, SCRIPTS, ANNULE, nouveauRun, brancherButin } from './chapitre1.js';
@@ -43,7 +43,7 @@ import {
 import { CHARS, ROSTER } from '../data/characters.js';
 import { tirer, texteCaisses } from './donnees/objets.js';
 import {
-  afficherHistoire, ecran, fermerEcrans, ecranOuvert, el, echapper, toucheDialogue, dialogueOuvert, viderDialogues,
+  afficherHistoire, ecran, fermerEcrans, ecranOuvert, el, echapper, toucheDialogue, dialogueOuvert, viderDialogues, SPECTATEUR,
   fondu, toast, objectif, barreBoss, hud, modeCine, invite, couches,
 } from './ui.js';
 
@@ -77,6 +77,7 @@ const INVITE = {
 function clavier(e, bas) {
   if (!bas) return;
   if (dialogueOuvert()) { toucheDialogue(e.code); e.preventDefault(); return; }
+  if (SPECTATEUR.ligne && ['Space', 'Enter', 'KeyE', 'NumpadEnter'].includes(e.code)) { SPECTATEUR.ligne(); e.preventDefault(); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (DECO.actif) return;
     if (pause) { fermerPause(); return; }
@@ -624,21 +625,37 @@ function recompenses(n = 1) {
       <div class="pts"></div>
       <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');
     const pts = e.querySelector('.pts');
-    const rendre = () => {
-      pts.innerHTML = '';
-      if (!(p.heros.pointsBonus > 0)) return;
-      pts.appendChild(el('div', 'hAide', `Place tes ${p.heros.pointsBonus} point(s) :`));
-      const r2 = el('div', 'hRangee');
-      for (const [k, s] of Object.entries(STATS)) {
-        const b = el('button', 'hBtn petit', `${s.icone} ${s.nom} (${p.heros.stats[k]})`);
-        b.onclick = () => { p.heros.stats[k]++; p.heros.pointsBonus--; sfx('select'); sauver(p); rendre(); };
-        r2.appendChild(b);
-      }
-      pts.appendChild(r2);
-    };
-    rendre();
+    choisirPoints(pts, p);
     e.querySelector('.ok').onclick = () => { sfx('select'); fermerEcrans(); r(); };
   });
+}
+
+// Placer ses points de stats en fin de chapitre : une carte par stat (icône, nom,
+// ce qu'elle fait, barre de niveau) avec + et − ; le − ne reprend que les points
+// placés sur cet écran, et rien n'est perdu si on continue sans tout placer.
+function choisirPoints(pts, p) {
+  const places = {};
+  const rendre = () => {
+    pts.innerHTML = '';
+    const reste = p.heros.pointsBonus || 0, deja = Object.values(places).reduce((a, b) => a + b, 0);
+    if (!reste && !deja) return;
+    pts.appendChild(el('div', 'hPtsTitre', reste ? `<b>${reste}</b> POINT${reste > 1 ? 'S' : ''} À PLACER` : '✔ TOUT EST PLACÉ'));
+    const grille = el('div', 'hPtsGrille');
+    for (const [k, s] of Object.entries(STATS)) {
+      const v = p.heros.stats[k] || 0, max = POINTS_MAX_PAR_STAT;
+      const c = el('div', 'hPtsCarte' + (places[k] ? ' on' : ''), `<i>${s.icone}</i><b>${s.nom}</b><small>${s.desc}</small>
+        <div class="hPtsBarre">${Array.from({ length: max }, (_, i) => `<span class="${i < v - (places[k] || 0) ? 'a' : i < v ? 'n' : ''}"></span>`).join('')}</div>`);
+      const moins = el('button', 'hBtn petit', '−'), plus = el('button', 'hBtn petit jaune', '+');
+      moins.disabled = !places[k]; plus.disabled = !reste || v >= max;
+      moins.onclick = () => { p.heros.stats[k]--; p.heros.pointsBonus++; places[k]--; sfx('move'); sauver(p); rendre(); };
+      plus.onclick = () => { p.heros.stats[k]++; p.heros.pointsBonus--; places[k] = (places[k] || 0) + 1; sfx('select'); sauver(p); rendre(); };
+      const r = el('div', 'hPtsBtns'); r.append(moins, plus); c.appendChild(r);
+      grille.appendChild(c);
+    }
+    pts.appendChild(grille);
+    if (reste) pts.appendChild(el('div', 'hAide', 'Pas obligé de tout placer maintenant : les points restants se placent aussi au vaisseau (MON HÉROS).'));
+  };
+  rendre();
 }
 
 // Les récompenses du chapitre 4 : 3 caisses, la Triade jouable en versus, la pièce d'Alphonse
@@ -673,19 +690,7 @@ function recompenses4() {
       <div class="pts"></div>
       <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');
     const pts = e.querySelector('.pts');
-    const rendre = () => {
-      pts.innerHTML = '';
-      if (!(p.heros.pointsBonus > 0)) return;
-      pts.appendChild(el('div', 'hAide', `Place tes ${p.heros.pointsBonus} point(s) :`));
-      const r2 = el('div', 'hRangee');
-      for (const [k, s] of Object.entries(STATS)) {
-        const b = el('button', 'hBtn petit', `${s.icone} ${s.nom} (${p.heros.stats[k]})`);
-        b.onclick = () => { p.heros.stats[k]++; p.heros.pointsBonus--; sfx('select'); sauver(p); rendre(); };
-        r2.appendChild(b);
-      }
-      pts.appendChild(r2);
-    };
-    rendre();
+    choisirPoints(pts, p);
     e.querySelector('.ok').onclick = () => { sfx('select'); fermerEcrans(); r(); };
   });
 }
@@ -721,19 +726,7 @@ function recompenses3() {
       <div class="pts"></div>
       <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');
     const pts = e.querySelector('.pts');
-    const rendre = () => {
-      pts.innerHTML = '';
-      if (!(p.heros.pointsBonus > 0)) return;
-      pts.appendChild(el('div', 'hAide', `Place tes ${p.heros.pointsBonus} point(s) :`));
-      const r2 = el('div', 'hRangee');
-      for (const [k, s] of Object.entries(STATS)) {
-        const b = el('button', 'hBtn petit', `${s.icone} ${s.nom} (${p.heros.stats[k]})`);
-        b.onclick = () => { p.heros.stats[k]++; p.heros.pointsBonus--; sfx('select'); sauver(p); rendre(); };
-        r2.appendChild(b);
-      }
-      pts.appendChild(r2);
-    };
-    rendre();
+    choisirPoints(pts, p);
     e.querySelector('.ok').onclick = () => { sfx('select'); fermerEcrans(); r(); };
   });
 }
@@ -769,19 +762,7 @@ function recompenses2() {
       <div class="pts"></div>
       <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');
     const pts = e.querySelector('.pts');
-    const rendre = () => {
-      pts.innerHTML = '';
-      if (!(p.heros.pointsBonus > 0)) return;
-      pts.appendChild(el('div', 'hAide', `Place tes ${p.heros.pointsBonus} point(s) :`));
-      const r2 = el('div', 'hRangee');
-      for (const [k, s] of Object.entries(STATS)) {
-        const b = el('button', 'hBtn petit', `${s.icone} ${s.nom} (${p.heros.stats[k]})`);
-        b.onclick = () => { p.heros.stats[k]++; p.heros.pointsBonus--; sfx('select'); sauver(p); rendre(); };
-        r2.appendChild(b);
-      }
-      pts.appendChild(r2);
-    };
-    rendre();
+    choisirPoints(pts, p);
     e.querySelector('.ok').onclick = () => { sfx('select'); fermerEcrans(); r(); };
   });
 }

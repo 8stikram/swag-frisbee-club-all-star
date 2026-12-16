@@ -67,7 +67,7 @@
 #histoire .hDialogue{position:absolute;left:4cqw;right:4cqw;bottom:2.4cqh;display:flex;gap:1.4cqw;align-items:flex-end;pointer-events:auto;cursor:pointer}
 #histoire .hDialogue .face{flex:none;width:15cqh;height:15cqh;border:.55cqh solid var(--encre);border-radius:1.6cqh;
   background:radial-gradient(circle at 50% 30%,#2a3a6a,#0d1222);box-shadow:.6cqh .6cqh 0 var(--encre);overflow:hidden;display:flex;justify-content:center}
-#histoire .hDialogue .face canvas{width:118%;image-rendering:pixelated;margin-top:.2cqh;flex:none}
+#histoire .hDialogue .face canvas{width:100%;height:100%;image-rendering:pixelated;flex:none}
 #histoire .hDialogue .bulle{flex:1;position:relative;background:rgba(255,255,255,.97);color:var(--encre);border:.55cqh solid var(--encre);border-radius:1.8cqh;
   box-shadow:.6cqh .6cqh 0 var(--encre);padding:2.6cqh 2cqw 2cqh;min-height:15cqh}
 #histoire .hDialogue .qui{position:absolute;top:-2.2cqh;left:1.6cqw;font:700 2cqh 'Chakra Petch',sans-serif;letter-spacing:.08em;background:var(--encre);color:#fff;
@@ -456,3 +456,26 @@
 #histoire .hContenu .ligne .nom small{display:block;font:600 1.3cqh 'Barlow',sans-serif;color:#8fa3cc}
 #histoire .hContenu .ligne .rar{font:700 1.4cqh 'Chakra Petch',sans-serif;letter-spacing:.1em}
 #histoire .hContenu .ligne .pc{font:900 2.1cqh 'Archivo Black',sans-serif;text-align:right}
+/* la carte : la liste des chapitres à gauche, la planète à droite */
+#histoire .hCarteBloc{flex:1;display:flex;gap:2cqh;min-height:0}
+#histoire .hCarteListe{display:flex;flex-direction:column;gap:1.2cqh;width:34%;overflow:auto;padding:.5cqh}
+#histoire .hCarteBloc .hCarteMonde{flex:1}
+#histoire .hCarteCh{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:1.2cqh 1.6cqh;gap:.3cqh}
+#histoire .hCarteCh b{font-size:2.2cqh}
+#histoire .hCarteCh span{font-size:1.8cqh}
+#histoire .hCarteCh small{font-size:1.3cqh;opacity:.7}
+/* les points de stats de fin de chapitre */
+#histoire .hPtsTitre{font:900 2.6cqh 'Archivo Black',sans-serif;text-align:center;margin:1cqh 0}
+#histoire .hPtsTitre b{color:#ffd83a;font-size:3.4cqh}
+#histoire .hPtsGrille{display:grid;grid-template-columns:repeat(5,1fr);gap:1cqh}
+#histoire .hPtsCarte{background:#fff;color:#0b0d16;border:.4cqh solid #0b0d16;border-radius:1cqh;padding:1cqh;display:flex;flex-direction:column;align-items:center;gap:.5cqh;text-align:center}
+#histoire .hPtsCarte.on{box-shadow:0 0 0 .4cqh #ffd83a}
+#histoire .hPtsCarte i{font-style:normal;font-size:3.2cqh}
+#histoire .hPtsCarte b{font-size:1.7cqh}
+#histoire .hPtsCarte small{font-size:1.2cqh;opacity:.7;min-height:2.6cqh}
+#histoire .hPtsBarre{display:flex;gap:.25cqh}
+#histoire .hPtsBarre span{width:.9cqh;height:1.6cqh;background:#d8dbe6;border-radius:.2cqh}
+#histoire .hPtsBarre span.a{background:#0b0d16}
+#histoire .hPtsBarre span.n{background:#ffb81a}
+#histoire .hPtsBtns{display:flex;gap:.6cqh}
+#histoire .hPtsBtns .hBtn{min-width:4.5cqh}

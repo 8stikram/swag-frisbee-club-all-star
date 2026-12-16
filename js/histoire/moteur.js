@@ -456,6 +456,7 @@ export function majMonde(dt) {
   if (M.gel > 0) { M.gel -= dt; dt *= .08; }
   if (M.ralenti) { if (performance.now() > M.ralenti.fin) M.ralenti = null; else dt *= M.ralenti.k; }
   const j = M.joueur;
+  if (!M.controle && M.joueur && M.joueurs.length > 1 && !(M.reseau && M.reseau.role === 'invite')) suivreEnCine();
   for (const jj of M.joueurs) majJoueur(jj, dt);
   majReleve(dt);
   for (const e of M.ennemis) majEnnemi(e, dt);
@@ -480,6 +481,27 @@ export function majMonde(dt) {
   } else invite(null);
   if (j) majHud({ vie: j.vie, vieMax: j.vieMax, ulti: j.ulti });
 }
+
+// Pendant une cinématique, toute l'équipe est dans le plan : les coéquipiers se
+// rangent en V derrière le héros (deux par rang, de part et d'autre), et le
+// suivent quand le script le fait marcher. Seulement chez l'hôte (les autres
+// reçoivent les positions).
+function suivreEnCine() {
+  const h = M.joueur, b = M.salle.bornes, f = h.face || 1;
+  let k = 0;
+  for (const j of M.joueurs) {
+    if (j === h || j.mort) continue;
+    k++;
+    const rang = Math.ceil(k / 2), cote = k % 2 ? -1 : 1;
+    const x = clamp(h.x - f * (34 + 30 * rang), b[0], b[2]), y = clamp(h.y + cote * (16 + 8 * rang), b[1], b[3]);
+    const d = Math.hypot(x - j.x, y - j.y);
+    if (d > 260) { j.x = x; j.y = y; j.tp = (j.tp || 0) + 1; j.cible = null; }
+    else if (d > 26 && !j.cible) j.cible = { x, y, v: Math.max(150, d * 1.6), suivi: true };
+    if (!j.cible) j.face = f;
+  }
+}
+// une cinématique finie : les coéquipiers en route vers leur place s'arrêtent
+export function lacherSuivi() { for (const j of M.joueurs) if (j.cible && j.cible.suivi) j.cible = null; }
 
 function majPantin(p, dt) {
   // ce que lit le dessin HD : vitesse vraiment parcourue, foulée, poses tenues
@@ -1077,7 +1099,7 @@ function dessinerPerso(g, p) {
   // le nom des coéquipiers, et sa jauge de vie
   if (p.joueur && M.joueurs.length > 1 && p !== M.joueur) {
     g.font = '9px "Archivo Black", system-ui, sans-serif'; g.textAlign = 'center';
-    g.lineWidth = 3; g.strokeStyle = '#111318'; g.strokeText(p.nom || '', p.x, p.y - 98); g.fillStyle = couleurJ(p); g.fillText(p.nom || '', p.x, p.y - 98);
+    g.lineWidth = 3; g.strokeStyle = '#111318'; g.strokeText(p.nom || '', p.x, p.y + 48 - 146 * (p.taille || 1)); g.fillStyle = couleurJ(p); g.fillText(p.nom || '', p.x, p.y + 48 - 146 * (p.taille || 1));
     if (p.mort) {
       const reste = Math.max(0, Math.ceil(KO_AUTO - (p.koT || 0)));
       textePixel(g, 'K.O.', p.x, p.y - 124 + Math.sin(M.temps * 6) * 2, '#ff5340', 14, { ombre: '#0a0612' });
@@ -1099,7 +1121,7 @@ function dessinerPerso(g, p) {
   // le nom des PNJ
   if (p.pnj && p.nom && p.montrerNom !== false) {
     g.font = '9px "Archivo Black", system-ui, sans-serif'; g.textAlign = 'center';
-    g.lineWidth = 3; g.strokeStyle = '#111318'; g.strokeText(p.nom, p.x, p.y - 92); g.fillStyle = p.couleurNom || '#eaf2ff'; g.fillText(p.nom, p.x, p.y - 92);
+    g.lineWidth = 3; g.strokeStyle = '#111318'; g.strokeText(p.nom, p.x, p.y + 48 - 140 * (p.taille || 1)); g.fillStyle = p.couleurNom || '#eaf2ff'; g.fillText(p.nom, p.x, p.y + 48 - 140 * (p.taille || 1));
   }
 }
 function frDe(p) {

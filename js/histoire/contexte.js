@@ -3,7 +3,7 @@
 // cours, le héros dans le monde, les visages des dialogues, les petits outils
 // de mise en scène (marcher, attendre, couper la main au joueur).
 // ---------------------------------------------------------------------------
-import { M, creerJoueur, chargerSalle } from './moteur.js';
+import { M, creerJoueur, chargerSalle, lacherSuivi } from './moteur.js';
 import { OBJETS } from './donnees/objets.js';
 import { DIFFICULTES, statsEffectives, niveau, sauver } from './sauvegarde.js';
 import { persoHeros, portraitHeros, couleurDe } from './heros-hd.js';
@@ -66,6 +66,7 @@ export function cine(oui) {
   modeCine(oui);
   hud(!oui);
   if (oui && M.joueur) { M.joueur.charging = false; M.joueur.charge = 0; }
+  if (!oui) lacherSuivi();
 }
 export function marcher(p, x, y, v = 150) {
   return new Promise(r => { p.cible = { x, y, v, fin: r }; });

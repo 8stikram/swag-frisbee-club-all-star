@@ -126,6 +126,10 @@ export function toast(texte, couleur) {
 // lignes : [{ qui, texte, face (canvas), couleur, droite, narrateur }]
 // Clic, Espace ou Entrée : la ligne s'écrit d'un coup, puis on passe.
 let ecoute = null;
+// En coop, une ligne passe quand la moitié de l'équipe a appuyé (l'hôte compte
+// comme un joueur) : VOTE.total() = nombre de joueurs, VOTE.qui = ceux qui ont voté.
+export const VOTE = { total: () => 1, qui: new Set(), surChange: null };
+export function voterDialogue(qui) { if (ecoute) ecoute(qui); }
 export function toucheDialogue(code) {
   if (!ecoute) return false;
   if (['Space', 'Enter', 'KeyE', 'NumpadEnter'].includes(code)) { ecoute(); return true; }
@@ -141,7 +145,7 @@ function uneLigne(l) {
   return new Promise(resolve => {
     const d = el('div', 'hDialogue' + (l.droite ? ' droite' : '') + (l.narrateur ? ' narrateur' : ''));
     const face = el('div', 'face');
-    if (l.face) { const c = l.face.cloneNode ? clonerCanvas(l.face) : l.face; face.appendChild(c); }
+    if (l.face) { const c = l.face.getContext ? clonerCanvas(l.face) : l.face; face.appendChild(c); }
     if (l.couleur) face.style.background = `radial-gradient(circle at 50% 30%, ${l.couleur}, #0d1222)`;
     const bulle = el('div', 'bulle');
     if (l.qui) { const q = el('div', 'qui', echapper(l.qui)); if (l.couleur) q.style.background = l.couleur; bulle.appendChild(q); }
@@ -166,15 +170,54 @@ function uneLigne(l) {
       if (!l.narrateur && i % 8 === 0) sfx('move');
     }, 22);
     function finir() { clearInterval(tic); texte.innerHTML = plein; fini = true; d.classList.remove('parle'); }
-    const avancer = () => {
-      if (!fini) { finir(); return; }
-      ecoute = null; d.remove(); changer('dlg', null); cadrer(null); resolve();
+    VOTE.qui = new Set();
+    const compte = () => {
+      const n = VOTE.total(), besoin = Math.ceil(n / 2);
+      suite.textContent = n > 1 ? `▶ ESPACE · ${VOTE.qui.size}/${besoin}` : '▶ ESPACE';
+      if (VOTE.surChange) VOTE.surChange(VOTE.qui.size, besoin);
+    };
+    const avancer = (qui = 'moi') => {
+      // seul : le 1er appui écrit tout, le 2e passe ; à plusieurs : la majorité fait passer
+      if (VOTE.total() <= 1) { if (!fini) { finir(); return; } }
+      else {
+        VOTE.qui.add(qui); compte();
+        if (VOTE.qui.size < Math.ceil(VOTE.total() / 2)) { if (qui === 'moi' && !fini) finir(); return; }
+      }
+      clearInterval(tic); ecoute = null; d.remove(); VOTE.qui = new Set(); if (VOTE.surChange) VOTE.surChange(0, 0);
+      changer('dlg', null); cadrer(null); resolve();
     };
     ecoute = avancer;
-    d.addEventListener('click', avancer);
+    compte();
+    d.addEventListener('click', () => avancer());
   });
 }
-function clonerCanvas(c) {
+// Le visage d'un dialogue : comme le HUD du match, seulement la tête. Un portrait en
+// pied (plus haut que large) est recadré sur la tête : on cherche les pixels pleins
+// du haut du dessin et on découpe un carré autour (mis en cache).
+const TETES = new WeakMap();
+function tete(c) {
+  if (!c || !c.width || c.height < c.width * 1.1) return c;
+  if (TETES.has(c)) return TETES.get(c);
+  let r = c;
+  try {
+    const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data;
+    let y0 = -1;
+    for (let y = 0; y < h && y0 < 0; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40) { y0 = y; break; }
+    if (y0 >= 0) {
+      const cote = Math.round(h * .44);           // la tête et le haut des épaules
+      let x0 = w, x1 = -1;
+      for (let y = y0; y < Math.min(h, y0 + Math.round(cote * .75)); y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+      const cx = x1 >= x0 ? (x0 + x1 + 1) / 2 : w / 2;
+      const sx = Math.round(Math.max(0, Math.min(w - cote, cx - cote / 2))), sy = Math.max(0, y0 - 2);
+      r = document.createElement('canvas'); r.width = r.height = cote;
+      r.getContext('2d').drawImage(c, sx, sy, cote, cote, 0, 0, cote, cote);
+    }
+  } catch (e) { r = c; }
+  TETES.set(c, r);
+  return r;
+}
+function clonerCanvas(c0) {
+  const c = tete(c0);
   const n = document.createElement('canvas'); n.width = c.width; n.height = c.height;
   n.getContext('2d').drawImage(c, 0, 0); return n;
 }
@@ -234,9 +277,11 @@ export function viderDialogues() {
 // Chez un coéquipier : la ligne de dialogue de l'hôte, affichée telle quelle
 // (c'est l'hôte qui fait avancer). face : le visage, fabriqué sur place.
 let ligneVue = null;
+export const SPECTATEUR = { voter: null, ligne: null };
 export function ligneSpectateur(l, face) {
   couches();
   if (ligneVue) { ligneVue.remove(); ligneVue = null; }
+  SPECTATEUR.ligne = null;
   cadrer(l);
   if (!l) return;
   const d = el('div', 'hDialogue' + (l.droite ? ' droite' : '') + (l.narrateur ? ' narrateur' : ''));
@@ -246,9 +291,14 @@ export function ligneSpectateur(l, face) {
   const bulle = el('div', 'bulle');
   if (l.qui) { const q = el('div', 'qui', echapper(l.qui)); if (l.couleur) q.style.background = l.couleur; bulle.appendChild(q); }
   bulle.appendChild(el('div', 'texte', echapper(l.texte).replace(/\*(.+?)\*/g, '<em>$1</em>')));
-  bulle.appendChild(el('div', 'suite', 'L\'HÔTE FAIT DÉFILER'));
+  const suite = el('div', 'suite', '▶ ESPACE pour passer');
+  bulle.appendChild(suite);
   d.appendChild(f); d.appendChild(bulle);
   C.dialogues.appendChild(d);
   ligneVue = d;
+  // le coéquipier vote aussi pour passer la ligne
+  const voter = () => { if (SPECTATEUR.voter) SPECTATEUR.voter(); suite.textContent = '✔ TU AS VOTÉ · on attend la moitié de l\'équipe'; };
+  d.addEventListener('click', voter);
+  SPECTATEUR.ligne = voter;
   sfx('move');
 }

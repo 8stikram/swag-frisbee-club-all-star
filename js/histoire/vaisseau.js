@@ -159,7 +159,7 @@ export function entrerVaisseau(fx) {
   // Léon (fixe), et Neegy blessé après le chapitre 1
   const leon = ajouterPnj({ ck: 'leon', ...ou('leon'), face: 1, nom: 'LÉON', couleurNom: '#9fe8ff', invite: 'PARLER',
     async parler() { cine(true); await parler(dialogueLeon(p)); cine(false); } });
-  lapinDeCompagnie(p);
+  if (p.progression.finis.includes(3)) lapinDeCompagnie(p);   // le lapin arrive avec Sora, après l'île des lapins
   const chap2 = p.progression.finis.includes(2);
   if (chap2) {
     // après le Ch'Nord : Neegy est debout, et le Gardien Éternel de la Fricadelle est à bord
@@ -269,8 +269,8 @@ const CHAPITRES = [
 // tourner à la souris (glisser) et les chapitres restent épinglés à leur ville
 function carte(lancer) {
   const p = C.partie;
-  const e = ecran(`<div class="hTitre">AEROWORLD<small>CARTE DU MONDE · GLISSE POUR FAIRE TOURNER · CHOISIS TA DESTINATION</small></div>
-    <div class="hCarteMonde"><canvas></canvas></div>
+  const e = ecran(`<div class="hTitre">AEROWORLD<small>CARTE DU MONDE · CHOISIS UN CHAPITRE À GAUCHE · GLISSE POUR FAIRE TOURNER</small></div>
+    <div class="hCarteBloc"><div class="hCarteListe"></div><div class="hCarteMonde"><canvas></canvas></div></div>
     <div class="hPied"><span class="hAide">Le retour au vaisseau n'est possible qu'à la fin d'un chapitre.</span><span style="flex:1"></span><button class="hBtn retour">RETOUR</button></div>`);
   const zone = e.querySelector('.hCarteMonde'), cv = zone.querySelector('canvas'), g = cv.getContext('2d');
   const LR = 160, R = 96;   // toile 320×320 pixels de jeu, planète de rayon 96
@@ -279,23 +279,32 @@ function carte(lancer) {
   const etoiles = []; let s = 11;
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let k = 0; k < 140; k++) etoiles.push([Math.floor(r() * LR * 2), Math.floor(r() * LR * 2), r()]);
+  // la liste des chapitres, toujours cliquable (la planète ne tourne que si on la tourne)
+  const liste = e.querySelector('.hCarteListe');
+  const viser = c => { cible = c.lon * Math.PI / 180 - .35; choisi = c; };
   const pins = CHAPITRES.map(c => {
     const ok = c.n === 1 || (c.n <= 4 && p.progression.finis.includes(c.n - 1)), fini = p.progression.finis.includes(c.n);
-    const b = el('button', 'hBtn petit hPin ' + (ok ? (fini ? 'vert' : 'jaune') : ''), `${ok ? (fini ? '✔' : '▶') : '🔒'} CH.${c.n} · ${c.nom}<br><small>${c.lieu}</small>`);
-    if (!ok) b.disabled = true;
-    b.onclick = () => { sfx('select'); fini0(); fermerEcrans(); lancer(c.n); };
-    zone.appendChild(b);
+    const etat = ok ? (fini ? 'vert' : 'jaune') : '';
+    const b = el('button', 'hBtn petit hPin ' + etat, `${ok ? (fini ? '✔' : '▶') : '🔒'} CH.${c.n} · ${c.nom}<br><small>${c.lieu}</small>`);
+    const l = el('button', 'hBtn hCarteCh ' + etat, `<b>${ok ? (fini ? '✔' : '▶') : '🔒'} CHAPITRE ${c.n}</b><span>${ok ? c.nom : '???'}</span><small>${c.lieu}${fini ? ' · REJOUER' : ''}</small>`);
+    if (!ok) { b.disabled = true; l.disabled = true; }
+    const partir = () => { sfx('select'); fini0(); fermerEcrans(); lancer(c.n); };
+    b.onclick = partir;
+    l.onclick = partir;
+    l.onmouseenter = () => viser(c);
+    zone.appendChild(b); liste.appendChild(l);
     return { c, b };
   });
-  // on vise le chapitre 1 au départ
-  let rot = CHAPITRES[0].lon * Math.PI / 180 - .35, vit = .12, glisse = null, t0 = performance.now(), vivant = true;
-  cv.onpointerdown = ev => { glisse = { x: ev.clientX, rot }; cv.setPointerCapture(ev.pointerId); };
+  // on vise le dernier chapitre ouvert au départ
+  const dernier = [...pins].reverse().find(x => !x.b.disabled) || pins[0];
+  let rot = dernier.c.lon * Math.PI / 180 - .35, cible = rot, choisi = dernier.c, glisse = null, t0 = performance.now(), vivant = true;
+  cv.onpointerdown = ev => { glisse = { x: ev.clientX, rot }; cible = null; cv.setPointerCapture(ev.pointerId); };
   cv.onpointermove = ev => { if (glisse) { const k = cv.getBoundingClientRect().width; rot = glisse.rot - (ev.clientX - glisse.x) / k * 4; } };
   cv.onpointerup = () => { glisse = null; };
   function image(now) {
     if (!vivant || !e.isConnected) return;
     const t = (now - t0) / 1000;
-    if (!glisse) rot += vit / 60;
+    if (!glisse && cible != null) { let d = cible - rot; d = Math.atan2(Math.sin(d), Math.cos(d)); rot += d * .12; }
     g.clearRect(0, 0, cv.width, cv.height);
     for (const [x, y, a] of etoiles) { g.fillStyle = a > .85 ? '#ffffff' : a > .5 ? '#7a8ac8' : '#3a4270'; g.fillRect(x, y, a > .93 && Math.sin(t * 3 + x) > 0 ? 2 : 1, 1); }
     // le halo de l'atmosphère, en anneaux
@@ -314,7 +323,7 @@ function carte(lancer) {
       if (q.visible) {
         const on = Math.sin(t * 6) > 0;
         g.fillStyle = '#0b0d16'; g.fillRect(Math.round(px) - 3, Math.round(py) - 3, 6, 6);
-        g.fillStyle = c.n === 1 ? (on ? '#ffd83a' : '#ff5340') : '#8a96b4'; g.fillRect(Math.round(px) - 2, Math.round(py) - 2, 4, 4);
+        g.fillStyle = c === choisi ? (on ? '#ffd83a' : '#ff5340') : '#8a96b4'; g.fillRect(Math.round(px) - 2, Math.round(py) - 2, 4, 4);
         g.fillStyle = '#0b0d16'; g.fillRect(Math.round(px), Math.round(py) - 22, 1, 18);
       }
       b.style.left = (oxx + px * kk) + 'px'; b.style.top = (oyy + (py - 24) * kk) + 'px';

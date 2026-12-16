@@ -26,7 +26,7 @@ import { SALLES as SALLES4 } from './chapitre4.js';
 const SALLES = { ...SALLES1, ...SALLES2, ...SALLES3, ...SALLES4 };
 import {
   UI_ETAT, ecran, el, echapper, fermerEcrans, toast, objectif, barreBoss, modeCine, fondu, titreSalle,
-  ligneSpectateur, hud, majHud, couches,
+  ligneSpectateur, hud, majHud, couches, VOTE, voterDialogue, SPECTATEUR,
 } from './ui.js';
 import { Mouse } from '../game/state.js';
 import { sfx } from '../audio/audio.js';
@@ -124,6 +124,7 @@ function messageHote(pair, m) {
   }
   const j = M.distants.find(q => q.idNet === pair.id);
   if (!j) return;
+  if (m.t === 'passe') { voterDialogue(pair.id); return; }
   if (!ModeLibre.actif) return;          // l'hôte joue son match : on ne touche à rien
   if (m.t === 'in') {
     // la position, la visée, la charge : on garde le dernier état reçu
@@ -153,6 +154,7 @@ function departCoequipier(pair) {
 // La partie commence : plus personne n'entre par le code (mais on garde ceux qui sont là)
 export function lancerCoop() {
   COOP.lance = true;
+  VOTE.total = () => (COOP.role === 'hote' ? 1 + M.distants.length : 1);
   M.reseau = {
     role: 'hote',
     donner(j, quoi) { if (j.pair) envoyerA(j.pair, { t: 'don', quoi }, true); },
@@ -217,6 +219,7 @@ export async function fermerCoop(raison) {
   }
   if (COOP.role === 'invite' && COOP.lien) COOP.lien.fermer();
   COOP.role = null; COOP.G = null; COOP.lien = null; COOP.lance = false; COOP.phase = null; phaseEnCours = null;
+  VOTE.total = () => 1; SPECTATEUR.voter = null; SPECTATEUR.ligne = null;
   M.reseau = null; M.distants = []; M.evts.length = 0;
   if (M.joueurs) M.joueurs = M.joueurs.filter(j => !j.distant);
 }
@@ -236,6 +239,7 @@ export async function rejoindrePartie(code, partie, quand) {
     depart: () => { if (COOP.role === 'invite' && I.quand) I.quand.quitte('L\'hôte a fermé la partie.'); },
   });
   COOP.lien = lien;
+  SPECTATEUR.voter = () => { if (COOP.lien) envoyerA(COOP.lien.pair, { t: 'passe' }, true); };
   COOP.hote = lien.fiche.hote || 'HÔTE';
   const app = apparenceComplete(partie);
   envoyerA(lien.pair, { t: 'salut', nom: partie.heros.nom, app, stats: statsEffectives(partie, OBJETS), ultime: partie.ultime || 'nova' }, true);
