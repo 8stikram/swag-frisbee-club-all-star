@@ -44,7 +44,8 @@ function ecrireJSON(k, v) {
 export function nouvellePartie(difficulte) {
   return {
     version: VERSION, difficulte, cree: Date.now(), maj: Date.now(), tempsJeu: 0,
-    heros: null,                       // { nom, apparence, stats, pointsLibres } — à la création
+    heros: null,                       // { nom, apparence, stats, pointsLibres, disque, disquePerso } — à la création
+                                       // disque : null (celui du versus) | id de DISC_SKINS | 'perso' ; disquePerso : 'px1:…' (disque-perso.js)
     inventaire: [],                    // objets possédés : { uid, id }
     equipe: {},                        // emplacement d'armure -> uid
     caisses: [],                       // caisses à ouvrir : 'meuble' | 'armure' | 'bonus'
@@ -62,6 +63,8 @@ export function nouvellePartie(difficulte) {
 export function charger(difficulte) {
   const p = lireJSON(cle(difficulte), null);
   if (!p || p.version !== VERSION) return null;
+  // le disque du héros (ajouté après coup) : null = celui du versus, comme avant
+  if (p.heros && p.heros.disque === undefined) { p.heros.disque = null; p.heros.disquePerso = null; }
   return p;
 }
 

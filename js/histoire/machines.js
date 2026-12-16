@@ -8,7 +8,8 @@ import { OBJETS, RARETES, CAISSES, EMPLACEMENTS, MONDES, tirer, contenu, caisseC
 import { STATS, STATS_OBJETS, sauver, nouvelUid, statsEffectives } from './sauvegarde.js';
 import { ecran, el, echapper, fermerEcrans, toast } from './ui.js';
 import { sfx } from '../audio/audio.js';
-import { apercu } from './creation.js';
+import { apercu, creerHeros } from './creation.js';
+import { choixDisque, fairetourner } from './disque-perso.js';
 import { iconeObjet, iconeCaisse } from './meubles.js';
 
 // L'apparence du héros, armures équipées comprises
@@ -19,6 +20,9 @@ export function apparenceComplete(partie) {
     const o = partie.inventaire.find(i => i.uid === uid), d = o && OBJETS[o.id];
     if (d && d.piece) a.armure.push([d.piece[1], d.piece[2], d.piece[3]]);
   }
+  // le disque du héros (id ou dessin) : il part avec l'apparence, coop comprise
+  const dq = choixDisque(partie.heros);
+  if (dq) a.disque = dq;
   return a;
 }
 
@@ -305,10 +309,18 @@ export function gardeRobe(partie, fermer, ouvrirCreation) {
         </div>
       </div>
     </div>
-    <div class="hPied"><button class="hBtn style">CHANGER DE STYLE</button><button class="hBtn reinit cache">UTILISER LE JETON DE REMISE À ZÉRO</button><span style="flex:1"></span><button class="hBtn retour">RETOUR</button></div>`);
+    <div class="hPied"><button class="hBtn style">CHANGER DE STYLE</button><button class="hBtn hBtnDisque"><canvas width="48" height="48"></canvas>MON DISQUE</button><button class="hBtn reinit cache">UTILISER LE JETON DE REMISE À ZÉRO</button><span style="flex:1"></span><button class="hBtn retour">RETOUR</button></div>`);
   const man = e.querySelector('.mannequin'), liste = e.querySelector('.liste'), detail = e.querySelector('.detail'), st = e.querySelector('.stats');
   e.querySelector('.retour').onclick = () => { sfx('select'); fermerEcrans(); fermer(); };
   e.querySelector('.style').onclick = () => { sfx('select'); fermerEcrans(); ouvrirCreation(); };
+  // le disque du héros : l'onglet DISQUE de la création, puis retour ici
+  const bd = e.querySelector('.hBtnDisque');
+  fairetourner([{ cv: bd.querySelector('canvas'), choix: () => choixDisque(partie.heros), r: 21 }], bd);
+  bd.onclick = () => {
+    sfx('select'); fermerEcrans();
+    const revenir = () => gardeRobe(partie, fermer, ouvrirCreation);
+    creerHeros(partie, revenir, { retour: revenir, edition: true, onglet: 'disque' });
+  };
   const jeton = () => partie.inventaire.find(o => OBJETS[o.id] && OBJETS[o.id].reinit);
   const br = e.querySelector('.reinit');
   br.onclick = () => {

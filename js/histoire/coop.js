@@ -188,7 +188,7 @@ export function majHote(dt) {
     J: M.joueurs.map(emballerPerso),
     E: M.ennemis.map(emballerPerso),
     N: M.pnjs.map(emballerPerso),
-    R: M.projectiles.map(p => [p.camp === 'ennemi' ? 0 : p.camp === 'joueur' ? 1 : p.camp === 'nova' ? 2 : 3, Math.round(p.x), Math.round(p.y), p.r, r2(p.rot), p.camp === 'ennemi' ? p.couleur : (p.charge > .5 ? (p.plein ? 2 : 1) : 0), p.forme || 0, r2(p.vx || 0), r2(p.vy || 0)]),
+    R: M.projectiles.map(p => [p.camp === 'ennemi' ? 0 : p.camp === 'joueur' ? 1 : p.camp === 'nova' ? 2 : 3, Math.round(p.x), Math.round(p.y), p.r, r2(p.rot), p.camp === 'ennemi' ? p.couleur : (p.charge > .5 ? (p.plein ? 2 : 1) : 0), p.forme || 0, r2(p.vx || 0), r2(p.vy || 0), (p.camp !== 'ennemi' && p.owner && p.owner.hd && appId(p.owner)) || 0]),
     B: M.butins.map(b => [Math.round(b.x), Math.round(b.y), b.type === 'credits' ? 0 : 1]),
     T: M.textes.map(t => [Math.round(t.x), Math.round(t.y), t.texte, t.couleur, t.taille, r2(t.t), t.vie]),
     fx: [r2(M.secousse), r2(M.flash), M.flashCouleur],
@@ -428,9 +428,11 @@ function appliquerPhoto(P) {
     if (j.mort) { j.charging = false; j.diveDown = .001; }
   }
   if (!M.joueurs.includes(j)) M.joueurs.unshift(j);
-  M.projectiles = P.R.map(([c, x, y, r, rot, x2, forme, vx, vy]) => ({
+  // le disque d'un joueur : celui de son lanceur (A = le numéro de son apparence)
+  M.projectiles = P.R.map(([c, x, y, r, rot, x2, forme, vx, vy, A]) => ({
     camp: ['ennemi', 'joueur', 'nova', 'meteore'][c], x, y, r, rot, vx: vx || 0, vy: vy || 0, forme: forme || null,
     couleur: c === 0 ? x2 : '#ffd83a', charge: c === 1 && x2 ? 1 : 0, plein: x2 === 2,
+    disqueHeros: A && I.apps.has(A) ? I.apps.get(A).disque : undefined,
   }));
   M.butins = P.B.map(([x, y, t]) => ({ x, y, type: t ? 'objet' : 'credits' }));
   M.textes = P.T.map(([x, y, texte, couleur, taille, t, vie]) => ({ x, y, texte, couleur, taille, t, vie }));

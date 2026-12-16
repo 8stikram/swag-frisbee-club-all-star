@@ -17,6 +17,7 @@ import { keys } from '../game/input.js';
 import { getKey } from '../data/keymap.js';
 import { dessinerHD, fantomeHD, persoDe, mainHD } from '../render/hd/persos-hd.js';
 import { drawSkinDisc, getSkinId } from '../data/skins.js';
+import { dessinerDisqueHeros, disqueDuPerso } from './disque-perso.js';
 import { sfx } from '../audio/audio.js';
 import { invite, majHud, toast, UI_CAM } from './ui.js';
 import { dessinerDecor, dessinerDevant, dessinerEnPixels, textePixel } from './decors.js';
@@ -1076,7 +1077,7 @@ function dessinerPerso(g, p) {
   // le disque en main du héros
   if (p.joueur && p.holding && !p.mort) {
     const m = mainHD(p, Gfaux);
-    if (m) try { drawSkinDisc(g, m.x, m.y, 9, getSkinId(), 0); } catch (e) { }
+    if (m) try { dessinerDisqueHeros(g, m.x, m.y, 9, disqueDuPerso(p), 0); } catch (e) { }
   }
   // la barre de vie des ennemis
   if (p.ennemi && !p.mort && !p.boss && p.vie < p.vieMax) {
@@ -1234,7 +1235,8 @@ function dessinerProjectile(g, p) {
       g.save(); g.globalAlpha = .35; g.fillStyle = p.plein ? '#ff5340' : '#35e0ff';
       g.beginPath(); g.arc(p.x - p.vx * .02, p.y - p.vy * .02, p.r + 5, 0, TAU); g.fill(); g.restore();
     }
-    try { drawSkinDisc(g, p.x, p.y, p.r, getSkinId(), p.rot); }
+    // celui de son lanceur (id ou dessin) ; chez un coéquipier, il arrive avec la photo
+    try { dessinerDisqueHeros(g, p.x, p.y, p.r, p.disqueHeros !== undefined ? p.disqueHeros : disqueDuPerso(p.owner), p.rot); }
     catch (e) { g.fillStyle = '#ffd83a'; g.beginPath(); g.arc(p.x, p.y, p.r, 0, TAU); g.fill(); }
     return;
   }

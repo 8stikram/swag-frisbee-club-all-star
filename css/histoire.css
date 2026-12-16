@@ -479,3 +479,45 @@
 #histoire .hPtsBarre span.n{background:#ffb81a}
 #histoire .hPtsBtns{display:flex;gap:.6cqh}
 #histoire .hPtsBtns .hBtn{min-width:4.5cqh}
+
+/* ---- le disque du héros : l'onglet DISQUE, l'éditeur au pixel, le bouton de la garde-robe ---- */
+#histoire .hGrille.hDisques{grid-template-columns:repeat(auto-fill,minmax(14cqh,1fr));flex:1;min-height:0}
+#histoire .hDisqueCarte{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6cqh;padding:1cqh .5cqw;
+  background:#fff;color:var(--encre);border:.4cqh solid var(--encre);border-radius:1.4cqh;box-shadow:.5cqh .5cqh 0 var(--encre);cursor:pointer;
+  font:700 1.4cqh 'Chakra Petch',sans-serif;transition:transform .08s}
+#histoire .hDisqueCarte:hover{transform:translate(-2px,-2px)}
+#histoire .hDisqueCarte.on{background:#fae873;box-shadow:0 0 0 .4cqh var(--neon),.5cqh .5cqh 0 var(--encre)}
+#histoire .hDisqueCarte canvas{width:9cqh;height:9cqh;image-rendering:pixelated;filter:drop-shadow(.3cqh .4cqh 0 rgba(17,19,24,.35))}
+#histoire .hDisqueCarte .nomD{font:900 1.3cqh 'Archivo Black',sans-serif;letter-spacing:.02em;text-align:center;line-height:1.1}
+#histoire .hDisqueCarte.verrou{filter:grayscale(1) brightness(.7);cursor:not-allowed}
+#histoire .hDisqueCarte.dessiner{background:repeating-linear-gradient(-55deg,#f2698c 0 1.2cqh,#f58ba7 1.2cqh 2.4cqh)}
+#histoire .hDisqueCarte.dessiner i{font-style:normal;font-size:5cqh;width:9cqh;height:9cqh;display:flex;align-items:center;justify-content:center;
+  background:#fff;border:.4cqh dashed var(--encre);border-radius:50%}
+#histoire .hDisqueCarte.perso{background-image:repeating-linear-gradient(-55deg,rgba(242,105,140,.18) 0 1.2cqh,transparent 1.2cqh 2.4cqh)}
+#histoire .hDisqueCarte .modif{position:absolute;top:.5cqh;right:.5cqh;font-size:1.1cqh;padding:.2cqh .4cqw}
+#histoire .hBtnDisque{display:inline-flex;align-items:center;gap:.6cqw}
+#histoire .hBtnDisque canvas{width:3.6cqh;height:3.6cqh;image-rendering:pixelated}
+
+/* l'éditeur */
+#histoire .hDisqueEd{position:absolute;inset:0;z-index:6;background:rgba(5,8,18,.78);display:flex;align-items:center;justify-content:center}
+#histoire .hDisqueEd .fen{display:flex;flex-direction:column;gap:1.4cqh;background:var(--panneau);color:#eaf2ff;border:.5cqh solid var(--encre);
+  border-radius:1.8cqh;box-shadow:.8cqh .8cqh 0 var(--rose);padding:2cqh 1.8cqw;max-height:94cqh}
+#histoire .hDisqueEd .tete{display:flex;justify-content:space-between;align-items:baseline;gap:2cqw;border-bottom:.35cqh solid var(--rose);padding-bottom:.6cqh}
+#histoire .hDisqueEd .tete b{font:900 3.4cqh 'Archivo Black',sans-serif;text-shadow:.3cqh .3cqh 0 var(--encre)}
+#histoire .hDisqueEd .tete span{font:700 1.5cqh 'Chakra Petch',sans-serif;color:var(--rose);letter-spacing:.12em}
+#histoire .hDisqueEd .milieu{display:flex;gap:2cqw;align-items:flex-start}
+#histoire .hDisqueEd .toile{flex:none;width:62cqh;height:62cqh;background:#fff;border:.5cqh solid var(--encre);border-radius:1.4cqh;box-shadow:.6cqh .6cqh 0 var(--encre);overflow:hidden}
+#histoire .hDisqueEd .toile canvas{width:100%;height:100%;image-rendering:pixelated;cursor:crosshair;touch-action:none;display:block}
+#histoire .hDisqueEd .outils{display:flex;flex-direction:column;gap:.9cqh;width:34cqw}
+#histoire .hDisqueEd .outils .hEtiquette{min-width:0}
+#histoire .hDisqueEd .rang{display:flex;gap:.5cqw;flex-wrap:wrap}
+#histoire .hDisqueEd .rang .hBtn.sel{background:var(--neon);color:var(--encre);transform:none;box-shadow:.2cqh .2cqh 0 var(--encre)}
+#histoire .hDisqueEd .hCouleurs{gap:.45cqw}
+#histoire .hDisqueEd .apercus{display:flex;gap:1.4cqw;align-items:flex-end;margin-top:.6cqh;padding:1cqh 1cqw;background:linear-gradient(180deg,#2a3a5a,#1a2440);
+  border:.35cqh solid var(--encre);border-radius:1.2cqh}
+#histoire .hDisqueEd .apercus div{display:flex;flex-direction:column;align-items:center;gap:.4cqh}
+#histoire .hDisqueEd .apercus small{font:700 1.2cqh 'Chakra Petch',sans-serif;color:#8fa3cc;letter-spacing:.1em}
+#histoire .hDisqueEd .apercus canvas{image-rendering:pixelated}
+#histoire .hDisqueEd .apercus canvas.petit{width:4cqh;height:4cqh}
+#histoire .hDisqueEd .apercus canvas.grand{width:14cqh;height:14cqh}
+#histoire .hDisqueEd .hPalette{z-index:8}

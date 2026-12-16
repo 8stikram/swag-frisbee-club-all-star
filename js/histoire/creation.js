@@ -10,6 +10,8 @@ import { PIECES, PEAUX, APPARENCE_DEFAUT, composer, persoHeros } from './heros-h
 import { STATS, POINTS_DEPART, POINTS_MAX_PAR_STAT, sauver, vetementsDebloques } from './sauvegarde.js';
 import { ecran, el, echapper, fermerEcrans } from './ui.js';
 import { sfx } from '../audio/audio.js';
+import { DISC_SKINS } from '../data/skins.js';
+import { editeurDisque, fairetourner, disqueLibre, choixDisque, estPerso, DISQUES_OFFERTS, dessinerDisqueHeros } from './disque-perso.js';
 
 const CALQUES = ['Dos', 'Jambes', 'Pieds', 'Torse', 'Bras', 'Tete'];
 
@@ -85,6 +87,7 @@ const ONGLETS = [
   { id: 'veste', nom: 'VESTE', cat: 'veste' },
   { id: 'bas', nom: 'BAS', cat: 'bas' },
   { id: 'chaussures', nom: 'CHAUSSURES', cat: 'chaussures' },
+  { id: 'disque', nom: 'DISQUE' },
 ];
 const NOMS_CAT = { lunettes: 'LUNETTES', masque: 'MASQUES', bandeau: 'BANDEAUX', pilosite: 'BARBE' };
 const SANS = new Set(['veste', 'lunettes', 'masque', 'bandeau', 'pilosite', 'chapeau', 'cheveux']);
@@ -105,11 +108,14 @@ const CACHES = { masque: ['neegy'], chaussures: ['neegy'] };
 const libre = (cat, id, deb) => PIECES[cat][id].d || deb.has(cat + ':' + id);
 
 // partie.heros = { nom, apparence, stats, pointsLibres } ; fini(partie) à la fin
-export function creerHeros(partie, fini, { retour, edition, finTexte } = {}) {
+export function creerHeros(partie, fini, { retour, edition, finTexte, onglet: ongletDepart } = {}) {
   const deb = vetementsDebloques();
   const app = structuredClone(partie.heros ? partie.heros.apparence : APPARENCE_DEFAUT);
   let nom = partie.heros ? partie.heros.nom : '';
-  let onglet = 'identite', etape = edition ? 'apparence' : 'apparence';
+  // le disque : null = celui du versus ; un id de disque ; 'perso' = le dessin
+  let disque = partie.heros ? partie.heros.disque ?? null : null;
+  let disquePerso = partie.heros ? partie.heros.disquePerso ?? null : null;
+  let onglet = ONGLETS.some(o => o.id === ongletDepart) ? ongletDepart : 'identite', etape = edition ? 'apparence' : 'apparence';
   const stats = partie.heros ? { ...partie.heros.stats } : { vitesse: 0, attaque: 0, cadence: 0, portee: 0, sante: 0 };
   let face = 1;
 
@@ -161,13 +167,19 @@ export function creerHeros(partie, fini, { retour, edition, finTexte } = {}) {
       g.drawImage(c, -32 * k, -80 * k, 64 * k, 80 * k);
     }
     g.restore();
+    // l'onglet DISQUE : le disque choisi flotte à côté du héros
+    if (onglet === 'disque' && etape === 'apparence') {
+      const rr = 9 * k, dx = W / 2 + face * 30 * k, dy = Hh * .84 - 44 * k + Math.sin(t / 400) * 2 * k;
+      g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(dx, Hh * .84, rr * .9, rr * .25, 0, 0, Math.PI * 2); g.fill();
+      try { dessinerDisqueHeros(g, dx, dy, rr, choixDisque({ disque, disquePerso }), t / 1000 * 6); } catch (err) { }
+    }
     anim = requestAnimationFrame(boucle);
   }
   anim = requestAnimationFrame(boucle);
 
   function changer() { rebatir(); sauvegarder(); }
   function sauvegarder() {
-    partie.heros = { nom: nom.trim() || 'HÉROS', apparence: structuredClone(app), stats: { ...stats }, pointsLibres: POINTS_DEPART - Object.values(stats).reduce((a, b) => a + b, 0) };
+    partie.heros = { nom: nom.trim() || 'HÉROS', apparence: structuredClone(app), stats: { ...stats }, pointsLibres: POINTS_DEPART - Object.values(stats).reduce((a, b) => a + b, 0), disque, disquePerso };
     sauver(partie);
   }
 
@@ -286,6 +298,8 @@ export function creerHeros(partie, fini, { retour, edition, finTexte } = {}) {
         gr.appendChild(b);
       }
       corps.appendChild(gr);
+    } else if (o.id === 'disque') {
+      rendreDisques();
     } else if (o.cats) {
       // le visage : quatre familles dans le même onglet
       let sous = corps.dataset.sous && o.cats.includes(corps.dataset.sous) ? corps.dataset.sous : o.cats[0];
@@ -302,6 +316,62 @@ export function creerHeros(partie, fini, { retour, edition, finTexte } = {}) {
     }
     majSuite();
   }
+  // ---- l'onglet DISQUE : les disques du jeu qui tournent, et le sien dessiné ----
+  function ouvrirEditeur() {
+    sfx('select');
+    editeurDisque(e, disquePerso, {
+      palette,
+      fini: res => {
+        if (res === undefined) return;
+        disquePerso = res; disque = 'perso';
+        sauvegarder(); rendre();
+      },
+    });
+  }
+  function rendreDisques() {
+    corps.appendChild(el('div', 'hAide', 'Le disque que ton héros lance dans l\'histoire. Ceux de ta collection du versus, trois offerts, ou le tien, dessiné au pixel.'));
+    const gr = el('div', 'hGrille hDisques');
+    const tourne = [];
+    const choisi = choixDisque({ disque, disquePerso });
+    function carte(choix, nom, on, ok, titre) {
+      const b = el('button', 'hDisqueCarte' + (on ? ' on' : '') + (ok ? '' : ' verrou'));
+      const cv = document.createElement('canvas'); cv.width = cv.height = 96;
+      b.appendChild(cv); b.appendChild(el('span', 'nomD', (ok ? '' : '🔒 ') + echapper(nom)));
+      if (titre) b.title = titre;
+      tourne.push({ cv, choix, r: 44 });
+      gr.appendChild(b);
+      return b;
+    }
+    // le sien : dessiné (on le choisit, on le retouche) ou à dessiner
+    if (estPerso(disquePerso)) {
+      const b = carte(disquePerso, 'MON DISQUE', disque === 'perso', true);
+      b.classList.add('perso');
+      b.onclick = () => { sfx('move'); disque = 'perso'; sauvegarder(); rendre(); };
+      const m = el('button', 'hBtn petit jaune modif', '✏ MODIFIER');
+      m.onclick = ev => { ev.stopPropagation(); ouvrirEditeur(); };
+      b.appendChild(m);
+    } else {
+      const b = el('button', 'hDisqueCarte dessiner', '<i>✏</i><span class="nomD">DESSINER MON DISQUE</span>');
+      b.onclick = ouvrirEditeur;
+      gr.appendChild(b);
+    }
+    // celui du versus (le comportement d'avant)
+    const v = carte(null, 'COMME EN VERSUS', !choisi, true, 'Le disque choisi dans le menu du versus');
+    v.onclick = () => { sfx('move'); disque = null; sauvegarder(); rendre(); };
+    for (const s of DISC_SKINS) {
+      const ok = disqueLibre(s);
+      const b = carte(s.id, s.name + (DISQUES_OFFERTS.includes(s.id) ? ' ★' : ''), choisi === s.id, ok,
+        ok ? (DISQUES_OFFERTS.includes(s.id) ? 'Offert en mode histoire' : '') : (s.aide || 'À débloquer dans le jeu (boutique du versus)'));
+      b.onclick = () => {
+        if (!ok) { sfx('deny'); return; }
+        sfx('move'); disque = s.id; sauvegarder(); rendre();
+      };
+    }
+    corps.appendChild(gr);
+    corps.appendChild(el('div', 'hAide', '★ = offert en mode histoire · 🔒 = à débloquer dans le versus'));
+    fairetourner(tourne, gr);
+  }
+
   function majSuite() {
     suite.textContent = etape === 'stats' ? (edition ? 'TERMINER' : finTexte || 'COMMENCER L\'HISTOIRE ▶') : (edition ? 'TERMINER' : 'STATISTIQUES ▶');
     aide.innerHTML = etape === 'stats' ? '' : 'Sauvegarde automatique à chaque changement';
