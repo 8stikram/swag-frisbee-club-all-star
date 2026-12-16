@@ -49,7 +49,7 @@ export function dessinerTriadeMonde(ctx, G) {
     }
     if (!p.slot) continue;
     // Marco s'assoupit : des Z qui montent
-    if (p.ck === 'marco' && p.zzzT > 1.6) {
+    if (p.ck && p.ck.startsWith('marco') && p.zzzT > 1.6) {
       ctx.save();
       ctx.font = 'bold 12px "Archivo Black", system-ui, sans-serif';
       ctx.textAlign = 'center';

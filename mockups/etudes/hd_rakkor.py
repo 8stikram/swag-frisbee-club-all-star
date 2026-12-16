@@ -16,6 +16,11 @@
 #     plus ornée — le CASQUE À CIMIER d'or en éventail de rayons, la CAPE
 #     indigo brodée d'une CONSTELLATION, l'astrolabe d'or à la ceinture, les
 #     épaulières aux rayons, deux traits de peinture de guerre.
+# Retouche de la cheffe (16/12, fiche du JDR : docs/jdr-chapitre4-persos.md) :
+# 1 m 90, des MUSCLES saillants (bras plus épais, modelés), une ARMURE DE
+# BRONZE LOURD (épaulières et cuirasse de bronze massives) GRAVÉE DE RUNES
+# SOLAIRES, et la CICATRICE EN ÉTOILE À 5 BRANCHES qui barre son œil gauche
+# (l'œil lointain). Le guerrier (clé rakkor) ne change pas.
 # Visages : « normale » (fière), « cri » (le cri de guerre).
 import math
 from hd_alphonse import Figure, rendre, ton, rampe, uni, capsule, membre_conique
@@ -52,10 +57,11 @@ MAT = {
     'bouche':  uni('#6a2a1e'),
     'dents':   uni('#fffdf6'),
     'cil':     uni('#1a100a'),
+    'cicatrice': ton(('#ffd8cc', '#d8605a', '#a8403c', '#7a2a28', '#3a1210'), separe=False),
 }
 C = {'p': 'peau', 'P': 'peau:shade', 'k': 'peau:deep', 'K': 'peau:out', 'h': 'peau:hi',
      'W': 'blanc', 'i': 'iris', 'o': 'pupille', 'r': 'bouche', 'd': 'dents', 'n': 'cil', 'v': 'peint',
-     'q': 'orfin', 'Q': 'orfin:shade', 'G': 'orfin:hi', 'z': 'bronze:shade', 'Z': 'bronze:deep', 'c': 'cheveux:hi',
+     'x': 'cicatrice', 'X': 'cicatrice:hi', 'q': 'orfin', 'Q': 'orfin:shade', 'G': 'orfin:hi', 'z': 'bronze:shade', 'Z': 'bronze:deep', 'c': 'cheveux:hi',
      's': 'etoile', 'f': 'fil', 'b': 'cosmos', 'B': 'cosmos:shade', 'u': 'ruban'}
 
 
@@ -87,8 +93,22 @@ def semis(F, zone, pas=5, graine=3):
         if len(pris) >= n: break
 
 
+def rune(F, x, y):
+    """Une rune solaire gravée dans le bronze : le disque et ses rayons."""
+    F.motif(x, y, ["z z z", " ZZZ ", "zZ Zz", " ZZZ ", "z z z"], C, sur=('bronze',))
+
+
+def cicatrice(F, cx, cy, r):
+    """La cicatrice en étoile à cinq branches."""
+    for k in range(5):
+        a = math.radians(-90 + k * 72)
+        F.trait([(cx, cy), (cx + math.cos(a) * r, cy + math.sin(a) * r)], 1.0, 'cicatrice')
+    F.motif(int(cx), int(cy), ["X"], C)
+
+
 def dessin(visage='normale', sans=(), cheffe=True):
     F = Figure(MAT, sans)
+    M = 1.5 if cheffe else 0                     # les muscles de la cheffe : des bras plus épais
 
     # ---- dans le dos
     F.p('dos_corps')
@@ -123,9 +143,11 @@ def dessin(visage='normale', sans=(), cheffe=True):
 
     # ---- le bras lointain (haut) : l'épaulière bordée de fourrure, le biceps nu
     F.p('bras_l_haut')
-    membre_conique(F, (45.0, 33.0), (47.6, 41.0), 7.0, 5.6, 'peau')
-    F.ell(45.8, 32.2, 5.6, 4.6, 'fourrure')
-    F.ell(45.8, 31.4, 4.6, 3.4, 'or' if cheffe else 'bronze')
+    membre_conique(F, (45.0, 33.0), (47.6, 41.0), 7.0 + M, 5.6 + M, 'peau')
+    F.ell(45.8, 32.2, 5.6 + M, 4.6, 'fourrure')
+    F.ell(45.8, 31.4, 4.6 + M, 3.4 + M * .4, 'bronze')
+    if cheffe:
+        F.trait([(46.6, 36.0), (48.0, 39.6)], .8, 'peau:hi')                     # le biceps
     F.trait([(41.4, 34.8), (50.2, 34.4)], 1.0, 'cosmos')
 
     # ---- les jambes : braies indigo étoilées, bottes fourrées
@@ -160,6 +182,12 @@ def dessin(visage='normale', sans=(), cheffe=True):
     F.trait([(20.4, 32.2), (21.6, 38.6), (23.8, 44.2), (40.2, 44.2), (42.6, 38.6), (43.8, 32.2)], 1.0, 'cosmos')
     F.trait([(23.0, 38.8), (27.6, 40.2), (31.4, 38.6)], .8, 'bronze:shade')
     F.trait([(33.0, 38.6), (37.0, 40.2), (41.0, 38.8)], .8, 'bronze:shade')
+    if cheffe:
+        # le bronze lourd : la cuirasse descend sur le ventre, les runes solaires gravées
+        F.poly([(22.0, 42.0), (42.0, 42.0), (41.6, 46.4), (22.4, 46.4)], 'bronze')
+        F.trait([(22.2, 44.0), (41.8, 44.0)], .8, 'bronze:shade')
+        rune(F, 23, 35)
+        rune(F, 37, 35)
     # le disque soleil-étoile sur la poitrine
     F.ell(32.4, 35.0, 3.4, 3.4, 'cosmos')
     etoile(F, 32.4, 35.0, 3.8 if cheffe else 3.0, 'or', 8 if cheffe else 4, .45)
@@ -218,12 +246,15 @@ def dessin(visage='normale', sans=(), cheffe=True):
         F.motif(31, 25, ["rrrr"], C)
     if cheffe:
         F.motif(27, 21, ["v v", "v v", "v v"], C, sur=('peau',))                   # la peinture de guerre bleue
+        cicatrice(F, 37.0, 19.0, 4.4)                                              # l'étoile qui barre l'œil gauche
     F.motif(34, 20, [" P", "PK"], C, sur=('peau',))
 
     # ---- le bras lointain (avant) : brassard de bronze bordé de bleu, le poing
     F.p('bras_l_avant')
-    membre_conique(F, (47.6, 41.0), (46.8, 48.0), 5.6, 4.8, 'peau')
-    F.poly([(44.4, 43.0), (50.4, 43.0), (49.6, 48.2), (44.2, 48.2)], 'bronze')
+    membre_conique(F, (47.6, 41.0), (46.8, 48.0), 5.6 + M, 4.8 + M, 'peau')
+    F.poly([(44.4 - M / 2, 43.0), (50.4 + M / 2, 43.0), (49.6 + M / 2, 48.2), (44.2 - M / 2, 48.2)], 'bronze')
+    if cheffe:
+        F.motif(45, 44, ["z z", " Z ", "z z"], C, sur=('bronze',))
     F.trait([(44.4, 43.4), (50.2, 43.4)], .9, 'cosmos')
     F.trait([(44.2, 47.8), (49.6, 47.8)], .9, 'cosmos')
     F.ell(46.6, 50.0, 2.6, 2.6, 'peau')
@@ -231,14 +262,17 @@ def dessin(visage='normale', sans=(), cheffe=True):
 
     # ---- le bras proche, devant : épaulière, biceps, brassard, LA LANCE ÉTOILÉE
     F.p('bras_p_haut')
-    membre_conique(F, (18.6, 33.0), (15.0, 41.0), 7.6, 6.0, 'peau')
+    membre_conique(F, (18.6, 33.0), (15.0, 41.0), 7.6 + M, 6.0 + M, 'peau')
     F.trait([(18.6, 35.0), (17.6, 38.4)], .8, 'peau:hi')                          # le biceps éclairé
-    F.ell(18.2, 32.4, 6.0, 4.8, 'fourrure')
-    F.ell(18.4, 31.4, 5.0, 3.6, 'or' if cheffe else 'bronze')
     if cheffe:
+        F.trait([(14.0, 37.0), (14.6, 40.0)], .8, 'peau:shade')                   # le creux du muscle
+    F.ell(18.2, 32.4, 6.0 + M, 4.8, 'fourrure')
+    F.ell(18.4, 31.4, 5.0 + M, 3.6 + M * .4, 'bronze')
+    if cheffe:
+        rune(F, 16, 29)
         for a in (-2.4, -1.6, -.8):                                               # les rayons de l'épaulière
             F.poly([(18.4 + math.cos(a) * 4.4, 31.4 + math.sin(a) * 3.4), (18.4 + math.cos(a) * 7.4, 31.4 + math.sin(a) * 6.0),
-                    (18.4 + math.cos(a + .4) * 4.4, 31.4 + math.sin(a + .4) * 3.4)], 'or')
+                    (18.4 + math.cos(a + .4) * 4.4, 31.4 + math.sin(a + .4) * 3.4)], 'bronze')
     F.trait([(13.4, 34.6), (23.0, 34.2)], 1.0, 'cosmos')
     F.p('bras_p_avant')
     # la hampe, le ruban bleu, la lame en étoile
@@ -249,8 +283,10 @@ def dessin(visage='normale', sans=(), cheffe=True):
     F.rect(11, 10, 14, 11, 'or')
     F.poly([(13.6, 11.6), (15.0, 11.6), (17.4, 18.0), (15.6, 17.4)], 'ruban')
     F.rect(12, 76, 13, 78, 'or')                                                  # le talon
-    membre_conique(F, (15.0, 41.0), (14.0, 47.6), 6.0, 5.0, 'peau')
-    F.poly([(11.6, 43.0), (17.6, 43.0), (17.2, 48.0), (11.4, 48.0)], 'bronze')
+    membre_conique(F, (15.0, 41.0), (14.0, 47.6), 6.0 + M, 5.0 + M, 'peau')
+    F.poly([(11.6 - M / 2, 43.0), (17.6 + M / 2, 43.0), (17.2 + M / 2, 48.0), (11.4 - M / 2, 48.0)], 'bronze')
+    if cheffe:
+        F.motif(13, 44, ["z z", " Z ", "z z"], C, sur=('bronze',))
     F.trait([(11.6, 43.4), (17.6, 43.4)], .9, 'cosmos')
     F.trait([(11.4, 47.6), (17.2, 47.6)], .9, 'cosmos')
     F.ell(13.6, 49.6, 2.8, 2.6, 'peau')                                            # le poing serré sur la hampe

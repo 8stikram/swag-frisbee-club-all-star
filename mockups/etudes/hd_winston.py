@@ -15,6 +15,12 @@
 #     sombres ;
 #   - le RÉACTEUR dorsal : deux tuyères rondes qui dépassent du dos ;
 #   - le canon à arcs sur l'avant-bras lointain, sa pointe qui luit cyan.
+# RETOUCHE DU 16/12 (fiche du JDR : docs/jdr-chapitre4-persos.md, « Sujet 89 ») :
+# la même silhouette, mais SES couleurs à lui, pas celles d'Overwatch :
+#   - l'armure CYBERNÉTIQUE BLEUE (les plaques blanc cassé passent au bleu
+#     acier) ; les bandes orange deviennent les TUYAUX DE SHIMMER violets qui
+#     luisent, du réacteur à l'épaulière et le long du bras ;
+#   - les LARMES AUX YEUX : les yeux mouillés, une larme sur chaque joue.
 # Aucun logo. Deux poses du même dessin :
 #   A · content : le sourire (celle qu'anime hd_anim_winston.py) ;
 #   B · joie : le grand sourire bouche ouverte (aux temps forts de sa danse).
@@ -26,9 +32,11 @@ POIL_LOIN = ('#6a6e82', '#40435a', '#32344a', '#252738', '#101118')
 PEAU = ('#6a6876', '#403e4c', '#302e3a', '#24222c', '#0e0d12')
 # la face, un ton plus claire que les mains : les lunettes doivent s'y lire
 FACE = ('#8a8896', '#565464', '#424050', '#302e3c', '#0e0d12')
-ARMURE = ('#ffffff', '#ebe8de', '#c8c4b6', '#9c988a', '#46423a')
-ARMURE_LOIN = ('#f2f0e8', '#d8d4c8', '#b6b2a4', '#8c887a', '#46423a')
-ORANGE = ('#ffe48e', '#ffb41e', '#e08a10', '#a85e08', '#4a2804')
+ARMURE = ('#d8ecff', '#5c92e2', '#3c6aba', '#284c8c', '#0e1c40')
+ARMURE_LOIN = ('#c4dcf8', '#4c7ecc', '#3258a2', '#203e76', '#0e1c40')
+# le Shimmer : le violet qui luit dans ses tuyaux (à la place de l'orange)
+ORANGE = ('#ffe0ff', '#d470ff', '#a840e2', '#6e22aa', '#2a0848')
+LARME = ('#ffffff', '#b0e8ff', '#6ac4f0', '#3a8ac0', '#1a4060')
 JOINT = ('#6a7080', '#3a3e4a', '#2c2f38', '#20222a', '#101116')
 CYAN = ('#eaffff', '#62eaff', '#2ab0e0', '#1a78a8', '#0a3048')
 
@@ -68,6 +76,7 @@ MAT = {
     'bouche': ton('#a03040', '#4a1420', '#36101a', '#260a12', '#160610', separe=False),
     'langue': ton('#ffb4c0', '#f07a8e', '#cc5670', '#9a3450', '#4a1022', separe=False),
     'dents': ton('#ffffff', '#fffcf0', '#e6e0cc', '#c0b8a4', '#6a6050', separe=False),
+    'larme': ton(*LARME, separe=False),
     # le bras proche, devant tout
     'brasA': ton(*POIL, seuils=(.26, .56, .84), groupe='brasA'),
     'gantA': ton(*ARMURE, seuils=(.26, .6, .86), groupe='gantA'),
@@ -148,6 +157,11 @@ def dessin(nom='content'):
         D.poly(ellipse_pts(x - .9, y + .4, r * .5, r * .6), 'buse:deep')
         D.trait([(x - r + .6, y - r * .3), (x + r - .6, y - r * .5)], .7, 'acc:base')
     D.poly(ellipse_pts(20.4, 28.0, 12.0, 9.6), 'corps')              # le dos énorme
+    # les TUYAUX DE SHIMMER, du réacteur vers l'avant, qui luisent violet
+    D.trait([(11.6, 22.8), (15.6, 21.0), (20.4, 20.6)], 1.3, 'acc:shade')
+    D.trait([(11.6, 22.6), (15.6, 20.8), (20.4, 20.4)], .5, 'acc:hi')
+    D.trait([(9.4, 31.6), (14.0, 35.6), (20.0, 37.6), (23.4, 37.0)], 1.3, 'acc:shade')
+    D.trait([(9.6, 31.4), (14.0, 35.4), (20.0, 37.4)], .5, 'acc:hi')
     D.poly(ellipse_pts(27.6, 33.6, 9.6, 9.0), 'corps')               # le poitrail
     D.poly(ellipse_pts(24.6, 41.6, 9.2, 5.8), 'ventre')
     epauliere(D, 30.4, 22.6, 6.0, 4.6, 'epauleB')                    # l'épaulière lointaine
@@ -176,6 +190,12 @@ def dessin(nom='content'):
     D.rect(35.6, 24.8, 36.4, 25.7, 'oeil')
     D.rect(38.9, 24.5, 39.6, 25.3, 'oeil')
     D.rect(34.8, 24.3, 35.3, 24.8, 'verre:hi')
+    # LES LARMES AUX YEUX : le bas des verres mouillé, une larme sur chaque joue
+    D.rect(34.7, 25.8, 36.8, 26.2, 'larme:base')
+    D.rect(38.3, 25.4, 40.0, 25.7, 'larme:base')
+    D.trait([(35.2, 26.8), (35.0, 28.2)], .55, 'larme:shade')
+    D.rect(34.7, 28.2, 35.4, 28.8, 'larme:hi')
+    D.trait([(39.4, 26.4), (39.6, 27.2)], .5, 'larme:shade')
     D.trait([(37.2, 24.8), (37.9, 24.8)], .5, 'monture')
     D.rect(39.8, 27.4, 40.3, 27.9, 'visage:deep')                    # les narines
     D.rect(41.0, 27.2, 41.5, 27.7, 'visage:deep')
@@ -191,6 +211,7 @@ def dessin(nom='content'):
     D.calque('Bras proche', 'Bras proche')
     membre(D, BRAS['A'], (7.8, 8.6), 'brasA')
     gantelet(D, BRAS['A'][1], BRAS['A'][2], 'gantA', 9.0)
+    D.trait([(17.6, 28.0), (15.0, 36.0)], 1.0, 'acc:shade')                      # le tuyau de Shimmer du bras
     poing(D, 15.6, 56.2, 'poingA')
     # ---- l'épaulière proche, devant tout : fixée au harnais, le bras tourne dessous
     D.calque('Epauliere', 'Epauliere')

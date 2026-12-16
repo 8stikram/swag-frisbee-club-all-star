@@ -57,8 +57,8 @@ PIECES = [
     ('bras_p_haut',   'torse',   EP_P,          'Bras proche',     TOUT),
 ]
 RACINE = ('bassin', (35.0, 77.0))
-# sa traînée : l'orange de son pelage
-FANTOME = {'couleur': '#f6a64e', 'force': .7, 'opacite': .36}
+# sa traînée : le vert fluo de son pelage
+FANTOME = {'couleur': '#9cf53a', 'force': .7, 'opacite': .36}
 
 REPOS_BRAS = {'p': (C.angle(EP_P, MA_P),) * 2, 'l': (C.angle(EP_L, MA_L),) * 2}
 bras = C.outil_bras(REPOS_BRAS)

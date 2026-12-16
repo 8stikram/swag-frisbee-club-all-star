@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # LA FICHE D'ANIMATION DE MARCO HD — lue par le moteur hd_anim.py.
 # Son dessin : hd_marco.py (déjà rangé par pièce, monté par hd_anim_alphonse).
+# Un Yordle tout petit (v3 du 16/12) : petites jambes (foulée .6).
 # Ses gestes, ceux d'un NARCOLEPTIQUE :
 #   - l'attente : il s'endort debout — la tête pique, les yeux se ferment,
 #     un filet de bave et des « z » ; puis il sursaute, les yeux grands
@@ -15,16 +16,20 @@ import hd_anim_commun as C
 import hd_anim_alphonse as A
 import hd_marco
 
-bras = A.monter(globals(), 'marco:64x80:debout', hd_marco, visages=hd_marco.VISAGES,
-                fantome={'couleur': '#5cf2ff', 'force': .7, 'opacite': .4})
+# La tenue : celle de l'acte 1, sauf si une fiche de variante (hd_anim_marco_
+# targon/soude/final.py) a posé TENUE avant de relire cette fiche.
+TENUE = globals().get('TENUE', 'acte1')
+_CLE = 'marco' if TENUE == 'acte1' else 'marco_' + TENUE
+bras = A.monter(globals(), _CLE + ':64x80:debout', hd_marco.variante(TENUE), visages=hd_marco.VISAGES,
+                fantome={'couleur': '#9cf53a', 'force': .7, 'opacite': .4}, nom_js=_CLE.upper() + '_HD')
 P = C.pose
 
 # s'endormir debout : la tête pique, les épaules tombent ; le sursaut
 ATTENTE = [
     (0, P({})),
     (.22, P({'tete': 6}, decal={'torse': (0, 1)})),
-    (.42, P({'tete': 16, 'torse': 3}, bras('p', 96), bras('l', 92), decal={'torse': (0, 1)}, y=1)),
-    (.62, P({'tete': 20, 'torse': 4}, bras('p', 98), bras('l', 94), decal={'torse': (0, 2)}, y=1)),
+    (.42, P({'tete': 9, 'torse': 2}, bras('p', 96), bras('l', 92), decal={'torse': (0, 1)}, y=1)),
+    (.62, P({'tete': 12, 'torse': 3}, bras('p', 98), bras('l', 94), decal={'torse': (0, 2)}, y=1)),
     (.72, P({'tete': -8, 'torse': -3}, bras('p', 70, 40), bras('l', 60, 30), y=-2)),
     (.86, P({'tete': -2}, y=0)),
 ]
@@ -51,8 +56,8 @@ def bras_course(s, corps):
     return bras('p', 100 + 10 * s, 96 + 8 * s, corps), bras('l', 90 - 28 * s, 70 - 30 * s, corps)
 
 
-ANIMS, TENIR = C.standard(bras, tenir=bras('l', 60, 10), jambes=.9, dash=DASH, attente=ATTENTE,
-                          course_rot=7, bras_course=bras_course, tete_course=4)
+ANIMS, TENIR = C.standard(bras, tenir=bras('l', 60, 10), jambes=.6, dash=DASH, attente=ATTENTE,
+                          course_rot=3, bras_course=bras_course, tete_course=-3)
 for n in ('attente', 'attente_tenir'):
     ANIMS[n]['duree'] = 3.4
 A.visages_par_anim(ANIMS, {

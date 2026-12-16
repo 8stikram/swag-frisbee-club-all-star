@@ -2,7 +2,8 @@
 # BULLDOZER en 64x80 (16/12/2026) — le hamster de compagnie du mode
 # histoire. Tout petit en jeu (~0,55×), donc dessiné GROS dans son cadre :
 # une boule de poils qui remplit la moitié basse du 64x80.
-#   - une BOULE dodue, le dos orange, le ventre et le museau blancs ;
+#   - une BOULE dodue, le dos VERT FLUO NUCLÉAIRE (demande du 16/12 : « vert
+#     fluo nucléaire, pas orange »), le ventre et le museau blancs ;
 #   - les JOUES pleines à craquer (il a tout fourré dedans), deux grosses
 #     bajoues blanches de chaque côté du museau ;
 #   - de gros yeux noirs brillants, un petit nez rose, deux dents de devant ;
@@ -15,7 +16,9 @@
 from hd_formes import Dessin, ton, ellipse_pts, membre, rendre
 from hd_bestiaire import rendre_sans, Repere, echelle
 
-ORANGE = ('#ffdcaa', '#f6a64e', '#da7e2e', '#aa581c', '#5a2a0c')
+# le vert fluo nucléaire : base acide, ombre qui glisse vers le vert-bleu,
+# trait vert profond (pas de noir)
+VERT = ('#f0ffb4', '#9cf53a', '#5ccc2a', '#2e8e24', '#0e4a16')
 BLANC = ('#ffffff', '#fdf8f0', '#eadcca', '#c8b29a', '#6e5646')
 ROSE = ('#ffdce2', '#f8aab8', '#dc7e92', '#aa586c', '#5a2434')
 
@@ -24,11 +27,11 @@ MAT = {
     'piedB': ton(*ROSE, seuils=(.3, .62, .9), groupe='piedB'),
     'piedA': ton(*ROSE, seuils=(.3, .62, .9), groupe='piedA'),
     'queue': ton(*ROSE, seuils=(.3, .62, .9), groupe='queue'),
-    'corps': ton(*ORANGE, seuils=(.24, .56, .84), groupe='pelage'),
+    'corps': ton(*VERT, seuils=(.24, .56, .84), groupe='pelage'),
     'ventre': ton(*BLANC, seuils=(.3, .64, .9), groupe='pelage'),
-    'oreille': ton(*ORANGE, seuils=(.3, .62, .88), groupe='oreille'),
+    'oreille': ton(*VERT, seuils=(.3, .62, .88), groupe='oreille'),
     'creux': ton(*ROSE, seuils=(.3, .62, .9), separe=False),
-    'tete': ton(*ORANGE, seuils=(.24, .56, .84), groupe='pelage'),
+    'tete': ton(*VERT, seuils=(.24, .56, .84), groupe='pelage'),
     'museau': ton(*BLANC, seuils=(.3, .62, .9), groupe='pelage'),
     'joue': ton(*BLANC, seuils=(.26, .6, .88), groupe='joue'),
     'oeil': ton('#ffffff', '#1a1018', '#1a1018', '#1a1018', '#1a1018', separe=False),

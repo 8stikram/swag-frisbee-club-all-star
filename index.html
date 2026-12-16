@@ -73,7 +73,15 @@
       <div class="rangModes">
         <button class="tuile c-green" data-act="play"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18"/></svg></span><span class="lbl">VS IA</span><span class="eclat"></span></button>
         <button class="tuile c-enligne" data-act="online"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 2.5 15 0 18M12 3c-2.5 2.7-2.5 15 0 18"/></svg></span><span class="lbl">EN LIGNE</span><span class="eclat"></span></button>
-        <button class="tuile c-histoire" data-act="histoire"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5C6.5 4 9.5 4 12 5.5v14C9.5 18 6.5 18 4 19.5z"/><path d="M20 5.5C17.5 4 14.5 4 12 5.5v14c2.5-1.5 5.5-1.5 8 0z"/></svg></span><span class="lbl">HISTOIRE</span><span class="eclat"></span></button>
+        <button class="tuile c-histoire verrou" data-bientot="histoire" id="tuileHistoire"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5C6.5 4 9.5 4 12 5.5v14C9.5 18 6.5 18 4 19.5z"/><path d="M20 5.5C17.5 4 14.5 4 12 5.5v14c2.5-1.5 5.5-1.5 8 0z"/></svg></span><span class="lbl">HISTOIRE</span><span class="bientot">BIENTÔT</span><span class="eclat"></span></button>
+        <script>
+          // Mode histoire verrouillé en ligne pour l'instant ; ouvert en local pour le développement.
+          if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+            const t = document.getElementById('tuileHistoire');
+            t.classList.remove('verrou'); t.removeAttribute('data-bientot'); t.dataset.act = 'histoire';
+            t.querySelector('.bientot').remove();
+          }
+        </script>
         <button class="tuile verrou" data-bientot="jcj"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg></span><span class="lbl">JCJ</span><span class="bientot">BIENTÔT</span><span class="eclat"></span></button>
       </div>
       <!-- Large, entre les modes et les trois petits boutons : c'est là qu'on

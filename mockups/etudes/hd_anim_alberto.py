@@ -13,15 +13,20 @@ import hd_anim_commun as C
 import hd_anim_alphonse as A
 import hd_alberto
 
-bras = A.monter(globals(), 'alberto:64x80:debout', hd_alberto, visages=hd_alberto.VISAGES,
-                parents={'compagnon': 'bras_p_avant'},
-                fantome={'couleur': '#ff7a3a', 'force': .7, 'opacite': .4})
+# La tenue : celle de l'acte 1, sauf si une fiche de variante (hd_anim_alberto_
+# targon/beau.py) a posé TENUE avant de relire cette fiche.
+TENUE = globals().get('TENUE', 'acte1')
+_CLE = 'alberto' if TENUE == 'acte1' else 'alberto_' + TENUE
+bras = A.monter(globals(), _CLE + ':64x80:debout', hd_alberto.variante(TENUE), visages=hd_alberto.VISAGES,
+                parents={'compagnon': 'bras_p_avant'}, nom_js=_CLE.upper() + '_HD',
+                fantome={'couleur': '#ff4ac2', 'force': .7, 'opacite': .4})
 P = C.pose
 
 # la chaîne qui tournoie : un tour complet du crochet en huit images (une
 # image par clé : rien n'est interpolé entre deux images dessinées)
-ATTENTE = [(i / 8, P({'compagnon': -45 * i, 'tete': -4 if 3 <= i <= 5 else 0},
-                     bras('p', 96, 60 + 6 * math.sin(i * math.pi / 4)),
+# (v4 : le grappin est tenu comme un SCEPTRE ; il ne tournoie plus, il
+# oscille à peine, la pose de frimeur)
+ATTENTE = [(i / 8, P({'compagnon': 4 * math.sin(i * math.pi / 4), 'tete': -4 if 3 <= i <= 5 else 0},
                      decal={'torse': (0, 1 if i % 4 < 2 else 0)})) for i in range(8)]
 
 
@@ -29,7 +34,7 @@ def yanke(rot, x, y, jambes):
     a, b = jambes
     return P({'torse': -6, 'tete': -10, 'cuisse_p': a, 'tibia_p': 34, 'cuisse_l': b, 'tibia_l': 44,
               'pied_p': 30, 'pied_l': 30, 'compagnon': 0},
-             bras('p', -72, -78, rot), bras('l', 160, 175, rot), rot=rot, x=x, y=y)
+             bras('p', 118, 100, rot), bras('l', 160, 175, rot), rot=rot, x=x, y=y)
 
 
 # le grappin tiré vers le haut et l'avant : il est arraché du sol, suspendu à
@@ -37,7 +42,7 @@ def yanke(rot, x, y, jambes):
 # traînent derrière, puis il retombe campé
 DASH = [
     (0, P({'torse': 6, 'cuisse_p': -10, 'tibia_p': 20, 'cuisse_l': 10, 'tibia_l': 14, 'compagnon': 0},
-          bras('p', -84, -88, 0), bras('l', 120, 100), y=3, sx=1.06, sy=.94)),
+          bras('p', 118, 100, 0), bras('l', 120, 100), y=3, sx=1.06, sy=.94)),
     (.2, yanke(20, 5, -8, (30, 16))),
     (.5, yanke(26, 10, -12, (42, 26))),
     (.8, yanke(22, 14, -8, (30, 18))),
@@ -56,11 +61,22 @@ def vivant(nom, t):
 
 
 def bras_course(s, corps):
-    return bras('p', 100 + 16 * s, 92 + 14 * s, corps), bras('l', 92 - 40 * s, 62 - 46 * s, corps)
+    return bras('p', 106 + 5 * s, 96 + 4 * s, corps), bras('l', 92 - 40 * s, 62 - 46 * s, corps)
 
 
 ANIMS, TENIR = C.standard(bras, tenir=bras('l', 55, 5), jambes=1.0, dash=DASH, attente=ATTENTE, vivant=vivant,
                           course_rot=6, bras_course=bras_course)
+# LA PRISE DU SCEPTRE (retour du joueur, 16/12) : quelle que soit la pose du
+# bras, le grappin reste DROIT dans le poing (à peine incliné), comme une canne
+# qu'on tient : on annule la rotation cumulée du corps et du bras. Seuls les
+# plongeons au sol le laissent suivre le bras.
+for _nom, _anim in ANIMS.items():
+    if _nom in ('plongeon', 'a_terre'): continue
+    for _t, _q in _anim['cles']:
+        _a = _q['angles']
+        _dev = _q.get('rot', 0) + _a.get('bassin', 0) + _a.get('torse', 0) + _a.get('bras_p_haut', 0) + _a.get('bras_p_avant', 0)
+        _a['compagnon'] = -_dev + (5 if _nom.startswith('course') else 0)
+
 A.visages_par_anim(ANIMS, {
     'attente': [(0, 'normale'), (.5, 'clin'), (.75, 'normale')],
     'attente_tenir': [(0, 'normale'), (.5, 'clin'), (.75, 'normale')],

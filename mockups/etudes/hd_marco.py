@@ -1,226 +1,276 @@
 # -*- coding: utf-8 -*-
-# MARCO en 64x80 (16/12/2026, v2) — chapitre 4, « Le Projet Alphonse ».
-# Le flingueur NARCOLEPTIQUE du trio, dessiné en HÉROS DE J-RPG (demande du
-# 16/12 : « au niveau de Vincent Valentine, Cloud, Sora, Riku »), avec une
-# touche de ZAUN, la ville basse d'où il vient (verres chemtech qui luisent
-# vert-de-gris, laiton). De trois quarts, tourné vers la droite.
-#   - le pistolero ténébreux : LONG MANTEAU noir à pans qui descendent aux
-#     mollets, sangles et boucles d'or en travers du buste ;
-#   - la longue ÉCHARPE CRAMOISIE en lambeaux, haute, qui cache sa bouche, ses
-#     pans qui volent derrière lui ;
-#   - le GANTELET D'OR à griffes sur le bras lointain ;
-#   - SES LUNETTES RONDES cerclées de laiton, aux verres qui luisent (son
-#     cousin Alphonse va les hanter), derrière : des paupières lourdes ;
-#   - cheveux noirs en mèches sculptées, longues derrière ;
-#   - le gros REVOLVER ouvragé (argent et or) dans la main proche, canon vers
-#     le sol ; la fiole chemtech verte à la ceinture ;
-#   - noir, cramoisi, or.
+# MARCO en 64x80 (16/12/2026, v3) — chapitre 4, « Le Projet Alphonse ».
+# Le flingueur NARCOLEPTIQUE du trio. La v2 (pistolero en long manteau et
+# écharpe) ne collait pas au JDR : Marco est un YORDLE (fiche du JDR, voir
+# docs/lore-mode-histoire.md) ; on garde la base de la v2 (squelette, pièces,
+# lunettes rondes de laiton, cheveux noirs, visages « normale / dort /
+# reveil ») et on le recorrige :
+#   - TOUT PETIT (1 m 10) : il tient dans le bas du cadre, une GROSSE TÊTE
+#     sur un petit corps (le haut du crâne vers y 24, les pieds au sol) ;
+#   - la peau bien VERTE de Yordle ; deux GRANDES OREILLES POINTUES, la
+#     droite (la proche, à gauche de l'image) SCOTCHÉE ;
+#   - (précisé par lui le 16/12) les cheveux noirs BRILLANTS, raie au milieu,
+#     en rideaux ; les oreilles JAUNÂTRES, celle de droite rabattue et
+#     scotchée SUR LA TÊTE ; le GROS NEZ ROND ORANGE ; les yeux BLEUS au regard
+#     malicieux, le LARGE SOURIRE plein de dents, la mâchoire carrée, le menton
+#     en avant ; les lunettes « META » qui filment (monture noire, voyant
+#     rouge) ; des TN ROSES aux pieds ;
+#   - TORSE NU, VENTRE ROND ;
+#   - le BAGGY ROSE BONBON trop grand, qui tombe en plis sur les chevilles ;
+#   - les grosses BRETELLES MARRON à BOUCLES DORÉES ;
+#   - de petits pieds verts nus.
+# RETOUCHE DU 16/12 (soir), calée sur l'image de référence validée par lui :
+#   - la FRANGE NOIRE AU CARRÉ (coupe au bol, droite sur le front, les côtés
+#     jusqu'à la mâchoire) ;
+#   - les lunettes « meta » à MONTURE ROSE, la LED rouge ;
+#   - les DEUX grandes oreilles pointues bien à l'horizontale ; la lointaine
+#     SCOTCHÉE au ruban GRIS ARGENT ;
+#   - le sourire CARNASSIER, plein de dents pointues ;
+#   - le baggy rose jusqu'aux chevilles et les PIEDS NUS verts (plus de TN) ;
+#   - soude / final : la peau violette autour des lunettes, le FLOCON ORANGE
+#     LUMINEUX sur l'avant-bras.
 # Visages : « normale » (à moitié endormi), « dort » (yeux fermés, « z »),
 # « reveil » (les yeux grands ouverts, en sursaut).
 import math
 from hd_alphonse import Figure, rendre, ton, rampe, uni, PEAU_CLAIRE, capsule, membre_conique
 
 SQUELETTE = {
-    'cou': (31.5, 28.5), 'taille': (32.0, 47.0), 'bassin': (32.0, 48.5),
-    'epaule_p': (19.5, 32.5), 'coude_p': (16.5, 41.5), 'main_p': (16.5, 50.0),
-    'epaule_l': (44.0, 32.5), 'coude_l': (46.0, 41.5), 'main_l': (46.0, 50.0),
-    'hanche_p': (27.5, 49.5), 'genou_p': (26.5, 61.0), 'cheville_p': (26.0, 71.0),
-    'hanche_l': (37.0, 49.5), 'genou_l': (38.0, 61.0), 'cheville_l': (38.5, 71.0),
-    'dos_tete': (25.0, 26.0), 'dos_corps': (32.0, 44.0),
+    'cou': (32.0, 50.0), 'taille': (32.0, 63.0), 'bassin': (32.0, 65.0),
+    'epaule_p': (24.6, 53.0), 'coude_p': (22.8, 58.0), 'main_p': (22.8, 62.4),
+    'epaule_l': (41.0, 53.0), 'coude_l': (43.6, 57.6), 'main_l': (44.0, 62.0),
+    'hanche_p': (28.0, 66.0), 'genou_p': (27.6, 71.0), 'cheville_p': (27.0, 76.0),
+    'hanche_l': (37.4, 66.0), 'genou_l': (37.8, 71.0), 'cheville_l': (38.2, 76.0),
+    'dos_tete': (33.0, 40.0),
 }
 
+# la peau verte de Yordle : reflet tirant sur le jaune, ombre vers le vert-bleu
+PEAU_VERTE = ('#dcf7a6', '#96d264', '#65a650', '#43803f', '#1e4424')
+ROSE_BONBON = ('#ffe0f0', '#ff94c8', '#e462a8', '#b23e84', '#5c1846')
+
 MAT = {
-    'manteau': ton(('#5a5a6e', '#2e2e3a', '#22222c', '#18181f', '#08080c'), seuils=(.16, .62, 9)),
-    'pan':     ton(('#5a5a6e', '#2a2a36', '#1e1e28', '#15151c', '#08080c'), seuils=(.14, .58, 9)),
-    'cuir':    ton(rampe('#6a4632', eclat=.16)),
-    'pantalon': ton(rampe('#3a3a48', eclat=.14)),
-    'botte':   ton(('#9a9aa8', '#565664', '#3c3c48', '#2a2a34', '#101014'), seuils=(.26, .6, 9)),
-    'echarpe': ton(('#ff7a6a', '#c41a2a', '#8e1020', '#640a16', '#32040a'), seuils=(.18, .6, 9)),
-    'or':      ton(('#fff6c0', '#f2c640', '#c8961c', '#8a6210', '#4a3208'), seuils=(.28, .6, 9)),
-    'orfin':   ton(('#fff6c0', '#f2c640', '#c8961c', '#8a6210', '#4a3208'), separe=False),
-    'argent':  ton(('#ffffff', '#c8ccd6', '#8a909e', '#5a606c', '#2a2e36'), seuils=(.3, .6, 9)),
-    'peau':    ton(PEAU_CLAIRE, seuils=(.16, .66, 9)),
+    'peau':    ton(PEAU_VERTE, seuils=(.16, .64, 9)),
+    'oreille': ton(('#fffad0', '#ecdc78', '#c4b04a', '#948232', '#4a4018'), seuils=(.2, .6, 9)),
+    'nez':     ton(('#ffe0b8', '#ff9a3a', '#d8701e', '#a04c10', '#502408'), seuils=(.26, .62, 9)),
+    'monture': ton(('#ffd0f0', '#ff4ac0', '#d42a98', '#8a1662', '#3a0628'), separe=False),
+    'tn':      ton(('#ffd0ec', '#ff4aa8', '#d02a86', '#9a1a62', '#4a0a2e'), seuils=(.28, .62, 9)),
+    'semelle': ton(('#ffffff', '#f4f0f4', '#cfc6d0', '#9a90a0', '#4a4250'), separe=False),
+    'rec':     uni('#ff2a2a'),
+    'baggy':   ton(ROSE_BONBON, seuils=(.18, .6, 9)),
+    'cuir':    ton(rampe('#7a4a2a', eclat=.16), seuils=(.3, .66, 9)),
+    'scotch':  ton(('#ffffff', '#d4d8e0', '#a8aeb8', '#7a808c', '#3e424a'), separe=False),   # le ruban gris argent
+    'or':      ton(('#fff6c0', '#f2c640', '#c8961c', '#8a6210', '#4a3208'), separe=False),
     'cheveux': ton(('#7676a8', '#34344c', '#262638', '#1a1a28', '#0a0a12'), seuils=(.22, .6, 9)),
-    'meche':   ton(('#7676a8', '#34344c', '#262638', '#1a1a28', '#0a0a12'), seuils=(.3, .66, 9), groupe='cheveux'),
-    'doublure': ton(('#ff7a6a', '#b01a28', '#7e1020', '#560a14', '#2a0408'), seuils=(.2, .6, 9)),
     'laiton':  ton(('#ffe8a0', '#d8a03a', '#a8701c', '#704810', '#3a2408'), separe=False),
-    'verre':   ton(('#e8fff4', '#7af0c8', '#36c8a0', '#1a8a6c', '#0a4a3a'), separe=False),
-    'chem':    ton(('#f0ffd0', '#8aff4a', '#44d02a', '#1e8a1a', '#0a4a0a'), separe=False),
-    'pupille': uni('#0c2a22'),
+    'verre':   ton(('#ffffff', '#d8f4ff', '#a8d8ec', '#6aa8c4', '#2a5a70'), separe=False),
+    'blanc':   uni('#fbfdff'),
+    'pupille': uni('#1a2a3a'),
+    'iris':    uni('#3a7ae8'),
     'z':       uni('#c8ffe8'),
+    'bave':    uni('#bfe8ff'),
+    # les tenues des actes suivants
+    'fourrure': ton(('#a8a49a', '#6e6a62', '#545048', '#3c3832', '#1c1a16'), seuils=(.2, .6, 9)),
+    'raie':    uni('#f4f4f8'),
+    'biscotte': ton(('#fff0c0', '#e8c070', '#c8944a', '#9a6a30', '#4e3010'), seuils=(.26, .64, 9)),
+    'moisi':   uni('#7ab04a'),
+    'soudure': ton(('#ffffff', '#b8bcc8', '#8a8e9c', '#5a5e6c', '#2a2c36'), separe=False),
+    'irrite':  ton(('#e8b0f0', '#b06ad0', '#8a4aae', '#63328a', '#341a4a'), separe=False),
+    'flocon':  ton(('#fff2b0', '#ffa62a', '#ff6a10', '#c83a10', '#5a1a08'), separe=False),
+    'lueur':   ton(('#fffbe0', '#ffe066', '#f2b632', '#c8861c', '#6a4410'), separe=False),
 }
 
 C = {'p': 'peau', 'P': 'peau:shade', 'k': 'peau:deep', 'K': 'peau:out', 'h': 'peau:hi',
-     'l': 'laiton', 'L': 'laiton:shade', 'v': 'verre', 'V': 'verre:shade', 'w': 'verre:hi', 'D': 'verre:deep',
-     'o': 'pupille', 'z': 'z', 'q': 'orfin', 'Q': 'orfin:shade', 'g': 'chem', 'G': 'chem:hi',
-     'n': 'cheveux:out', 'e': 'echarpe:shade', 'E': 'echarpe:deep', 'a': 'argent', 'A': 'argent:shade'}
+     'l': 'monture:hi', 'L': 'monture', 'M': 'monture:deep', 'd': 'peau:hi', 'e': 'rec', 'a': 'cheveux:hi', 'A': 'cheveux:shade', 'v': 'verre', 'w': 'verre:hi', 'W': 'blanc', 'i': 'iris',
+     'o': 'pupille', 'z': 'z', 'q': 'or', 'Q': 'or:shade', 'n': 'cheveux:out', 'b': 'bave',
+     's': 'scotch', 'S': 'scotch:shade', 'c': 'cuir:shade', 'm': 'moisi', 'r': 'raie',
+     'f': 'flocon:hi', 'F': 'flocon', 'R': 'flocon:shade', 'x': 'soudure', 'X': 'soudure:shade',
+     'y': 'lueur:hi', 'Y': 'lueur', 'u': 'irrite', 'U': 'irrite:shade'}
 
-# LES LUNETTES RONDES et les yeux derrière : lignes 17 à 23 ; verre proche
-# centré x 29,5, verre lointain x 37 (plus étroit : il tourne).
+# L'ÉVOLUTION DE SA TENUE, acte par acte (fiche du JDR) : le même dessin,
+# quelques ajouts.
+#   acte1  (Zaun)     : la tenue de base ;
+#   targon (acte 2)   : + l'écharpe en fourrure de blaireau muté, la biscotte
+#                       moisie tenue comme un sceptre ;
+#   soude  (acte 3)   : les lunettes SOUDÉES au crâne, la peau violette et
+#                       irritée autour, le flocon brûlant sur le bras ;
+#   final  (acte 4)   : comme soude, le baggy déchiré aux genoux, la poche
+#                       qui luit d'or (la pièce d'Alphonse).
+TENUES = ('acte1', 'targon', 'soude', 'final')
+
+# LES LUNETTES « META » qui filment en permanence (monture noire épaisse,
+# l'œil de la caméra et son voyant rouge) et les yeux BLEUS derrière :
+# lignes 37 à 41 ; verre proche x 25..31, verre lointain x 35..40.
+def _lunettes(proche, lointain):
+    PROCHE = ["LLLLLLL", "L{}L", "L{}L", "L{}L", " LLLLL "]
+    LOIN = ["LLLLLL", "L{}L", "L{}L", "L{}L", " LLLL "]
+    out = []
+    for j in range(5):
+        a = PROCHE[j].format(proche[j - 1]) if 1 <= j <= 3 else PROCHE[j]
+        b = LOIN[j].format(lointain[j - 1]) if 1 <= j <= 3 else LOIN[j]
+        out.append(a + ("LLL" if j == 0 else "   ") + b)
+    return out
+
+
 YEUX = {
-    'normale': [
-        " LLLL   LLL ",
-        "LkkkkLl LkkkL",          # la paupière lourde, à mi-verre
-        "LwvoovL LvoovL",
-        "LvvvvVL LvvVL",
-        " LLLL   LLL ",
-    ],
-    'dort': [
-        " LLLL   LLL ",
-        "LvvvvLl LvvvL",
-        "LwDDDvL LDDvL",          # les yeux fermés : un trait
-        "LvvvvVL LvvVL",
-        " LLLL   LLL ",
-    ],
-    'reveil': [
-        " LLLL   LLL ",
-        "LwvvvLl LvvvL",
-        "LvoovvL LoovL",
-        "LvoovVL LoovL",
-        " LLLL   LLL ",
-    ],
+    # le regard intense et malicieux : la paupière en biais, l'iris bleu en coin
+    'normale': _lunettes(["nnnnn", "WWiio", "vWiiv"], ["nnnn", "Wiio", "vWiv"]),
+    # les yeux fermés : un trait, et le verre vide dessous
+    'dort': _lunettes(["kkkkk", "nnnnn", "vvvvv"], ["kkkk", "nnnn", "vvvv"]),
+    # le sursaut : grands ouverts, les pupilles en tête d'épingle
+    'reveil': _lunettes(["WWWWW", "WWioW", "WWiiW"], ["WWWW", "WioW", "WiiW"]),
 }
 
 
-def dessin(visage='normale', sans=()):
+def dessin(visage='normale', sans=(), tenue='acte1'):
     F = Figure(MAT, sans)
+    soude = tenue in ('soude', 'final')
 
-    # ---- dans le dos : les pans du long manteau, qui tombent aux mollets
-    F.p('dos_corps')
-    # la doublure cramoisie, qui se voit entre les pans
-    F.poly([(19.6, 44.0), (44.4, 44.0), (46.4, 54.0), (45.6, 67.0), (39.0, 65.0), (32.0, 69.0), (25.0, 65.0),
-            (17.4, 67.4), (17.6, 54.0)], 'doublure')
-    # les deux pans noirs, effilés en pointes
-    F.poly([(19.6, 44.0), (26.0, 44.0), (25.0, 56.0), (22.6, 67.0), (19.6, 64.0), (16.4, 68.6), (17.6, 54.0)], 'pan')
-    F.poly([(38.0, 44.0), (44.4, 44.0), (46.4, 54.0), (46.6, 68.4), (43.6, 64.6), (41.0, 67.0), (39.6, 56.0)], 'pan')
-
-    # ---- l'écharpe cramoisie : ses pans en lambeaux, qui volent derrière
+    # ---- derrière la tête : l'oreille lointaine, longue et pointue
     F.p('dos_tete')
-    F.poly([(26.0, 24.0), (20.0, 26.6), (13.0, 30.0), (6.0, 32.0), (1.4, 35.6), (5.6, 35.4), (3.0, 39.6),
-            (9.0, 36.6), (14.6, 35.0), (20.6, 31.6), (25.0, 29.0)], 'echarpe')
-    F.poly([(25.0, 28.0), (19.0, 32.6), (13.4, 38.6), (9.4, 45.6), (12.6, 44.0), (12.4, 49.0), (16.0, 42.6),
-            (20.6, 37.0), (25.6, 32.0)], 'echarpe')
-    F.trait([(22.0, 27.8), (6.0, 34.0)], .8, 'echarpe:shade')
-    F.trait([(21.0, 33.0), (13.0, 43.0)], .8, 'echarpe:shade')
+    F.poly([(40.0, 36.0), (46.0, 34.4), (53.0, 32.6), (60.4, 30.4), (57.0, 35.0), (51.0, 38.6), (45.0, 41.0),
+            (40.0, 42.0)], 'oreille')
+    F.trait([(45.0, 38.0), (56.0, 33.4)], 1.2, 'oreille:shade')                      # le creux de l'oreille
+    # le ruban gris argent enroulé autour de l'oreille, en deux tours qui se croisent
+    F.poly([(46.6, 33.6), (50.6, 32.6), (52.0, 39.2), (48.0, 40.4)], 'scotch')
+    F.trait([(47.0, 34.2), (49.6, 39.6)], .6, 'scotch:shade')
+    F.trait([(50.0, 33.0), (51.4, 38.6)], .6, 'scotch:hi')
 
-    # ---- le bras lointain (haut) : la manche du manteau
+    # ---- le bras lointain (haut) : petit, nu
     F.p('bras_l_haut')
-    capsule(F, (43.8, 33.0), (46.0, 41.6), 7.4, 'manteau')
+    capsule(F, (41.0, 53.0), (43.6, 57.6), 3.6, 'peau')
 
-    # ---- les jambes : pantalon sombre sanglé, hautes bottes à boucles
-    for c, (hx, gx, cx) in (('l', (37.0, 38.0, 38.5)), ('p', (27.5, 26.5, 26.0))):
+    # ---- les jambes : le BAGGY ROSE trop grand, qui tombe en plis sur les chevilles
+    for c, (hx, gx, cx) in (('l', (37.4, 37.8, 38.2)), ('p', (28.0, 27.6, 27.0))):
         F.p('cuisse_' + c)
-        membre_conique(F, (hx, 48.6), (gx, 61.6), 8.6, 7.0, 'pantalon')
-        F.trait([(hx - 3.6, 55.0), (hx + 3.6, 55.6)], 1.0, 'cuir')               # la sangle de cuisse
-        F.motif(int(hx) + 1, 55, ["q"], C)
+        membre_conique(F, (hx, 65.0), (gx, 71.6), 10.0, 9.2, 'baggy')
         F.p('tibia_' + c)
-        F.poly([(gx - 3.8, 60.2), (gx + 3.8, 60.2), (cx + 3.6, 70.6), (cx - 3.6, 70.6)], 'botte')
-        F.poly([(gx - 4.2, 59.6), (gx + 4.2, 59.6), (gx + 4.0, 61.6), (gx - 4.0, 61.6)], 'botte')   # le revers
-        for y in (63.6, 67.0):
-            F.trait([(cx - 3.4, y), (cx + 3.4, y + .4)], 1.0, 'cuir')
-            F.motif(int(cx) + 1, int(y), ["q"], C)
+        F.poly([(gx - 4.6, 70.6), (gx + 4.6, 70.6), (cx + 5.4, 75.4), (cx + 4.8, 77.2), (cx - 4.8, 77.2),
+                (cx - 5.4, 75.4)], 'baggy')
+        F.trait([(gx - 3.0, 72.4), (gx + 2.6, 73.8)], .8, 'baggy:shade')                # les plis qui s'entassent
+        F.trait([(cx - 4.0, 74.4), (cx + 3.2, 75.2)], .8, 'baggy:shade')
+        if tenue == 'final':                                                             # déchiré aux genoux
+            F.p('cuisse_' + c)
+            F.motif(int(gx) - 2, 69, [" p p", "pPpk", " k k"], C)
+            if c == 'p':                                                                 # la poche qui luit d'or
+                F.motif(int(hx) - 4, 65, [" Yy ", "YyyY", "YyyY", " YY "], C)
         F.p('pied_' + c)
-        bx = cx - 4.0
-        F.poly([(bx, 70.0), (bx + 7.4, 70.0), (bx + 8.0, 73.2), (bx + 11.4, 74.6), (bx + 12.0, 77.2), (bx, 77.2)], 'botte')
-        F.rect(int(bx), 77, int(bx + 11), 78, 'botte:out')
-        F.poly([(bx + 8.2, 73.6), (bx + 11.2, 74.8), (bx + 11.8, 77.0), (bx + 9.0, 77.0)], 'argent')   # le bout ferré
+        # les PIEDS NUS verts, larges et plats, les orteils devant
+        F.poly([(cx - 3.4, 75.6), (cx + 2.4, 75.6), (cx + 5.0, 76.8), (cx + 5.8, 79.0), (cx - 3.6, 79.0)], 'peau')
+        F.motif(int(cx + 2), 78, ["k k"], C, sur=('peau',))                             # les orteils
 
-    # ---- le buste : le manteau à col montant, les sangles d'or
+    # ---- le buste : torse nu, VENTRE ROND, grosses bretelles marron
     F.p('torse')
-    # le long manteau : il descend sur les cuisses, fendu devant sur sa doublure
-    F.poly([(16.6, 33.4), (20.4, 30.6), (27.0, 29.6), (37.0, 29.6), (43.6, 30.6), (47.0, 33.4), (45.4, 39.4),
-            (44.4, 45.0), (45.6, 57.6), (36.0, 57.6), (32.4, 49.0), (28.6, 57.6), (18.4, 57.6), (19.6, 45.0), (18.6, 39.4)], 'manteau')
-    F.poly([(32.4, 49.0), (35.2, 55.6), (29.6, 55.6)], 'doublure')
-    F.trait([(32.6, 32.0), (32.4, 48.6)], .9, 'manteau:shade')                    # la fente du manteau
-    F.trait([(22.0, 50.0), (21.0, 57.0)], .8, 'manteau:shade')
-    F.trait([(41.6, 50.0), (42.6, 57.0)], .8, 'manteau:shade')
-    F.trait([(18.6, 57.2), (28.6, 57.2)], .9, 'doublure')                         # l'ourlet doublé
-    F.trait([(36.0, 57.2), (45.4, 57.2)], .9, 'doublure')
-    # deux larges sangles de cuir en travers, à grosses boucles d'or
-    for i, (a, b) in enumerate((((19.6, 40.4), (44.6, 33.2)), ((20.4, 46.0), (44.4, 39.4)))):
-        F.trait([a, b], 2.0, 'cuir')
-        mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-        F.motif(int(mx) - 1, int(my) - 1, ["qqq", "qQq", "QQQ"], C)
-    # la ceinture basse, la fiole chemtech qui luit
-    F.trait([(19.8, 48.6), (44.6, 48.6)], 1.4, 'cuir')
-    F.motif(40, 47, ["l", "g", "G", "g"], C)
+    # le baggy, trop grand : la taille tombe bas, en plis, sous le ventre
+    F.poly([(22.4, 62.0), (43.6, 62.0), (44.6, 67.4), (21.0, 67.4)], 'baggy')
+    for x in (24.6, 29.6, 35.0, 40.4):
+        F.trait([(x, 64.4), (x + .6, 67.0)], .7, 'baggy:shade')
+    # le petit torse, et le ventre rond qui pousse vers l'avant (à droite)
+    F.poly([(25.0, 51.6), (28.0, 50.4), (37.0, 50.4), (40.6, 51.6), (41.4, 55.6), (24.4, 56.0)], 'peau')
+    F.ell(33.6, 58.4, 9.6, 6.8, 'peau')
+    F.trait([(27.6, 54.4), (31.4, 54.8)], .7, 'peau:shade')                            # le pli sous les pecs
+    F.motif(34, 61, ["k"], C)                                                            # le nombril
+    F.trait([(30.0, 56.0), (32.0, 55.6)], .7, 'peau:hi')                               # le reflet du ventre
+    # les deux grosses bretelles qui suivent le ventre, boucles dorées
+    F.trait([(28.4, 64.0), (27.6, 58.6), (28.4, 50.6)], 2.4, 'cuir')
+    F.trait([(38.6, 64.0), (39.8, 58.6), (37.6, 50.6)], 2.4, 'cuir')
+    F.motif(27, 57, ["qqq", "qQq", "QQQ"], C)
+    F.motif(38, 57, ["qqq", "qQq", "QQQ"], C)
+    # l'ombre portée de la grosse tête sous le menton
+    F.trait([(27.0, 51.0), (38.6, 51.0)], 1.2, 'peau:deep')
 
-    # ---- la tête
+    # ---- la tête : GROSSE, la mâchoire carrée, le menton en avant
     F.p('tete')
-    F.poly([(22.0, 14.6), (40.0, 14.2), (40.8, 17.6), (40.6, 21.6), (39.6, 24.6), (37.4, 27.0), (34.6, 28.4),
-            (31.0, 28.6), (27.4, 27.6), (24.4, 25.6), (22.2, 22.4), (21.4, 18.6)], 'peau')
-    F.ell(22.8, 21.0, 1.8, 2.4, 'peau')
-    # les cheveux noirs sculptés : des lames qui partent en arrière, deux
-    # pointes en l'air, une frange en lames sur le front et les lunettes,
-    # de longues mèches dans la nuque
-    F.poly([(19.6, 20.0), (19.4, 12.0), (23.0, 7.0), (29.0, 4.6), (35.0, 4.8), (40.4, 7.6), (43.0, 12.6),
-            (42.0, 16.0), (24.0, 16.0), (22.0, 22.0)], 'cheveux')
-    for base, pointe in ((((22.6, 7.6), (21.0, 13.6)), (8.6, 7.4)), (((20.8, 12.0), (20.6, 19.0)), (7.4, 17.4)),
-                         (((20.6, 18.0), (22.6, 25.0)), (11.6, 28.4)), (((21.0, 24.0), (23.4, 27.0)), (17.0, 33.0)),
-                         (((25.0, 5.6), (31.0, 4.4)), (24.0, -0.6)), (((31.0, 4.6), (37.0, 5.0)), (36.4, -0.4)),
-                         (((39.6, 7.0), (43.0, 12.0)), (47.0, 6.4))):
-        F.poly([base[0], pointe, base[1]], 'cheveux')
-    for pts in ([(20.4, 9.6), (11.0, 8.2)], [(20.4, 15.6), (10.0, 17.6)], [(21.6, 21.4), (13.6, 27.6)],
-                [(28.0, 5.0), (25.6, 1.4)]):
-        F.trait(pts, .8, 'cheveux:hi')
-    F.trait([(33.0, 5.6), (35.0, 1.6)], .8, 'cheveux:hi')
-    # la frange en lames, qui tombe sur le front et les lunettes
-    for x0, x1, pointe in ((24.0, 28.6, (25.0, 21.6)), (27.6, 32.4, (29.4, 21.0)), (31.6, 36.6, (34.0, 20.0)),
-                           (35.6, 40.4, (38.4, 19.4)), (39.2, 43.0, (42.6, 18.6))):
-        F.poly([(x0, 15.4), (x1, 15.4), pointe], 'meche')
-    F.trait([(26.0, 15.8), (25.2, 19.0)], .7, 'meche:hi')
-    # LES LUNETTES RONDES, la branche de laiton jusqu'à l'oreille
-    F.trait([(23.4, 19.2), (26.4, 19.2)], .9, 'laiton')
+    F.ell(31.6, 39.6, 12.0, 10.0, 'peau')
+    F.poly([(21.6, 41.0), (42.8, 41.0), (43.6, 46.0), (45.0, 49.6), (41.0, 51.6), (28.0, 51.6), (23.2, 48.6)], 'peau')
+    F.trait([(28.6, 51.0), (40.6, 51.0)], .8, 'peau:shade')                            # le dessous du menton
+    # les cheveux noirs BRILLANTS, raie au milieu, en rideaux de chaque côté du front
+    # (16/12 soir) la coupe au CARRÉ : le casque de cheveux, la frange droite
+    # coupée net au ras des lunettes, les côtés jusqu'à la mâchoire
+    F.poly([(20.0, 47.0), (19.0, 36.0), (20.4, 30.6), (24.0, 27.0), (29.0, 25.4), (35.0, 25.4), (40.4, 27.0),
+            (44.0, 30.6), (45.4, 35.0), (44.6, 36.6), (24.6, 36.6), (24.6, 41.0), (23.8, 44.0), (22.8, 46.0),
+            (21.8, 44.6), (21.0, 47.6)], 'cheveux')
+    F.motif(25, 36, ["n n  n   n  n  n  n"], C, sur=('peau',))                       # les mèches de la frange
+    F.trait([(25.0, 26.6), (21.6, 31.6)], .9, 'cheveux:hi')                            # les reflets brillants
+    F.trait([(30.0, 25.0), (38.0, 25.4)], .9, 'cheveux:hi')
+    F.trait([(21.2, 36.0), (21.0, 43.0)], .7, 'cheveux:hi')
+    F.trait([(23.6, 37.0), (23.4, 45.6)], .7, 'cheveux:shade')
+    # l'oreille proche, JAUNÂTRE, rabattue et SCOTCHÉE sur la tête (pour ne pas
+    # prendre de coup quand il tombe)
+    # l'oreille proche, JAUNÂTRE, grande et pointue, à l'horizontale vers la gauche
+    F.poly([(21.0, 37.6), (15.0, 35.6), (8.0, 33.0), (3.0, 31.6), (6.6, 35.6), (12.0, 39.6), (17.6, 42.4),
+            (21.4, 43.4)], 'oreille')
+    F.trait([(8.0, 34.4), (18.0, 39.6)], 1.1, 'oreille:shade')
+    # le GROS NEZ ROND ORANGE
+    F.ell(42.2, 43.2, 3.0, 2.8, 'nez')
+    # LES LUNETTES « META » : la branche noire jusqu'à l'oreille, la caméra
+    F.trait([(21.0, 38.4), (25.0, 38.4)], .9, 'monture:deep')
     vis = visage if visage in YEUX else 'normale'
-    F.motif(26, 17, YEUX[vis], C)
-    # L'ÉCHARPE haute, qui cache la bouche et le menton
-    F.poly([(22.6, 23.6), (28.0, 23.0), (36.0, 23.4), (41.4, 22.6), (41.6, 26.4), (39.6, 30.4), (34.0, 32.4),
-            (27.0, 32.2), (22.0, 30.0), (21.4, 26.0)], 'echarpe')
-    F.trait([(24.0, 26.6), (40.0, 25.6)], .8, 'echarpe:shade')
-    F.trait([(25.0, 29.4), (38.6, 29.0)], .8, 'echarpe:shade')
-    F.motif(35, 31, ["e e", " E "], C)
-    F.motif(24, 22, ["k"], C, sur=('peau',))                                       # l'ombre sous la pommette
+    if soude:
+        # la peau violette, irritée, tout autour des verres (sur la peau seulement)
+        bord = [(x, y) for x in range(23, 43) for y in (35, 42)] + [(x, y) for y in range(35, 43) for x in (23, 42)]
+        for (x, y) in bord:
+            F.motif(x, y, ["u" if (x + y) % 3 else "U"], C, sur=('peau',))
+    F.motif(25, 37, YEUX[vis], C)
+    F.motif(25, 37, ["e"], C)                                                            # le voyant rouge : ça filme
+    F.motif(40, 37, ["l"], C)                                                            # l'œil de la caméra
+    if soude:
+        # les lunettes SOUDÉES au crâne : de gros points de soudure argentés
+        F.motif(24, 37, ["x        x      x", "", "X                X", "", "  x  x    x   x"], C)
+    # le LARGE SOURIRE, les dents bien visibles (ou la bouche du dormeur)
+    if visage == 'reveil':
+        F.motif(34, 45, ["KKKKKK", "KkkkkK", "KWWWWK", " KKKK "], C)
+    elif visage == 'dort':
+        F.motif(35, 47, ["KKKK"], C)
+    else:
+        F.motif(31, 45, ["K         K", "KKKKKKKKKKK", "KWWWWWWWWWK", " KWKWKWKWK ", "  KKKKKKK  "], C)
+    F.motif(26, 44, ["PP"], C, sur=('peau',))                                            # la joue
     if visage == 'dort':
-        F.motif(44, 7, ["zzz", "  z", " z ", "zzz"], C)
-        F.motif(49, 1, ["zzzz", "  z ", " z  ", "zzzz"], C)
+        F.motif(37, 48, ["b", "b"], C)                                                    # le filet de bave
+        F.motif(46, 21, ["zzz", "  z", " z ", "zzz"], C)
+        F.motif(51, 14, ["zzzz", "  z ", " z  ", "zzzz"], C)
 
-    # ---- le bras lointain (avant) : LE GANTELET D'OR À GRIFFES
+    if tenue == 'targon':
+        # l'écharpe en fourrure de blaireau muté : un gros boudin de poils gris,
+        # la raie blanche du blaireau, un pan qui pend devant
+        F.p('torse')
+        F.ell(32.6, 53.4, 11.4, 3.6, 'fourrure')
+        F.trait([(22.6, 53.0), (32.6, 52.0), (42.6, 53.0)], 1.0, 'raie')                  # la raie blanche du blaireau
+        F.motif(21, 55, ["k k k k k k k k k k k"], C, sur=('fourrure',))                 # le bord hirsute
+        F.p('tete')
+
+    # ---- le bras lointain (avant) : la petite main verte
     F.p('bras_l_avant')
-    capsule(F, (46.0, 41.6), (46.2, 45.6), 7.0, 'manteau')
-    F.poly([(42.4, 44.6), (49.8, 44.6), (49.6, 48.4), (42.6, 48.4)], 'or')            # le brassard
-    F.trait([(42.6, 46.4), (49.6, 46.4)], .8, 'orfin:shade')
-    F.ell(46.2, 50.2, 2.9, 2.6, 'or')                                                 # le dos de la main
-    F.motif(44, 52, ["q q q", "Q Q Q", "Q Q Q"], C)                                   # les griffes
-    F.motif(45, 49, ["Q"], C)
+    capsule(F, (43.6, 57.6), (44.0, 60.6), 3.4, 'peau')
+    F.ell(44.2, 62.0, 2.0, 1.8, 'peau')
 
-    # ---- le bras proche, devant : la manche, LE GROS REVOLVER ouvragé
+    # ---- le bras proche, devant
     F.p('bras_p_haut')
-    capsule(F, (19.8, 33.0), (16.6, 41.6), 8.0, 'manteau')
-    F.trait([(21.0, 35.0), (19.6, 40.0)], .8, 'manteau:shade')
+    capsule(F, (24.6, 53.0), (22.8, 58.0), 4.0, 'peau')
     F.p('bras_p_avant')
-    capsule(F, (16.6, 41.6), (16.4, 46.6), 7.4, 'manteau')
-    F.poly([(12.8, 45.6), (20.4, 45.6), (20.4, 48.0), (12.8, 48.0)], 'cuir')          # le revers de cuir
-    F.motif(14, 46, ["q   q"], C)
-    # le revolver : la crosse dans le poing, le barillet, le long canon vers le sol
-    F.poly([(14.6, 48.4), (18.4, 48.0), (18.6, 51.0), (15.0, 51.6)], 'or')            # la crosse dorée
-    F.poly([(14.0, 50.4), (19.4, 50.4), (19.6, 55.4), (14.2, 55.4)], 'argent')        # le barillet
-    F.trait([(15.6, 51.0), (15.6, 55.0)], .7, 'argent:shade')
-    F.trait([(17.8, 51.0), (17.8, 55.0)], .7, 'argent:shade')
-    F.poly([(15.2, 55.0), (18.6, 55.0), (18.4, 63.6), (15.4, 63.6)], 'argent')        # le long canon
-    F.trait([(16.0, 56.0), (16.0, 62.6)], .7, 'argent:hi')
-    F.motif(15, 57, ["qqqq"], C)                                                      # la bague d'or ciselée
-    F.motif(16, 63, ["AA"], C)
-    F.ell(16.6, 49.6, 2.8, 2.6, 'peau')                                               # le poing
-    F.motif(15, 49, ["hh", "  k"], C, sur=('peau',))
+    capsule(F, (22.8, 58.0), (22.8, 61.0), 3.6, 'peau')
+    if soude:                                                                           # le flocon orange qui luit
+        F.motif(21, 57, ["R F R", " FfF ", "FfffF", " FfF ", "R F R"], C)
+    if tenue == 'targon':
+        # la biscotte moisie, brandie comme un sceptre
+        F.poly([(19.0, 49.4), (25.6, 48.6), (26.4, 57.6), (19.8, 58.4)], 'biscotte')
+        F.trait([(19.6, 50.0), (25.4, 49.2)], .9, 'biscotte:shade')
+        F.motif(20, 50, ["  mm ", " mmm ", "m    ", "   mm", "  mm ", "m    ", " m   "], C)
+    F.ell(22.8, 62.6, 2.2, 2.0, 'peau')                                                 # le poing
     return F
 
+def rendu(visage='normale', tenue='acte1'):
+    return rendre(dessin(visage, tenue=tenue))
 
-def rendu(visage='normale'):
-    return rendre(dessin(visage))
+
+def sans_bras(tenue='acte1'):
+    return rendre(dessin(sans=('bras_p_haut', 'bras_p_avant', 'bras_l_haut', 'bras_l_avant'), tenue=tenue))
 
 
-def sans_bras():
-    return rendre(dessin(sans=('bras_p_haut', 'bras_p_avant', 'bras_l_haut', 'bras_l_avant')))
+def variante(tenue):
+    """Le même Marco dans la tenue d'un autre acte, au format qu'attend
+    hd_anim_alphonse.monter()."""
+    import types
+    return types.SimpleNamespace(SQUELETTE=SQUELETTE, MAT=MAT, VISAGES=VISAGES,
+                                 rendu=lambda v='normale': rendu(v, tenue), sans_bras=lambda: sans_bras(tenue))
 
 
 VISAGES = ['dort', 'reveil']
@@ -228,5 +278,5 @@ VISAGES = ['dort', 'reveil']
 if __name__ == '__main__':
     import sys
     from hd_alphonse import planche_dessins
-    d = [rendu(v) for v in ['normale'] + VISAGES]
+    d = [rendu(v) for v in ['normale'] + VISAGES] + [rendu('normale', tn) for tn in TENUES[1:]]
     print(planche_dessins(sys.argv[1] if len(sys.argv) > 1 else 'marco.png', d, k=6))

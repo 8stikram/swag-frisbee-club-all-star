@@ -7,6 +7,6 @@ import hd_anim_alphonse as A
 import hd_rakkor, hd_rakkor_poses
 
 bras = A.monter(globals(), 'cheffe_rakkor:64x80:cheffe', hd_rakkor, visages=hd_rakkor.VISAGES,
-                fantome={'couleur': '#f2c640', 'force': .7, 'opacite': .42}, echelle=1.1)
+                fantome={'couleur': '#f2c640', 'force': .7, 'opacite': .42}, echelle=1.18)   # 1 m 90 : plus grande que tout le monde
 ANIMS, TENIR = hd_rakkor_poses.poses(bras, cheffe=True)
 AU_SOL = [('a_terre', 'toutes'), ('plongeon', [-1]), ('plongeon', 'pas_dessous')]

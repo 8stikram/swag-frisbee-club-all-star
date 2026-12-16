@@ -42,7 +42,7 @@ MAT = {
     'semelle': ton(rampe('#16141a'), groupe='ranger'),
     'cuir':    ton(rampe('#4a2a20')),
     'balle':   ton(('#fff6c0', '#f2c640', '#c8961c', '#8a6210', '#4a3208'), seuils=(.4, .7, 9), separe=False),
-    'nuage':   uni('#4a8ae8'),
+    'nuage':   uni('#ff6ab4'),                     # les nuages tatoués, ROSES (retouche du 16/12)
     'requin':  ton(('#c8e4ff', '#6a9ad0', '#44709e', '#2c4a70', '#14243c'), seuils=(.22, .6, 9)),
     'ventre':  ton(('#ffffff', '#e4eef8', '#b8c8da', '#8a9ab0', '#46546a'), seuils=(.26, .66, 9), groupe='requin'),
     'gueule':  uni('#7a1030'),
@@ -205,16 +205,19 @@ def dessin(visage='normale', sans=()):
     F.trait([(30.0, 13.4), (30.0, 15.0)], .7, 'cheveux:shade')
     F.trait([(35.6, 13.2), (35.4, 15.0)], .7, 'cheveux:shade')
     # les grands yeux roses (cils noirs épais)
+    # (retouche du 16/12 : des yeux au gabarit du roster, comme Leon et le
+    # Gardien — deux lignes, le blanc côté nez, l'iris rose et sa pupille, le
+    # reflet clair dessous — et les cils noirs qui rebiquent)
     if visage == 'folle':
-        F.motif(27, 18, ["llllll", "lWiijl", "WiIIiW", " WiiW "], C)
-        F.motif(35, 18, ["lllll", "Wiijl", "iIIiW", "WiiW "], C)
+        F.motif(26, 17, ["l", " lllll", " WjiiW", " WiIIW", "  WWW"], C)
+        F.motif(35, 17, ["   l", "llll", "jiiW", "iIIW", "WWW"], C)
         F.motif(29, 23, ["rrrrrrr", "rdddddr", "rrtttrr", " rrrrr "], C)
     else:
-        F.motif(27, 18, ["llllll", "lWjiil", " WiIIi", "  WWi "], C)
-        F.motif(35, 18, ["lllll", "lWjii", " WiIi", "  Wi "], C)
-        F.motif(29, 24, ["r     r", "rdddddr", " rrrrr "], C)
+        F.motif(26, 17, ["l", " lllll", " Wjiil", " WiIIi"], C)
+        F.motif(35, 17, ["   l", "llll", "jiil", "iIIi"], C)
+        F.motif(28, 23, ["r      r", " rddddr ", "  rrrr  "], C)
     F.motif(33, 21, [" P", "PK"], C, sur=('peau',))
-    F.motif(24, 21, ["P"], C, sur=('peau',))
+
 
     # ---- le bras lointain (avant) : nu, le nuage tatoué
     F.p('bras_l_avant')

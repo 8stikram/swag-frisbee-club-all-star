@@ -53,6 +53,14 @@ import { MRFEAST_HD } from './donnees/mrfeast.js';
 import { BATISSEUR_HD } from './donnees/batisseur.js';
 import { HURLEUR_HD } from './donnees/hurleur.js';
 import { POMPEUR_HD } from './donnees/pompeur.js';
+// les tenues de la Triade acte par acte (mockups/etudes/hd_marco.py, hd_alberto.py, hd_edouard.py : TENUE)
+import { MARCO_TARGON_HD } from './donnees/marco_targon.js';
+import { MARCO_SOUDE_HD } from './donnees/marco_soude.js';
+import { MARCO_FINAL_HD } from './donnees/marco_final.js';
+import { ALBERTO_TARGON_HD } from './donnees/alberto_targon.js';
+import { ALBERTO_BEAU_HD } from './donnees/alberto_beau.js';
+import { EDOUARD_BAVE_HD } from './donnees/edouard_bave.js';
+import { EDOUARD_OS_HD } from './donnees/edouard_os.js';
 
 // Les trois autres Gardiens du Ch'Nord : le dessin HD de la Fricadelle,
 // repeint. Armure (W S T U V et q r s t u), plaques (c d e f g A) et lueur des
@@ -77,7 +85,8 @@ export const DONNEES = {
   mordicus: MORDICUS_HD, ducoebue: DUCOEBUE_HD, winston: WINSTON_HD, bulldozer: BULLDOZER_HD, poulet: POULET_HD,
   marco: MARCO_HD, alberto: ALBERTO_HD, edouard: EDOUARD_HD, edouard_poulet: EDOUARD_POULET_HD, jinx: JINX_HD,
   rakkor: RAKKOR_HD, cheffe_rakkor: CHEFFE_RAKKOR_HD, taureau76: TAUREAU76_HD,
-  mrfeast: MRFEAST_HD, batisseur: BATISSEUR_HD, hurleur: HURLEUR_HD, pompeur: POMPEUR_HD
+  mrfeast: MRFEAST_HD, batisseur: BATISSEUR_HD, hurleur: HURLEUR_HD, pompeur: POMPEUR_HD,
+  marco_targon: MARCO_TARGON_HD, marco_soude: MARCO_SOUDE_HD, marco_final: MARCO_FINAL_HD, alberto_targon: ALBERTO_TARGON_HD, alberto_beau: ALBERTO_BEAU_HD, edouard_bave: EDOUARD_BAVE_HD, edouard_os: EDOUARD_OS_HD
 };
 
 const SCALE = 1.6;                 // celui de render.js

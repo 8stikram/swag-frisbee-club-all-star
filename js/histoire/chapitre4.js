@@ -294,23 +294,25 @@ function edouardAllie(p) {
   return p;
 }
 const TRIADE = { marco: marcoAllie, alberto: albertoAllie, edouard: edouardAllie };
-const NOMS = { marco: 'MARCO', alberto: 'ALBERTO', edouard: 'EDOUARD', taureau76: 'TAUREAU NOIR 76', edouard_poulet: 'EDOUARD' };
+const NOMS = { marco: 'MARCO', alberto: 'ALBERTO', edouard: 'EDOUARD', taureau76: 'TAUREAU NOIR 76', edouard_poulet: 'EDOUARD',
+  marco_targon: 'MARCO', marco_soude: 'MARCO', marco_final: 'MARCO', alberto_targon: 'ALBERTO', alberto_beau: 'ALBERTO', edouard_bave: 'EDOUARD', edouard_os: 'EDOUARD' };
 const COULS = { marco: '#35e0ff', alberto: '#ffb347', edouard: '#5df08a', taureau76: '#ff5340', edouard_poulet: '#ffd890' };
-function appelerTriade(j, quiAlberto = 'alberto', quiEdouard = 'edouard') {
+for (const k of Object.keys(NOMS)) COULS[k] ??= COULS[k.split('_')[0]];
+function appelerTriade(j, quiAlberto = 'alberto', quiEdouard = 'edouard', quiMarco = 'marco') {
   const l = [];
   const mk = (ck, dx, dy, ia, rang, coteV) => {
     const p = ajouterPnj({ ck, x: j.x + dx, y: Math.max(M.salle.bornes[1], Math.min(M.salle.bornes[3], j.y + dy)), face: 1, nom: NOMS[ck], couleurNom: COULS[ck] });
     p.allie = true; p.rang = rang; p.cote = coteV; ia(p); l.push(p); return p;
   };
-  mk('marco', -70, -30, marcoAllie, -1, -1);
+  mk(quiMarco, -70, -30, marcoAllie, -1, -1);
   mk(quiAlberto, -90, 20, albertoAllie, 1, -1);
   mk(quiEdouard, 60, 30, edouardAllie, 1, 1);
   return l;
 }
 const triadeDe = () => ({
-  marco: M.pnjs.find(p => p.ck === 'marco'),
-  alberto: M.pnjs.find(p => p.ck === 'alberto' || p.ck === 'taureau76'),
-  edouard: M.pnjs.find(p => p.ck === 'edouard' || p.ck === 'edouard_poulet'),
+  marco: M.pnjs.find(p => p.ck && p.ck.startsWith('marco') && p.nom === 'MARCO'),
+  alberto: M.pnjs.find(p => p.ck && (p.ck.startsWith('alberto') || p.ck === 'taureau76')),
+  edouard: M.pnjs.find(p => p.ck && p.ck.startsWith('edouard')),
 });
 // pendant une cinématique, la Triade se tient tranquille
 const figer = l => { for (const p of l) { p._maj = p.maj; p.maj = null; p.moving = false; } };
@@ -514,7 +516,7 @@ async function zaun($) {
 async function targon($) {
   const S = SALLES.targon;
   const j = entrerSalle(S); objectif('');
-  const l = appelerTriade(j); const { marco, alberto, edouard } = triadeDe();
+  const l = appelerTriade(j, 'alberto_targon', 'edouard_bave', 'marco_targon'); const { marco, alberto, edouard } = triadeDe();
   // d'abord, la montée : le chemin des braseros jusqu'au sommet
   cine(true); figer(l);
   cadre(j.x + 300, j.y - 60, 1.05, .5);
@@ -641,7 +643,7 @@ async function ecopoint($) {
   const S = SALLES.ecopoint;
   const j = entrerSalle(S); objectif('');
   propCaisse(860, 520);
-  const l = appelerTriade(j); const { marco, alberto, edouard } = triadeDe();
+  const l = appelerTriade(j, 'alberto_targon', 'edouard_os', 'marco_soude'); const { marco, alberto, edouard } = triadeDe();
   figer(l);
   const cheffe = ajouterPnj({ ck: 'cheffe_rakkor', x: alberto.x + 50, y: alberto.y, face: -1, nom: 'LA CHEFFE RAKKOR', couleurNom: '#e0b040' });
   cine(true);
@@ -725,7 +727,7 @@ async function ecopoint($) {
 async function labopoulet($) {
   const S = SALLES.labopoulet;
   const j = entrerSalle(S); objectif('');
-  const l = appelerTriade(j, 'taureau76'); const { marco, alberto, edouard } = triadeDe();
+  const l = appelerTriade(j, 'taureau76', 'edouard_os', 'marco_soude'); const { marco, alberto, edouard } = triadeDe();
   figer(l);
   cine(true);
   await $(fondu(false));
@@ -788,7 +790,7 @@ async function labopoulet($) {
 async function sommet($) {
   const S = SALLES.sommet;
   const j = entrerSalle(S); objectif('');
-  const l = appelerTriade(j, 'taureau76', 'edouard_poulet'); const { marco, alberto, edouard } = triadeDe();
+  const l = appelerTriade(j, 'alberto_beau', 'edouard_poulet', 'marco_final'); const { marco, alberto, edouard } = triadeDe();
   figer(l);
   const bue = ajouterEnnemi({ type: 'boss', boss: true, x: 480, y: 290, ck: 'ducoebue', hd: null, face: -1, vie: vieBoss(1300), entree: false, rayon: 40, nom: 'DUCOE BUE', invuln: true, taille: 1.5 });
   bue.ia = () => { };

@@ -68,7 +68,7 @@ PIECES = [
 ]
 RACINE = ('bassin', (33.0, 60.0))
 # sa traînée : le cyan de son canon
-FANTOME = {'couleur': '#62eaff', 'force': .7, 'opacite': .36}
+FANTOME = {'couleur': '#d470ff', 'force': .7, 'opacite': .36}
 
 REPOS_BRAS = {'p': C.repos_bras(EP_P, CO_P, MA_P), 'l': C.repos_bras(EP_L, CO_L, MA_L)}
 bras = C.outil_bras(REPOS_BRAS)

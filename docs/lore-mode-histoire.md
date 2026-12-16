@@ -283,3 +283,43 @@ Pour un nouveau perso, une seule question à se poser : **qu'est-ce qui est drô
 - La Boîte Rouge (parodies) : le bâtisseur en casque de chantier JAUNE (« Hmm, c'est un bon bunker. »), le hurleur en sueur, mains sur les joues (« OH P… C'EST QUOI CE SINGE ?! », affaiblit le boss de 15 %), le pompeur en débardeur moulant qui fait des pompes sur les ennemis K.O. (« ON EST BIEN, LES COACHÉS ?! »).
 
 **Décision 16/12 (Laser Game)** : chapitre 6 = Laser Game, chapitre 7 = casino. L'utilisateur voulait tout garder ; on garde tout l'absurde, sauf ce qui ne passe pas dans le jeu : le slogan politique et Sonic « au drapeau » égorgé (→ Sonic possédé par un virus, battu au laser), « Charlie Hebdo » (→ Trollface tout court), les suicides (→ il fait le mort / s'évanouit), et les vraies personnes deviennent des parodies reconnaissables (noms changés, couleurs et accessoires qui font le clin d'œil).
+
+## Décisions du 16/12 (fin de soirée)
+- Maïa : retrouvée à la fin du chapitre 3 (inchangé).
+- Umbra = un des méchants (pas le seul). Le Croupier = boss de son monde seulement (chapitre casino) : on le bat dans son monde, ce qui libère Jingle, qui nous aide ensuite.
+- Chapitre 5 (Jingle) : épique et tragique, un peu absurde au début.
+- Cinématiques d'ouverture animées par chapitre : plus tard.
+- Jingle : battu au chapitre 5 mais toujours enchaîné au Croupier ; libéré au chapitre 7 (casino) quand on bat le Croupier.
+- Maïa après le chapitre 3 : reste au vaisseau (carte, conseils) ET cache un secret sur Umbra, révélé plus tard.
+- Umbra : labo de fusions (Flowser, Kratos×Miku, Mordicus…), patron inconnu, but encore à définir.
+- La Triade après le chapitre 4 : vit au vaisseau (répliques drôles).
+- But d'Umbra : vendre ses fusions au Public qui parie sur les mondes (le Croupier est un client) ET recoller tous les mondes en un seul, quitte à tout détruire.
+- Secret de Maïa : ancienne employée d'Umbra qui a fui, en réalité espionne d'Umbra depuis toujours (le kidnapping était voulu). Ce n'est PAS une fusion.
+- Le patron d'Umbra : on voit seulement son ombre à la fin du casino (ch. 7), rien de plus pour l'instant.
+- Flowser : boss d'un chapitre consacré à Umbra.
+- Chapitres 4 et 6 : on joue NOTRE héros, avec la Triade (ch. 4) / Flo, Noé, Mata, Massine (ch. 6) en alliés.
+- Chapitre Umbra (boss Flowser) : ville-vitrine parfaite, puis on découvre l'usine à fusions derrière, puis tout explose et les mondes recollés apparaissent.
+- Fin de chapitre : juste le retour au vaisseau (pas de scène post-générique).
+- Vaisseau entre les chapitres : dialogues entre les persos (Triade, Maïa, Neegy, Fricadelle…) et missions bonus données par eux ; d'autres idées possibles.
+- Vaisseau, REPAS D'ÉQUIPAGE (idée du joueur) : façon sandwichs de Pokémon. Chaque joueur fait son sandwich en même temps (ingrédients empilés, un peu d'adresse). Puis on goûte et on vote pour les sandwichs des AUTRES (pas pour soi) : bronze, argent, or, comme dans Use Your Words. Le meilleur sandwich donne le meilleur bonus de stats pour le chapitre suivant. Aussi : entraînement contre les boss battus, courrier des persos croisés, fête + photo souvenir (à confirmer).
+- TWIST : Neegy est une fusion d'Umbra entre le JOUEUR (notre héros, ou un double) et un roi au toucher d'or façon Midas de Fortnite (parodie, nom changé). D'où la statue d'or, le doré partout.
+- Kirkito après le ch. 1 : il tient une table (au casino), rôle mineur ; c'est un connard.
+- La Fricadelle au vaisseau : chef et juge des sandwichs (en ch'ti).
+- Sora : collègue de Maïa, et parfois il ouvre un passage vers un monde. Pas un gros rôle : il apparaît de temps en temps, parfois en mode ultime avec ses deux compagnons (canard mage, chien chevalier), parfois seul.
+- Correction du joueur : Neegy est une fusion d'Umbra entre « moi » (le joueur réel / son perso) et MIDAS (on peut le nommer, il vient de l'Agence). Le lore de Midas on s'en fiche : il est mort, on ne le revoit pas. Neegy ne le sait pas. Tout est révélé au chapitre Umbra (dossier trouvé dans l'usine à fusions).
+- ARC 1 = 10 CHAPITRES, puis le jeu passera sans doute à autre chose. Chapitre 10 = le chapitre Umbra (boss Flowser) : plus long que les autres, chute des mondes, on doit tout sauver, plein de persos alliés façon « Endgame » (ville-vitrine → usine à fusions → explosion, mondes recollés). Ordre : 1 Aeropolis, 2 Ch'Nord, 3 Lapins, 4 Projet Alphonse, 5 Jingle, 6 Laser Game, 7 Casino, 8 ?, 9 ?, 10 Umbra.
+- Chapitres 8 et 9 : pas encore décidés.
+- Chapitre 10, la toute fin avant le boss final : un énorme champ de bataille façon Endgame, ambiance post-apo « cosmic doomsday », plein de méchants et plein d'alliés, une très grande map. Alliés : nos héros créés (les joueurs), tout l'équipage du vaisseau (Triade, Fricadelle, Maïa, Neegy, lapins, Jingle), les 4 du Laser Game. D'ici là, nos héros auront peut-être de nouveaux pouvoirs.
+- POUVOIRS DES HÉROS (idée validée) : chaque chapitre débloque un pouvoir lié à son monde, tous réunis au chapitre 10. Les pouvoirs sont CUSTOMISABLES comme la création du héros (un écran façon créateur : formes, couleurs, style), ex. le Susano du Ch'Nord ou la cloche de Jingle dont on change le design ; d'une partie à l'autre on peut avoir des pouvoirs différents. Pour le monde Alphonse : plutôt un pouvoir COSMIQUE débloqué en faisant l'ascension du Mont Targon (au lieu de la magie de Bobigny). À faire : un mockup de l'écran de création de pouvoir.
+- POUVOIRS, précisions : un pouvoir par monde. Seul le Targon (monde Alphonse) propose PLUSIEURS pouvoirs cosmiques au choix (on en prend un). Ch'Nord = Susano CUSTOMISABLE (écran de création). Lapins = « armée de crétins » (comme l'ultime de Yoshi, en moins fort). Jingle = la cloche. Tous au même niveau de puissance. En combat : chaque pouvoir sur sa touche, comme les sorts d'un MMORPG, limite à fixer entre 3 et 5 équipés.
+- Pouvoirs : 3 équipés, touches 1-2-3. L'armée de lapins et la cloche sont AUSSI customisables (comme le Susano).
+- Personnalisation des pouvoirs (beaucoup de choix) :
+  - Susano : couleur et flammes/éclairs, arme (épée, arc, bouclier, poings, fricadelle géante…), forme/taille (squelette, buste, armure complète), masque/visage.
+  - Armée de lapins : costumes, comportement (foncent / lancent / protègent), cri (BWAAAH, variantes, insultes), monture (caddie, bouée, wagon…).
+  - Cloche : forme et matière (or, glace, cristal, rouillée…), effet (figer / ralentir / onde de choc), zone (petite et forte ou grande et faible). Pas de choix du son.
+  - Targon, 4 pouvoirs cosmiques au choix : Soleil (rayon en ligne), Lune (croissant boomerang), Étoile filante (comme Yuno et son nouveau grimoire : on pose des étoiles où on veut et on se téléporte dessus), Constellation (relie les ennemis, dégâts partagés).
+- Pouvoirs, suite : recharge mixte (petits pouvoirs au temps, gros pouvoirs à la jauge) ; pas de combos entre joueurs en coop ; on équipe ses 3 pouvoirs dans une SALLE DU VAISSEAU dédiée, qui ouvre un menu des pouvoirs avec une belle interface (là aussi la personnalisation). Versus « pouvoirs » séparé : beaucoup plus tard, pas important.
+- Pouvoirs : moment du déblocage selon le chapitre ; salle des pouvoirs = sanctuaire cosmique (étoiles, autel, pouvoirs qui flottent) ; ch7 casino = coup de dés (provisoire) ; ch1 et ch6 à trouver mieux.
+- Pouvoir ch1 = toucher d'or (Midas) : fige en statue d'or les ennemis collés à toi ; attention, ça marche aussi sur un coéquipier collé (gag voulu). Ch6 : toujours à trouver.
+- Pouvoir ch6 (provisoire) : des rollers (ceux du Slalom Club de Massine) qui font aller plus vite.
+- Révision : 5 POUVOIRS équipés (touches 1 à 5). Rollers (ch6) = pouvoir passif qu'il faut quand même activer (on les enfile / on les retire), personnalisables. Ch7 casino = une MACHINE 777 qu'on fait apparaître sur le terrain (tirage = effet du nul au jackpot), personnalisable.
