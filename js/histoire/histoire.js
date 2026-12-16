@@ -31,7 +31,7 @@ const CHAPS = {
   4: { SALLES: CH4.SALLES, ORDRE: CH4.ORDRE, SCRIPTS: CH4.SCRIPTS, BOSS: CH4.BOSS_FINAL },
 };
 const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH4.SALLES[p.progression.salle] ? 4 : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
-import { entrerVaisseau, sourisDeco, majDeco, toucheDeco, DECO } from './vaisseau.js';
+import { entrerVaisseau, sourisDeco, majDeco, toucheDeco, DECO, sortirMusiqueVaisseau } from './vaisseau.js';
 import { phaseFPS } from './fps.js';
 import { apparenceComplete, recevoir } from './machines.js';
 import { brancherJouables, brancherPourMatch } from './jouables.js';
@@ -115,6 +115,7 @@ export function ouvrirHistoire() {
   ecranEmplacements();
 }
 export function quitterHistoire() {
+  sortirMusiqueVaisseau();
   if (COOP.role) { finInvite(); fermerCoop('L\'hôte a quitté la partie.'); }
   nouveauRun();
   viderDialogues(); fermerEcrans(); invite(null);
@@ -398,6 +399,7 @@ const FX = {
 let mortEnCours = null;
 async function lancerChapitre(n, depuis = null) {
   const p = C.partie;
+  sortirMusiqueVaisseau();
   const { ORDRE, SCRIPTS, BOSS } = CHAPS[n] || CHAPS[1];
   p.progression.chapitre = n;
   if (!depuis) {

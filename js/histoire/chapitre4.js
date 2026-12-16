@@ -898,9 +898,11 @@ async function sommet($) {
   await $(impact('LA BOÎTE ROUGE !', '#d8262c'));
   await $(parler([
     N('Trois silhouettes dans une boîte rouge géante. Le premier sort un marteau et commence à construire un bunker. Sans raison.'),
-    D('batisseur', 'Salut à tous les amis ! Aujourd\'hui, on construit un bunker anti-Nuit-Éternelle, en vrai de vrai !'),
-    D('hurleur', 'AAAAAAAAAAAAH !!! C\'EST QUOI CE SINGE ?!? AAAAAAAAAAH !!!'),
-    D('pompeur', '(il fait des pompes) …quarante-huit… quarante-neuf… on lâche rien, la team…'),
+    D('batisseur', '(trois parpaings plus tard) …Hmm. C\'est un bon bunker.'),
+    D('hurleur', '(les mains sur les joues, trempé de sueur) OH P… C\'EST QUOI CE SINGE ?!?'),
+    N('Le cri est si sincère que Ducoe Bue doute de lui-même. Sa puissance baisse de 15 %.'),
+    D('bue', 'Pourquoi… pourquoi il crie comme ça… je suis un SCIENTIFIQUE…'),
+    D('pompeur', '(il fait des pompes sur un poulet-robot K.O.) ON EST BIEN, LES COACHÉS ?!'),
     D('marco', 'Ça ne suffira pas. Il faut un mur. Un VRAI mur.'),
     N('Marco ferme les yeux. Il se concentre. Il se multiplie. Enfin… pas lui. Juste une partie de lui. Une partie qui va par deux.'),
   ]));

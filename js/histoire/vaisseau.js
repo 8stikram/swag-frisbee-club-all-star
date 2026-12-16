@@ -25,7 +25,8 @@ import { W } from '../core/dom.js';
 import { ombreSol, neon } from './decors.js';
 import { planete, projeter } from './planete.js';
 import { Mouse } from '../game/state.js';
-import { sfx } from '../audio/audio.js';
+import { sfx, playTrack } from '../audio/audio.js';
+import { getTrackId } from '../data/music.js';
 import * as V from './decors-hd/vaisseau.js';
 
 // Le vaisseau fait trois écrans de large (decors-hd/vaisseau.js) : cockpit, salon,
@@ -142,8 +143,16 @@ function litMedical(g, x, y) {
 }
 
 // ---- entrer dans le vaisseau --------------------------------------------------
+// La musique du vaisseau : Stellar Orbital Station. On retient celle d'avant pour la
+// remettre quand on part en chapitre (sortirMusiqueVaisseau).
+let musiqueAvant = undefined;
+export function sortirMusiqueVaisseau() {
+  if (musiqueAvant !== undefined && getTrackId() === 'stellar') { if (musiqueAvant) playTrack(musiqueAvant); }
+  musiqueAvant = undefined;
+}
 export function entrerVaisseau(fx) {
   const p = C.partie;
+  if (getTrackId() !== 'stellar') { musiqueAvant = getTrackId(); playTrack('stellar'); }
   const j = entrerSalle(SALLE_VAISSEAU);
   const chap1 = p.progression.finis.includes(1);
   // le nom du vaisseau, les textes et les meubles du joueur (on les change à la console DÉCO)
