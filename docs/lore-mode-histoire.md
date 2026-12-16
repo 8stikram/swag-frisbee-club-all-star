@@ -176,7 +176,6 @@ Chaque secret n'est révélé qu'à son arc. Un secret qui tombe en ouvre toujou
 - L'Envoyeur et le Receveur sont **coéquipiers**.
 - Le héros porte **la Passe**, le quatrième Aspect. Maïa le savait dès le premier jour.
 
-**Ce que ce document ne dit pas** (volontairement, pour les arcs futurs) : qui a maudit Yuki, contre qui joue l'équipe de l'Envoyeur, ce que veut le Public, ce que l'Arbitre fera du héros, et qui était l'exilé de Konoha au Ch'Nord.
 
 ---
 
@@ -226,37 +225,14 @@ Le mode histoire est découpé en **arcs**, comme les extensions de Warcraft ou 
 - **Fin de l'arc** : le Père Noël tombe. Clochette se réveille. Jingle est une statue d'or qui sourit. Yuki se couche à ses pieds et ne bouge plus.
 - **Ce qui ouvre l'arc II** : en mourant, le Père Noël rit. *« Vous croyez que c'est moi qui ai eu l'idée ? »* Sous son traîneau, une Faille vers l'**Aeropolis-Reflet**. Neegy la regarde : *« Je connais cette ville. J'y suis mort. »* Et quelque part, pour la première fois depuis le Premier Lancer, **l'Arbitre ouvre un œil** : on a sonné une cloche à l'envers.
 
-### ARC II — « LES REFLETS » (environ 5 chapitres)
-*Méchant de l'arc : le **Roi des Reflets**, le double doré d'un champion qui a choisi l'Ordre (son identité est le grand secret de l'arc).*
-- Les mondes endormis ont des doubles. Avec la chute du Père Noël, leurs portes s'ouvrent.
-- Un chapitre par monde, chacun avec son genre :
-  - **Raccoon City**, *survival horror* : Leon et le virus doré d'Umbra.
-  - **Umbra Corporation**, *infiltration* : Flowser-Two retourne à l'usine qui l'a fabriqué, et Florian retrouve son nom.
-  - **Junkertown**, *Mad Max* : le tournoi de la décharge, Chopper.
-  - **Konoha**, *shōnen* : l'Ordre veut Kurama, et on découvre qui était l'exilé du Ch'Nord.
-- Fin d'arc : l'**Aeropolis-Reflet**, *le plus sombre*. La vérité sur Neegy. Le joueur affronte **lui-même**.
-
-### ARC III — « LE HORS-JEU »
-*Méchant de l'arc : ce qui n'a jamais été lancé.*
-- Tous les mondes rattrapés ont laissé des trous dans la Trajectoire. Par là entrent des choses qui n'ont jamais existé : sans couleur, sans son, sans élan.
-- Révélation : la voix qui a corrompu le Père Noël venait d'ici.
-- Les seuls mondes que le Hors-Jeu ne peut pas toucher sont ceux qui ne s'arrêtent jamais : **les lapins et les Yoshi deviennent des alliés clés**.
-- **Le Sous-Sol d'Isaac** est la porte : c'est là que tombe tout ce qu'on jette, et le Hors-Jeu s'en nourrit.
-
-### ARC IV — « LE PUBLIC ET L'ARBITRE »
-*Méchant de l'arc : peut-être personne. Peut-être les règles elles-mêmes.*
-- Le héros apprend que la Partie est **regardée** et que des êtres parient sur les mondes. **$Cyberleek** et son marché en sont la vitrine ; le registre volé par Cyberleek est une feuille de paris.
-- L'**Arbitre** se réveille pour de bon et veut sanctionner la cloche sonnée à l'envers. La sanction : rejouer le Tournoi. Tout de suite.
-- **2Hollis** entend enfin la vraie mélodie de la cloche : la seule capable de réveiller Jingle.
-
-### ARC V — « LA PARTIE »
-- Le Grand Tournoi est rejoué, honnêtement cette fois.
-- Le dernier match se joue contre le **Receveur**, pour faire revenir Lumen, et peut-être Jingle.
-- Le héros comprend la Passe : il ne gagne pas en gardant le disque, mais en le **donnant**.
-- **Et après ?** Le Premier Disque n'était qu'une passe. Le héros voit, au-delà de la Trajectoire, **l'autre équipe** qui attend. Le jeu peut continuer aussi longtemps qu'on veut.
+### APRÈS L'ARC I — on verra
+Rien n'est figé. Quand on a envie d'un nouveau truc (un perso, un monde, une blague), on le rajoute, et le lore se débrouille pour le recoller. Quelques idées en vrac, à prendre ou à jeter :
+- les **Reflets** : le double doré d'Aeropolis, et la vérité sur Neegy ;
+- de nouveaux mondes inventés pour l'histoire, comme le Ch'Nord ou l'Île des Lapins : les mondes d'origine des persos du roster (Konoha, Raccoon City, Junkertown…) servent de fond au lore, **on n'y va pas en chapitre** ;
+- le **Hors-Jeu** si on veut un grand méchant cosmique un jour ;
+- le **Public** qui parie sur les mondes, pour expliquer le casino.
 
 ---
-
 
 ## IX. RÈGLES D'ÉCRITURE (pour ne jamais casser le lore)
 
@@ -265,30 +241,17 @@ Le mode histoire est découpé en **arcs**, comme les extensions de Warcraft ou 
 - Chaque monde garde **son propre ton** (ch'ti, polar, absurde, horreur…). Le fil rouge reste discret : un indice par chapitre, jamais un cours magistral.
 - **Personne n'est méchant gratuitement** : le Père Noël voulait sauver son monde, Kirkito voulait sauver sa ville, le Receveur veut juste finir sa passe.
 - Les persos des autres licences gardent leur caractère d'origine. Le lore explique seulement **pourquoi ils sont tombés ici**.
-- **Rien n'est jamais fini.** Chaque méchant vaincu doit laisser une question, et chaque arc doit pouvoir en accueillir un nouveau entre deux.
+- **Le jeu doit rester marrant.** Le lore est là pour que les délires tiennent ensemble, pas pour devenir un devoir.
 
 ---
 
-## X. LES FILS À TIRER (réserve pour les futurs chapitres)
+## X. RAJOUTER N'IMPORTE QUOI
 
-Des pistes volontairement ouvertes, à utiliser quand on veut, sans rien casser :
-- **Léon**, le patron du club : pourquoi il sait tout des Failles. A-t-il un Reflet ?
-- **Mamie Trayette** : ce qu'elle reproche à Jingle. Ce qu'elle a perdu pendant la Guerre du Tournoi. Pourquoi sa mitraillette ne manque jamais un disque.
-- **Yuki** : qui l'a maudit, et si la malédiction peut se rompre.
-- **Clochette** : réveillée, elle sonne mieux que son père.
-- **Kurama** : les Bijû étaient-ils des disques vivants ?
-- **L'exilé de Konoha** qui a appris le Susano au Ch'Nord.
-- **Chopper** : à qui il a vendu des pièces de disques volés.
-- **Les autres Gardiens Éternels** : le Ch'Nord n'est peut-être pas le seul pays à en avoir.
-- **Lumen** : à quoi ressemblait le monde de Maïa, et qui d'autre en a survécu.
-- **Le Public** : un des parieurs triche peut-être en faveur du héros.
+Le principe du jeu : **on rajoute ce qu'on veut, quand on veut, et tout finit par se recoller**. Il n'y aura pas forcément tous les persos dans l'histoire, et ce n'est pas grave.
 
-## XI. COMMENT AJOUTER UN NOUVEAU MONDE OU UN NOUVEAU PERSO
+La colle qui fait tout tenir :
+- **Les Failles** : n'importe qui peut tomber de n'importe quel monde. Ça suffit à expliquer n'importe quel perso.
+- **Le frisbee** : dans tous les mondes, on finit par jouer. C'est la seule règle commune.
+- **L'or** : si un truc est doré, c'est qu'il est figé ou qu'il se fige.
 
-Pour qu'un nouveau perso s'imbrique dans le lore, il suffit de répondre à cinq questions :
-1. **Son monde** : quel ton, quel genre ? Il est réveillé, endormi, ou en train de se dorer ?
-2. **Son Aspect dominant** : Élan, Frappe ou Prise (et, très rarement, la Passe).
-3. **Comment il est tombé dans le multivers** : une Faille, une Clé, un enlèvement, un accident ?
-4. **Son lien avec l'Ordre ou les Relanceurs** : victime, Acheteur, Relanceur, neutre, ou ennemi des deux ?
-5. **Un secret** à garder pour plus tard.
-Son ultime en versus doit toujours raconter un petit bout de son histoire, comme la Cloche de Minuit de Jingle ou le chien de Yuki.
+Pour un nouveau perso, une seule question à se poser : **qu'est-ce qui est drôle ?** Le reste (son monde, comment il est arrivé) tient en une phrase. Son ultime raconte sa blague.
