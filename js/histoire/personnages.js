@@ -94,5 +94,6 @@ export const faceLeon = () => portraitHD('leon');
 export function inscrireJouables(heros) {
   enregistrerHD('neegy', donneesHeros(APPARENCES.neegy));
   enregistrerHD('kirkito', donneesHeros(APPARENCES.kirkito));
+  enregistrerHD('maia', donneesHeros(APPARENCES.femme));
   if (heros && heros.apparence) enregistrerHD('heros', donneesHeros(heros.apparence));
 }

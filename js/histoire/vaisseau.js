@@ -6,9 +6,9 @@
 //   à droite   la MACHINE À CAISSES, la MACHINE À SOUS juste à côté,
 //              la GARDE-ROBE (mannequin) et le casier (inventaire)
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterProp, chargerSalle } from './moteur.js';
+import { M, ajouterPnj, ajouterProp, chargerSalle, texteFlottant, onde } from './moteur.js';
 import { C, L, parler, cine, entrerSalle, nouveauJoueur, preparerMonde } from './contexte.js';
-import { APPARENCES, hdDe } from './personnages.js';
+import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { portraitHD } from '../render/hd/persos-hd.js';
 const QUI_FRIC = () => ({ qui: 'GARDIEN ÉTERNEL DE LA FRICADELLE', face: portraitHD('fricadelle'), couleur: '#c24f9a', droite: true });
 import { machineCaisses, machineASous, gardeRobe, inventaire } from './machines.js';
@@ -141,6 +141,7 @@ export function entrerVaisseau(fx) {
   // Léon (fixe), et Neegy blessé après le chapitre 1
   const leon = ajouterPnj({ ck: 'leon', x: 200, y: 420, face: 1, nom: 'LÉON', couleurNom: '#9fe8ff', invite: 'PARLER',
     async parler() { cine(true); await parler(dialogueLeon(p)); cine(false); } });
+  lapinDeCompagnie(p);
   const chap2 = p.progression.finis.includes(2);
   if (chap2) {
     // après le Ch'Nord : Neegy est debout, et le Gardien Éternel de la Fricadelle est à bord
@@ -148,6 +149,13 @@ export function entrerVaisseau(fx) {
       async parler() { cine(true); await parler(dialogueNeegy(p)); cine(false); } });
     ajouterPnj({ ck: 'fricadelle', x: 300, y: 505, face: 1, nom: 'GARDIEN DE LA FRICADELLE', couleurNom: '#ff7fd0', invite: 'PARLER',
       async parler() { cine(true); await parler(dialogueFricadelle(p)); cine(false); } });
+    if (p.progression.finis.includes(3)) {
+      // après l'île : Maïa et Sora sont à bord
+      ajouterPnj({ x: 520, y: 330, hd: hdDe(APPARENCES.femme), face: 1, nom: 'MAÏA', couleurNom: '#f2698c', invite: 'PARLER',
+        async parler() { cine(true); await parler(dialogueMaia(p)); cine(false); } });
+      ajouterPnj({ ck: 'sora', x: 860, y: 470, face: -1, nom: 'SORA', couleurNom: '#ff5a5a', invite: 'PARLER',
+        async parler() { cine(true); await parler(dialogueSora(p)); cine(false); } });
+    }
   } else if (chap1) {
     // Neegy, allongé sur son lit médical : le dessin debout, couché sur le côté
     const H = hdDe(APPARENCES.neegy);
@@ -171,6 +179,27 @@ export function entrerVaisseau(fx) {
 }
 
 // Les dialogues évolutifs
+const QUI_MAIA = () => ({ qui: 'MAÏA', face: faceDe(APPARENCES.femme), couleur: '#f2698c', droite: true });
+const QUI_SORA = () => ({ qui: 'SORA', face: portraitHD('sora'), couleur: '#d8262c', droite: true });
+function dialogueMaia(p) {
+  const n = (p.progression.vus.maia = (p.progression.vus.maia || 0) + 1);
+  sauver(p);
+  return [
+    [L(QUI_MAIA(), 'Tu m\'en veux ? D\'être partie sans rien dire ?'), L('heros', 'Un peu. Beaucoup. Mais tu es là.'), L(QUI_MAIA(), 'Je suis là.')],
+    [L(QUI_MAIA(), 'À Lumen, on lançait le disque au lever du soleil. Tout le monde. Même les vieux. Même les chiens.'), L(QUI_MAIA(), 'Un jour, on a arrêté de le lancer. Et le soleil ne s\'est plus levé.')],
+    [L(QUI_MAIA(), 'Le Lapin-Roi m\'a écrit. Enfin… il a dessiné une carotte qui pleure. Je crois que ça veut dire « reviens ».')],
+    [L(QUI_MAIA(), 'Ne t\'arrête jamais de lancer, d\'accord ? Même quand tout est fini. Surtout quand tout est fini.')],
+  ][(n - 1) % 4];
+}
+function dialogueSora(p) {
+  const n = (p.progression.vus.sora = (p.progression.vus.sora || 0) + 1);
+  sauver(p);
+  return [
+    [L(QUI_SORA(), 'Joli vaisseau ! Le mien était fait de blocs. Et il avait des canons. Et une fois il a explosé. Deux fois, en fait.')],
+    [L(QUI_SORA(), 'Ma Clé peut verrouiller un monde pour que personne ne le change en or. Mais il faut que le monde soit d\'accord.'), L('heros', 'Les mondes sont d\'accord ?'), L(QUI_SORA(), 'Ça dépend des jours.')],
+    [L(QUI_SORA(), 'Le Pôle, c\'est froid. Genre, TRÈS froid. Prends une écharpe. Ou deux.')],
+  ][(n - 1) % 3];
+}
 function dialogueFricadelle(p) {
   const n = (p.progression.vus.fricadelle = (p.progression.vus.fricadelle || 0) + 1);
   sauver(p);
@@ -217,7 +246,8 @@ function dialogueNeegy(p) {
 const CHAPITRES = [
   { n: 1, nom: 'LE KIDNAPPING', lieu: 'AEROPOLIS', lat: 14, lon: -20 },
   { n: 2, nom: 'LES GARDIENS DU CH\'NORD', lieu: 'LE CH\'NORD', lat: 32, lon: 70 },
-  { n: 3, nom: '???', lieu: 'BIENTÔT', lat: -26, lon: 150 },
+  { n: 3, nom: 'L\'ÎLE DES LAPINS', lieu: 'ÎLE DES LAPINS', lat: -26, lon: 150 },
+  { n: 4, nom: '???', lieu: 'BIENTÔT', lat: 62, lon: -120 },
 ];
 // La carte : la planète en pixel art qui tourne dans l'espace ; on la fait
 // tourner à la souris (glisser) et les chapitres restent épinglés à leur ville
@@ -234,7 +264,7 @@ function carte(lancer) {
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let k = 0; k < 140; k++) etoiles.push([Math.floor(r() * LR * 2), Math.floor(r() * LR * 2), r()]);
   const pins = CHAPITRES.map(c => {
-    const ok = c.n === 1 || (c.n === 2 && p.progression.finis.includes(1)), fini = p.progression.finis.includes(c.n);
+    const ok = c.n === 1 || (c.n <= 3 && p.progression.finis.includes(c.n - 1)), fini = p.progression.finis.includes(c.n);
     const b = el('button', 'hBtn petit hPin ' + (ok ? (fini ? 'vert' : 'jaune') : ''), `${ok ? (fini ? '✔' : '▶') : '🔒'} CH.${c.n} · ${c.nom}<br><small>${c.lieu}</small>`);
     if (!ok) b.disabled = true;
     b.onclick = () => { sfx('select'); fini0(); fermerEcrans(); lancer(c.n); };
@@ -334,4 +364,38 @@ export function toucheDeco(code) {
   if (!DECO.actif) return false;
   if (code === 'KeyR' && DECO.prise) { DECO.prise.pr.meuble.rot = -(DECO.prise.pr.meuble.rot || 1); sfx('move'); }
   return true;
+}
+
+// ---- Le lapin de compagnie --------------------------------------------------------------
+// Un lapin crétin clandestin a élu domicile à bord : il colle aux basques du héros,
+// trottine derrière lui et crie de temps en temps. On peut le caresser (E).
+const CRIS_LAPIN = ['BWAH ?', 'BWAAAAH !', 'bwah…', 'BWAH BWAH !', '*renifle*', 'BWAAAAAAAAAH !!!'];
+const PAROLES_LAPIN = [
+  ['BWAAAH ! ♥', '#ff7fd0'], ['bwah… (il se frotte contre ta jambe)', '#ffffff'],
+  ['BWAH ! (il te mord un peu le doigt)', '#ffd83a'], ['BWAAAAAH !!! (il fait le tour du vaisseau en hurlant)', '#ff5a5a'],
+  ['*il te tend une ventouse, c\'est un cadeau*', '#9fe8ff'],
+];
+function lapinDeCompagnie(p) {
+  const nom = (p.lapin && p.lapin.nom) || 'BWABWA';
+  let criT = 4 + Math.random() * 6, n = 0;
+  const l = ajouterPnj({ ck: 'lapin', x: 470, y: 480, face: 1, taille: .62, nom, couleurNom: '#ffffff', invite: 'CARESSER',
+    async parler() {
+      const [t, c] = PAROLES_LAPIN[n++ % PAROLES_LAPIN.length];
+      texteFlottant(l.x, l.y - 70, t, c, 13); onde(l.x, l.y + 30, '#ff7fd0', 60, .35); sfx('catch');
+      l.sautT = .5;
+    },
+    maj(q, dt) {
+      const j = M.joueur; if (!j) return;
+      // il suit le héros, un peu derrière lui, sans lui marcher dessus
+      const bx = j.x - (j.face || 1) * 56, by = j.y + 18, d = Math.hypot(bx - q.x, by - q.y);
+      if (d > 46 && !q.cible) q.cible = { x: bx, y: by, v: Math.min(330, 120 + d * 1.4) };
+      if (q.cible && Math.hypot(q.cible.x - bx, q.cible.y - by) > 30) { q.cible.x = bx; q.cible.y = by; }
+      if (!q.cible && Math.abs(j.x - q.x) > 4) q.face = j.x > q.x ? 1 : -1;
+      // de petits bonds quand il trottine, un grand quand on le caresse
+      q.sautT = Math.max(0, (q.sautT || 0) - dt);
+      q.z = q.sautT > 0 ? Math.sin((1 - q.sautT / .5) * Math.PI) * 26 : q.moving ? Math.abs(Math.sin(M.temps * 14)) * 6 : 0;
+      criT -= dt;
+      if (criT <= 0) { criT = 6 + Math.random() * 9; texteFlottant(q.x, q.y - 64, CRIS_LAPIN[Math.floor(Math.random() * CRIS_LAPIN.length)], '#ffffff', 10); }
+    } });
+  return l;
 }

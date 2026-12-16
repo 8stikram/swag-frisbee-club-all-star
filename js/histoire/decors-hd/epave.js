@@ -270,10 +270,10 @@ const HUBLOTS = [[-158, -4], [-118, -4], [92, -6], [132, -6], [172, -6]];
 const LAPIN_HUBLOT = 2;
 let MASQUE_TEXTE = null;  // le nom du vaisseau, en repère local
 function coque(t) {
-  // le nom gravé « KIRKITO-1 » en repère local
+  // le nom gravé « PRISE-1 » en repère local
   const s0 = 40, l0 = -44;
   MASQUE_TEXTE = new Set();
-  glyphes3x5('KIRKITO-1', (gx, gy) => { for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) MASQUE_TEXTE.add((s0 + gx * 2 + i) * 1000 + (l0 + gy * 2 + j)); });
+  glyphes3x5('PRISE-1', (gx, gy) => { for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) MASQUE_TEXTE.add((s0 + gx * 2 + i) * 1000 + (l0 + gy * 2 + j)); });
   for (let y = 20; y < YB; y++) for (let x = 150; x < 720; x++) {
     if (y >= sol(x)) continue;
     const [s, l] = versLocal(x + .5, y + .5);

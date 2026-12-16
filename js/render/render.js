@@ -2135,7 +2135,7 @@ function drawLegSprite(x, y, alpha, squash = 1) {
   ctx.translate(x, y);
   ctx.scale(1, squash);
   const ckC = G.leg && G.leg.caster && G.leg.caster.ck;
-  ctx.drawImage(ckC === 'lapinroi' ? CHIOTTE_SPRITE : ckC === 'neegy' ? STATUE_SPRITE : ckC === 'heros' ? DISQUE_SPRITE : LEG_SPRITE, -LEG_W / 2, -LEG_H, LEG_W, LEG_H);
+  ctx.drawImage(ckC === 'lapinroi' ? CHIOTTE_SPRITE : ckC === 'neegy' ? STATUE_SPRITE : (ckC === 'heros' || ckC === 'maia') ? DISQUE_SPRITE : LEG_SPRITE, -LEG_W / 2, -LEG_H, LEG_W, LEG_H);
   ctx.restore();
 }
 

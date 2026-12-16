@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// LA COOP EN LIGNE DU MODE HISTOIRE (de 2 à 8 joueurs).
+// LA COOP EN LIGNE DU MODE HISTOIRE (de 2 à 12 joueurs).
 //
 // L'hôte fait tourner le chapitre, comme en solo : ennemis, dégâts, scripts,
 // dialogues. Chaque coéquipier lui envoie ses gestes (où il est, où il vise,
@@ -11,7 +11,7 @@
 // joueur (le duel contre Don Kirkito : la visée puis le match) sont jouées par
 // l'hôte, les autres le regardent faire sur un écran d'attente.
 // ---------------------------------------------------------------------------
-import { M, pantin, creerJoueur, majJoueur, gesteDistant, dasher, eclat, onde, dirClavier, sourisMonde } from './moteur.js';
+import { M, pantin, creerJoueur, majJoueur, gesteDistant, dasher, eclat, onde, dirClavier, sourisMonde, MAX_COOP } from './moteur.js';
 import { ModeLibre } from '../core/mode-libre.js';
 import { heberger, rejoindre, envoyerA } from '../reseau/groupe.js';
 import { persoHeros, portraitHeros } from './heros-hd.js';
@@ -21,7 +21,8 @@ import { statsEffectives, sauver, DIFFICULTES } from './sauvegarde.js';
 import { OBJETS } from './donnees/objets.js';
 import { SALLES as SALLES1, DESSINS_PROPS, recevoirDon } from './chapitre1.js';
 import { SALLES as SALLES2 } from './chapitre2.js';
-const SALLES = { ...SALLES1, ...SALLES2 };
+import { SALLES as SALLES3 } from './chapitre3.js';
+const SALLES = { ...SALLES1, ...SALLES2, ...SALLES3 };
 import {
   UI_ETAT, ecran, el, echapper, fermerEcrans, toast, objectif, barreBoss, modeCine, fondu, titreSalle,
   ligneSpectateur, hud, majHud, couches,
@@ -51,7 +52,7 @@ const CH = {
   tP: 'throwPoseT', vT: 'viseT', m: 'moving', w: 'walk', st: 'stun', h: 'holding', a: 'alphaHD', sx: 'sixT', v: 'vie', vm: 'vieMax',
   mo: 'mort', mT: 'mortT', tT: 'touchT', iT: 'invulT', bo: 'bouclier', fx: 'fx', n: 'nom', cn: 'couleurNom', mn: 'montrerNom',
   ca: 'cache', B: 'boss', ty: 'type', l: 'lourd', u: 'ulti', tp: 'tp', ta: 'taille', et: 'etat',
-  sf: 'susForce', sb: 'sabre', tr: 'trace', se: 'susEchelle',
+  sf: 'susForce', sb: 'sabre', tr: 'trace', se: 'susEchelle', rn: 'reanimT', ko: 'koT',
 };
 // un zéro qui compte (un perso effacé), et ce que vaut un champ absent chez le coéquipier
 const GARDER_ZERO = { alphaHD: 1 };
@@ -101,6 +102,7 @@ export function annoncerDifficulte() { if (COOP.role === 'hote' && COOP.G) annon
 function messageHote(pair, m) {
   if (m.t === 'salut') {
     if (M.distants.some(j => j.idNet === pair.id)) return;
+    if (M.distants.length + 1 >= MAX_COOP) { envoyerA(pair, { t: 'quitte', raison: 'Le salon est plein (' + MAX_COOP + ' joueurs).' }, true); return; }
     const app = m.app;
     const j = creerJoueur(persoHeros(app), m.stats, String(m.nom || 'JOUEUR').slice(0, 16).toUpperCase());
     j.distant = true; j.idNet = pair.id; j.pair = pair; j.ultime = m.ultime === 'meteore' ? 'meteore' : 'nova';
@@ -388,6 +390,7 @@ function appliquerPhoto(P) {
     let p = I.persos.get(o.i);
     if (o.id && o.id === COOP.monId) p = I.moi;
     if (!p) { p = pantin({}); I.persos.set(o.i, p); }
+    if (o.id && !p.idNet) p.idNet = o.id;
     vus.add(o.i);
     if (p !== I.moi && p._A !== o.A) { p._A = o.A; Object.assign(p, persona(o.A)); }
     for (const [k, champ] of Object.entries(CH)) {

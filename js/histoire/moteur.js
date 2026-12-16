@@ -57,6 +57,37 @@ export function cibleProche(e) {
 }
 export const statsNet = j => j.sNet || (j.sNet = { di: 0, dr: 0, en: 0 });
 const vivants = () => M.joueurs.filter(j => !j.mort);
+// ---- À plusieurs : couleur de chaque joueur, transparence des alliés, relève -------------
+// Réglages locaux (chacun les siens) : l'opacité des alliés pour ne pas se confondre.
+export const OPTS = { allies: Math.min(1, Math.max(.2, +(localStorage.getItem('sbcbOpaciteAllies') || 1))) };
+export function reglerOpaciteAllies(v) { OPTS.allies = v; try { localStorage.setItem('sbcbOpaciteAllies', String(v)); } catch (e) { } }
+// Chaque joueur a sa couleur, la même sur tous les écrans (rangée par identifiant)
+const COULEURS_J = ['#35e0ff', '#ff5ad8', '#5df08a', '#ffd83a', '#ff8a3a', '#b08aff', '#ff5a5a', '#ffffff', '#3aa0ff', '#c8ff3a', '#ff9ac8', '#3affd0', '#d0a060', '#a0a8ff'];
+export const couleurIdParmi = (id, ids) => COULEURS_J[Math.max(0, [...ids].sort().indexOf(id)) % COULEURS_J.length];
+export const MAX_COOP = 12;
+export function couleurJ(p) {
+  const ids = M.joueurs.map(q => q.idNet || 'hote').sort();
+  return COULEURS_J[Math.max(0, ids.indexOf(p.idNet || 'hote')) % COULEURS_J.length];
+}
+// Un joueur K.O. se relève si un coéquipier reste près de lui RELEVE_T secondes,
+// ou tout seul au bout de KO_AUTO secondes. La salle est perdue si tout le monde tombe.
+export const RELEVE_T = 2.2, KO_AUTO = 30;
+function majReleve(dt) {
+  if (M.reseau && M.reseau.role === 'invite') return;
+  if (M.joueurs.length < 2 || !M.controle) return;
+  for (const d of M.joueurs) {
+    if (!d.mort) { d.koT = 0; d.reanimT = 0; continue; }
+    d.koT = (d.koT || 0) + dt;
+    const aide = M.joueurs.some(q => q !== d && !q.mort && Math.hypot(q.x - d.x, q.y - d.y) < 72);
+    d.reanimT = aide ? (d.reanimT || 0) + dt : Math.max(0, (d.reanimT || 0) - dt * .5);
+    if (d.reanimT >= RELEVE_T || d.koT >= KO_AUTO) {
+      d.mort = false; d.vie = Math.round(d.vieMax * .4); d.invulT = 2; d.diveDown = 0; d.forceFr = null;
+      d.koT = 0; d.reanimT = 0;
+      texteFlottant(d.x, d.y - 96, d.nom + ' SE RELÈVE !', '#5df08a', 15);
+      onde(d.x, d.y + 30, '#5df08a', 90, .45); son('catch');
+    }
+  }
+}
 const Gfaux = { now: 0, replay: null, bell: null };
 
 // ---- Un pantin : ce que le dessin HD lit sur un joueur du match --------------
@@ -416,6 +447,7 @@ export function majMonde(dt) {
   if (M.gel > 0) { M.gel -= dt; dt *= .08; }
   const j = M.joueur;
   for (const jj of M.joueurs) majJoueur(jj, dt);
+  majReleve(dt);
   for (const e of M.ennemis) majEnnemi(e, dt);
   for (const p of M.pnjs) { if (p.maj && M.controle) p.maj(p, dt, M); majPantin(p, dt); }
   majProjectiles(dt);
@@ -809,7 +841,11 @@ function majCamera() {
   const suit = !cb && vivants.length && !M.salle.fixe;
   const gx = suit ? vivants.reduce((s, j) => s + j.x, 0) / vivants.length : 480;
   const gy = suit ? vivants.reduce((s, j) => s + j.y, 0) / vivants.length : 300;
-  const z = cb ? 1.28 : suit ? 1.12 : 1, x = cb ? cb.x : gx, y = cb ? cb.y + 10 : gy;
+  // à plusieurs, si le groupe s'étale, la caméra recule pour garder tout le monde
+  let etal = 0;
+  for (const j of vivants) etal = Math.max(etal, Math.abs(j.x - gx) * 2, Math.abs(j.y - gy) * 3.2);
+  const zSuit = 1.12 - .12 * Math.min(1, Math.max(0, (etal - 380) / 320));
+  const z = cb ? 1.28 : suit ? zSuit : 1, x = cb ? cb.x : gx, y = cb ? cb.y + 10 : gy;
   const k = 1 - Math.pow(.02, dt);
   c.z += (z - c.z) * k; c.x += (x - c.x) * k; c.y += (y - c.y) * k;
 }
@@ -833,6 +869,15 @@ export function dessinerMonde(g = ctx) {
   dessinerDecor(g, M.salle, M.temps);
   // les accessoires posés au sol
   for (const p of M.props) if (p.sol && p.dessiner) dessinerProp(g, p);
+  // à plusieurs : un anneau de sa couleur sous chaque joueur (le sien plus épais)
+  if (M.joueurs.length > 1) for (const j of M.joueurs) {
+    const c = couleurJ(j), moi = j === M.joueur;
+    g.save(); g.globalAlpha = j.mort ? .5 : moi ? .95 : .7; g.strokeStyle = j.mort ? '#ff5340' : c; g.lineWidth = moi ? 4 : 2.5;
+    g.beginPath(); g.ellipse(j.x, j.y + PIEDS - 2, moi ? 30 : 26, moi ? 9 : 8, 0, 0, TAU); g.stroke();
+    // la relève : l'anneau se remplit en vert
+    if (j.mort && j.reanimT > 0) { g.globalAlpha = 1; g.strokeStyle = '#5df08a'; g.lineWidth = 5; g.beginPath(); g.ellipse(j.x, j.y + PIEDS - 2, 34, 11, 0, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, j.reanimT / RELEVE_T)); g.stroke(); }
+    g.restore();
+  }
   // la sortie, quand elle est ouverte : une flèche qui pulse
   if (M.sortieOuverte && M.salle.sortie) dessinerSortie(g, M.salle.sortie);
   // les butins au sol
@@ -868,6 +913,7 @@ export function dessinerMonde(g = ctx) {
   }
   g.globalAlpha = 1;
   g.restore();
+  if (M.controle) dessinerReperes(g);
   dessinerCombo(g);
   dessinerCutin(g);
   dessinerRang(g);
@@ -970,6 +1016,9 @@ function dessinerPerso(g, p) {
     g.save(); g.globalAlpha = .55 + .45 * Math.sin(M.temps * 60);
   }
   if (p.mort && p.ennemi) { g.save(); if (!p.boss) g.globalAlpha = Math.max(0, 1 - Math.max(0, p.mortT - 1.2) / .8); }
+  const transparent = p.joueur && p !== M.joueur && M.joueurs.length > 1 && OPTS.allies < 1;
+  if (transparent) { g.save(); g.globalAlpha = OPTS.allies; }
+  if (p.z) { g.save(); g.translate(0, -p.z); }
   if (p.invulT > 0 && p.joueur && Math.floor(M.temps * 18) % 2) { g.save(); g.globalAlpha = .45; dessinerHD(g, p, null, Gfaux); g.restore(); }
   else if (persoDe(p)) {
     if (p.taille && p.taille !== 1) {
@@ -979,8 +1028,10 @@ function dessinerPerso(g, p) {
       dessinerHD(g, p, frDe(p), Gfaux); g.restore();
     } else dessinerHD(g, p, frDe(p), Gfaux);
   }
+  if (p.z) g.restore();
   if (p.mort && p.ennemi) g.restore();
   if (p.touchT > 0) g.restore();
+  if (transparent) g.restore();
   if (p.apres) p.apres(g, p, M.temps);
   if (p.fx && FX[p.fx]) FX[p.fx](g, p, M.temps, false);
   if (p.bouclier > 0) FX.bouclier(g, p, M.temps);
@@ -1010,10 +1061,24 @@ function dessinerPerso(g, p) {
   // le nom des coéquipiers, et sa jauge de vie
   if (p.joueur && M.joueurs.length > 1 && p !== M.joueur) {
     g.font = '9px "Archivo Black", system-ui, sans-serif'; g.textAlign = 'center';
-    g.lineWidth = 3; g.strokeStyle = '#111318'; g.strokeText(p.nom || '', p.x, p.y - 98); g.fillStyle = p.couleurNom || '#5df08a'; g.fillText(p.nom || '', p.x, p.y - 98);
+    g.lineWidth = 3; g.strokeStyle = '#111318'; g.strokeText(p.nom || '', p.x, p.y - 98); g.fillStyle = couleurJ(p); g.fillText(p.nom || '', p.x, p.y - 98);
+    if (p.mort) {
+      const reste = Math.max(0, Math.ceil(KO_AUTO - (p.koT || 0)));
+      textePixel(g, 'K.O.', p.x, p.y - 124 + Math.sin(M.temps * 6) * 2, '#ff5340', 14, { ombre: '#0a0612' });
+      textePixel(g, M.joueur && !M.joueur.mort ? 'VA LE RELEVER · ' + reste + 'S' : reste + 'S', p.x, p.y - 108, '#ffffff', 8, { ombre: '#0a0612' });
+    }
     const l = 40, k = Math.max(0, p.vie / p.vieMax);
     g.fillStyle = 'rgba(10,8,16,.8)'; g.fillRect(p.x - l / 2 - 1, p.y - 94, l + 2, 6);
     g.fillStyle = '#5df08a'; g.fillRect(p.x - l / 2, p.y - 93, l * k, 4);
+  }
+  // soi-même, à plusieurs : une petite flèche de sa couleur au-dessus de la tête
+  if (p === M.joueur && M.joueurs.length > 1 && !p.mort) {
+    const y = p.y - 104 + Math.sin(M.temps * 5) * 3, c = couleurJ(p);
+    g.fillStyle = '#111318'; g.beginPath(); g.moveTo(p.x - 9, y - 3); g.lineTo(p.x + 9, y - 3); g.lineTo(p.x, y + 9); g.closePath(); g.fill();
+    g.fillStyle = c; g.beginPath(); g.moveTo(p.x - 6, y - 1); g.lineTo(p.x + 6, y - 1); g.lineTo(p.x, y + 6); g.closePath(); g.fill();
+  }
+  if (p === M.joueur && M.joueurs.length > 1 && p.mort) {
+    textePixel(g, 'K.O. · ATTENDS UN COÉQUIPIER · ' + Math.max(0, Math.ceil(KO_AUTO - (p.koT || 0))) + 'S', p.x, p.y - 112, '#ff5340', 9, { ombre: '#0a0612' });
   }
   // le nom des PNJ
   if (p.pnj && p.nom && p.montrerNom !== false) {
@@ -1171,6 +1236,52 @@ function dessinerSortie(g, s) {
   const t = M.salle.texteSortie || 'SORTIE ►';
   g.strokeText(t, cx, cy - 6 - a * 4); g.fillText(t, cx, cy - 6 - a * 4);
   g.restore();
+}
+
+// Ce qui est hors de l'écran : coéquipiers (leur couleur, rouge si K.O.), la sortie,
+// et les derniers ennemis. Une flèche au bord, avec une étiquette.
+function fleche(g, x, y, coul, texte) {
+  const m = 26, cx = W / 2, cy = H / 2;
+  const dx = x - cx, dy = y - cy;
+  const k = Math.min((W / 2 - m) / Math.max(1, Math.abs(dx)), (H / 2 - m - 30) / Math.max(1, Math.abs(dy)));
+  const ex = cx + dx * k, ey = cy + dy * k, a = Math.atan2(dy, dx);
+  g.save(); g.translate(ex, ey); g.rotate(a);
+  g.fillStyle = '#111318'; g.beginPath(); g.moveTo(16, 0); g.lineTo(-8, -12); g.lineTo(-8, 12); g.closePath(); g.fill();
+  g.fillStyle = coul; g.beginPath(); g.moveTo(12, 0); g.lineTo(-5, -8); g.lineTo(-5, 8); g.closePath(); g.fill();
+  g.restore();
+  if (texte) textePixel(g, texte, ex - Math.cos(a) * 26, ey - Math.sin(a) * 22 - 4, coul, 8, { ombre: '#0a0612' });
+}
+function dessinerReperes(g) {
+  const dehors = e => e.x < 14 || e.x > W - 14 || e.y < 14 || e.y > H - 60;
+  const multi = M.joueurs.length > 1;
+  if (multi) for (const j of M.joueurs) {
+    if (j === M.joueur) continue;
+    const e = versEcran(j.x, j.y - 20);
+    if (dehors(e)) fleche(g, e.x, e.y, j.mort ? '#ff5340' : couleurJ(j), j.mort ? (j.nom || '') + ' K.O.' : (j.nom || ''));
+  }
+  const s = M.sortieOuverte && M.salle && M.salle.sortie;
+  if (s) {
+    const sx = (s[0] + s[2]) / 2, sy = (s[1] + s[3]) / 2, e = versEcran(sx, sy);
+    if (dehors(e)) fleche(g, e.x, e.y, '#35e0ff', 'SORTIE');
+    // à côté de soi, des chevrons qui montrent le chemin
+    const j = M.joueur;
+    if (j && !j.mort && Math.hypot(sx - j.x, sy - j.y) > 200) {
+      const a = Math.atan2(sy - j.y, sx - j.x), p0 = versEcran(j.x, j.y + 10), z = M.cam.zv || 1;
+      g.save(); g.fillStyle = '#35e0ff';
+      for (let i = 0; i < 3; i++) {
+        const d = (52 + i * 14) * z, al = .25 + .75 * ((Math.floor(M.temps * 6) - i) % 3 === 0 ? 1 : .3);
+        g.globalAlpha = al; g.save(); g.translate(p0.x + Math.cos(a) * d, p0.y + Math.sin(a) * d * .7); g.rotate(a);
+        g.beginPath(); g.moveTo(6, 0); g.lineTo(-4, -7); g.lineTo(-1, 0); g.lineTo(-4, 7); g.closePath(); g.fill(); g.restore();
+      }
+      g.restore();
+    }
+  }
+  // les derniers ennemis, pour ne pas les chercher partout
+  const restants = M.ennemis.filter(e => !e.mort);
+  if (restants.length && restants.length <= 3 && !M.boss) for (const en of restants) {
+    const e = versEcran(en.x, en.y - 20);
+    if (dehors(e)) fleche(g, e.x, e.y, '#ff5340', null);
+  }
 }
 
 function dessinerViseur(g) {

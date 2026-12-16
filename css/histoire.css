@@ -209,17 +209,45 @@
 #histoire .hCoop b{display:block;font:900 3cqh 'Archivo Black',sans-serif;color:#fff;letter-spacing:.04em;text-shadow:.3cqh .3cqh 0 var(--encre)}
 #histoire .hCoop small{display:block;font:700 1.5cqh 'Chakra Petch',sans-serif;color:var(--neon);letter-spacing:.12em}
 #histoire .hSalon{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2cqh}
-#histoire .hCode{font:900 13cqh 'Archivo Black',sans-serif;letter-spacing:.18em;color:var(--or);text-shadow:.8cqh .8cqh 0 var(--encre),0 0 3cqh rgba(255,216,58,.55);
+#histoire .hCode{font:900 10cqh 'Archivo Black',sans-serif;letter-spacing:.16em;color:var(--encre);background:#fff;
+  border:.7cqh solid var(--encre);border-radius:2cqh;padding:.4cqh 2.4cqh .4cqh 3.6cqh;box-shadow:1.1cqh 1.1cqh 0 var(--or);transform:rotate(-1.5deg);
   user-select:all;pointer-events:auto}
 #histoire .hCodeSaisie{font:900 9cqh 'Archivo Black',sans-serif;letter-spacing:.2em;text-align:center;width:44cqh;padding:1cqh 0 1cqh .2em;color:var(--encre);
   background:#fff;border:.6cqh solid var(--encre);border-radius:2cqh;box-shadow:.8cqh .8cqh 0 var(--neon);text-transform:uppercase;outline:none;pointer-events:auto}
 #histoire .hCodeSaisie::placeholder{color:#c4ccd8}
-#histoire .hEquipe{display:grid;grid-template-columns:repeat(8,1fr);gap:1.2cqh;width:min(92cqw,140cqh)}
-#histoire .hMembre{display:flex;flex-direction:column;align-items:center;gap:.6cqh;padding:1cqh .4cqh;background:rgba(13,18,34,.9);
-  border:.4cqh solid var(--encre);border-radius:1.4cqh;box-shadow:.4cqh .4cqh 0 var(--neon);min-height:15cqh;justify-content:flex-end}
-#histoire .hMembre canvas{height:10cqh;image-rendering:pixelated}
-#histoire .hMembre .nom{font:700 1.5cqh 'Chakra Petch',sans-serif;color:#fff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#histoire .hMembre.vide{opacity:.35;box-shadow:none;border-style:dashed}
+#histoire .hEquipe{display:grid;grid-template-columns:repeat(6,1fr);gap:1.6cqh 1.4cqh;width:min(92cqw,128cqh)}
+#histoire .hSalon{position:relative}
+/* une carte par joueur : la tuile blanche à bord noir du menu, avec la couleur du joueur */
+#histoire .hMembre{--cj:#35e0ff;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:.5cqh;
+  padding:3.4cqh .5cqh .8cqh;min-height:18cqh;background:#fff;border:.45cqh solid var(--encre);border-radius:1.6cqh;
+  box-shadow:.7cqh .7cqh 0 var(--encre);overflow:hidden}
+#histoire .hMembre::before{content:'';position:absolute;left:0;right:0;top:0;height:62%;
+  background:repeating-linear-gradient(-55deg,var(--cj) 0 1.2cqh,color-mix(in srgb,var(--cj) 82%,#fff) 1.2cqh 2.4cqh);
+  border-bottom:.45cqh solid var(--encre)}
+#histoire .hMembre>*{position:relative}
+#histoire .hMembre .num{position:absolute;left:.7cqh;top:.4cqh;font:900 3.2cqh 'Archivo Black',sans-serif;color:#fff;
+  -webkit-text-stroke:.3cqh var(--encre);paint-order:stroke;letter-spacing:-.03em}
+#histoire .hMembre .chef{position:absolute;right:.6cqh;top:.7cqh;font:900 1.1cqh 'Archivo Black',sans-serif;color:var(--encre);
+  background:var(--or);border:.3cqh solid var(--encre);border-radius:.6cqh;padding:.1cqh .5cqh}
+#histoire .hMembre canvas{height:11cqh;image-rendering:pixelated;filter:drop-shadow(.4cqh .4cqh 0 rgba(17,19,24,.35))}
+#histoire .hMembre .nom{font:900 1.5cqh 'Archivo Black',sans-serif;color:var(--encre);max-width:100%;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+#histoire .hMembre.arrive{animation:hArrive .5s cubic-bezier(.2,1.6,.4,1) both}
+#histoire .hMembre.arrive::after{content:'';position:absolute;inset:0;background:var(--cj);animation:hFlash .45s ease-out forwards;pointer-events:none}
+@keyframes hArrive{from{transform:translateY(-5cqh) scale(1.35) rotate(-6deg);opacity:0}to{transform:none}}
+@keyframes hFlash{from{opacity:1}to{opacity:0}}
+#histoire .hMembre.vide{background:rgba(255,255,255,.08);border:.4cqh dashed rgba(255,255,255,.35);box-shadow:none;min-height:18cqh}
+#histoire .hMembre.vide::before{display:none}
+#histoire .hMembre.vide .num{color:rgba(255,255,255,.35);-webkit-text-stroke:0}
+#histoire .hMembre.vide .nom{color:rgba(255,255,255,.45);font-size:1.15cqh;animation:hClign 1.4s steps(2) infinite}
+@keyframes hClign{50%{opacity:.3}}
+/* l'arrivée d'un joueur : un bandeau qui traverse l'écran */
+#histoire .hNouveau{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) rotate(-4deg);display:flex;flex-direction:column;align-items:center;
+  background:#fff;border:.6cqh solid var(--encre);border-radius:1.6cqh;padding:1.2cqh 4cqw;box-shadow:1cqh 1cqh 0 var(--or);pointer-events:none;
+  animation:hBandeau 2.2s cubic-bezier(.2,1.4,.4,1) forwards;z-index:5}
+#histoire .hNouveau span{white-space:nowrap;font:900 5cqh 'Archivo Black',sans-serif;color:var(--encre);letter-spacing:.01em}
+#histoire .hNouveau b{font:900 2.4cqh 'Archivo Black',sans-serif;color:#fff;background:var(--encre);padding:.2cqh 1.4cqh;border-radius:.8cqh;margin-top:.4cqh}
+@keyframes hBandeau{0%{transform:translate(-170%,-50%) rotate(-4deg)}12%{transform:translate(-50%,-50%) rotate(-4deg)}82%{transform:translate(-50%,-50%) rotate(-4deg);opacity:1}100%{transform:translate(70%,-50%) rotate(-4deg);opacity:0}}
 #histoire .hCoop{position:relative}
 #histoire .hCoop .perso{flex:none;width:9cqh;height:11cqh;display:flex;align-items:flex-end;justify-content:center;background:linear-gradient(180deg,#1e2a48,#0d1222);
   border:.4cqh solid var(--neon);border-radius:1.2cqh;overflow:hidden}

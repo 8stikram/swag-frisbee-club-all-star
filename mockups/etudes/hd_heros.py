@@ -44,9 +44,13 @@ def plage(g, y, x0, motif):
 TONS = 'abcde'
 
 
-def ombrer(masque, t=TONS, largeur=.3, reflet=1, trait=True, sur=None, pas_de_trait=()):
+def ombrer(masque, t=TONS, largeur=.3, reflet=1, trait=True, sur=None, pas_de_trait=(), lisere=True, dessous=1):
     """masque : ensemble de (x, y). Renvoie {(x, y): ton}. `sur` : ce qui est
-    dessous (un bord posé sur le corps prend le creux au lieu du trait)."""
+    dessous (un bord posé sur le corps prend le creux au lieu du trait).
+    Mise à niveau HD (16/12) : l'ombre propre est plus large (un tiers du
+    volume, comme les manches de Leon), un liseré de reflet court le long du
+    bord éclairé (gauche et haut) dès que le volume est assez large, et le
+    dessous du volume (la rangée au-dessus du bord bas) passe à l'ombre."""
     out = {}
     dedans = lambda x, y: (x, y) in masque
     for (x, y) in masque:
@@ -54,7 +58,8 @@ def ombrer(masque, t=TONS, largeur=.3, reflet=1, trait=True, sur=None, pas_de_tr
         while dedans(x0 - 1, y): x0 -= 1
         x1 = x
         while dedans(x1 + 1, y): x1 += 1
-        w = max(1, min(5, round((x1 - x0 + 1) * largeur)))
+        larg = x1 - x0 + 1
+        w = max(1, min(6, round(larg * largeur * 1.25)))
         bord = [(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if not dedans(x + dx, y + dy)]
         if trait and bord:
             # le trait est sombre dehors ; contre le corps, un creux plus doux ;
@@ -66,8 +71,11 @@ def ombrer(masque, t=TONS, largeur=.3, reflet=1, trait=True, sur=None, pas_de_tr
                 continue
             out[(x, y)] = t[3]
             continue
-        ombre = any(not dedans(x + k, y + round(k * .7)) for k in range(1, w + 1))
-        lumiere = any(not dedans(x - k, y - round(k * .7)) for k in range(1, reflet + 1))
+        ombre = any(not dedans(x + k, y + round(k * .7)) for k in range(1, w + 1)) \
+            or any(not dedans(x, y + k + 1) and dedans(x, y + k) for k in range(1, dessous + 1))
+        lumiere = any(not dedans(x - k, y - round(k * .7)) for k in range(1, reflet + 1)) \
+            or (lisere and reflet and larg >= 6 and not dedans(x - 2, y)) \
+            or (lisere and reflet and not dedans(x, y - 2) and larg >= 4)
         out[(x, y)] = t[2] if ombre else t[0] if lumiere else t[1]
     return out
 
@@ -142,11 +150,31 @@ def tete_nue():
     # le pavé de peau laissé par les cheveux de Naruto s'en va : le crâne le remplace
     for (x, y) in list(v):
         if y <= 19 and v[(x, y)] in 'NM': del v[(x, y)]
+    # la bande d'ombre des cheveux de Naruto sur le front s'en va aussi : chaque
+    # coiffure pose désormais SA propre ombre portée sous sa frange
+    for (x, y) in list(v):
+        if y in (18, 19) and v[(x, y)] == 'J' and x <= 33: del v[(x, y)]
     crane = {p for p in CRANE if p[1] <= 21}
-    peau = ombrer(crane, 'MNJKL', largeur=.28, reflet=2, pas_de_trait=set(v))
+    peau = ombrer(crane, 'MNJKL', largeur=.28, reflet=2, pas_de_trait=set(v), lisere=False)
     out = dict(peau)
     out.update(v)
-    # la joue et le dessous de l'oreille, raccordés au crâne
+    # LE VISAGE, plus expressif (16/12) : des sourcils à part, épais et
+    # inclinés vers le nez (l'air décidé), la paupière qui déborde en petit
+    # trait au coin de l'œil, un reflet dans l'iris, l'arête et le bout du nez
+    # ombrés, une bouche en coin (le sourire en biais), le menton marqué.
+    for x in range(24, 40):
+        for y in (18, 19):
+            if out.get((x, y)) in ('J',) and x <= 33: out[(x, y)] = 'N'
+    for q in ((27, 18), (28, 18), (29, 18), (30, 18), (31, 19)): out[q] = '2'      # sourcil proche
+    for q in ((35, 18), (36, 18), (37, 18), (38, 18)): out[q] = '2'                # sourcil lointain
+    out[(39, 20)] = '2'                                                          # le trait de paupière qui déborde
+    out[(29, 21)] = 'y'; out[(36, 21)] = 'y'                                    # l'iris s'éclaire en haut
+    for q in ((28, 23), (29, 23), (30, 23)): out[q] = 'J'                        # la paupière basse, une ombre douce
+    out[(33, 24)] = 'K'; out[(32, 23)] = 'M'                                     # le bout du nez et son reflet
+    # la bouche : un trait sombre qui remonte au coin (le sourire en biais)
+    for q in ((32, 26), (33, 26), (34, 26)): out[q] = 'N'
+    out[(32, 26)] = 'K'; out[(33, 26)] = 'L'; out[(34, 26)] = 'L'; out[(35, 25)] = 'K'
+    out[(33, 27)] = 'J'
     return out
 
 
@@ -162,6 +190,11 @@ def torse_nu():
             if ch in 'hij': ch = 'N'                 # les chaînes s'en vont
             if ch in '5678': ch = 'N' if y == 46 else 'J'   # la ceinture aussi
             out[(x, y)] = ch
+    # l'ombre portée du menton sur le cou (16/12)
+    for x in range(29, 35):
+        if (x, 29) in out: out[(x, 29)] = 'K'
+    for x in range(29, 34):
+        if (x, 30) in out: out[(x, 30)] = 'J'
     return out
 
 
@@ -321,6 +354,99 @@ def ton(pixels, t):
     return {p: t for p in pixels}
 
 
+# ---------------------------------------------------------------------------
+# LES FINITIONS HD (16/12) : « il manque d'ombre, il manque de trucs stylés ».
+# Des outils pour poser, SUR une pièce déjà ombrée, ce qui fait le niveau des
+# persos HD (Leon, les Gardiens) : plis avec leur reflet, coutures, bandes
+# ombrées, ombres portées sur la peau, rivets. Ils ne peignent que la matière
+# de la pièce (jamais ses bords, sauf demande) : le gabarit ne bouge pas.
+# ---------------------------------------------------------------------------
+SEC = 'fghij'
+
+
+def ligne(a, b):
+    (x0, y0), (x1, y1) = [(int(round(v[0])), int(round(v[1]))) for v in (a, b)]
+    out = []
+    dx, dy = abs(x1 - x0), -abs(y1 - y0)
+    sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
+    err = dx + dy
+    while True:
+        out.append((x0, y0))
+        if (x0, y0) == (x1, y1): break
+        e2 = 2 * err
+        if e2 >= dy: err += dy; x0 += sx
+        if e2 <= dx: err += dx; y0 += sy
+    return out
+
+
+def chemin(pts):
+    if len(pts) == 1: return [(int(round(pts[0][0])), int(round(pts[0][1])))]
+    out = []
+    for a, b in zip(pts, pts[1:]):
+        for q in ligne(a, b):
+            if q not in out: out.append(q)
+    return out
+
+
+def tracer(px, pts, ton_, t=TONS, pas=1, decal=0, bords=False):
+    """Un trait (couture, liseré, fermeture…) sur la matière `t` de la pièce."""
+    for i, q in enumerate(chemin(pts)):
+        if (i + decal) % pas: continue
+        if q in px and (px[q] in t[:3] or (bords and px[q] in t)): px[q] = ton_
+
+
+def pli(px, pts, t=TONS, cote=(-1, 0), fort=False):
+    """Un pli de tissu : le sillon (l'ombre ; le creux s'il tombe déjà dans
+    l'ombre, ou si fort) et, juste à côté, côté lumière, son reflet."""
+    for q in chemin(pts):
+        if q not in px or px[q] not in t[:3]: continue
+        px[q] = t[3] if (fort or px[q] == t[2]) else t[2]
+        r = (q[0] + cote[0], q[1] + cote[1])
+        if r in px and px[r] == t[1]: px[r] = t[0]
+
+
+def couture(px, pts, t=TONS, pas=2, decal=0):
+    """Une couture piquée : des points de creux tous les `pas` pixels."""
+    tracer(px, pts, t[3], t, pas=pas, decal=decal)
+
+
+def bande(masque, t=SEC, largeur=.3):
+    """Une bande (bord-côte, galon, poignet) ombrée comme un volume, sans trait :
+    éclairée à gauche, à l'ombre à droite."""
+    return ombrer(masque, t=t, trait=False, largeur=largeur, lisere=False)
+
+
+def ombre_peau(p, calque, pixels, t='J', dur='K'):
+    """L'ombre portée d'un vêtement sur la peau du corps juste dessous (le bas
+    d'une manche sur le bras, le col sur le cou) : la première rangée au creux,
+    la suivante à l'ombre. `pixels` : liste ordonnée de rangées de pixels."""
+    peau = base()[calque]
+    for i, rangee in enumerate(pixels):
+        for q in rangee:
+            if peau.get(q) in ('M', 'N', 'J', 'K') and q not in p.calques[calque]:
+                p.calques[calque][q] = dur if i == 0 else t
+
+
+def sous_manche(p, y, x_max=64):
+    """L'ombre d'une manche qui s'arrête à la rangée y, sur le bras nu."""
+    ombre_peau(p, 'Bras', [[q for q in M_BRAS() if q[1] == y + 1 and q[0] <= x_max],
+                           [q for q in M_BRAS() if q[1] == y + 2 and q[0] <= x_max]])
+
+
+def logo_disque(p, calque, cx, cy, t='f', dedans=None):
+    """Le logo inventé du club : un petit disque volant de profil (3 × 2) et
+    sa traînée — jamais un vrai logo de marque."""
+    for (dx, dy), tt in (((0, 0), t), ((1, 0), t), ((2, 0), t), ((1, -1), 'A'), ((-1, 1), t), ((-2, 1), t)):
+        q = (cx + dx, cy + dy)
+        if dedans is None or q in dedans: p.calques[calque][q] = tt
+
+
+def rivet(px, q, clair='A', sombre='e'):
+    px[q] = clair
+    b = (q[0], q[1] + 1)
+    if b in px: px[b] = sombre
+
+
 # --- les masques du corps ----------------------------------------------------
 def M_TORSE(): return masque('Torse')
 def M_BRAS(): return masque('Bras')
@@ -349,38 +475,112 @@ def _chaussure(y0, bout, semelle=2, talon=0):
 
 
 def chaussures():
-    # BASKETS : basses, semelle blanche, une virgule de la couleur 2
-    p = piece('chaussures', 'baskets', 'Baskets', ('#e8e8ec', '#d63a3a'), fixes={'A': '#fbfbfd', 'B': '#c9ccd4', 'C': '#8a8e99'})
-    for dessus, sem in _chaussure(72, 5):
-        p.poser('Pieds', ombrer(dessus, largeur=.25))
-        p.poser('Pieds', {q: ('A' if q[1] == min(y for _, y in sem) else 'B') for q in sem})
-        xs = sorted({x for x, _ in dessus}); y = 75
-        for i, x in enumerate(xs[1:6]): p.calques['Pieds'][(x, y - (i // 2))] = 'g' if i < 4 else 'h'
-        for x in xs[1:3]: p.calques['Pieds'][(x, 72)] = 'C'       # le col, les lacets
-    # RANGERS : montantes, cuir sombre, semelle crantée
-    p = piece('chaussures', 'rangers', 'Rangers', ('#3a2d24', '#1c1714'), fixes={'A': '#141418', 'B': '#0a0a0c'})
+    # Mise à niveau HD (16/12) : chaque chaussure a sa tige ombrée, son col
+    # (l'ouverture sombre), ses lacets en croix sur le cou-de-pied, son bout
+    # éclairé, une semelle marquée (le liseré clair, le flanc, les crans) et un
+    # logo INVENTÉ (deux chevrons « vitesse », jamais une vraie marque).
+    def lacets(px, x1, y_haut, y_bas, clair='A', sombre='C'):
+        for i, y in enumerate(range(y_haut, y_bas + 1)):
+            x = x1 - 1 + (y - y_haut) // 2 + (1 if y >= 74 else 0)
+            for q, t in (((x, y), clair if i % 2 == 0 else sombre), ((x + 1, y), sombre if i % 2 == 0 else clair)):
+                if q in px: px[q] = t
+
+    def semelle(px, sem, haut='A', flanc='B', crans='C'):
+        y_h = min(y for _, y in sem)
+        for q in sem:
+            if q[1] == y_h: px[q] = haut
+            else: px[q] = crans if q[0] % 3 == 0 else flanc
+
+    def chevrons(px, x0, y, t1='g', t2='h'):
+        for (dx, dy) in ((1, -1), (0, 0), (1, 1)):
+            q = (x0 + dx, y + dy)
+            if q in px: px[q] = t1
+        for (dx, dy) in ((3, -1), (2, 0), (3, 1)):
+            q = (x0 + dx, y + dy)
+            if q in px: px[q] = t2
+
+    # BASKETS : basses, semelle blanche, le talon et l'éclair de la couleur 2
+    p = piece('chaussures', 'baskets', 'Baskets', ('#e8e8ec', '#d63a3a'), fixes={'A': '#fbfbfd', 'B': '#c9ccd4', 'C': '#8a8e99', 'D': '#3a3a44'})
+    for dessus, sem in _chaussure(71, 5):
+        px = ombrer(dessus | sem, largeur=.25)
+        x0 = min(x for x, y in dessus if y == 71); x1 = max(x for x, y in dessus if y == 71)
+        bout = max(x for x, y in dessus)
+        # le col : l'ouverture sombre, la languette claire devant
+        for x in range(x0 + 1, x1 - 1): px[(x, 71)] = 'D'
+        px[(x1 - 1, 71)] = 'a'
+        # le contrefort du talon, en couleur 2 ombrée
+        for q in dessus:
+            if q[0] <= x0 and q[1] >= 72: px[q] = 'g' if q[1] < 75 else 'h'
+            if q[0] == x0 + 1 and 73 <= q[1] <= 75: px[q] = 'h'
+        # les lacets en croix sur le cou-de-pied
+        for (x, y), t in (((x1 - 1, 72), 'A'), ((x1, 72), 'C'), ((x1, 73), 'A'), ((x1 + 1, 73), 'C'), ((x1 + 1, 74), 'A'), ((x1 + 2, 74), 'C')):
+            if (x, y) in px: px[(x, y)] = t
+        # l'éclair du flanc (logo inventé)
+        for (x, y) in ((x0 + 4, 73), (x0 + 5, 73), (x0 + 3, 74), (x0 + 4, 74), (x0 + 2, 75), (x0 + 3, 75)):
+            if (x, y) in px: px[(x, y)] = 'g' if y < 75 else 'h'
+        # le bout éclairé, la couture de la pièce de bout
+        px[(bout - 1, 75)] = 'a'; px[(bout - 2, 75)] = 'a'
+        for y in (75, 76): px[(bout - 3, y)] = 'c'
+        # la semelle : le liseré blanc, le flanc gris, les crans
+        for q in sem:
+            px[q] = ('A' if q[0] < bout - 1 else 'B') if q[1] == 77 else ('C' if q[0] % 3 == 0 else 'B')
+        p.poser('Pieds', px)
+    # RANGERS : montantes, cuir sombre ciré, lacets dans des œillets de métal,
+    # le col rembourré, le bout qui brille, la semelle crantée
+    p = piece('chaussures', 'rangers', 'Rangers', ('#3a2d24', '#1c1714'), fixes={'A': '#141418', 'B': '#0a0a0c', 'R': '#9aa0aa', 'W': '#e8e4dc'})
     for dessus, sem in _chaussure(69, 4, semelle=2):
-        p.poser('Pieds', ombrer(dessus, largeur=.3))
-        p.poser('Pieds', {q: ('A' if (q[0] + q[1]) % 2 else 'B') for q in sem})
-        for y in (70, 72):
-            for x in sorted({x for x, yy in dessus if yy == y})[1:-1]: p.calques['Pieds'][(x, y)] = 'h'
-    # MONTANTES : des baskets hautes, le col rembourré de la couleur 2
-    p = piece('chaussures', 'montantes', 'Montantes', ('#2a2f3a', '#e8e8ec'), fixes={'A': '#fbfbfd', 'B': '#c9ccd4'})
+        px = ombrer(dessus, largeur=.3, reflet=2)
+        xs = lambda y: sorted(x for x, yy in dessus if yy == y)
+        x0, x1 = xs(69)[0], xs(69)[-1]
+        for x in range(x0, x1 + 1): px[(x, 69)] = 'h' if x < x1 else 'i'          # le col rembourré
+        for x in range(x0 + 1, x1): px[(x, 70)] = 'j' if x == x0 + 1 else px[(x, 70)]
+        # les œillets et les lacets le long du devant
+        for y in range(70, 75):
+            xf = xs(y)[-1] - (1 if y < 74 else 3)
+            px[(xf, y)] = 'R' if y % 2 == 0 else 'e'
+            if y % 2 == 1 and (xf - 1, y) in px: px[(xf - 1, y)] = 'd'
+        # le pli de cheville, le bout ciré qui brille, la trépointe piquée
+        pli(px, [(x0 + 1, 73), (x1 - 2, 72)])
+        bout = max(x for x, y in dessus)
+        px[(bout - 2, 75)] = 'W'; px[(bout - 3, 75)] = 'a'; px[(bout - 1, 76)] = 'a'
+        for x in range(x0, bout + 1):
+            if (x, 76) in px and x % 2 == 0 and px[(x, 76)] in 'bc': px[(x, 76)] = 'd'
+        for q in sem: px[q] = 'A' if q[1] == 77 or (q[0] // 2) % 2 else 'B'
+        p.poser('Pieds', px)
+    # MONTANTES : des baskets hautes, le col rembourré de la couleur 2, la pointe
+    # en caoutchouc, le rond de cheville avec le petit disque du club
+    p = piece('chaussures', 'montantes', 'Montantes', ('#2a2f3a', '#e8e8ec'), fixes={'A': '#fbfbfd', 'B': '#c9ccd4', 'C': '#8a8e99'})
     for dessus, sem in _chaussure(69, 5):
-        p.poser('Pieds', ombrer(dessus, largeur=.25))
-        p.poser('Pieds', {q: ('A' if q[1] == min(y for _, y in sem) else 'B') for q in sem})
+        px = ombrer(dessus, largeur=.25)
+        x0 = min(x for x, y in dessus if y == 69); x1 = max(x for x, y in dessus if y == 69)
         for q in dessus:
-            if q[1] in (69, 70): p.calques['Pieds'][q] = 'g' if q[1] == 69 else 'h'
+            if q[1] in (69, 70): px[q] = 'g' if q[1] == 69 else ('h' if q[0] < x1 else 'i')
+        lacets(px, x1, 71, 75)
+        # le rond de cheville : un disque de la couleur 2
+        for q, t in (((x0 + 1, 72), 'g'), ((x0 + 2, 72), 'f'), ((x0 + 1, 73), 'h'), ((x0 + 2, 73), 'g')): px[q] = t
+        # la pointe en caoutchouc et la bande de semelle qui remonte
+        bout = max(x for x, y in dessus)
         for q in dessus:
-            if q[1] == 76 and q[0] % 2: p.calques['Pieds'][q] = 'g'
-    # DERBIES : chaussures de ville, cuir ciré, fines
+            if q[1] == 76: px[q] = 'A' if q[0] < bout - 1 else 'B'
+            if q[1] == 75 and q[0] >= bout - 2: px[q] = 'A'
+        semelle(px, sem)
+        p.poser('Pieds', px)
+    # DERBIES : chaussures de ville, cuir ciré, fines, bout golf piqué
     p = piece('chaussures', 'derbies', 'Derbies', ('#4a2a18', '#2a1a10'), fixes={'A': '#1a1210', 'W': '#ffffff'}, depart=False)
-    for dessus, sem in _chaussure(73, 4, semelle=1):
-        p.poser('Pieds', ombrer(dessus, largeur=.3, reflet=2))
-        p.poser('Pieds', {q: 'A' for q in sem})
+    for dessus, sem in _chaussure(71, 4, semelle=1):
+        px = ombrer(dessus, largeur=.3, reflet=2)
         top = min(y for _, y in dessus)
-        xs = sorted({x for x, y in dessus if y == top + 2})
-        if len(xs) > 2: p.calques['Pieds'][(xs[1], top + 2)] = 'W'           # le reflet du cuir ciré
+        x0 = min(x for x, y in dessus if y == top); x1 = max(x for x, y in dessus if y == top)
+        for x in range(x0 + 1, x1): px[(x, top)] = 'e'                         # l'ouverture
+        px[(x1, top + 1)] = 'j'; px[(x1 + 1, top + 2)] = 'j'                    # les lacets
+        bout = max(x for x, y in dessus)
+        px[(bout - 2, 75)] = 'W'; px[(bout - 1, 75)] = 'a'; px[(bout - 3, 76)] = 'a'
+        for y in (75, 76, 77): px[(bout - 4, y)] = 'd' if (bout - 4, y) in px else None
+        px = {q: t for q, t in px.items() if t}
+        for q in dessus:
+            if q[0] <= x0 and q[1] >= 76: px[q] = 'A'                            # le talon
+        for q in sem: px[q] = 'A'
+        p.poser('Pieds', px)
 
 
 # ===========================================================================
@@ -587,8 +787,62 @@ def _poser_haut(p, buste, manches, largeur=.3):
     p.poser('Bras', ombrer(manches, largeur=largeur, sur=M_BRAS()))
 
 
+def _plis_buste(px, t=TONS, bas=47, ventre=True):
+    """Le drapé d'un haut : deux plis qui partent des aisselles vers le
+    ventre, deux petits plis au-dessus de l'ourlet, l'ombre portée sous les
+    pectoraux (une ligne douce), l'ourlet qui retombe à l'ombre."""
+    pli(px, [(24, 34), (26, 37), (27, 40)], t)
+    pli(px, [(39, 34), (37, 37), (36, 39)], t)
+    if ventre:
+        pli(px, [(27, bas - 3), (28, bas - 1)], t)
+        pli(px, [(35, bas - 4), (34, bas - 1)], t)
+    for x in range(25, 39):
+        q = (x, 38)
+        if q in px and px[q] == t[1] and x % 3 != 0: px[q] = t[2] if x > 31 else px[q]
+
+
+def _plis_manches(px, jusque, t=TONS, longues=True):
+    """Les manches : un pli vertical sur le haut du bras, et pour les longues,
+    le pli du coude (le sillon et son reflet au-dessus) et deux plis en
+    accordéon au-dessus du poignet."""
+    for x0, sens in ((17, 1), (43, 1)):
+        pli(px, [(x0, 33), (x0, 35)], t)
+    if longues and jusque >= 44:
+        for xa, xb in ((15, 20), (41, 46)):
+            pli(px, [(xa, 42), (xa + 2, 41), (xb - 1, 42)], t, cote=(0, -1))
+            pli(px, [(xa + 1, jusque - 3), (xb - 2, jusque - 2)], t, cote=(0, -1))
+
+
 # l'encolure ronde : la peau du cou reste visible au-dessus
 ENCOLURE = {(x, y) for y in range(30, 33) for x in range(27, 36) if (x - 31) ** 2 / 16 + (y - 29.5) ** 2 / 6 <= 1}
+
+
+def _col_rond(p, b, t=SEC, ton_corps=TONS):
+    """Le col côtelé autour de l'encolure, ombré comme un boudin, et l'ombre
+    qu'il pose sur la poitrine juste dessous."""
+    anneau = {q for q in b if any((q[0] + dx, q[1] + dy) in ENCOLURE for dx, dy in ((0, -1), (1, 0), (-1, 0), (1, -1), (-1, -1)))}
+    p.poser('Torse', bande(anneau, t))
+    px = p.calques['Torse']
+    for q in b:
+        if q not in anneau and (q[0], q[1] - 1) in anneau and 28 <= q[0] <= 35 and px.get(q) in ton_corps[:2]:
+            px[q] = ton_corps[2]
+    return anneau
+
+
+def _ourlet_manches(p, m, y0, y1, t=SEC):
+    """Le bord des manches (une bande ombrée) et son ombre sur le bras nu."""
+    bord = {q for q in m if y0 <= q[1] <= y1}
+    p.poser('Bras', bande(bord, t))
+    for q in bord:
+        if (q[0] + 1, q[1]) not in bord: p.calques['Bras'][q] = t[4]
+    sous_manche(p, y1)
+
+
+def _ourlet_buste(p, b, t=TONS):
+    """L'ourlet du bas : la dernière rangée au creux, retournée."""
+    px = p.calques['Torse']
+    for q in b:
+        if (q[0], q[1] + 1) not in b and px.get(q) in t[:3]: px[q] = t[3]
 
 
 def hauts():
@@ -597,10 +851,12 @@ def hauts():
     p = piece('haut', 'tshirt', 'T-shirt', ('#e8e8ec', '#d63a3a'), fixes=F)
     b, m = _buste(col=ENCOLURE), _manches(jusque=38)
     _poser_haut(p, b, m)
-    for q in b:
-        if any((q[0] + dx, q[1] + dy) in ENCOLURE for dx, dy in ((0, -1), (1, 0), (-1, 0))): p.calques['Torse'][q] = 'h'
-    for q in m:
-        if q[1] >= 37: p.calques['Bras'][q] = 'g' if q[1] == 37 else 'h'
+    _col_rond(p, b)
+    _plis_buste(p.calques['Torse'])
+    _plis_manches(p.calques['Bras'], 38, longues=False)
+    _ourlet_manches(p, m, 37, 38)
+    _ourlet_buste(p, b)
+    logo_disque(p, 'Torse', 35, 36, dedans=b)
     # DÉBARDEUR : les épaules nues
     p = piece('haut', 'debardeur', 'Débardeur', ('#f0f0f2', '#3a3a40'), fixes=F)
     b = _buste(ampleur=0) - {(x, y) for y in range(30, 36) for x in range(20, 44) if x <= 24 or x >= 38} - ENCOLURE
@@ -789,19 +1045,69 @@ def _texture(px, masque, sens='bas', pas=3, decal=0):
     return px
 
 
+def _meches(px, masque, sens='bas', pas=3, decal=0):
+    """Mise à niveau HD (16/12) : des MÈCHES au lieu de pointillés. Des sillons
+    continus (le ton d'ombre) qui suivent le sens des cheveux, coupés tous les
+    quelques pixels pour que les mèches se chevauchent ; le creux au bout des
+    sillons, là où deux mèches se séparent."""
+    for (x, y) in masque:
+        if px.get((x, y)) not in ('a', 'b'): continue
+        if sens == 'bas':
+            if (x + decal) % (pas + 1) == 0 and (y + x * 2) % 7 not in (0, 1): px[(x, y)] = 'c'
+        elif sens == 'arriere':
+            if (x + y + decal) % (pas + 2) == 0 and ((x - y) // 3) % 3 != 0: px[(x, y)] = 'c'
+    # le creux au bout de chaque sillon
+    for (x, y) in masque:
+        if px.get((x, y)) == 'c' and px.get((x, y + 1)) in ('a', 'b') and (x + y) % 2 == 0 and sens in ('bas', 'arriere'):
+            nb = (x - 1, y + 1) if sens == 'arriere' else (x, y + 1)
+            if px.get(nb) in ('a', 'b'): px[nb] = 'd'
+    return px
+
+
+def _halo(px, masque, x_max=35, decal=0):
+    """Le reflet des cheveux à la façon des persos HD : un anneau clair sous
+    le haut du crâne, côté lumière (en haut à gauche), coupé en mèches."""
+    for (x, y) in masque:
+        if x > x_max or px.get((x, y)) not in ('b', 'c'): continue
+        haut = [(x, y - k) in masque for k in (1, 2, 3, 4)]
+        if haut[0] and haut[1] and not haut[3] and (x + decal) % 4 != 3:
+            px[(x, y)] = 'a'
+    return px
+
+
+def ombre_frange(p, tete, profondeur=2, x_min=24):
+    """L'ombre portée de la frange sur le visage : le creux de la peau juste
+    sous la mèche, l'ombre douce en dessous. Seulement sur la peau nue (ni les
+    yeux, ni les sourcils)."""
+    peau = base()['Tete']
+    for (x, y) in list(tete):
+        if x < x_min: continue
+        for k in range(1, profondeur + 1):
+            q = (x, y + k)
+            if q in tete or peau.get(q) not in ('M', 'N', 'J'): break
+            if all((x, y + j) not in tete for j in range(1, k)):
+                deja = p.calques['Tete'].get(q)
+                t = 'K' if k == 1 else 'J'
+                if deja != 'K': p.calques['Tete'][q] = t
+
+
 def coiffure(id, nom, couleur, tete=(), dos=(), sens='bas', pas=3, depart=True, rase=(), largeur=.3):
     p = piece('cheveux', id, nom, (couleur, '#e8392f'), depart=depart)
     tete, dos = set(tete) - set(), set(dos)
+    if tete: ombre_frange(p, tete)
     if rase:
         # les côtés rasés : un duvet de la couleur des cheveux, foncé et piqué
         for q in rase:
             if q in CRANE: p.calques['Tete'][q] = 'd' if (q[0] + q[1]) % 2 else 'c'
-    px = ombrer(tete, largeur=largeur, reflet=2, sur=CRANE)
-    if sens: _texture(px, tete, sens, pas)
+    px = ombrer(tete, largeur=largeur, reflet=2, sur=CRANE, lisere=False)
+    if sens in ('bas', 'arriere'): _meches(px, tete, sens, pas)
+    elif sens: _texture(px, tete, sens, pas)
+    if sens != 'boucles': _halo(px, tete)
     p.poser('Tete', px)
     if dos:
-        pd = ombrer(dos, largeur=.35, reflet=1)
-        if sens: _texture(pd, dos, 'bas', pas)
+        pd = ombrer(dos, largeur=.35, reflet=1, lisere=False)
+        if sens: _meches(pd, dos, 'bas', pas)
+        _halo(pd, dos, x_max=64)
         p.poser('Dos', pd)
     return p
 
@@ -811,7 +1117,11 @@ def coiffures():
     p = piece('cheveux', 'rase', 'Rasé', ('#2a1c12', '#e8392f'))
     for q in calotte(front=13, nuque=21, epais=0):
         p.calques['Tete'][q] = 'c' if (q[0] + 2 * q[1]) % 3 else 'd'
-    coiffure('court', 'Court', '#5a3a22', tete=calotte(14, 22) | pics([(x, 7 + abs(x - 30) // 4, -90 + (x - 30) * 6) for x in range(24, 39, 3)], 2, 2.4), sens='arriere')
+    # COURT (la coupe par défaut) : des épis sur le dessus, une frange en mèches
+    # pointues qui tombent vers l'avant, la patte devant l'oreille
+    court = calotte(13, 21) | pics([(x, 7 + abs(x - 30) // 4, -90 + (x - 30) * 6) for x in range(24, 39, 3)], 2, 2.4) \
+        | pics([(29, 12, 60), (32, 12, 70), (35, 12, 62), (38, 13, 75), (40.5, 13, 95)], 4.2, 3.2) | rect(24, 17, 25, 20)
+    coiffure('court', 'Court', '#5a3a22', tete=court - OREILLE, sens='arriere')
     raie = calotte(15, 22) | poly([(30, 9), (42, 11), (42, 17), (38, 15), (33, 14), (30, 13)])
     coiffure('raie', 'Raie sur le côté', '#3a2414', tete=raie, sens='arriere')
     rideaux = calotte(13, 22) | poly([(31, 7), (36, 9), (41, 14), (41, 21), (39, 20), (37, 16), (33, 13)]) \
@@ -1150,10 +1460,17 @@ def armes():
         p.calques['Bras'][(int(x), int(y))] = 'f' if t % 2 else 'g'
     # LE FUSIL du caïd (tenu le long du corps, dans la main lointaine)
     p = piece('arme', 'fusil', 'Fusil', ('#2a2a30', '#6a4a2a'), fixes=F, depart=False)
-    canon = trait_epais([(45, 44), (52, 26)], 1.1)
-    crosse = trait_epais([(43, 50), (45, 44)], 2.2)
-    p.poser('Bras', ombrer(canon, largeur=.3))
-    p.poser('Bras', secondaire(ombrer(crosse, largeur=.4)))
+    # un fusil à pompe posé sur l'épaule : canon épais qui dépasse derrière la tête,
+    # pompe en bois, boîtier sombre dans la main, crosse qui descend le long de la jambe
+    canon = trait_epais([(46.2, 52), (53.2, 22)], 1.5)
+    pompe = trait_epais([(49.3, 39), (50.6, 33.5)], 2.1)
+    boitier = trait_epais([(45.4, 57), (46.6, 50)], 2.3)
+    crosse = poly([(43.4, 57), (47.6, 57.5), (46.8, 65), (43.2, 66.5), (42.4, 64.5)])
+    p.poser('Dos', ombrer(canon, largeur=.35, reflet=1))
+    p.poser('Dos', secondaire(ombrer(pompe, largeur=.4, reflet=1)))
+    for y in (34, 36, 38): p.calques['Dos'][(int(50.4 - (y - 34) * .24), y)] = 'i'
+    p.poser('Dos', ombrer(boitier, largeur=.4))
+    p.poser('Bras', secondaire(ombrer(crosse, largeur=.45, reflet=1)))
 
 
 def costumes():

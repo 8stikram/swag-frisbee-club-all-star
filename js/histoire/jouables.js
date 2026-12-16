@@ -45,6 +45,8 @@ const FICHES = {
     color: '#35e0ff', accent: '#f2698c', stats: { spd: 4, pow: 4, ctl: 4 }, ult: 'disquegeant', histoire: true }),
   neegy: () => ({ name: 'NEEGY', short: 'NEEGY', icon: '🗿', universe: 'AEROPOLIS', speed: 312, power: 1.12, catchR: 33, chargeT: .9,
     color: '#e8b830', accent: '#ffe36a', stats: { spd: 3, pow: 4, ctl: 5 }, ult: 'statuedor', histoire: true }),
+  maia: () => ({ name: 'MAÏA', short: 'MAÏA', icon: '✦', universe: 'LUMEN', speed: 336, power: 1.02, catchR: 33, chargeT: .82,
+    color: '#f2698c', accent: '#ffe8a0', stats: { spd: 4, pow: 3, ctl: 5 }, ult: 'lumen', histoire: true }),
   kirkito: () => ({ name: 'DON KIRKITO', short: 'KIRKITO', icon: '🎩', universe: 'AEROPOLIS', speed: 318, power: 1.2, catchR: 30, chargeT: .95,
     color: '#2a4ab0', accent: '#ffd83a', stats: { spd: 3, pow: 5, ctl: 3 }, ult: 'famiglia', histoire: true }),
 };
@@ -73,6 +75,7 @@ export function brancherJouables() {
     const heros = p && fini ? { apparence: apparenceComplete(p), nom: p.heros.nom } : null;
     inscrireJouables(heros);
     if (fini) { ajouter('neegy', APPARENCES.neegy); ajouter('kirkito', APPARENCES.kirkito); }
+    if (Object.values(lister()).some(x => x && x.progression && x.progression.finis.includes(3))) ajouter('maia', APPARENCES.femme, 'MAÏA');
     if (heros) ajouter('heros', heros.apparence, heros.nom);
   } catch (e) { console.warn('persos du mode histoire non chargés', e); }
 }

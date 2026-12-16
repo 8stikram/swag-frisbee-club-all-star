@@ -14,18 +14,20 @@ import { G, Mouse } from '../game/state.js';
 import { initMatch } from '../game/state.js';
 import { setMapId, getMapId } from '../data/maps.js';
 import { sfx, setDemoMuted, playTrack } from '../audio/audio.js';
-import { M, majMonde, dessinerMonde, sourisHistoire, toucheHistoire } from './moteur.js';
+import { M, majMonde, dessinerMonde, sourisHistoire, toucheHistoire, OPTS, reglerOpaciteAllies, couleurIdParmi, MAX_COOP } from './moteur.js';
 import { DIFFICULTES, lister, charger, nouvellePartie, sauver, supprimer, POINTS_DEPART, STATS, chargerCoop, nouvelleCoop } from './sauvegarde.js';
 import { C, cine, preparerMonde } from './contexte.js';
 import { creerHeros, apercu } from './creation.js';
 import { SALLES, ORDRE, SCRIPTS, ANNULE, nouveauRun, brancherButin } from './chapitre1.js';
 import * as CH2 from './chapitre2.js';
+import * as CH3 from './chapitre3.js';
 // Les chapitres : salles, ordre, scripts, salle du boss final, vêtements gagnés
 const CHAPS = {
   1: { SALLES, ORDRE, SCRIPTS, BOSS: 'bureau' },
   2: { SALLES: CH2.SALLES, ORDRE: CH2.ORDRE, SCRIPTS: CH2.SCRIPTS, BOSS: CH2.BOSS_FINAL },
+  3: { SALLES: CH3.SALLES, ORDRE: CH3.ORDRE, SCRIPTS: CH3.SCRIPTS, BOSS: CH3.BOSS_FINAL },
 };
-const chapDe = p => (p.progression.salle && CH2.SALLES[p.progression.salle]) ? 2 : (p.progression.chapitre || 1);
+const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
 import { entrerVaisseau, sourisDeco, majDeco, toucheDeco, DECO } from './vaisseau.js';
 import { phaseFPS } from './fps.js';
 import { apparenceComplete, recevoir } from './machines.js';
@@ -207,15 +209,30 @@ function miniature(app) {
   const c = apercu(app), big = document.createElement('canvas'); big.width = 64; big.height = 80; big.getContext('2d').drawImage(c, 0, 0);
   return big;
 }
+// L'équipe du salon : une carte par joueur, à sa couleur (la même que son anneau en
+// jeu). Un nouveau venu arrive avec un flash et un bandeau « NOUVEAU JOUEUR ! ».
 function listeEquipe(box, liste) {
+  const deja = box._vus || new Set(), ids = liste.map((m, i) => m.id || (i === 0 ? 'hote' : 'j' + i));
   box.innerHTML = '';
+  let nouveau = null;
   liste.forEach((m, i) => {
-    const d = el('div', 'hMembre');
+    const id = ids[i], c = couleurIdParmi(id, ids), neuf = box._vus && !deja.has(id);
+    const d = el('div', 'hMembre' + (neuf ? ' arrive' : ''));
+    d.style.setProperty('--cj', c);
+    d.appendChild(el('div', 'num', 'J' + (i + 1)));
+    if (i === 0) d.appendChild(el('div', 'chef', '👑 HÔTE'));
     if (m.app) d.appendChild(miniature(m.app));
-    d.appendChild(el('div', 'nom', (i === 0 ? '👑 ' : '') + echapper(m.nom)));
+    d.appendChild(el('div', 'nom', echapper(m.nom)));
     box.appendChild(d);
+    if (neuf) nouveau = m;
   });
-  for (let i = liste.length; i < 8; i++) box.appendChild(el('div', 'hMembre vide', '<div class="nom">· · ·</div>'));
+  for (let i = liste.length; i < MAX_COOP; i++) box.appendChild(el('div', 'hMembre vide', '<div class="num">J' + (i + 1) + '</div><div class="nom">EN ATTENTE</div>'));
+  box._vus = new Set(ids);
+  if (nouveau) {
+    sfx('goal');
+    const b = el('div', 'hNouveau', '<span>NOUVEAU JOUEUR !</span><b>' + echapper(nouveau.nom) + '</b>');
+    box.parentNode.appendChild(b); setTimeout(() => b.remove(), 2200);
+  }
 }
 async function salonHote(partie) {
   C.partie = partie;
@@ -461,6 +478,7 @@ const DEBLOCAGES = {
   couloir: [['veste', 'survetement'], ['haut', 'neon']],
   bureau: [['veste', 'kimono'], ['haut', 'uniforme'], ['bas', 'jupe'], ['chaussures', 'derbies'], ['lunettes', 'monocle'], ['lunettes', 'ski'], ['pilosite', 'barbe_longue'], ['arme', 'fusil']],
   ...CH2.DEBLOCAGES,
+  ...CH3.DEBLOCAGES,
 };
 function debloquer(id, discret) {
   for (const [cat, x] of DEBLOCAGES[id] || []) {
@@ -524,7 +542,21 @@ async function finVaisseau($, n = 1) {
   j.x = 640; j.y = 300; j.face = 1;
   cine(true);
   await $(fondu(false));
-  if (n === 2) {
+  if (n === 3) {
+    const { portraitHD } = await import('../render/hd/persos-hd.js');
+    const { APPARENCES, faceDe } = await import('./personnages.js');
+    const MA = { qui: 'MAÏA', face: faceDe(APPARENCES.femme), couleur: '#f2698c', droite: true };
+    const SO = { qui: 'SORA', face: portraitHD('sora'), couleur: '#d8262c', droite: true };
+    await $(parler([
+      L(null, 'Plus tard. À bord du vaisseau. Pour la première fois depuis longtemps, il y a quelqu\'un dans la cabine d\'à côté.'),
+      L(MA, 'Il est petit, ton vaisseau.'),
+      L('heros', 'Il a traversé trois mondes pour te retrouver.'),
+      L(MA, '…Je sais. Merci.'),
+      L(SO, 'Cap au nord du Nord ! Je déverrouille le chemin dès qu\'on y est. Ça va secouer.'),
+      L('neegy', 'Le Pôle. Personne n\'en est revenu depuis mille ans.'),
+      L(MA, 'Alors on sera les premiers.'),
+    ]));
+  } else if (n === 2) {
     const { portraitHD } = await import('../render/hd/persos-hd.js');
     const F = { qui: 'GARDIEN ÉTERNEL DE LA FRICADELLE', face: portraitHD('fricadelle'), couleur: '#c24f9a', droite: true };
     await $(parler([
@@ -548,6 +580,7 @@ async function finVaisseau($, n = 1) {
 function recompenses(n = 1) {
   const p = C.partie;
   if (n === 2) return recompenses2();
+  if (n === 3) return recompenses3();
   const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
   const sansMourir = !(p.progression.mortsBoss > 0);
   // 2 caisses : une meuble, une armure ou bonus
@@ -572,6 +605,52 @@ function recompenses(n = 1) {
         🗿 <b>NEEGY</b> et 🎩 <b>DON KIRKITO</b> jouables en versus — ton héros aussi<br>
         ☄ Nouvel ultime : PLUIE DE MÉTÉORES (à choisir dans le menu pause du vaisseau)<br>
         ${sansMourir ? '★ Boss battu sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre le boss)'}
+      </div>
+      <div class="pts"></div>
+      <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');
+    const pts = e.querySelector('.pts');
+    const rendre = () => {
+      pts.innerHTML = '';
+      if (!(p.heros.pointsBonus > 0)) return;
+      pts.appendChild(el('div', 'hAide', `Place tes ${p.heros.pointsBonus} point(s) :`));
+      const r2 = el('div', 'hRangee');
+      for (const [k, s] of Object.entries(STATS)) {
+        const b = el('button', 'hBtn petit', `${s.icone} ${s.nom} (${p.heros.stats[k]})`);
+        b.onclick = () => { p.heros.stats[k]++; p.heros.pointsBonus--; sfx('select'); sauver(p); rendre(); };
+        r2.appendChild(b);
+      }
+      pts.appendChild(r2);
+    };
+    rendre();
+    e.querySelector('.ok').onclick = () => { sfx('select'); fermerEcrans(); r(); };
+  });
+}
+
+// Les récompenses du chapitre 3 : 3 caisses, Maïa et les lapins jouables en versus
+function recompenses3() {
+  const p = C.partie;
+  const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
+  const sansMourir = !(p.progression.mortsBoss > 0);
+  p.caisses.push('meuble', 'armure', 'bonus');
+  if (sansMourir) p.heros.pointsBonus = (p.heros.pointsBonus || 0) + 3;
+  p.jouables = [...new Set([...(p.jouables || []), 'maia', 'lapin', 'lapinroi'])];
+  sauver(p);
+  brancherJouables();
+  const t = Math.round((p.tempsJeu - d.tempsJeu) / 60);
+  return new Promise(r => {
+    const e = ecran(`<div class="hFin" style="gap:2.4cqh">
+      <div class="gros" style="font-size:6cqh;text-shadow:.6cqh .6cqh 0 #111318,0 0 3cqh rgba(255,232,160,.7)">FIN DU CHAPITRE 3</div>
+      <div class="hStatsFin">
+        <div><span>DÉGÂTS INFLIGÉS</span>${Math.round(p.stats.degatsInfliges - d.degatsInfliges)}</div>
+        <div><span>DÉGÂTS PRIS</span>${Math.round(p.stats.degatsRecus - d.degatsRecus)}</div>
+        <div><span>ENNEMIS VAINCUS</span>${p.stats.ennemis - d.ennemis}</div>
+        <div><span>TEMPS</span>${t} min</div>
+      </div>
+      <div class="hCarte" style="text-align:left;font:700 2cqh 'Chakra Petch';line-height:1.6">
+        📦 3 caisses à ouvrir dans le vaisseau<br>
+        ✦ <b>MAÏA</b> jouable en versus, avec son ultime LUMIÈRE DE LUMEN<br>
+        🐰 <b>LE LAPIN CRÉTIN</b> et 👑 <b>LE LAPIN-ROI</b> jouables en versus<br>
+        ${sansMourir ? '★ Lapin-Roi battu sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre le Lapin-Roi)'}
       </div>
       <div class="pts"></div>
       <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');
@@ -649,9 +728,10 @@ function ouvrirPause() {
     <button class="hBtn jaune reprendre">REPRENDRE</button>
     <button class="hBtn sauver">SAUVEGARDER</button>
     ${enChapitre ? '' : '<button class="hBtn ulti">ULTIME : ' + (p.ultime === 'meteore' ? 'PLUIE DE MÉTÉORES' : 'DISQUE NOVA') + '</button>'}
+    ${COOP.role ? '<button class="hBtn allies">ALLIÉS : ' + Math.round(OPTS.allies * 100) + ' % VISIBLES</button>' : ''}
     ${COOP.role === 'hote' ? '<button class="hBtn diff">DIFFICULTÉ : ' + DIFFICULTES[p.difficulte].nom + '</button>' : ''}
     <button class="hBtn rouge quitter">QUITTER AU MENU</button>
-    <div class="hAide" style="color:#3a4256;text-align:center">${enChapitre ? 'En chapitre, on reprend au début de la salle.' : ''}</div></div>`, 'transparent');
+    <div class="hAide" style="color:#3a4256;text-align:center">${COOP.role ? 'La partie continue pour les autres pendant ta pause : mets-toi à l\'abri !' : enChapitre ? 'En chapitre, on reprend au début de la salle.' : ''}</div></div>`, 'transparent');
   e.querySelector('.reprendre').onclick = fermerPause;
   e.querySelector('.sauver').onclick = () => { sauver(p); toast('💾 Partie sauvegardée'); sfx('catch'); };
   const u = e.querySelector('.ulti');
@@ -659,6 +739,12 @@ function ouvrirPause() {
     const l = p.ultimes || ['nova'];
     p.ultime = l[(l.indexOf(p.ultime) + 1) % l.length]; sauver(p); if (M.joueur) M.joueur.ultime = p.ultime;
     u.textContent = 'ULTIME : ' + (p.ultime === 'meteore' ? 'PLUIE DE MÉTÉORES' : 'DISQUE NOVA'); sfx('move');
+  };
+  const ba = e.querySelector('.allies');
+  if (ba) ba.onclick = () => {
+    const l = [1, .6, .35], v = l[(l.indexOf(OPTS.allies) + 1) % l.length] ?? 1;
+    reglerOpaciteAllies(v); sfx('move');
+    ba.textContent = 'ALLIÉS : ' + Math.round(v * 100) + ' % VISIBLES';
   };
   const bd = e.querySelector('.diff');
   if (bd) bd.onclick = () => {
