@@ -676,12 +676,12 @@ def bas():
 # LA COMPOSITION (le même ordre que le jeu) — pour les aperçus
 # ===========================================================================
 # dans un calque, l'ordre des catégories de pièces
-ORDRE = ['bas', 'chaussures', 'haut', 'veste', 'armure', 'arme', 'pilosite', 'cheveux', 'bandeau', 'lunettes', 'masque', 'chapeau']
+ORDRE = ['bas', 'chaussures', 'haut', 'veste', 'accessoire', 'armure', 'arme', 'pilosite', 'cheveux', 'bandeau', 'lunettes', 'masque', 'chapeau']
 DEFAUT = {'peau': '#f3caa4', 'yeux': '#2f7fe0',
           'cheveux': ('court', '#5a3a22', None), 'pilosite': None,
           'haut': ('tshirt', None, None), 'veste': None, 'bas': ('jean', None, None),
           'chaussures': ('baskets', None, None), 'lunettes': None, 'masque': None, 'bandeau': None, 'chapeau': None,
-          'armure': []}
+          'armure': [], 'accessoire': None}
 
 
 def couleur_de(p, i, choix):
@@ -1710,6 +1710,1457 @@ def tenues_nord():
 
 def tout_le_reste():
     armures(); armes(); costumes(); neegy(); tenues_plus(); tenues_nord()
+    retouches_hd(); pop_culture()
+
+
+# ===========================================================================
+# LE NIVEAU DES GARDIENS (16/12, soir). Son verdict : « ça manque d'ombre, ça
+# manque de trucs stylés, c'est pas du même niveau que les skins des
+# gardiens ». Ce qui fait Leon et le Gardien : de l'équipement (sangles,
+# poches, boucles, coutures, renforts), des matières qui tranchent (une sangle
+# noire sur un gilet bleu, une boucle de métal qui brille), des ombres
+# portées (sous le col, sous les bras, sous la ceinture, à l'entrejambe).
+#
+# Des matières FIXES communes, en lettres minuscules libres (k à x : aucune
+# pièce ni le corps ne s'en servent ; a-j restent les deux emplacements) :
+# ===========================================================================
+FX = {
+    # métal : l'éclat, le clair, le moyen, le sombre
+    'k': '#f6f8fc', 'l': '#c3c8d2', 'm': '#868c99', 'n': '#4a4f5a',
+    # or (boutons, boucles, galons)
+    'o': '#fff2a8', 'p': '#e8b830', 'q': '#a8741a', 'r': '#5a3a0a',
+    # sangle noire (nylon) : le reflet, la base, le creux
+    's': '#5a5c66', 't': '#30323a', 'u': '#17181d',
+    # cuir brun : clair, base, sombre
+    'v': '#b07a48', 'w': '#7a4e2a', 'x': '#3e2410',
+}
+
+
+def fx(p, **en_plus):
+    p.fixes.update(FX)
+    p.fixes.update(en_plus)
+    return p
+
+
+def poser_si(px, q, t, dans=None):
+    if dans is None or q in dans: px[q] = t
+
+
+def sangle(px, pts, ramp='stu', larg=2, dans=None):
+    """Une sangle de nylon le long d'une ligne brisée, `larg` pixels d'épais :
+    le bord du haut éclairé, le bas dans le creux."""
+    for (x, y) in chemin(pts):
+        for k in range(larg):
+            q = (x, y + k)
+            if dans is not None and q not in dans: continue
+            px[q] = ramp[0] if k == 0 else ramp[2] if k == larg - 1 and larg > 2 else ramp[1]
+
+
+def sangle_v(px, pts, ramp='stu', larg=2, dans=None):
+    """La même, verticale ou en biais : éclairée à gauche."""
+    for (x, y) in chemin(pts):
+        for k in range(larg):
+            q = (x + k, y)
+            if dans is not None and q not in dans: continue
+            px[q] = ramp[0] if k == 0 else ramp[2] if k == larg - 1 else ramp[1]
+
+
+def boucle(px, x, y, w=3, h=3, ramp='klmn', dans=None):
+    """Une boucle de métal : le cadre, l'éclat en haut à gauche, le creux au milieu."""
+    for j in range(h):
+        for i in range(w):
+            bord = i in (0, w - 1) or j in (0, h - 1)
+            t = (ramp[1] if (i == 0 or j == 0) else ramp[2]) if bord else ramp[3]
+            poser_si(px, (x + i, y + j), t, dans)
+    poser_si(px, (x, y), ramp[0], dans)
+
+
+def bouton(px, q, ramp='opq', dans=None):
+    """Un bouton rond de 2 px : l'éclat dessus, l'ombre dessous."""
+    poser_si(px, q, ramp[0], dans)
+    poser_si(px, (q[0], q[1] + 1), ramp[2], dans)
+
+
+def fermeture(px, x, y0, y1, dans=None, ramp='klmn'):
+    """Une fermeture éclair : les dents qui alternent, le curseur en haut."""
+    for y in range(y0, y1 + 1):
+        poser_si(px, (x, y), ramp[1] if y % 2 else ramp[3], dans)
+    poser_si(px, (x, y0 + 1), ramp[0], dans); poser_si(px, (x + 1, y0 + 1), ramp[2], dans)
+    poser_si(px, (x + 1, y0 + 2), ramp[2], dans)
+
+
+def poche(px, x0, y0, x1, y1, t=TONS, rabat=2, bouton_=None, dans=None):
+    """Une poche plaquée : sa matière modelée (bord éclairé à gauche, ombre à
+    droite et en bas), le rabat qui déborde et l'ombre qu'il pose dessous."""
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            q = (x, y)
+            if dans is not None and q not in dans: continue
+            if y < y0 + rabat:
+                v = t[0] if y == y0 else t[1] if y < y0 + rabat - 1 else t[3]
+                if x == x1: v = t[3]
+            else:
+                v = t[3] if (x == x1 or y == y1) else t[0] if x == x0 else t[2] if y == y0 + rabat else t[1]
+            px[q] = v
+    if bouton_:
+        bouton(px, ((x0 + x1) // 2, y0 + rabat - 1), bouton_, dans)
+
+
+def cotes(px, masque, t=TONS, sens='v'):
+    """Un bord-côte tricoté : des côtes en relief (une claire, une sombre)."""
+    for (x, y) in masque:
+        if (x, y) not in px: continue
+        k = x if sens == 'v' else y
+        bas_ = (x, y + 1) not in masque
+        px[(x, y)] = t[3] if bas_ else (t[1] if k % 2 else t[2])
+
+
+POLICE5 = {   # des lettres serrées de 5 rangées (inventées pour tenir sur un torse)
+    'P': ["XX", "XX", "X.", "X.", "X."], 'O': [".X.", "X.X", "X.X", "X.X", ".X."],
+    'L': ["X.", "X.", "X.", "X.", "XX"], 'I': ["X", "X", "X", "X", "X"], 'C': [".X", "X.", "X.", "X.", ".X"],
+    'E': ["XX", "X.", "XX", "X.", "XX"], '3': ["XX.", "..X", ".X.", "..X", "XX."], '1': [".X", "XX", ".X", ".X", ".X"],
+    '7': ["XXX", "..X", ".X.", ".X.", ".X."], '0': [".X.", "X.X", "X.X", "X.X", ".X."],
+}
+
+
+def ecrire(px, x, y, mot, ton_, ombre=None, dans=None):
+    """Un mot en lettres de 5 rangées ; `ombre` : le ton de son ombre portée
+    (un pixel en bas à droite), pour qu'il se détache comme celui de Leon."""
+    for c in mot:
+        if c == ' ': x += 2; continue
+        g = POLICE5[c]
+        for j, rang in enumerate(g):
+            for i, ch in enumerate(rang):
+                if ch != 'X': continue
+                q = (x + i, y + j)
+                if ombre:
+                    o = (q[0] + 1, q[1] + 1)
+                    if (dans is None or o in dans) and px.get(o) != ton_: px[o] = ombre
+                poser_si(px, q, ton_, dans)
+        x += len(g[0]) + 1
+    return x
+
+
+def ao_torse(p, t=TONS, profondeur=2):
+    """L'ombre portée des bras sur le torse : le bras proche cache la lumière
+    du flanc (deux colonnes, l'aisselle au creux), le bras lointain plonge
+    l'autre flanc dans le creux."""
+    T = p.calques['Torse']
+    for y in range(31, 50):
+        for x in range(21, 21 + profondeur + 1):
+            q = (x, y)
+            if T.get(q, '.') in t[:2]: T[q] = t[3] if (y <= 34 and x <= 22) else t[2]
+        for x in (39, 40):
+            q = (x, y)
+            if T.get(q, '.') in t[:3] and y >= 33: T[q] = t[3] if x == 40 else t[2]
+
+
+def epaules_claires(p, t=TONS, x0=23, x1=31):
+    """Le dessus des épaules prend la lumière (le plan tourné vers le haut)."""
+    T = p.calques['Torse']
+    for x in range(x0, x1 + 1):
+        ys = [y for (xx, y) in T if xx == x]
+        if not ys: continue
+        y = min(ys)
+        for k in (1, 2):
+            q = (x, y + k)
+            if T.get(q) == t[1]: T[q] = t[0]
+
+
+def plis_ventre(p, t=TONS, bas=47):
+    """Le tissu qui se tasse à la taille : de petits plis en V au-dessus de
+    l'ourlet, et le bas du ventre qui tourne à l'ombre."""
+    T = p.calques['Torse']
+    for (a, b) in (((26, bas - 4), (28, bas - 1)), ((30, bas - 5), (31, bas - 2)), ((36, bas - 4), (34, bas - 1))):
+        pli(T, [a, b], t)
+    for x in range(24, 40):
+        q = (x, bas - 1)
+        if T.get(q) == t[1] and x > 28: T[q] = t[2]
+
+
+def manches_hd(p, jusque=48, t=TONS, longues=True):
+    """Les manches : la couture d'épaule, le pli du coude et les plis en
+    accordéon au poignet (pour les longues), l'ombre de la manche sur la main."""
+    B = p.calques['Bras']
+    for (x, y) in list(B):
+        if y == 34 and B.get((x, y), '.') in t[:3] and (x + y) % 2 == 0: B[(x, y)] = t[2]
+    _plis_manches(B, jusque, t, longues)
+    if longues and jusque >= 46:
+        for (x, y) in list(B):
+            if y == jusque and B[(x, y)] in t[:3]: B[(x, y)] = t[3]
+        sous_manche(p, jusque)
+
+
+def ombre_col(p, ys=(31, 32), t=TONS, x0=27, x1=36):
+    T = p.calques['Torse']
+    for i, y in enumerate(ys):
+        for x in range(x0 + i, x1 + 1 - i):
+            q = (x, y)
+            if T.get(q, '.') in t[:2]: T[q] = t[2] if i else t[3]
+
+
+def relief_haut(p, t=TONS, jusque=48, longues=True, bas=47, col=True):
+    ao_torse(p, t)
+    epaules_claires(p, t)
+    plis_ventre(p, t, bas)
+    _plis_buste(p.calques['Torse'], t, bas, ventre=False)
+    manches_hd(p, jusque, t, longues)
+
+
+def relief_bas(p, t=TONS, court=False, braguette=True, poches=True, bas_=70):
+    """Un pantalon modelé : l'entrejambe dans le creux, la braguette piquée,
+    les poches en biais, les plis de l'aine et des genoux, l'ourlet qui se
+    tasse sur la chaussure."""
+    J = p.calques['Jambes']
+    for y in range(48, 54):
+        for x in (31, 32, 33):
+            q = (x, y)
+            if q in J and J[q] in t[:3]: J[q] = t[3] if x == 32 or y >= 51 else t[2]
+    if braguette:
+        for y in range(48, 52): poser_si(J, (30, y), t[3] if y % 2 else t[2], J)
+        poser_si(J, (31, 52), t[3], J)
+    if poches:
+        couture(J, [(24, 48), (26, 51)], t, pas=1)
+        couture(J, [(39, 48), (38, 51)], t, pas=1)
+    # les plis de l'aine, en éventail vers l'entrejambe
+    pli(J, [(27, 52), (30, 50)], t, cote=(0, -1))
+    pli(J, [(35, 51), (32, 50)], t, cote=(0, -1))
+    if not court:
+        # les genoux : un pli en Z sur chaque jambe
+        pli(J, [(25, 58), (27, 57), (29, 59)], t, cote=(0, -1))
+        pli(J, [(35, 58), (37, 57), (38, 59)], t, cote=(0, -1))
+        # le bas qui se tasse : deux plis en biais au-dessus de l'ourlet
+        pli(J, [(25, bas_ - 4), (28, bas_ - 3)], t, cote=(0, -1))
+        pli(J, [(35, bas_ - 5), (37, bas_ - 4)], t, cote=(0, -1))
+
+
+def denim(px, masque, t=TONS):
+    """Le sergé du jean : de fines diagonales plus sombres dans la lumière et
+    la base (jamais sur le trait), une sur trois."""
+    for (x, y) in masque:
+        if px.get((x, y)) == t[1] and (x - y) % 3 == 0 and (x + y) % 2 == 0: px[(x, y)] = t[2]
+        elif px.get((x, y)) == t[0] and (x - y) % 3 == 0: px[(x, y)] = t[1]
+
+
+def retouches_hd():
+    H_, V_, B_ = PIECES['haut'], PIECES['veste'], PIECES['bas']
+    # --- LES HAUTS -----------------------------------------------------------
+    p = fx(H_['tshirt'])
+    ao_torse(p); epaules_claires(p); plis_ventre(p)
+    p = fx(H_['debardeur'])
+    T = p.calques['Torse']
+    ao_torse(p); plis_ventre(p)
+    _plis_buste(T, ventre=True)
+    for (x, y) in list(T):
+        if T[(x, y)] in TONS[:3] and _bord(T, (x, y)) and y < 40: T[(x, y)] = 'd'
+    ombre_peau(p, 'Torse', [[(x, 34) for x in (24, 25, 38, 39)]])
+    # CHEMISE : le col pointu, la patte boutonnée (boutons nacrés), la poche
+    # de poitrine à rabat, les poignets boutonnés, le pli du dos
+    p = fx(H_['chemise'])
+    T = p.calques['Torse']
+    relief_haut(p)
+    for y in range(31, 47):
+        poser_si(T, (30, y), 'c', T); poser_si(T, (31, y), 'b', T); poser_si(T, (32, y), 'd', T)
+        if y % 3 == 1: bouton(T, (31, y), 'kll'[:1] + 'lm', T)
+    poche(T, 34, 35, 37, 39, rabat=2, dans=T)
+    p.motif('Torse', 29, 26, "aab   baa").motif('Torse', 30, 26, "abbc cbbd").motif('Torse', 31, 27, "dd   dd")
+    for q in list(p.calques['Bras']):
+        if q[1] == 45: p.calques['Bras'][q] = 'f'
+        if q[1] == 47 and q[0] in (17, 43): p.calques['Bras'][q] = 'k'
+    # POLO : le col côtelé, la patte et ses deux boutons, le petit disque brodé
+    p = fx(H_['polo'])
+    T = p.calques['Torse']
+    relief_haut(p, jusque=38, longues=False)
+    for y in range(31, 37): poser_si(T, (30, y), 'd', T); poser_si(T, (31, y), 'b', T); poser_si(T, (32, y), 'c', T)
+    bouton(T, (31, 32), 'kln', T); bouton(T, (31, 34), 'kln', T)
+    p.motif('Torse', 29, 26, "ffg   gff").motif('Torse', 30, 26, "fgghi ihhg").motif('Torse', 31, 27, "hi   ii")
+    logo_disque(p, 'Torse', 35, 35, dedans=T)
+    _ourlet_manches(p, {q for q in p.calques['Bras'] if q[1] <= 38}, 37, 38)
+    # PULL : la torsade au milieu, la maille, les côtes au col, poignets, taille
+    p = fx(H_['pull'])
+    T = p.calques['Torse']
+    relief_haut(p, bas=46)
+    for y in range(33, 46):
+        for x, ph in ((29, 0), (33, 2)):
+            k = (y + ph) % 4
+            poser_si(T, (x, y), 'a' if k == 0 else 'd' if k == 2 else 'b', T)
+            poser_si(T, (x + 1, y), 'c' if k in (1, 2) else 'b', T)
+    for (x, y) in list(T):
+        if T[(x, y)] == 'b' and (x + 2 * y) % 5 == 0: T[(x, y)] = 'c'
+    cotes(T, {q for q in T if q[1] >= 47})
+    cotes(p.calques['Bras'], {q for q in p.calques['Bras'] if q[1] >= 46}, t=SEC)
+    # SWEAT : la capuche bordée, les cordons à embouts, la poche kangourou
+    # piquée, les côtes en bas et aux poignets
+    p = fx(H_['sweat'])
+    T = p.calques['Torse']
+    relief_haut(p, bas=46)
+    for y in (31, 32, 33, 34, 35, 36):
+        for x in (29, 33): poser_si(T, (x, y), 'A' if y < 35 else 'B', T)
+    for x in (29, 33): poser_si(T, (x, 37), 'm', T); poser_si(T, (x, 38), 'n', T)
+    for y in range(40, 46):
+        poser_si(T, (26 - (y - 40) // 3, y), 'd', T); poser_si(T, (37 + (y - 40) // 3, y), 'd', T)
+    for x in range(26, 38): poser_si(T, (x, 41), 'c', T)
+    for y in (42, 43, 44): poser_si(T, (26 - (y - 40) // 3 + 1, y), 'd', T); poser_si(T, (37 + (y - 40) // 3 - 1, y), 'd', T)
+    cotes(T, {q for q in T if q[1] >= 47})
+    cotes(p.calques['Bras'], {q for q in p.calques['Bras'] if q[1] >= 46})
+    # HAUT TACTIQUE : les empiècements renforcés, la poche de bras zippée, la
+    # bande velcro de poitrine, le col montant
+    p = fx(H_['tactique'])
+    T, B = p.calques['Torse'], p.calques['Bras']
+    relief_haut(p)
+    for y in range(30, 47): poser_si(T, (31, y), 'h' if y % 2 else 'i', T)
+    for (x, y) in list(T):
+        if y in (37, 38) and T[(x, y)] in 'gabc': T[(x, y)] = 'g' if y == 37 else 'i'
+    for x in range(34, 39): poser_si(T, (x, 33), 'f', T); poser_si(T, (x, 34), 'h', T)
+    poche(B, 16, 35, 19, 39, t=SEC, rabat=1, dans=B)
+    poche(B, 42, 35, 45, 38, t=SEC, rabat=1, dans=B)
+    for (x, y) in list(B):
+        if y in (38, 39) and (x, y) not in rect(16, 35, 19, 39) and (x, y) not in rect(42, 35, 45, 38): B[(x, y)] = 'h'
+    p.motif('Torse', 29, 28, "fffgg").motif('Torse', 30, 27, "hhh hhh")
+    # CHEMISE ET CRAVATE : la cravate nouée, rayée en biais, la pince
+    p = fx(H_['chemise_cravate'])
+    T = p.calques['Torse']
+    relief_haut(p)
+    for (x, y) in list(T):
+        if T[(x, y)] in 'fgh' and (x + y) % 4 == 0: T[(x, y)] = 'j' if T[(x, y)] != 'f' else 'h'
+    p.motif('Torse', 30, 30, "fgh").motif('Torse', 31, 30, "ghi")
+    for x in (30, 31, 32): poser_si(T, (x, 38), 'l' if x < 32 else 'm', T)
+    # CHEMISE D'UNIFORME : les pattes d'épaule, deux poches à rabat, le
+    # badge doré qui brille, la patte boutonnée
+    p = fx(H_['uniforme'])
+    T, B = p.calques['Torse'], p.calques['Bras']
+    relief_haut(p)
+    poche(T, 24, 35, 28, 39, rabat=2, bouton_='opq', dans=T)
+    poche(T, 34, 37, 37, 41, rabat=2, bouton_='opq', dans=T)
+    for q, v in (((35, 33), 'o'), ((36, 33), 'p'), ((35, 34), 'p'), ((36, 34), 'q'), ((37, 34), 'p'), ((36, 35), 'q'), ((37, 33), 'q')): T[q] = v
+    for y in range(32, 47, 3): bouton(T, (32, y), 'lmn', T)
+    for (x, y) in list(B):
+        if y in (31, 32) and B[(x, y)] in 'abcg': B[(x, y)] = 'f' if y == 31 else 'h'
+    # COMBINAISON NÉON : les lignes lumineuses ont leur halo
+    p = fx(H_['neon'])
+    T = p.calques['Torse']
+    relief_haut(p)
+    for (x, y) in list(T):
+        if T[(x, y)] in 'fg':
+            for dx in (-1, 1):
+                q = (x + dx, y)
+                if T.get(q, '.') in ('b', 'c', 'd'): T[q] = 'j'
+    # MAILLOT DU CLUB : le numéro ombré, les panneaux de côté piqués, le col en V
+    p = fx(H_['maillot'])
+    T, B = p.calques['Torse'], p.calques['Bras']
+    ao_torse(p); epaules_claires(p); plis_ventre(p); _plis_buste(T, ventre=False)
+    for y in range(31, 47):
+        for x in (24, 39):
+            if T.get((x + 1, y), '.') in TONS[:3]: poser_si(T, (x + 1, y), 'd' if y % 2 else 'c', T)
+    for (x, y) in list(T):
+        if T[(x, y)] == 'A':
+            o = (x + 1, y + 1)
+            if T.get(o, '.') in TONS[:3]: T[o] = 'd'
+    _ourlet_manches(p, {q for q in B if q[1] <= 38}, 37, 38)
+    # CHEMISE HAWAÏENNE : le col cranté, les boutons, les plis
+    p = fx(H_['hawai'])
+    T = p.calques['Torse']
+    relief_haut(p, jusque=38, longues=False)
+    for y in (36, 40, 44): bouton(T, (32, y), 'kl' + 'm', T)
+    p.motif('Torse', 29, 27, "dc").motif('Torse', 30, 27, "cbd").motif('Torse', 29, 35, "cd").motif('Torse', 30, 34, "dbc")
+    sous_manche(p, 38)
+    # HAUT TECHWEAR : le harnais en vraie sangle, sa boucle centrale, les
+    # poches de manche, la fermeture en biais
+    p = fx(H_['techwear'])
+    T, B = p.calques['Torse'], p.calques['Bras']
+    relief_haut(p)
+    for y in range(30, 47):
+        for x in (int(25 + (y - 30) * .7), int(38 - (y - 30) * .7)):
+            poser_si(T, (x, y), 'f', T); poser_si(T, (x + 1, y), 'g', T); poser_si(T, (x + 2, y), 'u', T)
+    boucle(T, 30, 40, 4, 3, dans=T)
+    fermeture(T, 35, 30, 37, dans=T)
+    for (x, y) in list(B):
+        if y in (42, 43): B[(x, y)] = 'g' if y == 42 else 'i'
+    poche(B, 16, 35, 19, 38, rabat=1, dans=B)
+    # MAILLOT RAYÉ : les rayures suivent le modelé, col et poignets côtelés
+    p = fx(H_['raye'])
+    ao_torse(p, t=TONS); ao_torse(p, t=SEC); plis_ventre(p); plis_ventre(p, SEC)
+    _ourlet_manches(p, {q for q in p.calques['Bras'] if q[1] <= 38}, 37, 38, t=SEC)
+
+    # --- LES VESTES ---------------------------------------------------------
+    # VESTE : les revers à cran, la poche de poitrine, les poches à rabat,
+    # deux boutons, la doublure dans l'ombre
+    p = fx(V_['veste'])
+    T = p.calques['Torse']
+    relief_haut(p, bas=48)
+    for (x, y) in list(T):
+        if T[(x, y)] == 'g': T[(x, y)] = 'h' if x < 31 else 'i'
+    for y in range(31, 40):
+        for x in (27 + (y - 31) // 3, 35 - (y - 31) // 3):
+            poser_si(T, (x, y), 'a' if x < 31 else 'c', T); poser_si(T, (x + (1 if x < 31 else -1), y), 'd', T)
+    poche(T, 23, 42, 27, 44, rabat=1, dans=T); poche(T, 35, 42, 39, 44, rabat=1, dans=T)
+    for x in (35, 36, 37): poser_si(T, (x, 34), 'd', T)
+    bouton(T, (29, 41), 'cde', T); bouton(T, (29, 45), 'cde', T)
+    # BLOUSON (bombers) : la fermeture, la poche de manche zippée, les côtes,
+    # les plis bouffants
+    p = fx(V_['blouson'])
+    T, B = p.calques['Torse'], p.calques['Bras']
+    relief_haut(p, bas=47)
+    fermeture(T, 31, 31, 47, dans=T)
+    for (a, b) in (((23, 36), (27, 38)), ((37, 36), (40, 39)), ((24, 42), (28, 43)), ((35, 42), (39, 43))): pli(T, [a, b])
+    for x in range(16, 20): poser_si(B, (x, 36), 'd', B)
+    for q, v in (((17, 37), 'l'), ((18, 37), 'm'), ((17, 38), 'n')): poser_si(B, q, v, B)
+    cotes(T, {q for q in T if q[1] >= 48}, t=SEC); cotes(B, {q for q in B if q[1] >= 46}, t=SEC)
+    # MANTEAU : les grands revers, la ceinture nouée, les boutons de corne
+    p = fx(V_['manteau'])
+    T = p.calques['Torse']
+    relief_haut(p, bas=48)
+    for y in range(31, 42):
+        for x in (27 + (y - 31) // 3,):
+            poser_si(T, (x, y), 'a', T); poser_si(T, (x + 1, y), 'd', T)
+        x = 35 - (y - 31) // 3
+        poser_si(T, (x, y), 'c', T); poser_si(T, (x - 1, y), 'd', T)
+    for (x, y) in list(T):
+        if y >= 50 and T[(x, y)] in 'ab' and (x in (24, 25, 38, 39) or (x + y) % 9 == 0): T[(x, y)] = 'c'
+    for y in range(50, 63): poser_si(T, (29, y), 'd', T); poser_si(T, (34, y), 'd', T)
+    for (x, y) in ((28, 38), (28, 42)): bouton(T, (x, y), 'vwx', T)
+    # PERFECTO : la fermeture en biais en vrai métal, les revers cloutés, la
+    # ceinture à boucle, les poches zippées, le cuir qui brille
+    p = fx(V_['perfecto'])
+    T, B = p.calques['Torse'], p.calques['Bras']
+    relief_haut(p, bas=47)
+    for y in range(31, 48):
+        x = int(27 + (y - 31) * .35)
+        poser_si(T, (x, y), 'l' if y % 2 else 'n', T)
+    for q in ((24, 34), (25, 36), (37, 34), (38, 36)): rivet(T, q, 'k', 'n')
+    for (x, y) in list(T):
+        if y in (45, 46): T[(x, y)] = 'b' if y == 45 else 'd'
+    boucle(T, 37, 44, 3, 3, dans=T)
+    sangle(T, [(24, 40), (28, 39)], 'lln', 1, dans=T)
+    for (x, y) in list(B):
+        if y in (46, 47) and B[(x, y)] in 'abc': B[(x, y)] = 'm' if (x + y) % 2 else 'n'
+    # SURVÊTEMENT : la fermeture, les bandes ombrées sur les manches et le col
+    p = fx(V_['survetement'])
+    T, B = p.calques['Torse'], p.calques['Bras']
+    relief_haut(p, bas=47)
+    fermeture(T, 31, 30, 47, dans=T)
+    for (x, y) in list(B):
+        if B[(x, y)] == 'f':
+            B[(x, y)] = 'f' if x < 30 and y < 42 else 'g'
+    cotes(T, {q for q in T if q[1] >= 47}, t=SEC)
+    # GILET : la patte boutonnée, deux poches passepoilées, la ceinture du dos
+    p = fx(V_['gilet'])
+    T = p.calques['Torse']
+    ao_torse(p); plis_ventre(p)
+    for y in range(36, 49): poser_si(T, (30, y), 'd', T)
+    for y in (40, 43, 46): bouton(T, (31, y), 'opq', T)
+    for x in range(24, 28): poser_si(T, (x, 43), 'd', T)
+    for x in range(35, 39): poser_si(T, (x, 43), 'd', T)
+    for (x, y) in list(T):
+        if _bord(T, (x, y)) and T[(x, y)] in 'abc' and 33 <= y <= 39: T[(x, y)] = 'g'
+    # KIMONO : le croisé bordé, la ceinture large nouée, les manches qui pendent
+    p = fx(V_['kimono'])
+    T, B = p.calques['Torse'], p.calques['Bras']
+    relief_haut(p, jusque=44, longues=False, bas=48)
+    for (x, y) in list(B):
+        if y >= 42 and B[(x, y)] in 'abc' and (x + y) % 3 == 0: B[(x, y)] = 'c'
+    for q, v in (((37, 45), 'f'), ((38, 46), 'g'), ((38, 47), 'h'), ((37, 48), 'i')): T[q] = v
+    # DOUDOUNE : de vrais boudins (le reflet en haut, l'ombre sous la couture),
+    # la fermeture, le col montant matelassé
+    p = fx(V_['doudoune'])
+    T, B = p.calques['Torse'], p.calques['Bras']
+    ao_torse(p)
+    for px, seams in ((T, (29, 33, 37, 41, 45)), (B, (35, 39, 43))):
+        for (x, y) in list(px):
+            if px[(x, y)] not in 'abc': continue
+            if y in seams: px[(x, y)] = 'd'
+            elif y - 1 in seams or y == 30:
+                px[(x, y)] = 'a' if px[(x, y)] in 'ab' else 'b'
+            elif y + 1 in seams: px[(x, y)] = 'c'
+    fermeture(T, 31, 29, 49, dans=T)
+    sous_manche(p, 48)
+    # TEDDY : les pressions dorées, la grosse lettre en feutre ombrée, les
+    # bords rayés, la poche passepoilée en cuir
+    p = fx(V_['teddy'])
+    T, B = p.calques['Torse'], p.calques['Bras']
+    ao_torse(p); plis_ventre(p); manches_hd(p, t=SEC)
+    for y in range(32, 48, 3): bouton(T, (31, y), 'opq', T)
+    for (x, y) in list(T):
+        if T[(x, y)] == 'f':
+            o = (x + 1, y + 1)
+            if T.get(o, '.') in 'abc': T[o] = 'e'
+    for y in range(41, 46): poser_si(T, (25 + (y - 41) // 2, y), 'v' if y == 41 else 'w', T)
+    for (x, y) in list(T):
+        if y == 47 and T[(x, y)] in 'abcd': T[(x, y)] = 'f'
+    for (x, y) in list(B):
+        if y == 45 and B[(x, y)] in 'fghi': B[(x, y)] = 'a'
+    # TRENCH : les épaulettes boutonnées, le rabat de poitrine, la double
+    # rangée de boutons, la ceinture à boucle, les pans qui s'ouvrent
+    p = fx(V_['trench'])
+    T, B = p.calques['Torse'], p.calques['Bras']
+    relief_haut(p, bas=49)
+    for (x, y) in list(B):
+        if y in (31, 32) and B[(x, y)] in 'abc': B[(x, y)] = 'a' if y == 31 else 'd'
+    for x in range(34, 39): poser_si(T, (x, 33), 'c', T); poser_si(T, (x, 34), 'd', T)
+    for y in (36, 40): bouton(T, (28, y), 'vwx', T); bouton(T, (34, y), 'vwx', T)
+    boucle(T, 30, 43, 4, 3, ramp='vwxx', dans=T)
+    for y in range(49, 62): poser_si(T, (31, y), 'e', T); poser_si(T, (30, y), 'c', T)
+    for (x, y) in list(B):
+        if y in (44, 45) and B[(x, y)] in 'abc': B[(x, y)] = 'g' if y == 44 else 'h'
+    # CIRÉ : les pressions en métal, le col relevé dans l'ombre, la matière qui brille
+    p = fx(V_['cire'])
+    T = p.calques['Torse']
+    relief_haut(p, bas=48)
+    for (x, y) in list(T):
+        if T[(x, y)] == 'D': T[(x, y)] = 'l'
+        elif T[(x, y)] == 'a' and (x + y) % 4 == 0: T[(x, y)] = 'k'
+    # VESTE DE COSTUME : les revers en pointe, la boutonnière, les poches
+    p = fx(V_['costume'])
+    T = p.calques['Torse']
+    relief_haut(p, bas=48)
+    poche(T, 23, 43, 27, 44, rabat=1, dans=T); poche(T, 35, 43, 39, 44, rabat=1, dans=T)
+    bouton(T, (29, 42), 'hij', T)
+
+    # --- LES BAS ------------------------------------------------------------
+    p = fx(B_['jean'])
+    J = p.calques['Jambes']
+    m = set(J)
+    relief_bas(p)
+    denim(J, m)
+    for (x, y) in m:   # les surpiqûres dorées (le fil du jean)
+        if (x == 26 and 50 <= y <= 68 and y % 2) or (y == 69 and x % 2): J[(x, y)] = 'q' if J[(x, y)] != 'e' else 'e'
+    couture(J, [(24, 49), (27, 51)], pas=1)
+    for q in ((25, 49), (38, 49)): rivet(J, q, 'k', 'm')
+    for x in range(22, 42):
+        if (x, 47) in J and x in (24, 29, 35, 40): J[(x, 46)] = 'b'; J[(x, 47)] = 'c'
+    p = fx(B_['short'])
+    J = p.calques['Jambes']
+    relief_bas(p, court=True)
+    for (x, y) in list(J):
+        if y == 55 and J[(x, y)] in 'abc': J[(x, y)] = 'a'
+        if y == 57: J[(x, y)] = 'd'
+    ombre_peau(p, 'Jambes', [[q for q in M_JAMBES() if q[1] == 58], [q for q in M_JAMBES() if q[1] == 59]])
+    p = fx(B_['jogging'])
+    J = p.calques['Jambes']
+    relief_bas(p, braguette=False)
+    for (x, y) in ((30, 47), (31, 48), (32, 49), (33, 47), (33, 48), (32, 50)): poser_si(J, (x, y), 'k' if y == 47 else 'l', J)
+    for (x, y) in list(J):
+        if J[(x, y)] == 'f' and y > 52: J[(x, y)] = 'f' if y < 62 else 'g'
+        if y in (64, 65) and J[(x, y)] in 'abc' and (x + y) % 2: J[(x, y)] = 'c'
+    p = fx(B_['cargo'])
+    J = p.calques['Jambes']
+    relief_bas(p)
+    poche(J, 21, 53, 25, 58, rabat=2, bouton_='lmn', dans=J)
+    poche(J, 37, 53, 41, 58, rabat=2, bouton_='lmn', dans=J)
+    for (x, y) in list(J):
+        if y in (66, 67) and J[(x, y)] in 'abc': J[(x, y)] = 'c' if (x + y) % 2 else 'd'
+    for x in (24, 29, 35, 40): poser_si(J, (x, 46), 'b', J); poser_si(J, (x, 47), 'c', J)
+    p = fx(B_['costume'])
+    J = p.calques['Jambes']
+    relief_bas(p, poches=True)
+    for (x, y) in list(J):
+        if J[(x, y)] == 'a' and x in (27, 36): J[(x, y)] = 'a'
+        elif x in (28, 37) and y >= 49 and J[(x, y)] in 'bc': J[(x, y)] = 'c'
+    p = fx(B_['treillis'])
+    J = p.calques['Jambes']
+    relief_bas(p)
+    for (x, y) in list(J):   # le camouflage, en taches de couleur 2
+        if J[(x, y)] in 'abc' and math.sin(x * .9 + y * .45) + math.cos(y * .7 - x * .3) > 1.05:
+            J[(x, y)] = 'fgh'['abc'.index(J[(x, y)])]
+    poche(J, 21, 52, 25, 56, rabat=2, dans=J)
+    sangle(J, [(24, 66), (30, 66)], larg=2, dans=J); sangle(J, [(34, 66), (39, 66)], larg=2, dans=J)
+    p = fx(B_['jupe'])
+    J = p.calques['Jambes']
+    for (x, y) in list(J):
+        if J[(x, y)] in 'ab' and y >= 49:
+            k = (x - 18) % 4
+            J[(x, y)] = 'a' if k == 1 else 'b' if k == 2 else J[(x, y)]
+    for (x, y) in list(J):
+        if y == 58: J[(x, y)] = 'd' if x % 4 == 2 else 'c'
+    ombre_peau(p, 'Jambes', [[q for q in M_JAMBES() if q[1] == 59], [q for q in M_JAMBES() if q[1] == 60]])
+    p = fx(B_['baggy'])
+    J = p.calques['Jambes']
+    m = set(J)
+    relief_bas(p)
+    denim(J, m)
+    for (x, y) in list(J):
+        if y in (62, 63) and J[(x, y)] in 'ab' and x % 3: J[(x, y)] = 'c' if y == 63 else 'a'
+    p = fx(B_['techpant'])
+    J = p.calques['Jambes']
+    relief_bas(p)
+    for (x, y) in list(J):
+        if y in (54, 60) and J[(x, y)] == 'g': J[(x, y)] = 'f'
+        if y in (55, 61) and J[(x, y)] in 'abcd' and (x, y - 1) in J and J[(x, y - 1)] in 'fg': J[(x, y)] = 'i'
+    for y in (53, 59): boucle(J, 23, y, 3, 3, dans=J); boucle(J, 37, y, 3, 3, dans=J)
+    poche(J, 36, 62, 39, 66, rabat=1, dans=J)
+    for p in (B_['jean'], B_['cargo'], B_['costume'], B_['treillis'], B_['baggy'], B_['techpant'], B_['short']):
+        J = p.calques['Jambes']
+        boucle(J, 30, 46, 3, 2, dans=J)
+
+
+# ===========================================================================
+# LES TENUES DE PERSONNAGES (16/12, soir) : « fais des outfits, même des
+# personnages qu'on a déjà ». Chaque ensemble est UN personnage, reconnaissable
+# d'un coup d'œil (silhouette, couleurs, accessoires) : ceux du roster d'abord,
+# puis des héros d'animé, de science-fiction et de jeu vidéo. Jamais de logo ni
+# d'emblème recopié : une plaque nue sur le bandeau, un badge lisse…
+# Tout est disponible dès la création.
+# ===========================================================================
+def nouveau(cat, id, nom, couleurs, **k):
+    return fx(piece(cat, id, nom, couleurs, **k))
+
+
+def visage_zone():
+    return {q for q in M_TETE() if q[1] >= 17 and q[0] >= 24}
+
+
+def tete_pleine(marge=1):
+    """Le volume d'un casque intégral : le crâne élargi et tout le visage."""
+    return dilater(CRANE, marge) | dilater({q for q in M_TETE() if q[1] <= 28}, marge - 1 if marge > 1 else 0)
+
+
+def sous_casque(x, y):
+    return (x, y) in dilater(CRANE, 5) and y <= 26
+
+
+def capuche_base(p, oreilles=None, dos_x=19):
+    """Une capuche de peluche : le crâne couvert, le visage dans l'ouverture
+    bordée, la capuche qui tombe sur la nuque."""
+    m = {q for q in dilater(CRANE, 2) if q[1] <= 27} | rect(dos_x, 18, 25, 28)
+    ouverture = {q for q in M_TETE() if q[1] >= 15 and q[0] >= 25}
+    m -= ouverture
+    m -= {q for q in m if q[0] >= 41 and q[1] >= 15}
+    p.poser('Tete', ombrer(m, largeur=.32, reflet=2))
+    T = p.calques['Tete']
+    for q in list(T):   # la bordure de l'ouverture, en couleur 2, bombée
+        if any((q[0] + dx, q[1] + dy) in ouverture for dx, dy in ((1, 0), (0, 1), (1, 1))) and q[1] >= 13:
+            T[q] = 'g' if q[1] < 20 else 'h'
+    ombre_frange(p, {q for q in m if q[1] <= 16}, profondeur=2, x_min=25)
+    return m
+
+
+def bottes(id, nom, couleurs, y0=63, revers=False, lacets=False, bande=None, bout=4, **k):
+    """Des bottes : la tige jusqu'au genou (y0), le revers ou la bande de
+    couleur 2 en haut, le pli de cheville, le bout ciré, le talon."""
+    p = nouveau('chaussures', id, nom, couleurs, fixes={'A': '#16161a', 'B': '#2c2c32'}, **k)
+    for dessus, sem in _chaussure(y0, bout, semelle=2):
+        px = ombrer(dessus, largeur=.3, reflet=2)
+        ys = lambda y: sorted(x for x, yy in dessus if yy == y)
+        x0, x1 = ys(y0)[0], ys(y0)[-1]
+        if revers:
+            for q in dessus:
+                if q[1] <= y0 + 2: px[q] = 'f' if q[1] == y0 else 'g' if q[0] < x1 - 1 else 'h'
+            for x in range(x0, x1 + 1): px[(x, y0 + 3)] = 'i'
+        if bande:
+            for q in dessus:
+                if q[1] in bande: px[q] = 'g' if q[0] < x1 - 1 else 'h'
+        pli(px, [(x0 + 1, 71), (x1 - 1, 70)])
+        pli(px, [(x0 + 1, 73), (x1, 72)])
+        if lacets:
+            for y in range(y0 + 1, 74, 2):
+                xf = ys(y)[-1] - 1 if ys(y) else None
+                if xf: px[(xf, y)] = 'l'
+        bt = max(x for x, y in dessus)
+        px[(bt - 2, 75)] = 'k'; px[(bt - 1, 75)] = 'a'
+        for q in sem: px[q] = 'A' if q[1] == 77 else 'B' if q[0] % 3 else 'A'
+        p.poser('Pieds', px)
+    return p
+
+
+def combinaison(p, haut=29, ampleur_j=1, pieds=False, largeur=.3):
+    """Une combinaison d'une pièce : le buste, les manches, les jambes."""
+    b, m = _buste(haut=haut, bas=47), _manches()
+    _poser_haut(p, b, m, largeur)
+    j = _jambes(ampleur=ampleur_j)
+    p.poser('Jambes', ombrer(j, largeur=largeur))
+    relief_haut(p)
+    relief_bas(p, poches=False, braguette=False)
+    if pieds:
+        for dessus, sem in _chaussure(70, 4, semelle=1):
+            p.poser('Pieds', ombrer(dessus | sem, largeur=.3))
+    return b, m, j
+
+
+def tenues_personnages():
+    TEN = {'A': '#ffffff', 'B': '#dfe2e8', 'C': '#a9aebb', 'D': '#6a6f7c'}
+
+    # ---------------------------------------------------------------------
+    # COIFFURES qui manquaient
+    # ---------------------------------------------------------------------
+    # LE POIREAU (Cyberleek) : le fût blanc plaqué, les feuilles vertes en éventail
+    fut = calotte(14, 22)
+    feuilles = pics([(24, 9, -125), (28, 6, -100), (32, 6, -80), (36, 8, -60)], 13, 5.2) | pics([(30, 7, -92)], 16, 4)
+    p = coiffure('poireau', 'Poireau', '#4ab83a', tete=feuilles | fut, sens='arriere', pas=4)
+    p.fixes.update({'A': '#f8faee', 'B': '#dfe6cf', 'C': '#aab597', 'D': '#6e7a5c'})
+    T = p.calques['Tete']
+    for q in fut:
+        if q in T and q not in feuilles or (q in T and q[1] >= 10):
+            T[q] = {'a': 'A', 'b': 'A', 'c': 'B', 'd': 'C', 'e': 'D'}.get(T[q], T[q])
+    for q in list(T):
+        if T[q] in 'AB' and (q[0] + q[1]) % 4 == 0 and q[1] < 14: T[q] = 'B'
+    # LES PICS DE COMBATTANT (Goku) : de grandes mèches noires en étoile, la frange en pointes
+    gk = calotte(14, 22) | pics([(20, 15, -175), (21, 11, -150), (24, 7, -125), (28, 5, -100), (33, 5, -75), (37, 7, -50),
+                                  (40, 11, -25), (19, 19, 160)], 12, 5.4) \
+        | pics([(31, 12, 75), (35, 12, 60), (38, 13, 85), (28, 12, 100)], 6, 3.4)
+    coiffure('combattant', 'Pics de combattant', '#16141a', tete=gk - OREILLE, sens='arriere', pas=4)
+    # LES COUETTES INTERMINABLES (la chanteuse virtuelle) : deux longues queues
+    # jusqu'aux mollets, une frange droite, les attaches
+    cl = calotte(14, 22) | poly([(31, 9), (42, 12), (42, 19), (39, 18), (36, 15), (33, 16), (31, 13)])
+    cl_d = meche([(20, 9), (13, 16), (10, 30), (11, 46), (14, 62)], 2.8) | meche([(42, 8), (49, 15), (52, 30), (51, 46), (48, 60)], 2.8)
+    p = coiffure('couettes_longues', 'Couettes interminables', '#35c8c0', tete=cl, dos=cl_d, sens='bas', pas=3)
+    p.couleurs[1] = '#e8392f'
+    for q in rect(18, 8, 22, 11) | rect(41, 7, 45, 10): p.calques['Dos'][q] = 'h' if q[1] > 8 else 'g'
+
+    # LA MOUSTACHE DE PLOMBIER : épaisse, en deux boudins
+    p = nouveau('pilosite', 'moustache_plombier', 'Moustache de plombier', ('#2a1c12', '#000000'))
+    p.poser('Tete', ombrer(ellipse(32.5, 25, 3.2, 1.8) | ellipse(37.5, 25, 3.2, 1.8) | rect(31, 24, 39, 25), largeur=.3, reflet=1))
+
+    # ---------------------------------------------------------------------
+    # BANDEAUX
+    # ---------------------------------------------------------------------
+    tour = {q for q in dilater(CRANE, 1) if 13 <= q[1] <= 15}
+    p = nouveau('bandeau', 'plaque', 'Bandeau à plaque', ('#1e1e28', '#2a2a36'))
+    p.poser('Tete', ombrer(tour, largeur=.25))
+    for q in rect(30, 12, 40, 16):     # la plaque de métal, nue (aucun symbole)
+        bord = q[0] in (30, 40) or q[1] in (12, 16)
+        p.calques['Tete'][q] = 'n' if bord else ('k' if q[1] == 13 and q[0] < 34 else 'l' if q[1] <= 14 else 'm')
+    for x in (31, 39): p.calques['Tete'][(x, 13)] = 'm'; p.calques['Tete'][(x, 15)] = 'm'
+    p.poser('Dos', ombrer(meche([(20, 14), (13, 17), (9, 21)], 1.1) | meche([(20, 15), (15, 21), (13, 27)], 1.1), largeur=.4))
+    p = nouveau('bandeau', 'bandeau_yeux', 'Bandeau sur les yeux', ('#16161c', '#2a2a36'))
+    band = {q for q in dilater(CRANE, 1) if 18 <= q[1] <= 22} | rect(25, 18, 42, 22)
+    p.poser('Tete', ombrer(band, largeur=.3))
+    for x in range(26, 42): p.calques['Tete'][(x, 19)] = 'a' if x % 5 else 'b'
+
+    # ---------------------------------------------------------------------
+    # CHAPEAUX : les capuches de peluche, le bonnet du héros en vert
+    # ---------------------------------------------------------------------
+    p = nouveau('chapeau', 'capuche_loup', 'Capuche de loup', ('#e8eaee', '#c8302a'), cache=sous_casque)
+    capuche_base(p)
+    for o in (poly([(23, 8), (28, 6), (24, 0)]), poly([(31, 6), (36, 7), (34, 0)])):
+        p.poser('Tete', ombrer(o, largeur=.3, reflet=1))
+        for q in o:
+            if q[1] >= 3 and (q[0] - 1, q[1]) in o and (q[0] + 1, q[1]) in o: p.calques['Tete'][q] = 'i'
+    museau = ellipse(41.5, 14.5, 4.5, 2.6)
+    p.poser('Tete', ombrer(museau, largeur=.35, reflet=1))
+    for q in ((45, 13), (46, 13), (45, 14)): p.calques['Tete'][q] = 'u'
+    for x in range(36, 46): p.calques['Tete'][(x, 16)] = 'e' if x % 2 else 'A'
+    p.fixes.update(TEN)
+    p = nouveau('chapeau', 'capuche_dino', 'Capuche de dino', ('#4ac03a', '#e03a2a'), cache=sous_casque)
+    capuche_base(p)
+    museau = ellipse(41, 12.5, 6, 4.2)
+    p.poser('Tete', ombrer(museau, largeur=.3, reflet=2))
+    for q in ((45, 12), (46, 12)): p.calques['Tete'][q] = 'd'       # les narines
+    for cx in (33.5, 38.5):                                       # les gros yeux sur le dessus
+        oe = ellipse(cx, 6, 2.6, 3.2)
+        for q in oe: p.calques['Tete'][q] = 'A' if not _bord(oe, q) else 'C'
+        p.calques['Tete'][(int(cx) + 1, 6)] = 'u'; p.calques['Tete'][(int(cx) + 1, 7)] = 'u'
+    for y0 in (11, 15, 19):                                        # les piquants rouges dans le dos
+        p.poser('Tete', secondaire(ombrer(poly([(19, y0), (15, y0 + 2), (19, y0 + 4)]), largeur=.4)))
+    p.fixes.update(TEN)
+    p = nouveau('chapeau', 'bonnet_pointu', 'Bonnet pointu', ('#3a9a3a', '#2a6a2a'), cache=lambda x, y: (x, y) in dilater(CRANE, 4) and y <= 13)
+    m = {q for q in dilater(CRANE, 1) if q[1] <= 13} | poly([(22, 6), (25, 12), (16, 24), (11, 30), (12, 27)])
+    p.poser('Tete', ombrer(m, largeur=.3, reflet=2))
+    for x in range(20, 44):
+        if (x, 13) in m: p.calques['Tete'][(x, 13)] = 'd'
+    pli(p.calques['Tete'], [(23, 9), (18, 18)], fort=True)
+    pli(p.calques['Tete'], [(30, 5), (24, 11)])
+
+    # ---------------------------------------------------------------------
+    # MASQUES ET CASQUES
+    # ---------------------------------------------------------------------
+    p = nouveau('masque', 'larmes', 'Larmes de bébé', ('#8fd8e8', '#ffffff'))
+    for x, y0, y1 in ((29, 23, 29), (30, 23, 27), (37, 23, 28)):
+        for y in range(y0, y1 + 1): p.calques['Tete'][(x, y)] = 'a' if y == y0 else 'b' if y < y1 else 'c'
+    for q in ((28, 18), (29, 17), (37, 17), (38, 18)): p.calques['Tete'][q] = 'L'
+    p = nouveau('masque', 'groin', 'Masque à groin', ('#34343c', '#e88a2a'), cache=sous_casque)
+    tp = tete_pleine(1)
+    p.poser('Tete', ombrer(tp, largeur=.3, reflet=1))
+    T = p.calques['Tete']
+    for (x, y) in tp:
+        if y <= 14 and (x + y) % 5 == 0 and T.get((x, y)) == 'b': T[(x, y)] = 'c'
+    for cx in (29.5, 36.8):
+        verre = ellipse(cx, 20.5, 2.6, 2.4)
+        for q in dilater(verre, 1): T[q] = 'l' if q[1] < 20 else 'm'
+        for q in verre: T[q] = 'f' if q[1] <= 19 else 'g' if q[1] <= 21 else 'h'
+        T[(int(cx) - 1, 19)] = 'k'
+    groin = ellipse(37.5, 26, 4.6, 3.2)
+    for q, t in ombrer(groin, t='vwwxx', largeur=.3).items(): T[q] = t
+    for q in ((36, 26), (39, 26)): T[q] = 'u'
+    for q in trait_epais([(31, 27), (25, 29)], 1.1): T[q] = 'n' if q[1] % 2 else 'm'
+    p = nouveau('masque', 'casque_spartiate', 'Casque de super-soldat', ('#5a7a3a', '#e8a82a'), cache=sous_casque)
+    tp = tete_pleine(2)
+    p.poser('Tete', ombrer(tp, largeur=.3, reflet=2))
+    T = p.calques['Tete']
+    visiere = poly([(28, 17), (43, 17), (43, 22), (40, 24), (29, 23)])
+    for q in visiere: T[q] = 'f' if q[1] <= 18 else 'g' if q[1] <= 21 else 'h'
+    for q in ((30, 18), (31, 18), (32, 18), (30, 19), (35, 18)): T[q] = 'o'
+    for q in visiere:
+        if _bord(visiere, q) and q[1] >= 22: T[q] = 'j'
+    for x in range(26, 34): T[(x, 26)] = 'd'
+    for q in rect(36, 25, 41, 28): T[q] = 'c' if q[1] < 27 else 'd'
+    for q in ((22, 18), (22, 19), (23, 18)): T[q] = 'l'
+    p = nouveau('masque', 'casque_t', 'Casque à visière en T', ('#b8bec8', '#141418'), cache=sous_casque)
+    tp = tete_pleine(2)
+    p.poser('Tete', ombrer(tp, largeur=.3, reflet=2))
+    T = p.calques['Tete']
+    fente = rect(28, 19, 42, 21) | rect(35, 21, 37, 27)
+    for q in fente: T[q] = 'f' if q[1] == 19 else 'g'
+    oreille = ellipse(23, 21, 2.6, 3.2)
+    for q, t in ombrer(oreille, largeur=.3).items(): T[q] = t
+    for y in range(9, 19): T[(22, y)] = 'm' if y > 9 else 'k'
+    for q in ((26, 10), (30, 8), (35, 9)): T[q] = 'a'
+    for x in range(26, 34): T[(x, 13)] = 'c'
+    p = nouveau('masque', 'casque_sombre', 'Casque du seigneur noir', ('#1a1a20', '#3a0a10'), cache=sous_casque)
+    tp = tete_pleine(2) | poly([(18, 22), (45, 22), (46, 31), (17, 31)])
+    p.poser('Tete', ombrer(tp, largeur=.3, reflet=1))
+    T = p.calques['Tete']
+    for (x, y) in tp:      # le dôme qui brille
+        if y <= 12 and 25 <= x <= 33 and T.get((x, y)) == 'b' and (x - y) % 3 == 0: T[(x, y)] = 'a'
+    for cx in (30, 37):
+        for q in poly([(cx - 3, 18), (cx + 3, 18), (cx + 2, 22), (cx - 2, 22)]): T[q] = 'g' if q[1] <= 19 else 'h'
+        T[(cx - 2, 18)] = 'm'
+    grille = poly([(30, 23), (38, 23), (36, 29), (32, 29)])
+    for q in grille: T[q] = 'l' if q[0] % 2 else 'n'
+    for x in range(19, 46): T[(x, 30)] = 'e'
+    p = nouveau('masque', 'masque_araignee', 'Masque tissé', ('#d8263a', '#1a1a22'), cache=sous_casque)
+    tp = tete_pleine(1)
+    p.poser('Tete', ombrer(tp, largeur=.3, reflet=2))
+    T = p.calques['Tete']
+    for (x, y) in tp:      # la toile : des fils sombres en rayons et en anneaux
+        if T.get((x, y), '.') in ('a', 'b', 'c') and ((x - 34) % 5 == 0 or (y - 21) % 5 == 0): T[(x, y)] = 'd'
+    for cx, rx in ((29.5, 2.8), (37.3, 2.2)):
+        oe = poly([(cx - rx, 18), (cx + rx, 19.5), (cx + rx * .4, 23), (cx - rx, 22)])
+        for q in dilater(oe, 1): T[q] = 'u'
+        for q in oe: T[q] = 'A' if q[1] < 21 else 'B'
+    p.fixes.update(TEN)
+    p = nouveau('masque', 'peinture_guerre', 'Peinture de guerre', ('#c8302a', '#ffffff'))
+    for y in range(6, 29):
+        for x in (29 + (y > 16), 30 + (y > 16)):
+            if (x, y) in M_TETE() or (x, y) in CRANE:
+                if not (20 <= y <= 22 and 28 <= x <= 31): p.calques['Tete'][(x, y)] = 'b' if x % 2 else 'c'
+
+    # ---------------------------------------------------------------------
+    # LES ACCESSOIRES (nouvel emplacement : gants, cape, jetpack, chaîne)
+    # ---------------------------------------------------------------------
+    p = nouveau('accessoire', 'gants_blancs', 'Gants de cartoon', ('#f8f8fa', '#e8e8ec'))
+    mains = {q for q in M_BRAS() if q[1] >= 47}
+    gm = dilater(mains, 1, garder=lambda x, y: y >= 46) | {q for q in dilater(M_BRAS(), 1) if q[1] in (45, 46)}
+    p.poser('Bras', ombrer(gm, largeur=.3, reflet=1))
+    for q in gm:
+        if q[1] == 45: p.calques['Bras'][q] = 'g'
+        if q[1] == 46: p.calques['Bras'][q] = 'h'
+    for x0 in (15, 41):
+        for y in (49, 51): p.calques['Bras'][(x0 + 3, y)] = 'c'
+    p = nouveau('accessoire', 'cape', 'Cape', ('#16161c', '#8a1a20'))
+    cape = poly([(20, 28), (42, 28), (48, 50), (50, 74), (11, 74), (14, 50)])
+    p.poser('Dos', ombrer(cape, largeur=.35, reflet=1))
+    for x0 in (16, 23, 30, 37, 44):
+        pli(p.calques['Dos'], [(x0 - 1, 40), (x0, 73)], fort=True)
+    for x in range(18, 45): poser_si(p.calques['Dos'], (x, 29), 'g', p.calques['Dos'])
+    p = nouveau('accessoire', 'jetpack', 'Jetpack et cape courte', ('#b8bec8', '#6a5640'))
+    cape = poly([(20, 29), (30, 29), (26, 52), (12, 54), (14, 40)])
+    p.poser('Dos', secondaire(ombrer(cape, largeur=.35)))
+    for x0 in (16, 21): pli(p.calques['Dos'], [(x0, 36), (x0 - 2, 53)], SEC, fort=True)
+    for cx in (14.5, 19.5):
+        tank = ellipse(cx, 30, 2.6, 2.6) | rect(int(cx) - 2, 30, int(cx) + 2, 44)
+        p.poser('Dos', ombrer(tank, largeur=.3, reflet=1))
+        for q in ellipse(cx, 46, 1.8, 1.6): p.calques['Dos'][q] = 'n'
+        for x in range(int(cx) - 2, int(cx) + 3): p.calques['Dos'][(x, 36)] = 'd'
+    for q in rect(13, 31, 14, 34): p.calques['Dos'][q] = 'R'
+    p.fixes['R'] = '#d8302a'
+    p = nouveau('accessoire', 'chaine', 'Chaîne qui pend', ('#c3c8d2', '#4a4f5a'))
+    for i, q in enumerate(chemin([(25, 48), (24, 52), (26, 55), (29, 54), (30, 49)])):
+        p.calques['Jambes'][q] = 'k' if i % 2 == 0 else 'm'
+
+    # ---------------------------------------------------------------------
+    # CHAUSSURES
+    # ---------------------------------------------------------------------
+    bottes('bottes_hautes', 'Bottes hautes', ('#eef0f4', '#c9ccd4'), y0=62)
+    bottes('bottes_cuir', 'Bottes de cuir', ('#6a4024', '#4a2c14'), y0=63, revers=True)
+    bottes('bottes_combat', 'Bottes de combattant', ('#2a4ab0', '#d8302a'), y0=64, bande=(64, 65))
+    bottes('cuissardes', 'Cuissardes', ('#1e1e24', '#35c8c0'), y0=58, bande=(58,))
+    # SANDALES : les orteils à l'air, la bride, la semelle épaisse
+    p = nouveau('chaussures', 'sandales', 'Sandales', ('#1e2a48', '#2a2a30'))
+    for dessus, sem in _chaussure(70, 4, semelle=1):
+        peau = {q for q in dessus if q[1] >= 73}
+        px = ombrer(peau, t='MNJKL', largeur=.3, reflet=1)
+        bt = max(x for x, y in peau)
+        for y in (75, 76): px[(bt, y)] = 'K'; px[(bt - 2, y)] = 'J'
+        haut_ = {q for q in dessus if q[1] <= 72}
+        px.update(ombrer(haut_, largeur=.3))
+        x0 = min(x for x, y in dessus if y == 74)
+        for q in chemin([(x0, 74), (x0 + 4, 74), (bt - 2, 73)]): px[q] = 'c'
+        for q in chemin([(x0 + 1, 75), (x0 + 3, 75)]): px[q] = 'd'
+        for q in sem: px[q] = 'g' if q[0] % 3 else 'h'
+        for q in {(x, 78) for x in range(min(x for x, y in sem) - 1, bt + 2)}: px[q] = 'i'
+        p.poser('Pieds', px)
+    # GÉANTES : de grosses chaussures de cartoon, rondes, la bride de couleur 2
+    p = nouveau('chaussures', 'geantes', 'Chaussures géantes', ('#f2c81a', '#1e1e24'), fixes={'A': '#ffffff', 'B': '#d6d8de', 'C': '#8a8e99'})
+    for x0, x1 in ((33, 40), (23, 31)):
+        cx = (x0 + x1) / 2 + 2.5
+        forme = ellipse(cx, 74.5, (x1 - x0) / 2 + 3.6, 4.2) | rect(x0 + 1, 70, x1 - 1, 73)
+        forme = {q for q in forme if q[1] <= 77}
+        px = ombrer(forme, largeur=.3, reflet=2)
+        for q in forme:
+            if q[1] in (72, 73) and q[0] <= x1 + 1: px[q] = 'g' if q[1] == 72 else 'h'
+        boucle(px, x1 - 2, 72, 3, 2, ramp='opqr')
+        bt = max(x for x, y in forme)
+        px[(bt - 3, 74)] = 'A'; px[(bt - 2, 74)] = 'a'; px[(bt - 4, 75)] = 'a'
+        for x in range(min(x for x, y in forme) - 1, bt + 2):
+            px[(x, 78)] = 'B' if x % 3 else 'C'
+            if (x, 77) in px or x <= bt: px[(x, 77)] = 'A'
+        p.poser('Pieds', px)
+
+    # ---------------------------------------------------------------------
+    # LE ROSTER
+    # ---------------------------------------------------------------------
+    # NARUTO : la veste orange au haut noir, le col montant, la fermeture,
+    # le bas noir à la taille
+    p = nouveau('haut', 'ninja', 'Veste de ninja', ('#ff8c1a', '#1e1e24'))
+    b, m = _buste(haut=28), _manches()
+    b |= {q for q in rect(26, 27, 37, 29) if q not in ENCOLURE}
+    _poser_haut(p, b, m)
+    T, B = p.calques['Torse'], p.calques['Bras']
+    for q in b:
+        if q[1] <= 33 or q[1] >= 45:
+            T[q] = 'fghij'['abcde'.index(T[q])] if T[q] in 'abcde' else T[q]
+    for q in m:
+        if q[1] <= 39: B[q] = 'fghij'['abcde'.index(B[q])] if B[q] in 'abcde' else B[q]
+    relief_haut(p); relief_haut(p, t=SEC)
+    for x in range(26, 38):
+        if (x, 28) in T: T[(x, 28)] = 'a' if x < 31 else 'b'
+        if (x, 27) in T: T[(x, 27)] = 'c'
+    fermeture(T, 31, 28, 46, dans=T)
+    for y in range(34, 45): poser_si(T, (30, y), 'c', T)
+    for q in ((43, 36), (44, 36), (43, 37), (44, 37)): B[q] = 'l'                # l'anneau d'épaule, nu
+    B[(43, 36)] = 'k'
+    p = nouveau('bas', 'ninja', 'Pantalon de ninja', ('#ff8c1a', '#2a3a6a'))
+    m = _jambes(ampleur=1)
+    p.poser('Jambes', ombrer(m, largeur=.3))
+    J = p.calques['Jambes']
+    relief_bas(p)
+    for q in m:
+        if q[1] >= 66: J[q] = 'u' if q[1] == 66 else ('s' if q[0] % 2 else 't')
+    poche(J, 20, 52, 24, 57, t=SEC, rabat=1, dans=J)
+    sangle(J, [(20, 55), (27, 55)], larg=1, dans=J)
+    for y in (60, 62, 64): sangle(J, [(24, y), (30, y)], 'klm', 1, dans=J)
+
+    # SORA : la veste noire à manches courtes bordée de blanc, le haut rouge
+    # zippé, la chaîne à couronne ; le short rouge bouffant et ses ceintures
+    p = nouveau('veste', 'sora', 'Veste de Sora', ('#1e1e24', '#d8263a'), fixes=TEN)
+    b, m = _buste(haut=29, bas=46), _manches(jusque=40)
+    _poser_haut(p, b, m)
+    T, B = p.calques['Torse'], p.calques['Bras']
+    rouge = {q for q in b if 27 <= q[0] <= 36 and q[1] >= 31}
+    for q, t in ombrer(rouge, t=SEC, largeur=.35).items(): T[q] = t
+    relief_haut(p, jusque=40, longues=False)
+    for q in b:
+        if q in rouge and any((q[0] + dx, q[1]) not in rouge and (q[0] + dx, q[1]) in b for dx in (-1, 1)): T[q] = 'A' if q[0] < 31 else 'B'
+    fermeture(T, 32, 31, 45, dans=rouge, ramp='ABCD')
+    for q in m:
+        if q[1] in (39, 40): B[q] = 'A' if q[1] == 39 else 'C'
+    for x in range(26, 38):
+        poser_si(T, (x, 29), 'A', T); poser_si(T, (x, 30), 'B', T)
+    for q, t in (((31, 32), 'l'), ((31, 33), 'l'), ((30, 34), 'k'), ((31, 34), 'l'), ((32, 34), 'm'), ((31, 35), 'm')): T[q] = t
+    sous_manche(p, 40)
+    p = nouveau('bas', 'sora', 'Short bouffant', ('#d8263a', '#2a5ad0'))
+    m = _jambes(bas=60, ampleur=2)
+    p.poser('Jambes', ombrer(m, largeur=.3))
+    J = p.calques['Jambes']
+    relief_bas(p, court=True)
+    for (x, y) in list(J):
+        if y == 60: J[(x, y)] = 'd'
+        if y in (46, 47, 48): J[(x, y)] = 'f' if y == 46 else 'g' if y == 47 else 'i'
+    boucle(J, 30, 46, 4, 3, ramp='opqr', dans=J)
+    poche(J, 20, 50, 23, 55, t=SEC, rabat=1, dans=J)
+    poche(J, 39, 50, 42, 55, t=SEC, rabat=1, dans=J)
+    for x in range(20, 44, 5): pli(J, [(x, 52), (x + 1, 59)])
+    ombre_peau(p, 'Jambes', [[q for q in M_JAMBES() if q[1] == 61], [q for q in M_JAMBES() if q[1] == 62]])
+
+    # LÉON : le gilet pare-balles et son marquage, les sangles claires, les
+    # poches de ceinture, l'insigne doré
+    p = nouveau('veste', 'gilet_police', 'Gilet de police', ('#2b2d35', '#5a5e6a'), fixes=TEN)
+    g = _buste(haut=30, bas=47) - {(x, y) for y in range(29, 33) for x in range(27, 36)}
+    p.poser('Torse', ombrer(g, largeur=.3))
+    T = p.calques['Torse']
+    ao_torse(p)
+    for y in (38, 41):
+        for x in range(21, 42):
+            if (x, y) in T: T[(x, y)] = 'f' if x < 36 else 'g'
+    ecrire(T, 23, 32, 'POLICE', 'A', ombre='e', dans=g | {(x, y) for x in range(22, 42) for y in range(32, 38)})
+    for x0 in (23, 27, 33):
+        poche(T, x0, 43, x0 + 3, 46, t=SEC, rabat=1, dans=T)
+    for x in range(21, 42):
+        poser_si(T, (x, 47), 'u', T)
+    for y in range(31, 47): poser_si(T, (24, y), 'd' if y % 2 else T.get((24, y), 'b'), T)
+
+    # CHOPPER : le harnais de cuir croisé sur le ventre nu, l'énorme épaulière,
+    # les brassards ; le masque à groin
+    p = nouveau('veste', 'harnais', 'Harnais de casseur', ('#5a3a22', '#8a8e99'))
+    T, B = p.calques['Torse'], p.calques['Bras']
+    sangle_v(T, [(24, 30), (36, 46)], 'vwx', 3, dans=M_TORSE())
+    sangle_v(T, [(38, 30), (26, 46)], 'vwx', 3, dans=M_TORSE())
+    boucle(T, 30, 37, 4, 4, dans=None)
+    for y in (45, 46, 47):
+        for x in range(22, 42):
+            if (x, y) in M_TORSE() or y == 47: T[(x, y)] = 'v' if y == 45 else 'w' if y == 46 else 'x'
+    boucle(T, 30, 45, 3, 3)
+    ep = ellipse(44, 33, 5, 3.6)
+    p.poser('Bras', secondaire(ombrer(ep, largeur=.3, reflet=2)))
+    for q in ((42, 31), (45, 31), (47, 33)): rivet(B, q, 'k', 'n')
+    for q in M_BRAS():
+        if 42 <= q[1] <= 46: B[q] = 'v' if q[1] == 42 else ('w' if (q[0] < 30 and q[0] < 19) or (q[0] >= 30 and q[0] < 45) else 'x')
+    ombre_peau(p, 'Bras', [[q for q in M_BRAS() if q[1] == 47]])
+
+    # LA PELUCHE (Yoshi, les lapins, Yuki, le hérisson) : une combinaison
+    # duveteuse, le ventre de couleur 2, les poignets bouffants
+    p = nouveau('haut', 'peluche', 'Combinaison peluche', ('#4ac03a', '#f4f2e8'))
+    b, m, j = combinaison(p, ampleur_j=1, largeur=.32)
+    T, B, J = p.calques['Torse'], p.calques['Bras'], p.calques['Jambes']
+    ventre = {q for q in ellipse(32.5, 42, 6.6, 9) if q in b or q in j}
+    for q, t in secondaire(ombrer(ventre, largeur=.3, trait=False)).items():
+        (T if q in b else J)[q] = t
+    for (x, y) in list(T) + list(J):
+        px = T if (x, y) in T else J
+        if px[(x, y)] in 'bg' and (x * 3 + y * 5) % 11 == 0: px[(x, y)] = 'a' if px[(x, y)] == 'b' else 'f'
+    for q in m:
+        if q[1] >= 46: B[q] = 'a' if q[1] == 46 else 'c'
+    for q in j:
+        if q[1] >= 68: J[q] = 'a' if q[1] == 68 else 'c'
+
+    # CYBERLEEK : l'armure bleue (plastron, abdominaux, rotules noires, ceinture)
+    p = nouveau('haut', 'combi_cyber', 'Armure de Cyberleek', ('#2a5ad0', '#1a1a22'))
+    b, m, j = combinaison(p, largeur=.28)
+    T, B, J = p.calques['Torse'], p.calques['Bras'], p.calques['Jambes']
+    plastron = poly([(23, 31), (40, 31), (39, 38), (32, 40), (24, 38)])
+    for q, t in ombrer(plastron, largeur=.3, reflet=2).items(): T[q] = t
+    for y in (41, 43):
+        for x in range(26, 38): poser_si(T, (x, y), 'd', T)
+    for x in (31, 32):
+        for y in range(40, 46): poser_si(T, (x, y), 'd' if x == 32 else 'c', T)
+    for x in range(21, 42):
+        for y in (46, 47): poser_si(T, (x, y), 'f' if y == 46 else 'h', T)
+    boucle(T, 30, 45, 4, 3, ramp='klmn', dans=T)
+    for q in list(B):
+        if q[1] in (41, 42): B[q] = 'g' if q[1] == 41 else 'i'
+    for cx in (27, 36.5):
+        for q, t in secondaire(ombrer(ellipse(cx, 59.5, 3.4, 2.2), largeur=.3)).items(): J[q] = t
+    for q in list(J):
+        if q[1] >= 66: J[q] = 'b' if q[0] % 4 else 'c'
+    for q in ((26, 33), (27, 33), (36, 33)): T[q] = 'a'
+
+    # MAMIE TRAYETTE : la veste de treillis camouflée, ses poches, le col
+    p = nouveau('veste', 'camo', 'Veste de treillis', ('#5a6a3a', '#3a4426'))
+    b, m = _buste(haut=29, bas=49), _manches(ampleur=1)
+    _poser_haut(p, b, m)
+    T, B = p.calques['Torse'], p.calques['Bras']
+    for px in (T, B):
+        for (x, y) in list(px):
+            if px[(x, y)] in 'abc' and math.sin(x * .8 + y * .5) + math.cos(y * .75 - x * .35) > 1.0:
+                px[(x, y)] = 'fgh'['abc'.index(px[(x, y)])]
+            elif px[(x, y)] in 'abc' and math.sin(x * .5 - y * .9) > .93: px[(x, y)] = 'x'
+    relief_haut(p, bas=48)
+    for x0 in (23, 34): poche(T, x0, 34, x0 + 4, 39, rabat=2, bouton_='mnn', dans=T)
+    for y in range(31, 49): poser_si(T, (31, y), 'd', T)
+    for y in range(32, 49, 4): bouton(T, (30, y), 'lmn', T)
+    p.motif('Torse', 29, 26, "abbc").motif('Torse', 30, 26, "bbcd").motif('Torse', 29, 34, "cbba").motif('Torse', 30, 34, "dcbb")
+    for q in m:
+        if q[1] in (44, 45): B[q] = 'a' if q[1] == 44 else 'd'
+
+    # LE GARDIEN DE LA FRICADELLE : la combinaison blanche, le plastron et son
+    # emblème doré (la couleur 2), les dents noires sous le col, les épaulières
+    p = nouveau('haut', 'gardien', 'Armure de Gardien', ('#f2f4f8', '#e8a94a'))
+    b, m = _buste(haut=29), _manches()
+    _poser_haut(p, b, m)
+    relief_haut(p)
+    T, B = p.calques['Torse'], p.calques['Bras']
+    plastron = poly([(23, 31), (40, 31), (39, 41), (32, 43), (24, 41)])
+    for q, t in ombrer(plastron, largeur=.3, reflet=2).items(): T[q] = t
+    for x in range(23, 41):           # les dents noires en zigzag sous le col
+        y = 31 + (x % 3 == 1)
+        poser_si(T, (x, y), 'u', T); poser_si(T, (x, y + 1), 't' if x % 3 == 1 else T.get((x, y + 1)), T)
+    embleme = ellipse(31.5, 37, 6, 1.9)
+    for q in dilater(embleme, 1): T[q] = 'j'
+    for q, t in secondaire(ombrer(embleme, largeur=.3, trait=False)).items(): T[q] = t
+    for q in ((29, 37), (33, 38), (35, 36)): T[q] = 'i'
+    for x in range(21, 42):
+        for y in (45, 46): poser_si(T, (x, y), 'c' if y == 45 else 'd', T)
+    for q in rect(29, 44, 34, 46): T[q] = 'g' if q[1] == 44 else 'h'
+    for cx in (18.5, 44):
+        ep = ellipse(cx, 32.5, 4.6, 3)
+        p.poser('Bras', ombrer(ep, largeur=.3, reflet=2))
+        for q in ellipse(cx, 32, 2, 1): B[q] = 'g'
+    p = nouveau('bas', 'gardien', 'Jambières de Gardien', ('#f2f4f8', '#e8a94a'))
+    m = _jambes(ampleur=1)
+    p.poser('Jambes', ombrer(m, largeur=.3))
+    J = p.calques['Jambes']
+    relief_bas(p, braguette=False)
+    for cx in (27, 36.5):
+        g_ = ellipse(cx, 59.5, 3.6, 2.4)
+        for q in dilater(g_, 1):
+            if q in J: J[q] = 'j'
+        for q, t in secondaire(ombrer(g_, largeur=.3, trait=False)).items(): J[q] = t
+    for x in range(21, 43):
+        poser_si(J, (x, 46), 't', J); poser_si(J, (x, 47), 'u', J)
+    boucle(J, 30, 46, 4, 2, ramp='fghi', dans=J)
+
+    # ---------------------------------------------------------------------
+    # ANIMÉ
+    # ---------------------------------------------------------------------
+    # LE GI DU COMBATTANT : orange, le col croisé sur le maillot bleu, la
+    # ceinture nouée qui pend, les manches courtes, les poignets lestés
+    p = nouveau('haut', 'gi', 'Gi de combattant', ('#ff8a1a', '#2a4ab0'))
+    b, m = _buste(haut=29), _manches(jusque=37, ampleur=1)
+    _poser_haut(p, b, m)
+    relief_haut(p, jusque=37, longues=False)
+    T, B = p.calques['Torse'], p.calques['Bras']
+    v = {(x, y) for y in range(29, 38) for x in range(27, 37) if abs(x - 31.5) <= (37 - y) * .55}
+    for q, t in secondaire(ombrer(v & b, largeur=.3, trait=False)).items(): T[q] = t
+    for y in range(29, 38):
+        x = int(31.5 - (37 - y) * .55) - 1
+        poser_si(T, (x, y), 'a', T); poser_si(T, (x - 1, y), 'b', T)
+        x = int(31.5 + (37 - y) * .55) + 1
+        poser_si(T, (x, y), 'c', T)
+    for x in range(21, 42):
+        for y in (44, 45, 46): poser_si(T, (x, y), 'f' if y == 44 else 'g' if y == 45 else 'i', T)
+    for q, t in secondaire(ombrer(poly([(24, 45), (27, 45), (26, 54), (23, 53)]), largeur=.3)).items(): T[q] = t
+    for q in M_BRAS():                      # les poignets lestés, bleus
+        if 44 <= q[1] <= 47: B[q] = 'f' if q[1] == 44 else 'g' if (q[0] < 30 and q[0] <= 18) or (q[0] >= 30 and q[0] <= 44) else 'h'
+        if q[1] == 47: B[q] = 'i'
+    for q in ellipse(36, 34, 2.4, 2.4):     # la pastille blanche, nue
+        if q in T and q not in v: T[q] = 'A' if q[1] <= 34 else 'B'
+    p.fixes.update(TEN)
+    sous_manche(p, 37)
+    p = nouveau('bas', 'gi', 'Pantalon de gi', ('#ff8a1a', '#2a4ab0'))
+    m = _jambes(ampleur=2) - {(x, y) for y in range(64, 71) for x in range(18, 46) if not (22 <= x <= 32 or 33 <= x <= 41)}
+    p.poser('Jambes', ombrer(m, largeur=.3))
+    relief_bas(p, braguette=False, poches=False)
+    J = p.calques['Jambes']
+    for x in range(19, 46, 4): pli(J, [(x, 56), (x + 1, 63)])
+
+    # LE GILET DE PIRATE : rouge, ouvert sur le torse nu (la cicatrice en X),
+    # quatre boutons d'or
+    p = nouveau('veste', 'gilet_pirate', 'Gilet de pirate', ('#d8263a', '#e8b830'))
+    gauche = {q for q in _buste(haut=29, bas=44, ampleur=1) if q[0] <= 27 - (1 if q[1] > 38 else 0)}
+    droite = {q for q in _buste(haut=29, bas=44, ampleur=1) if q[0] >= 36 + (1 if q[1] > 38 else 0)}
+    p.poser('Torse', ombrer(gauche | droite, largeur=.32))
+    T = p.calques['Torse']
+    for y in (34, 37, 40, 43): bouton(T, (36 + (y > 38), y), 'opq', T)
+    for q in chemin([(29, 35), (33, 39)]) + chemin([(33, 35), (29, 39)]):
+        T[q] = 'K'
+    p = nouveau('bas', 'bermuda', 'Bermuda à écharpe', ('#3a6ad0', '#f2c81a'))
+    m = _jambes(bas=60, ampleur=1)
+    p.poser('Jambes', ombrer(m, largeur=.3))
+    J = p.calques['Jambes']
+    relief_bas(p, court=True)
+    for q in m:
+        if q[1] in (58, 59, 60): J[q] = 'a' if q[1] == 58 else 'b' if q[1] == 59 else 'd'
+        if q[1] in (46, 47, 48): J[q] = 'f' if q[1] == 46 else 'g' if q[1] == 47 else 'h'
+    for q, t in secondaire(ombrer(poly([(21, 47), (25, 47), (23, 56), (20, 55)]), largeur=.3)).items(): J[q] = t
+    ombre_peau(p, 'Jambes', [[q for q in M_JAMBES() if q[1] == 61], [q for q in M_JAMBES() if q[1] == 62]])
+
+    # LE GAKURAN : l'uniforme noir à col montant, les boutons d'or
+    p = nouveau('haut', 'gakuran', 'Uniforme à col montant', ('#1e2238', '#e8b830'))
+    b, m = _buste(haut=27), _manches()
+    b |= {q for q in rect(27, 27, 36, 29)}
+    _poser_haut(p, b, m, largeur=.28)
+    relief_haut(p)
+    T, B = p.calques['Torse'], p.calques['Bras']
+    for x in range(27, 37):
+        T[(x, 27)] = 'c'; T[(x, 28)] = 'a' if x < 31 else 'b'; T[(x, 29)] = 'd'
+    for y in range(30, 47): poser_si(T, (31, y), 'd', T)
+    for y in (31, 34, 37, 40, 43): bouton(T, (32, y), 'opq', T)
+    for q in list(B):
+        if q[1] == 45: B[q] = 'f'
+
+    # LE GILET DE NINJA (le ninja masqué) : vert, col montant, les poches à
+    # rouleaux sur la poitrine
+    p = nouveau('veste', 'gilet_ninja', 'Gilet de ninja', ('#5a7a3a', '#3a4a2a'))
+    g = _buste(haut=28, bas=47, ampleur=1) - {(x, y) for y in range(29, 36) for x in range(18, 46) if x <= 22 or x >= 41}
+    g |= rect(26, 27, 37, 29)
+    g -= ENCOLURE
+    p.poser('Torse', ombrer(g, largeur=.3))
+    T = p.calques['Torse']
+    ao_torse(p)
+    for x in range(26, 38): T[(x, 27)] = 'c'; T[(x, 28)] = 'a'
+    for x0 in (23, 26, 33, 36):
+        for q, t in ombrer(rect(x0, 34, x0 + 2, 40), largeur=.4).items(): T[q] = t
+        T[(x0, 34)] = 'a'
+    for y in range(31, 47): poser_si(T, (31, y), 'd', T)
+    for x in range(22, 42):
+        poser_si(T, (x, 46), 'g', T); poser_si(T, (x, 47), 'i', T)
+
+    # LA VESTE DE CHASSEUR (le petit chasseur) : verte, gros col, manches courtes
+    p = nouveau('haut', 'chasseur', 'Veste de chasseur', ('#2a8a4a', '#1e5a30'))
+    b, m = _buste(haut=29), _manches(jusque=38)
+    _poser_haut(p, b, m)
+    relief_haut(p, jusque=38, longues=False)
+    T = p.calques['Torse']
+    p.motif('Torse', 29, 25, "aabb").motif('Torse', 30, 24, "abbbcd").motif('Torse', 31, 25, "dd")
+    p.motif('Torse', 29, 35, "bbcc").motif('Torse', 30, 34, "dcbccd").motif('Torse', 31, 37, "dd")
+    fermeture(T, 31, 31, 47, dans=T)
+    for q in ((26, 33), (27, 33), (28, 33)): T[q] = 'd'
+    _ourlet_manches(p, m, 37, 38)
+
+    # ---------------------------------------------------------------------
+    # SCIENCE-FICTION
+    # ---------------------------------------------------------------------
+    # LA SOUS-COMBINAISON : noire, matelassée aux articulations
+    p = nouveau('haut', 'combi_noire', 'Sous-combinaison', ('#2a2c34', '#4a4e58'))
+    b, m, j = combinaison(p, largeur=.28)
+    T, B, J = p.calques['Torse'], p.calques['Bras'], p.calques['Jambes']
+    for px in (T, B, J):
+        for (x, y) in list(px):
+            if px[(x, y)] in 'ab' and y % 3 == 0 and (x + y) % 2: px[(x, y)] = 'c'
+    for q in list(B):
+        if q[1] in (41, 42): B[q] = 'g' if q[1] == 41 else 'i'
+    for q in list(J):
+        if q[1] in (58, 59): J[q] = 'g' if q[1] == 58 else 'i'
+    # LA CUIRASSE : plastron, abdominaux, épaulières, gantelets, cuissards,
+    # genouillères, jambières — le super-soldat vert, le chasseur argenté…
+    p = nouveau('veste', 'cuirasse', 'Cuirasse', ('#5a7a3a', '#2a2c34'))
+    T, B, J = p.calques['Torse'], p.calques['Bras'], p.calques['Jambes']
+    pl = poly([(22, 30), (41, 30), (41, 39), (36, 42), (27, 42), (22, 39)])
+    for q, t in ombrer(pl, largeur=.3, reflet=2).items(): T[q] = t
+    for y in (35,):
+        for x in range(24, 40): poser_si(T, (x, y), 'c' if x > 31 else 'b', T)
+    pli(T, [(31, 31), (31, 41)], fort=True)
+    for y0 in (43, 45):
+        for q, t in ombrer(rect(26, y0, 37, y0 + 1), largeur=.3, trait=False).items(): T[q] = t
+    for q in ((25, 32), (38, 32), (25, 38), (38, 38)): rivet(T, q, 'k', 'n')
+    for cx in (17.5, 44.5):
+        ep = ellipse(cx, 33, 5.2, 3.6)
+        for q, t in ombrer(ep, largeur=.3, reflet=2).items(): B[q] = t
+        for x in range(int(cx) - 4, int(cx) + 5): poser_si(B, (x, 34), 'd', B)
+    for q in M_BRAS():
+        if 42 <= q[1] <= 46:
+            B[q] = 'a' if q[1] == 42 else 'd' if q[1] == 46 else ('b' if (q[0] < 30 and q[0] <= 18) or (q[0] >= 30 and q[0] <= 44) else 'c')
+    for x0, x1, y0, y1 in ((23, 31, 49, 55), (33, 40, 49, 55), (24, 30, 61, 68), (34, 39, 61, 68)):
+        for q, t in ombrer(rect(x0, y0, x1, y1), largeur=.3, reflet=2).items(): J[q] = t
+    for cx in (27, 36.5):
+        for q, t in ombrer(ellipse(cx, 58.5, 4, 2.6), largeur=.3, reflet=2).items(): J[q] = t
+    # LA VESTE D'EDGERUNNER : jaune, courte, les manches noires, les liserés cyan
+    p = nouveau('veste', 'edgerunner', 'Veste d\'edgerunner', ('#f2d21a', '#1e1e24'), fixes={'R': '#35e0ff', 'S': '#1a8aa8'})
+    b, m = _buste(haut=29, bas=45, ampleur=1) - ouverture_veste(), _manches(ampleur=1)
+    _poser_haut(p, b, m)
+    T, B = p.calques['Torse'], p.calques['Bras']
+    for q in m:
+        if q[1] >= 39 and B[q] in 'abcde': B[q] = 'fghij'['abcde'.index(B[q])]
+        if q[1] == 39: B[q] = 'R'
+    relief_haut(p, bas=45)
+    for q in list(T):
+        if any((q[0] + dx, q[1]) in ouverture_veste() for dx in (-1, 1)): T[q] = 'R' if q[0] < 31 else 'S'
+        if q[1] == 45: T[q] = 'h'
+    for q in list(B):
+        if q[1] in (33, 34) and B[q] in 'abc': B[q] = 'h'
+    # L'UNIFORME DE CAPITAINE : le haut doré, le col noir, les galons d'or
+    p = nouveau('haut', 'capitaine', 'Uniforme de capitaine', ('#e0b030', '#1e1e24'))
+    b, m = _buste(col=ENCOLURE), _manches()
+    _poser_haut(p, b, m)
+    relief_haut(p)
+    T, B = p.calques['Torse'], p.calques['Bras']
+    anneau = {q for q in b if any((q[0] + dx, q[1] + dy) in ENCOLURE for dx, dy in ((0, -1), (1, 0), (-1, 0), (1, -1), (-1, -1)))}
+    for q, t in bande(anneau).items(): T[q] = t
+    for q in list(B):
+        if q[1] in (43, 45): B[q] = 'p' if q[1] == 43 else 'q'
+    for q in ((36, 35), (37, 35), (36, 36), (37, 36)): T[q] = 'p' if q[1] == 35 else 'q'
+
+    # ---------------------------------------------------------------------
+    # JEU VIDÉO
+    # ---------------------------------------------------------------------
+    # LA SALOPETTE (le plombier) : la bavette, les bretelles et leurs gros
+    # boutons d'or, les jambes larges
+    p = nouveau('veste', 'salopette', 'Salopette', ('#2a4ad0', '#e8b830'))
+    T, J = p.calques['Torse'], p.calques['Jambes']
+    bav = poly([(25, 36), (39, 36), (39, 48), (24, 48)])
+    br = trait_epais([(24.5, 30), (25.5, 37)], 1.2) | trait_epais([(38.5, 30), (37.5, 37)], 1.2)
+    for q, t in ombrer((bav | br) & dilater(M_TORSE(), 1), largeur=.3).items(): T[q] = t
+    for q in ((26, 37), (37, 37)): bouton(T, q, 'opq'); T[(q[0] + 1, q[1])] = 'p'
+    poche(T, 29, 40, 34, 44, rabat=1, dans=T)
+    m = _jambes(ampleur=2)
+    p.poser('Jambes', ombrer(m, largeur=.3))
+    relief_bas(p, braguette=False)
+    for x in range(19, 46, 4): pli(J, [(x, 60), (x + 1, 66)])
+    # LA TUNIQUE DU HÉROS : verte, ceinturée, qui tombe sur les cuisses ; les
+    # manches longues claires, le baudrier en biais
+    p = nouveau('haut', 'tunique', 'Tunique du héros', ('#3a9a3a', '#f0ead8'))
+    b = _buste(haut=29, bas=47) | {(x, y) for y in range(47, 57) for x in range(int(21 - (y - 47) * .3), int(43 + (y - 47) * .3))}
+    b -= ENCOLURE
+    m = _manches()
+    p.poser('Torse', ombrer(b, largeur=.3, sur=M_TETE()))
+    p.poser('Bras', secondaire(ombrer(m, largeur=.3, sur=M_BRAS())))
+    T, B = p.calques['Torse'], p.calques['Bras']
+    for q in m:
+        if q[1] <= 36: B[q] = 'abcde'['fghij'.index(B[q])] if B[q] in 'fghij' else B[q]
+    relief_haut(p); manches_hd(p, t=SEC)
+    for x in range(20, 45):
+        for y in (45, 46): poser_si(T, (x, y), 'v' if y == 45 else 'x', T)
+    boucle(T, 30, 44, 4, 4, ramp='opqr', dans=T)
+    sangle_v(T, [(25, 30), (38, 44)], 'vwx', 2, dans=T)
+    for x in range(19, 46, 4): pli(T, [(x, 49), (x - 1, 56)])
+    for (x, y) in list(T):
+        if y == 56: T[(x, y)] = 'd'
+    # LE COLLANT
+    p = nouveau('bas', 'collant', 'Collant', ('#f0ead8', '#c9ccd4'))
+    m = _jambes(ampleur=0)
+    p.poser('Jambes', ombrer(m, largeur=.3))
+    relief_bas(p, braguette=False, poches=False)
+    # LE SOLDAT D'ÉLITE (l'épée géante) : le pull sans manches à col roulé, les
+    # deux ceintures croisées, l'épaulière de métal, le gant et le brassard
+    p = nouveau('haut', 'soldat', 'Tenue de soldat d\'élite', ('#2a2e4a', '#6a4024'))
+    b = _buste(haut=28, ampleur=0) | rect(27, 27, 36, 30)
+    p.poser('Torse', ombrer(b - {q for q in b if q[1] < 30 and not 27 <= q[0] <= 36}, largeur=.3, sur=M_TETE()))
+    T, B = p.calques['Torse'], p.calques['Bras']
+    ao_torse(p); plis_ventre(p)
+    for x in range(27, 37):
+        T[(x, 27)] = 'c'; T[(x, 28)] = 'a' if x < 31 else 'c'; T[(x, 29)] = 'b' if x < 31 else 'd'
+    for y in range(31, 46): poser_si(T, (31, y), 'c', T)
+    sangle(T, [(21, 43), (42, 46)], 'vwx', 2, dans=T); sangle(T, [(21, 46), (42, 43)], 'vwx', 2, dans=T)
+    boucle(T, 30, 43, 4, 3)
+    ep = ellipse(18, 32.5, 5, 3.6) | ellipse(18, 35.5, 4.2, 2.2)
+    for q, t in ombrer(ep, t='klmnn', largeur=.3, reflet=2).items(): B[q] = t
+    for x in range(14, 23): poser_si(B, (x, 34), 'n', B)
+    for q in M_BRAS():
+        if q[1] >= 42 and q[0] < 30: B[q] = 'f' if q[1] in (42, 43) else 'g' if q[0] <= 18 else 'i'
+        if q[1] >= 45 and q[0] >= 30: B[q] = 'f' if q[1] == 45 else 'g' if q[0] <= 44 else 'i'
+    # LE SPARTIATE FANTÔME (le dieu de la guerre) : torse nu, la grande bande
+    # rouge peinte, le baudrier, les brassards de cuir à galon d'or
+    p = nouveau('haut', 'spartiate', 'Torse du dieu de la guerre', ('#c8302a', '#6a4024'))
+    T, B = p.calques['Torse'], p.calques['Bras']
+    for y in range(30, 48):
+        for x in (25 + (y - 30) // 6, 26 + (y - 30) // 6):
+            if (x, y) in M_TORSE(): T[(x, y)] = 'b' if x % 2 else 'c'
+    for y in range(31, 46):
+        for x in (17, 18):
+            if (x, y) in M_BRAS(): B[(x, y)] = 'b' if x == 17 else 'c'
+    sangle_v(T, [(38, 30), (26, 46)], 'vwx', 2, dans=M_TORSE())
+    for q in M_BRAS():
+        if 41 <= q[1] <= 47: B[q] = 'p' if q[1] in (41, 47) else 'v' if (q[0] <= 17 or 41 <= q[0] <= 43) else 'w' if q[1] % 2 else 'x'
+    p = nouveau('bas', 'pagne', 'Pagne de guerre', ('#8a2a20', '#6a4024'))
+    m = set()
+    for y in range(46, 59):
+        k = (y - 46) / 12
+        m |= {(x, y) for x in range(int(22 - 2 * k), int(42 + 2 * k))}
+    p.poser('Jambes', ombrer(m, largeur=.3))
+    J = p.calques['Jambes']
+    for x in range(20, 45, 3):
+        for y in range(49, 59):
+            if (x, y) in J and J[(x, y)] in 'ab': J[(x, y)] = 'd'
+    for x in range(20, 44):
+        for y in (46, 47, 48): poser_si(J, (x, y), 'f' if y == 46 else 'g' if y == 47 else 'i', J)
+    boucle(J, 30, 46, 4, 3, ramp='opqr', dans=J)
+    ombre_peau(p, 'Jambes', [[q for q in M_JAMBES() if q[1] == 59], [q for q in M_JAMBES() if q[1] == 60]])
+    # LE CHASSEUR DE MONSTRES : l'armure de cuir noir cloutée, le baudrier de
+    # l'épée en biais, le médaillon rond, les brassards lacés
+    p = nouveau('veste', 'sorceleur', 'Armure de chasseur de monstres', ('#2a2622', '#6a5a48'))
+    b, m = _buste(haut=29, bas=48) - ENCOLURE, _manches(ampleur=1)
+    _poser_haut(p, b, m, largeur=.28)
+    relief_haut(p, bas=48)
+    T, B = p.calques['Torse'], p.calques['Bras']
+    for (x, y) in list(T):
+        if (x - 22) % 4 == 0 and (y - 31) % 4 == 0 and T[(x, y)] in 'abc': rivet(T, (x, y), 'l', 'n')
+    sangle_v(T, [(24, 30), (39, 47)], 'fgi', 2, dans=T)
+    boucle(T, 31, 38, 3, 3)
+    for q in ellipse(29, 36, 1.8, 1.8): T[q] = 'l'
+    T[(28, 35)] = 'k'; T[(30, 37)] = 'n'
+    for q in list(B):
+        if q[1] >= 42 and B[q] in 'abcd': B[q] = 'g' if q[1] % 2 else 'h'
+    # LA CHANTEUSE VIRTUELLE : le haut gris sans manches, la cravate et le col
+    # turquoise, les manches détachées noires bordées de turquoise
+    p = nouveau('haut', 'chanteuse', 'Tenue de chanteuse virtuelle', ('#b8bec8', '#35c8c0'))
+    b = _buste(haut=29, ampleur=0) - ENCOLURE
+    b -= {(x, y) for y in range(29, 36) for x in range(18, 46) if x <= 23 or x >= 40}
+    p.poser('Torse', ombrer(b, largeur=.3, sur=M_TETE()))
+    T, B = p.calques['Torse'], p.calques['Bras']
+    ao_torse(p); plis_ventre(p)
+    for q, t in secondaire(ombrer(poly([(30.5, 31), (33, 31), (33.4, 41), (31.8, 43.2), (30.2, 41)]), largeur=.4)).items(): T[q] = t
+    for x in range(26, 38):
+        for y in (30, 31): poser_si(T, (x, y), 'g' if y == 30 else 'h', T)
+    mm = {q for q in dilater(M_BRAS(), 1) if 39 <= q[1] <= 47}
+    for q, t in ombrer(mm, t='stuuu', largeur=.3).items(): B[q] = t
+    for q in mm:
+        if q[1] in (39, 47): B[q] = 'f' if q[1] == 39 else 'g'
+    # LA COMBINAISON TISSÉE (l'homme-araignée) : rouge et bleue, la toile en
+    # fils sombres sur le rouge, les gros yeux sur le masque à part
+    p = nouveau('haut', 'araignee', 'Combinaison tissée', ('#d8263a', '#2a4ad0'))
+    b, m, j = combinaison(p, ampleur_j=0, pieds=True, largeur=.3)
+    T, B, J, P = p.calques['Torse'], p.calques['Bras'], p.calques['Jambes'], p.calques['Pieds']
+    for px, zone in ((T, lambda x, y: x <= 24 or x >= 38), (B, lambda x, y: False), (J, lambda x, y: y <= 64)):
+        for (x, y) in list(px):
+            if zone(x, y) and px[(x, y)] in 'abcde': px[(x, y)] = 'fghij'['abcde'.index(px[(x, y)])]
+    for px in (T, B, J, P):
+        for (x, y) in list(px):
+            if px[(x, y)] in 'abc' and ((x - 31) % 5 == 0 or (y - 30) % 5 == 0): px[(x, y)] = 'd' if px[(x, y)] != 'a' else 'c'
+    # LA COMBINAISON D'ABRI : bleue, la bande jaune, le numéro
+    p = nouveau('haut', 'abri', 'Combinaison d\'abri', ('#2a5ad0', '#f2c81a'))
+    b, m, j = combinaison(p, largeur=.3)
+    T, B, J = p.calques['Torse'], p.calques['Bras'], p.calques['Jambes']
+    for y in range(29, 47):
+        for x in (31, 32): poser_si(T, (x, y), 'f' if x == 31 else 'h', T)
+    for q, t in bande({q for q in b if any((q[0] + dx, q[1] + dy) in ENCOLURE for dx, dy in ((0, -1), (1, 0), (-1, 0), (1, -1), (-1, -1)))}).items(): T[q] = t
+    for q in list(B):
+        if q[1] in (45, 46): B[q] = 'f' if q[1] == 45 else 'h'
+    ecrire(T, 34, 34, '33', 'f', ombre='e', dans=b)
+    for x in range(21, 43):
+        poser_si(J, (x, 46), 't', J); poser_si(J, (x, 47), 'u', J)
+    boucle(J, 30, 46, 3, 2, dans=J)
+
+
+def ouverture_veste(haut=29):
+    return {(x, y) for y in range(haut, 49) for x in range(28, 36) if abs(x - 31.5) <= 1.5 + (y - haut) * .12}
+
+
+def pop_culture():
+    tenues_personnages()
+    # des pièces de récompense deviennent disponibles dès la création : les
+    # tenues de personnages s'en servent (le tueur en costume, le mercenaire
+    # masqué, la chanteuse, le pirate)
+    for cat, id in (('veste', 'costume'), ('bas', 'costume'), ('haut', 'chemise_cravate'), ('chaussures', 'derbies'),
+                    ('bas', 'treillis'), ('haut', 'tactique'), ('bas', 'jupe'), ('chapeau', 'paille')):
+        PIECES[cat][id].depart = True
+
+
+# ---------------------------------------------------------------------------
+# LES ENSEMBLES (le même contenu que la liste ENSEMBLES de js/histoire/creation.js :
+# `py hd_heros.py --ensembles` l'imprime en JS). Chaque ensemble = un personnage.
+# ---------------------------------------------------------------------------
+NOIR, BLANC_ = '#1e1e24', '#f2f2f4'
+ENSEMBLES = [
+    # --- LE ROSTER ---
+    ('LE ROSTER', 'NARUTO', dict(cheveux=('pics', '#f6c81e'), bandeau=('plaque', '#1e1e28', None), haut=('ninja', '#ff8c1a', NOIR), bas=('ninja', '#ff8c1a', '#2a3a6a'), chaussures=('sandales', '#1e2a48', None))),
+    ('LE ROSTER', 'SORA', dict(cheveux=('sora', '#7e5028'), haut=None, veste=('sora', NOIR, '#d8263a'), bas=('sora', '#d8263a', '#2a5ad0'), chaussures=('geantes', '#f2c81a', NOIR), accessoire=None)),
+    ('LE ROSTER', 'LÉON', dict(cheveux=('rideaux', '#7a5230'), haut=('chemise', '#b3bac6', '#42537d'), veste=('gilet_police', '#2b2d35', '#5a5e6a'), bas=('cargo', '#37467c', '#28345e'), chaussures=('rangers', '#1b1f2a', None))),
+    ('LE ROSTER', 'ISAAC', dict(cheveux=('chauve', None), masque=('larmes', None, None), haut=None, bas=('short', '#e2b8b4', None), chaussures=None)),
+    ('LE ROSTER', 'CHOPPER', dict(cheveux=('chauve', None), masque=('groin', None, None), haut=None, veste=('harnais', None, None), bas=('cargo', '#4a4e58', '#2a2e36'), chaussures=('rangers', None, None))),
+    ('LE ROSTER', 'YOSHI', dict(chapeau=('capuche_dino', None, None), haut=('peluche', '#4ac03a', '#f4f2e8'), bas=None, chaussures=('geantes', '#e8702a', '#e8702a'))),
+    ('LE ROSTER', '2HOLLIS', dict(cheveux=('long_lisse', '#e8d8a8'), lunettes=('wayfarer', None, None), haut=None, bas=('jean', '#1e1e24', None), accessoire=('chaine', None, None), chaussures=('rangers', '#16161a', None))),
+    ('LE ROSTER', 'CYBERLEEK', dict(cheveux=('poireau', '#4ab83a'), lunettes=('visiere', '#1a1a22', '#35e0ff'), haut=('combi_cyber', '#2a5ad0', '#1a1a22'), bas=None, chaussures=('bottes_hautes', '#2a5ad0', '#1a1a22'))),
+    ('LE ROSTER', 'MAMIE TRAYETTE', dict(cheveux=('chignon', '#c8c8cc'), lunettes=('rondes', None, None), haut=('tshirt', '#5a6a3a', '#3a4426'), veste=('camo', None, None), bas=('treillis', None, None), chaussures=('rangers', None, None))),
+    ('LE ROSTER', 'YUKI', dict(chapeau=('capuche_loup', '#e8eaee', '#c8302a'), haut=('peluche', '#e8eaee', '#ffffff'), bas=None, chaussures=('geantes', '#e8eaee', '#c8302a'))),
+    ('LE ROSTER', 'JINGLE BELLS', dict(masque=('casque_spartiate', '#c8302a', '#5df08a'), haut=('combi_noire', '#2a2c34', None), veste=('cuirasse', '#c8302a', '#2a8a4a'), bas=None, chaussures=('bottes_hautes', '#2a8a4a', None))),
+    ('LE ROSTER', 'GARDIEN DE LA FRICADELLE', dict(cheveux=('plaque', '#1e1a18'), haut=('gardien', '#f2f4f8', '#e8a94a'), bas=('gardien', '#f2f4f8', '#e8a94a'), chaussures=('bottes_hautes', '#f2f4f8', None))),
+    # --- ANIMÉ ---
+    ('ANIMÉ', 'GOKU', dict(cheveux=('combattant', '#16141a'), haut=('gi', '#ff8a1a', '#2a4ab0'), bas=('gi', '#ff8a1a', None), chaussures=('bottes_combat', '#2a4ab0', '#d8302a'))),
+    ('ANIMÉ', 'SUPER GUERRIER DORÉ', dict(cheveux=('super', '#ffd83a'), haut=('gi', '#ff8a1a', '#2a4ab0'), bas=('gi', '#ff8a1a', None), chaussures=('bottes_combat', '#2a4ab0', '#d8302a'))),
+    ('ANIMÉ', 'LUFFY', dict(cheveux=('rebelle', '#16141a'), chapeau=('paille', '#e8c870', '#c8302a'), haut=None, veste=('gilet_pirate', '#d8263a', None), bas=('bermuda', '#3a6ad0', '#f2c81a'), chaussures=('sandales', '#6a4024', None))),
+    ('ANIMÉ', 'GOJO', dict(cheveux=('rebelle', '#eef2f8'), bandeau=('bandeau_yeux', None, None), haut=('gakuran', '#1e2238', '#e8b830'), bas=('costume', '#1e2238', None), chaussures=('derbies', '#16161a', None))),
+    ('ANIMÉ', 'KAKASHI', dict(cheveux=('pics', '#d8dce4'), masque=('kakashi', '#2a3048', None), bandeau=('plaque', '#1e2a48', None), haut=('tactique', '#2a3048', '#3a4258'), veste=('gilet_ninja', None, None), bas=('ninja', '#2a3048', '#2a3048'), chaussures=('sandales', '#1e2a48', None))),
+    ('ANIMÉ', 'GON', dict(cheveux=('pics', '#16141a'), haut=('chasseur', None, None), bas=('short', '#2a8a4a', None), chaussures=('montantes', '#2a8a4a', '#f2f2f4'))),
+    # --- SCIENCE-FICTION ---
+    ('SCIENCE-FICTION', 'SUPER-SOLDAT', dict(masque=('casque_spartiate', None, None), haut=('combi_noire', None, None), veste=('cuirasse', '#5a7a3a', '#2a2c34'), bas=None, chaussures=('bottes_hautes', '#5a7a3a', None))),
+    ('SCIENCE-FICTION', 'CHASSEUR DE PRIMES', dict(masque=('casque_t', None, None), haut=('combi_noire', '#4a4038', '#6a5a48'), veste=('cuirasse', '#b8bec8', '#4a4038'), accessoire=('jetpack', None, None), bas=None, chaussures=('bottes_hautes', '#6a5a48', None))),
+    ('SCIENCE-FICTION', 'SEIGNEUR NOIR', dict(masque=('casque_sombre', None, None), haut=('combi_noire', '#16161c', '#3a3a44'), veste=None, accessoire=('cape', '#16161c', '#2a2a30'), bas=None, chaussures=('bottes_hautes', '#16161c', None))),
+    ('SCIENCE-FICTION', 'EDGERUNNER', dict(cheveux=('undercut', '#2a2a30'), lunettes=('visiere', '#2a2f3a', '#35e0ff'), haut=('tshirt', NOIR, '#35e0ff'), veste=('edgerunner', None, None), bas=('techpant', '#24262e', '#35e0ff'), chaussures=('montantes', NOIR, '#35e0ff'))),
+    ('SCIENCE-FICTION', 'CAPITAINE', dict(cheveux=('raie', '#3a2414'), haut=('capitaine', None, None), bas=('costume', NOIR, None), chaussures=('bottes_hautes', NOIR, None))),
+    ('SCIENCE-FICTION', 'HABITANT DE L\'ABRI', dict(haut=('abri', None, None), bas=None, chaussures=('rangers', '#3a2d24', None))),
+    # --- JEU VIDÉO ---
+    ('JEU VIDÉO', 'MARIO', dict(cheveux=('court', '#3a2414'), chapeau=('casquette', '#d8263a', '#d8263a'), pilosite=('moustache_plombier', '#2a1c12', None), haut=('chemise', '#d8263a', '#d8263a'), veste=('salopette', '#2a4ad0', None), accessoire=('gants_blancs', None, None), chaussures=('geantes', '#6a4024', '#6a4024'))),
+    ('JEU VIDÉO', 'LUIGI', dict(cheveux=('court', '#3a2414'), chapeau=('casquette', '#2a9a3a', '#2a9a3a'), pilosite=('moustache_plombier', '#2a1c12', None), haut=('chemise', '#2a9a3a', '#2a9a3a'), veste=('salopette', '#2a3aa0', None), accessoire=('gants_blancs', None, None), chaussures=('geantes', '#6a4024', '#6a4024'))),
+    ('JEU VIDÉO', 'LINK', dict(cheveux=('mi_long', '#e8c860'), chapeau=('bonnet_pointu', None, None), haut=('tunique', None, None), bas=('collant', None, None), chaussures=('bottes_cuir', None, None))),
+    ('JEU VIDÉO', 'CLOUD', dict(cheveux=('pics', '#f0d870'), haut=('soldat', None, None), bas=('baggy', '#2a2e4a', None), chaussures=('rangers', '#4a2c14', None))),
+    ('JEU VIDÉO', 'KRATOS', dict(cheveux=('chauve', None), pilosite=('bouc', '#16141a', None), masque=('peinture_guerre', None, None), haut=('spartiate', None, None), bas=('pagne', None, None), chaussures=('sandales', '#6a4024', None))),
+    ('JEU VIDÉO', 'GERALT', dict(cheveux=('queue', '#e8eaee'), haut=('tactique', '#2a2622', '#3a342e'), veste=('sorceleur', None, None), bas=('jean', '#2a2622', None), chaussures=('bottes_cuir', '#2a2622', '#3a342e'))),
+    ('JEU VIDÉO', 'MIKU', dict(cheveux=('couettes_longues', '#35c8c0'), haut=('chanteuse', None, None), bas=('jupe', '#2a2a30', '#35c8c0'), chaussures=('cuissardes', None, None))),
+    ('JEU VIDÉO', 'HOMME-ARAIGNÉE', dict(masque=('masque_araignee', None, None), haut=('araignee', None, None), bas=None, chaussures=None)),
+    ('JEU VIDÉO', 'HÉRISSON BLEU', dict(cheveux=('pics', '#2a5ae0'), haut=('peluche', '#2a5ae0', '#f2c890'), accessoire=('gants_blancs', None, None), bas=None, chaussures=('geantes', '#d8263a', '#f4f4f6'))),
+    ('JEU VIDÉO', 'TUEUR EN COSTUME', dict(cheveux=('chauve', None), haut=('chemise_cravate', '#f2f2f4', '#c8302a'), veste=('costume', '#16161c', '#16161c'), bas=('costume', '#16161c', None), chaussures=('derbies', '#16161a', None))),
+    ('JEU VIDÉO', 'MERCENAIRE MASQUÉ', dict(masque=('hockey', None, None), haut=('tactique', '#3a3a32', '#4a4a40'), bas=('treillis', None, None), chaussures=('rangers', None, None))),
+]
 
 
 # ===========================================================================
@@ -1755,6 +3206,21 @@ def exporter():
     return sortie, len(js)
 
 
+def ensembles_js():
+    """La liste ENSEMBLES de js/histoire/creation.js, en JS, à recoller."""
+    def v(x):
+        if x is None: return 'null'
+        if isinstance(x, (tuple, list)): return '[' + ', '.join(v(i) for i in x) + ']'
+        return "'" + str(x).replace("'", "\\'") + "'"
+    lignes = []
+    for g, nom, en in ENSEMBLES:
+        champs = ["groupe: %s" % v(g), "nom: %s" % v(nom)] + ['%s: %s' % (k, v(x)) for k, x in en.items()]
+        lignes.append('  { ' + ', '.join(champs) + ' },')
+    return '\n'.join(lignes)
+
+
 if __name__ == '__main__':
+    if '--ensembles' in sys.argv:
+        print(ensembles_js()); sys.exit()
     print('écrit : %s (%d caractères)' % exporter())
     print({cat: len(lot) for cat, lot in PIECES.items()})

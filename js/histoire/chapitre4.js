@@ -382,7 +382,10 @@ async function zaun($) {
     D('alberto', 'Personne ne touche à mon hamster.'),
     D('edouard', 'Ton hamster est dans ta poche, Alberto.'),
     D('alberto', 'JUSTEMENT.'),
+    N('Edouard s\'allonge par terre pour régler son complexe d\'infériorité face à un truc de quatre mètres. Échec. Il aboie.'),
+    D('edouard', 'WOUF ! …Pardon. WOUF !'),
   ]));
+  onomato('WOUF !', edouard.x, edouard.y - 50, '#ffd83a', 18);
   cadre(null); lacher(l); marco.forceFr = null; marco.dortT = 3;
   cine(false);
   M.boss = mo; mo.invuln = false;
@@ -574,7 +577,10 @@ async function targon($) {
       D('edouard', '(il sort un mégaphone) CAMARADES RAKKORS ! On vous fait garder un caillou pour des dieux qui ne vous ont JAMAIS dit merci ! Live en direct, partagez !'),
       D('edouard', 'L\'oppression céleste, c\'est FINI ! Et pour sceller notre fraternité…'),
       N('Edouard embrasse le premier guerrier. Sur la bouche. Puis le deuxième. Puis tous. Chacun tombe K.O., des cœurs autour de la tête.'),
+      N('Les guerriers tombent les uns sur les autres en un gros tas moelleux. Edouard saute dessus : BOING. Trois mètres de haut. Un trampoline humain.'),
+      D('edouard', 'RÉUSSITE CRITIQUE !'),
     ]));
+    onomato('boing', edouard.x, edouard.y - 40, '#ff7fd0', 16);
     bisous = true;
   }
   // de toute façon, ça finit en bagarre
@@ -994,6 +1000,7 @@ async function fin($, entrerVaisseau) {
     D('taureau', 'On t\'appelle quand on braque le prochain coffre, l\'ami.'),
     D('marco', '(il regarde son bras) Euh. Les gars. La cloche sur mon bras. Elle… sonne toute seule.'),
     N('DING. DING. DING. Très loin, au Pôle, quelque chose vient de se réveiller. Et il réclame ce qu\'on lui doit.'),
+    N('Pendant ce temps, dans les ruines du labo, une main gantée ramasse un dossier à moitié brûlé. Sur la couverture : « PROJET HORIZON ». Le nouveau Chimbaron sourit.'),
   ]));
   await $(fondu(true));
   await $(entrerVaisseau(true));

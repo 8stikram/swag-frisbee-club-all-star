@@ -521,3 +521,10 @@
 #histoire .hDisqueEd .apercus canvas.petit{width:4cqh;height:4cqh}
 #histoire .hDisqueEd .apercus canvas.grand{width:14cqh;height:14cqh}
 #histoire .hDisqueEd .hPalette{z-index:8}
+
+/* les ensembles rangés par groupe (le roster, animé, SF, jeu vidéo) */
+#histoire .hGroupeEns{grid-column:1/-1;font:900 1.9cqh 'Archivo Black',sans-serif;letter-spacing:.08em;color:#ffd83a;border-bottom:.25cqh solid rgba(255,216,58,.35);padding:.8cqh .2cqh .3cqh;margin-top:.4cqh}
+#histoire .hGroupeEns:first-child{margin-top:0}
+#histoire .hGrille.ensembles{grid-auto-rows:auto;align-content:start}
+#histoire .hGrille.ensembles .hVignette.ensemble{height:20cqh;min-height:20cqh}
+#histoire .hGrille.ensembles .hVignette.ensemble span{font-size:1.3cqh;text-align:center;line-height:1.1}

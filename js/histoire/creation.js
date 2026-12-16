@@ -87,21 +87,61 @@ const ONGLETS = [
   { id: 'veste', nom: 'VESTE', cat: 'veste' },
   { id: 'bas', nom: 'BAS', cat: 'bas' },
   { id: 'chaussures', nom: 'CHAUSSURES', cat: 'chaussures' },
+  { id: 'accessoire', nom: 'ACCESSOIRE', cat: 'accessoire' },
   { id: 'disque', nom: 'DISQUE' },
 ];
 const NOMS_CAT = { lunettes: 'LUNETTES', masque: 'MASQUES', bandeau: 'BANDEAUX', pilosite: 'BARBE' };
-const SANS = new Set(['veste', 'lunettes', 'masque', 'bandeau', 'pilosite', 'chapeau', 'cheveux']);
+const SANS = new Set(['veste', 'accessoire', 'lunettes', 'masque', 'bandeau', 'pilosite', 'chapeau', 'cheveux']);
 
-// Les ensembles tout prêts : une tenue complète en un clic (les couleurs aussi)
+// Les ensembles tout prêts : une tenue complète en un clic (les couleurs aussi).
+// Chacun est UN personnage (roster, animé, SF, jeu vidéo), rangé sous son
+// groupe ; la liste est fabriquée par mockups/etudes/hd_heros.py --ensembles.
+// Un ensemble remplace toute la tenue (et les accessoires de tête) ; la
+// coiffure et la peau ne changent que s'il en donne une.
 const ENSEMBLES = [
-  { nom: 'CLUB', haut: ['maillot', '#2a6ad0', '#ffd83a'], veste: null, bas: ['short', '#f2f2f4', null], chaussures: ['baskets', null, null] },
-  { nom: 'STREET', haut: ['sweat', '#2a2a30', '#e8e8ec'], veste: ['doudoune', '#e8622a', null], bas: ['baggy', '#4a6aa8', null], chaussures: ['montantes', null, null] },
-  { nom: 'TECHWEAR', haut: ['techwear', '#1e2028', '#c8ff3a'], veste: null, bas: ['techpant', '#24262e', '#c8ff3a'], chaussures: ['rangers', null, null] },
-  { nom: 'VARSITY', haut: ['tshirt', '#f2f2f4', '#7a1a2a'], veste: ['teddy', '#7a1a2a', '#f2ead8'], bas: ['jean', '#2a3a6a', null], chaussures: ['baskets', null, null] },
-  { nom: 'VACANCES', haut: ['hawai', '#1aa89a', '#ff7a8a'], veste: null, bas: ['short', '#d8c39a', null], chaussures: ['baskets', '#f2f2f4', '#1aa89a'] },
-  { nom: 'DÉTECTIVE', haut: ['chemise', '#f2f2f4', '#3a6fd0'], veste: ['trench', '#c8a46a', '#5a4024'], bas: ['costume', '#2a3048', null], chaussures: ['derbies', null, null] },
-  { nom: 'RIDER', haut: ['tshirt', '#1e1e24', '#d63a3a'], veste: ['perfecto', '#1e1e24', null], bas: ['jean', '#1e2430', null], chaussures: ['rangers', null, null] },
-  { nom: 'SPORTIF', haut: ['tshirt', '#f2f2f4', '#2a4ab0'], veste: ['survetement', '#2a4ab0', '#f2f2f4'], bas: ['jogging', '#2a4ab0', '#f2f2f4'], chaussures: ['baskets', null, null] },
+  { groupe: 'LE ROSTER', nom: 'NARUTO', cheveux: ['pics', '#f6c81e'], bandeau: ['plaque', '#1e1e28', null], haut: ['ninja', '#ff8c1a', '#1e1e24'], bas: ['ninja', '#ff8c1a', '#2a3a6a'], chaussures: ['sandales', '#1e2a48', null] },
+  { groupe: 'LE ROSTER', nom: 'SORA', cheveux: ['sora', '#7e5028'], haut: null, veste: ['sora', '#1e1e24', '#d8263a'], bas: ['sora', '#d8263a', '#2a5ad0'], chaussures: ['geantes', '#f2c81a', '#1e1e24'], accessoire: null },
+  { groupe: 'LE ROSTER', nom: 'LÉON', cheveux: ['rideaux', '#7a5230'], haut: ['chemise', '#b3bac6', '#42537d'], veste: ['gilet_police', '#2b2d35', '#5a5e6a'], bas: ['cargo', '#37467c', '#28345e'], chaussures: ['rangers', '#1b1f2a', null] },
+  { groupe: 'LE ROSTER', nom: 'ISAAC', cheveux: ['chauve', null], masque: ['larmes', null, null], haut: null, bas: ['short', '#e2b8b4', null], chaussures: null },
+  { groupe: 'LE ROSTER', nom: 'CHOPPER', cheveux: ['chauve', null], masque: ['groin', null, null], haut: null, veste: ['harnais', null, null], bas: ['cargo', '#4a4e58', '#2a2e36'], chaussures: ['rangers', null, null] },
+  { groupe: 'LE ROSTER', nom: 'YOSHI', chapeau: ['capuche_dino', null, null], haut: ['peluche', '#4ac03a', '#f4f2e8'], bas: null, chaussures: ['geantes', '#e8702a', '#e8702a'] },
+  { groupe: 'LE ROSTER', nom: '2HOLLIS', cheveux: ['long_lisse', '#e8d8a8'], lunettes: ['wayfarer', null, null], haut: null, bas: ['jean', '#1e1e24', null], accessoire: ['chaine', null, null], chaussures: ['rangers', '#16161a', null] },
+  { groupe: 'LE ROSTER', nom: 'CYBERLEEK', cheveux: ['poireau', '#4ab83a'], lunettes: ['visiere', '#1a1a22', '#35e0ff'], haut: ['combi_cyber', '#2a5ad0', '#1a1a22'], bas: null, chaussures: ['bottes_hautes', '#2a5ad0', '#1a1a22'] },
+  { groupe: 'LE ROSTER', nom: 'MAMIE TRAYETTE', cheveux: ['chignon', '#c8c8cc'], lunettes: ['rondes', null, null], haut: ['tshirt', '#5a6a3a', '#3a4426'], veste: ['camo', null, null], bas: ['treillis', null, null], chaussures: ['rangers', null, null] },
+  { groupe: 'LE ROSTER', nom: 'YUKI', chapeau: ['capuche_loup', '#e8eaee', '#c8302a'], haut: ['peluche', '#e8eaee', '#ffffff'], bas: null, chaussures: ['geantes', '#e8eaee', '#c8302a'] },
+  { groupe: 'LE ROSTER', nom: 'JINGLE BELLS', masque: ['casque_spartiate', '#c8302a', '#5df08a'], haut: ['combi_noire', '#2a2c34', null], veste: ['cuirasse', '#c8302a', '#2a8a4a'], bas: null, chaussures: ['bottes_hautes', '#2a8a4a', null] },
+  { groupe: 'LE ROSTER', nom: 'GARDIEN DE LA FRICADELLE', cheveux: ['plaque', '#1e1a18'], haut: ['gardien', '#f2f4f8', '#e8a94a'], bas: ['gardien', '#f2f4f8', '#e8a94a'], chaussures: ['bottes_hautes', '#f2f4f8', null] },
+  { groupe: 'ANIMÉ', nom: 'GOKU', cheveux: ['combattant', '#16141a'], haut: ['gi', '#ff8a1a', '#2a4ab0'], bas: ['gi', '#ff8a1a', null], chaussures: ['bottes_combat', '#2a4ab0', '#d8302a'] },
+  { groupe: 'ANIMÉ', nom: 'SUPER GUERRIER DORÉ', cheveux: ['super', '#ffd83a'], haut: ['gi', '#ff8a1a', '#2a4ab0'], bas: ['gi', '#ff8a1a', null], chaussures: ['bottes_combat', '#2a4ab0', '#d8302a'] },
+  { groupe: 'ANIMÉ', nom: 'LUFFY', cheveux: ['rebelle', '#16141a'], chapeau: ['paille', '#e8c870', '#c8302a'], haut: null, veste: ['gilet_pirate', '#d8263a', null], bas: ['bermuda', '#3a6ad0', '#f2c81a'], chaussures: ['sandales', '#6a4024', null] },
+  { groupe: 'ANIMÉ', nom: 'GOJO', cheveux: ['rebelle', '#eef2f8'], bandeau: ['bandeau_yeux', null, null], haut: ['gakuran', '#1e2238', '#e8b830'], bas: ['costume', '#1e2238', null], chaussures: ['derbies', '#16161a', null] },
+  { groupe: 'ANIMÉ', nom: 'KAKASHI', cheveux: ['pics', '#d8dce4'], masque: ['kakashi', '#2a3048', null], bandeau: ['plaque', '#1e2a48', null], haut: ['tactique', '#2a3048', '#3a4258'], veste: ['gilet_ninja', null, null], bas: ['ninja', '#2a3048', '#2a3048'], chaussures: ['sandales', '#1e2a48', null] },
+  { groupe: 'ANIMÉ', nom: 'GON', cheveux: ['pics', '#16141a'], haut: ['chasseur', null, null], bas: ['short', '#2a8a4a', null], chaussures: ['montantes', '#2a8a4a', '#f2f2f4'] },
+  { groupe: 'SCIENCE-FICTION', nom: 'SUPER-SOLDAT', masque: ['casque_spartiate', null, null], haut: ['combi_noire', null, null], veste: ['cuirasse', '#5a7a3a', '#2a2c34'], bas: null, chaussures: ['bottes_hautes', '#5a7a3a', null] },
+  { groupe: 'SCIENCE-FICTION', nom: 'CHASSEUR DE PRIMES', masque: ['casque_t', null, null], haut: ['combi_noire', '#4a4038', '#6a5a48'], veste: ['cuirasse', '#b8bec8', '#4a4038'], accessoire: ['jetpack', null, null], bas: null, chaussures: ['bottes_hautes', '#6a5a48', null] },
+  { groupe: 'SCIENCE-FICTION', nom: 'SEIGNEUR NOIR', masque: ['casque_sombre', null, null], haut: ['combi_noire', '#16161c', '#3a3a44'], veste: null, accessoire: ['cape', '#16161c', '#2a2a30'], bas: null, chaussures: ['bottes_hautes', '#16161c', null] },
+  { groupe: 'SCIENCE-FICTION', nom: 'EDGERUNNER', cheveux: ['undercut', '#2a2a30'], lunettes: ['visiere', '#2a2f3a', '#35e0ff'], haut: ['tshirt', '#1e1e24', '#35e0ff'], veste: ['edgerunner', null, null], bas: ['techpant', '#24262e', '#35e0ff'], chaussures: ['montantes', '#1e1e24', '#35e0ff'] },
+  { groupe: 'SCIENCE-FICTION', nom: 'CAPITAINE', cheveux: ['raie', '#3a2414'], haut: ['capitaine', null, null], bas: ['costume', '#1e1e24', null], chaussures: ['bottes_hautes', '#1e1e24', null] },
+  { groupe: 'SCIENCE-FICTION', nom: 'HABITANT DE L\'ABRI', haut: ['abri', null, null], bas: null, chaussures: ['rangers', '#3a2d24', null] },
+  { groupe: 'JEU VIDÉO', nom: 'MARIO', cheveux: ['court', '#3a2414'], chapeau: ['casquette', '#d8263a', '#d8263a'], pilosite: ['moustache_plombier', '#2a1c12', null], haut: ['chemise', '#d8263a', '#d8263a'], veste: ['salopette', '#2a4ad0', null], accessoire: ['gants_blancs', null, null], chaussures: ['geantes', '#6a4024', '#6a4024'] },
+  { groupe: 'JEU VIDÉO', nom: 'LUIGI', cheveux: ['court', '#3a2414'], chapeau: ['casquette', '#2a9a3a', '#2a9a3a'], pilosite: ['moustache_plombier', '#2a1c12', null], haut: ['chemise', '#2a9a3a', '#2a9a3a'], veste: ['salopette', '#2a3aa0', null], accessoire: ['gants_blancs', null, null], chaussures: ['geantes', '#6a4024', '#6a4024'] },
+  { groupe: 'JEU VIDÉO', nom: 'LINK', cheveux: ['mi_long', '#e8c860'], chapeau: ['bonnet_pointu', null, null], haut: ['tunique', null, null], bas: ['collant', null, null], chaussures: ['bottes_cuir', null, null] },
+  { groupe: 'JEU VIDÉO', nom: 'CLOUD', cheveux: ['pics', '#f0d870'], haut: ['soldat', null, null], bas: ['baggy', '#2a2e4a', null], chaussures: ['rangers', '#4a2c14', null] },
+  { groupe: 'JEU VIDÉO', nom: 'KRATOS', cheveux: ['chauve', null], pilosite: ['bouc', '#16141a', null], masque: ['peinture_guerre', null, null], haut: ['spartiate', null, null], bas: ['pagne', null, null], chaussures: ['sandales', '#6a4024', null] },
+  { groupe: 'JEU VIDÉO', nom: 'GERALT', cheveux: ['queue', '#e8eaee'], haut: ['tactique', '#2a2622', '#3a342e'], veste: ['sorceleur', null, null], bas: ['jean', '#2a2622', null], chaussures: ['bottes_cuir', '#2a2622', '#3a342e'] },
+  { groupe: 'JEU VIDÉO', nom: 'MIKU', cheveux: ['couettes_longues', '#35c8c0'], haut: ['chanteuse', null, null], bas: ['jupe', '#2a2a30', '#35c8c0'], chaussures: ['cuissardes', null, null] },
+  { groupe: 'JEU VIDÉO', nom: 'HOMME-ARAIGNÉE', masque: ['masque_araignee', null, null], haut: ['araignee', null, null], bas: null, chaussures: null },
+  { groupe: 'JEU VIDÉO', nom: 'HÉRISSON BLEU', cheveux: ['pics', '#2a5ae0'], haut: ['peluche', '#2a5ae0', '#f2c890'], accessoire: ['gants_blancs', null, null], bas: null, chaussures: ['geantes', '#d8263a', '#f4f4f6'] },
+  { groupe: 'JEU VIDÉO', nom: 'TUEUR EN COSTUME', cheveux: ['chauve', null], haut: ['chemise_cravate', '#f2f2f4', '#c8302a'], veste: ['costume', '#16161c', '#16161c'], bas: ['costume', '#16161c', null], chaussures: ['derbies', '#16161a', null] },
+  { groupe: 'JEU VIDÉO', nom: 'MERCENAIRE MASQUÉ', masque: ['hockey', null, null], haut: ['tactique', '#3a3a32', '#4a4a40'], bas: ['treillis', null, null], chaussures: ['rangers', null, null] },
+  { groupe: 'STYLES DU CLUB', nom: 'CLUB', haut: ['maillot', '#2a6ad0', '#ffd83a'], veste: null, bas: ['short', '#f2f2f4', null], chaussures: ['baskets', null, null] },
+  { groupe: 'STYLES DU CLUB', nom: 'STREET', haut: ['sweat', '#2a2a30', '#e8e8ec'], veste: ['doudoune', '#e8622a', null], bas: ['baggy', '#4a6aa8', null], chaussures: ['montantes', null, null] },
+  { groupe: 'STYLES DU CLUB', nom: 'TECHWEAR', haut: ['techwear', '#1e2028', '#c8ff3a'], veste: null, bas: ['techpant', '#24262e', '#c8ff3a'], chaussures: ['rangers', null, null] },
+  { groupe: 'STYLES DU CLUB', nom: 'VARSITY', haut: ['tshirt', '#f2f2f4', '#7a1a2a'], veste: ['teddy', '#7a1a2a', '#f2ead8'], bas: ['jean', '#2a3a6a', null], chaussures: ['baskets', null, null] },
+  { groupe: 'STYLES DU CLUB', nom: 'VACANCES', haut: ['hawai', '#1aa89a', '#ff7a8a'], veste: null, bas: ['short', '#d8c39a', null], chaussures: ['baskets', '#f2f2f4', '#1aa89a'] },
+  { groupe: 'STYLES DU CLUB', nom: 'DÉTECTIVE', haut: ['chemise', '#f2f2f4', '#3a6fd0'], veste: ['trench', '#c8a46a', '#5a4024'], bas: ['costume', '#2a3048', null], chaussures: ['derbies', null, null] },
+  { groupe: 'STYLES DU CLUB', nom: 'RIDER', haut: ['tshirt', '#1e1e24', '#d63a3a'], veste: ['perfecto', '#1e1e24', null], bas: ['jean', '#1e2430', null], chaussures: ['rangers', null, null] },
+  { groupe: 'STYLES DU CLUB', nom: 'SPORTIF', haut: ['tshirt', '#f2f2f4', '#2a4ab0'], veste: ['survetement', '#2a4ab0', '#f2f2f4'], bas: ['jogging', '#2a4ab0', '#f2f2f4'], chaussures: ['baskets', null, null] },
 ];
 // Ce qu'un PNJ porte et qu'on ne choisit jamais à la création
 const CACHES = { masque: ['neegy'], chaussures: ['neegy'] };
@@ -277,7 +317,7 @@ export function creerHeros(partie, fini, { retour, edition, finTexte, onglet: on
       const champ = el('input', 'hChamp'); champ.maxLength = 14; champ.value = nom; champ.placeholder = 'Ton nom';
       champ.oninput = () => { nom = champ.value.toUpperCase(); champ.value = nom; sauvegarder(); majSuite(); };
       r.appendChild(champ); corps.appendChild(r);
-      corps.appendChild(rangeeCouleurs('PEAU', Object.values(PEAUX), app.peau, c => { app.peau = c; }));
+      corps.appendChild(rangeeCouleurs('PEAU', Object.values(PEAUX), app.peau, c => { app.peau = c; delete app.peauPerso; }));
       corps.appendChild(rangeeCouleurs('YEUX', YEUX, app.yeux, c => { app.yeux = c; }));
       const n = el('div', 'hAide', 'Un seul gabarit, celui des champions du club. Toutes les couleurs sont libres : la pastille arc-en-ciel ouvre la palette.');
       corps.appendChild(n);
@@ -285,16 +325,26 @@ export function creerHeros(partie, fini, { retour, edition, finTexte, onglet: on
     } else if (o.id === 'ensembles') {
       corps.appendChild(el('div', 'hAide', 'Une tenue complète en un clic. Tu peux tout retoucher ensuite dans les autres onglets. 🔒 = une pièce à débloquer en jouant.'));
       const gr = el('div', 'hGrille ensembles');
+      // tout ce qu'un ensemble remplace ; la coiffure et la peau seulement s'il en donne
+      const PORTE = ['haut', 'veste', 'bas', 'chaussures', 'accessoire', 'chapeau', 'masque', 'lunettes', 'bandeau', 'pilosite'];
+      // une peau de costume (si un ensemble en donne une) : la vraie peau revient à l'ensemble suivant
+      const enfiler = (cible, en, vrai) => {
+        for (const k of PORTE) cible[k] = en[k] ? [...en[k]] : null;
+        if (en.cheveux) cible.cheveux = [en.cheveux[0], en.cheveux[1] || null, null];
+        if (en.peau) { if (vrai && !cible.peauPerso) cible.peauPerso = cible.peau; cible.peau = en.peau; }
+        else if (cible.peauPerso) { cible.peau = cible.peauPerso; if (vrai) delete cible.peauPerso; }
+        return cible;
+      };
+      let groupe = null;
       for (const en of ENSEMBLES) {
-        const pieces = ['haut', 'veste', 'bas', 'chaussures'].filter(c => en[c]);
-        const ok = pieces.every(c => PIECES[c][en[c][0]] && libre(c, en[c][0], deb));
+        if (en.groupe !== groupe) { groupe = en.groupe; gr.appendChild(el('div', 'hGroupeEns', groupe)); }
+        const ok = [...PORTE, 'cheveux'].filter(c => en[c]).every(c => PIECES[c] && PIECES[c][en[c][0]] && libre(c, en[c][0], deb));
         const b = el('button', 'hVignette ensemble' + (ok ? '' : ' verrou'));
-        const essai = { ...app };
-        for (const c of ['haut', 'veste', 'bas', 'chaussures']) essai[c] = en[c] ? [...en[c]] : null;
-        const c = apercu(essai); c.style.imageRendering = 'pixelated';
+        const c = apercu(enfiler({ ...app }, en)); c.style.imageRendering = 'pixelated';
         b.appendChild(c); b.appendChild(el('span', '', (ok ? '' : '🔒 ') + en.nom));
+        b.title = en.nom;
         b.disabled = !ok;
-        b.onclick = () => { for (const k of ['haut', 'veste', 'bas', 'chaussures']) app[k] = en[k] ? [...en[k]] : null; sfx('select'); sauvegarder(); rebatir(); };
+        b.onclick = () => { enfiler(app, en, true); sfx('select'); sauvegarder(); rebatir(); };
         gr.appendChild(b);
       }
       corps.appendChild(gr);
