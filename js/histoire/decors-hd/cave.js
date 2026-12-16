@@ -1,8 +1,43 @@
 // ---------------------------------------------------------------------------
 // CAVES D'AFFINAGE — repaire du Gardien du MAROILLES. Chapitre 2, salle 5.
 // Pixel art HD, même moteur que les terrains du versus.
+// Deux écrans et demi de large (2400 × 600) : la caméra suit le héros vers la
+// droite. On arrive par la vieille galerie de mine, on passe sous l'arche, on
+// traverse les caves et on ressort par l'escalier.
 //
-// LA LUMIÈRE, déclarée d'abord : sous terre, pas un rayon du jour. Cinq
+//   x 0–1380     « LA GALERIE D'ROULAGE » (voir plus bas, LA GALERIE) ;
+//   x 1380–1452  la grande ARCHE de craie et de brique, mine → caves ;
+//   x 1440–2400  les caves d'origine, décalées de OX = 1440 : niches à
+//                maroilles, sceau de l'Ordre, escalier (la SORTIE).
+//
+// LA GALERIE, plan horizontal :
+//   x 0–170      l'entrée dans le noir, le panneau « GALERIE D'ROULAGE »,
+//                l'eau qui suinte de la roche ;
+//   x 177–347    le PUITS de la fosse 9 : cuvelage, guides, la cage qui
+//                oscille au bout de son câble, la barrière de recette ;
+//   x 420–700    le panneau émaillé « DÉFENSE D'FUMER — GRISOU », trois
+//                berlines pleines arrêtées sur la voie de garage ;
+//   x 790–930    le tableau de la lampisterie (taillettes de laiton, il en
+//                manque trois…) ;
+//   x 940–1200   l'écurie abandonnée des chevaux du fond (BIJOU, CADET) ;
+//   x 1200–1380  la roche qui pleure, le tas d'étançons, le butoir ;
+//   au sol, de x 0 à 1362 : la VOIE des berlines (rails + traverses), y ≈ 430.
+// VUE de la galerie : sans point de fuite (la caméra défile) : chapeaux du
+// boisage qui s'élargissent vers nous au plafond, sol de terre noire dont la
+// texture s'élargit vers nous, traverses aux bords verticaux.
+// LUMIÈRE de la galerie : cinq lampes de mineur à flamme (orange chaud, halo
+// court), le noir bleuté du charbon entre elles ; vers l'arche, l'ombre
+// verdit (l'odeur du maroilles) et la lumière rejoint celle des caves.
+// MATIÈRES de la galerie : schiste feuilleté, veine de charbon luisante,
+// bois de boisage enfumé (montants, chapeaux, garnissage), fer et rouille
+// (rails, berlines, cage), laiton (lampes, taillettes), tôle émaillée,
+// terre noire, eau.
+// CE QUI BOUGE dans la galerie : les flammes qui dansent et baissent, la cage
+// qui balance, les gouttes, la poussière de charbon dans la lumière, la roue
+// de la berline renversée qui tourne encore, la brume verte qui déborde de
+// l'arche.
+//
+// LES CAVES — LA LUMIÈRE, déclarée d'abord : sous terre, pas un rayon du jour. Cinq
 // lanternes à bougie (orange chaud) : deux sur les piliers, deux pendues à
 // la voûte par des chaînes, une au pied de l'escalier. Entre elles, le noir
 // humide, à peine verdi par l'odeur du maroilles qui flotte au ras du sol.
@@ -19,6 +54,23 @@
 // mouches autour des fromages, le sceau de l'Ordre qui luit faiblement.
 // ---------------------------------------------------------------------------
 import { Toile, Palette, fbm, bruit, hacher, lisse, balayerDisque, balayerEllipse, balayerPoly, glyphes3x5 } from '../../render/pixelart.js';
+
+// ---------------------------------------------------------------------------
+// Ce dont le jeu se sert (BORNES, OBSTACLES, RAILS_Y : les PIEDS des persos ;
+// SORTIE : le centre du perso, les pieds sont 48 px plus bas).
+// ---------------------------------------------------------------------------
+export const LARGEUR = 2400;
+export const OX = 1440;                      // décalage des caves d'origine
+export const BORNES = [40, 298, 2360, 588];
+export const SORTIE = [2270, 236, 2380, 262];
+export const RAILS_Y = 430;                  // milieu de la voie (pieds)
+export const RAILS = [0, 1362];              // étendue de la voie, butoir à droite
+export const PUITS = 262;                    // milieu du puits et de sa cage
+export const ARCHE = [1380, 1452];           // l'arche mine → caves
+export const OBSTACLES = [
+  [1188, 324, 1292, 348],   // le tas d'étançons, contre la roche
+  [818, 506, 936, 542]      // la berline renversée et son charbon
+];
 
 const W = 960, H = 600;
 const SOL = 288;
@@ -563,11 +615,14 @@ function peindreFond() {
     chaine(t, x, 0, y1);
     t.pt(x, y1, C.f3); t.pt(x + 1, y1 + 1, C.f3); t.pt(x + 1, y1 + 2, C.f2); t.pt(x, y1 + 3, C.f3);
   }
+  // l'arche de la galerie déborde ici de quelques pixels, la poussière de
+  // charbon aussi, et la lampe de l'arche éclaire le début des caves
+  raccordCaves(t);
   for (const L of LANTERNES) halo(t, L);
   for (const L of LANTERNES) lanterne(t, L);
-  // vignettage
+  // vignettage (sur la salle large : plus d'assombrissement côté arche)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const dx = (x - 480) / 480, dy = (y - 300) / 300;
+    const dx = x < 480 ? 0 : (x - 480) / 480, dy = (y - 300) / 300;
     const k = (dx * dx * .7 + dy * dy * .5) - .35;
     if (k > 0) t.teinte(x, y, PAL, C.n0, k * .8);
   }
@@ -598,7 +653,7 @@ function peindreFond() {
 // Ce qui bouge
 // ---------------------------------------------------------------------------
 const GOUTTES = [[268, 330], [640, 312], [172, 470], [770, 500], [470, 404], [356, 330]];
-export function creer() {
+function creerCaves() {
   if (!FOND) peindreFond();
   const t = new Toile(W, H);
 
@@ -681,6 +736,962 @@ export function creer() {
       t.pt(x + aile, y - 1, C.c4); t.pt(x + 1 - aile, y - 1, C.c3);
     }
     return t;
+  }
+  return { image };
+}
+
+// ===========================================================================
+// LA GALERIE D'ROULAGE — x 0–1440, peinte dans sa propre toile, puis l'arche
+// à cheval sur la jonction.
+// ===========================================================================
+const GW = OX;               // largeur de la toile de la galerie
+const PLAF = 92;             // bas du plafond de la galerie (la longrine)
+
+// La palette de la galerie : celle des caves (pour que l'arche et la brume se
+// raccordent), plus le schiste, le bois de mine, le laiton, l'émail, la rouille.
+const PALG = new Palette({
+  ...PAL.def,
+  k0: '#0a0b0f', k1: '#121419', k2: '#1b1e25', k3: '#272b33', k4: '#363b45', k5: '#4b515c', k6: '#6a717d', k7: '#9aa4b0',
+  b0: '#1a120b', b1: '#2b1e13', b2: '#40301e', b3: '#58422a', b4: '#755836', b5: '#957147',
+  j0: '#2e2006', j1: '#5a4410', j2: '#8a6c20', j3: '#c4a040', j4: '#ecd27a',
+  a1: '#10285a', a2: '#1e4690', a3: '#3468b8',
+  m1: '#5a120e', m2: '#961f17', m3: '#c8392a',
+  u1: '#3e1e0e', u2: '#6a3416', u3: '#965024'
+});
+const G = PALG.c;
+const SCHISTE = PALG.sous(['n0', 'k0', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'l1', 'l2']);
+const BOIS = PALG.sous(['n0', 'b0', 'b1', 'b2', 'b3', 'b4', 'b5', 'l1', 'l2']);
+const BOUT = PALG.sous(['n0', 'b0', 'b1', 'b2', 'h2', 'h3', 'h4', 'h5']);
+const FER = PALG.sous(['n0', 'f0', 'f1', 'f2', 'f3', 'f4', 'u1', 'u2', 'u3', 'l2', 'l3']);
+const TERRE = PALG.sous(['n0', 'k0', 'k1', 'k2', 'k3', 'k4', 's1', 's2', 's3', 'l1']);
+const LAITON = PALG.sous(['n0', 'j0', 'j1', 'j2', 'j3', 'j4']);
+const CHARBON = PALG.sous(['n0', 'k0', 'k1', 'k2', 'k3', 'k5', 'k7', 'l2', 'l3']);
+const EMAIL_R = PALG.sous(['n0', 'm1', 'm2', 'm3', 'c5', 'c7']);
+const EMAIL_B = PALG.sous(['n0', 'a1', 'a2', 'a3', 'c5', 'c7']);
+const EAUG = PALG.sous(['n0', 'k0', 'e1', 'e2', 'e3', 'e4', 'l2', 'l3']);
+
+// ---------------------------------------------------------------------------
+// La lumière de la galerie : cinq lampes de mineur, halo court, noir entre.
+// ---------------------------------------------------------------------------
+const LAMPES = [
+  { x: 356, y: 152, pose: 'poteau' },   // au montant du puits
+  { x: 612, y: 126, pose: 'longrine' }, // au-dessus des berlines
+  { x: 924, y: 150, pose: 'poteau' },   // la lampe de la lampisterie
+  { x: 1079, y: 124, pose: 'longrine' },// entre les deux stalles
+  { x: 1418, y: 170, pose: 'poteau' }   // sur le jambage de l'arche
+];
+function lumG(x, y) {
+  let l = .07 + .07 * lisse(1100, 1440, x);
+  for (const L of LAMPES) {
+    const dx = x - L.x;
+    if (dx > 260 || dx < -260) continue;
+    const dy = (y - L.y) * (y > L.y ? .8 : 1.2);
+    l += .95 * Math.exp(-(dx * dx + dy * dy) / (2 * 68 * 68));
+  }
+  for (const L of LANTERNES) {
+    const dx = x - OX - L.x;
+    if (dx > 380 || dx < -380) continue;
+    const dy = (y - L.y) * (y > L.y ? .8 : 1.2);
+    l += .78 * Math.exp(-(dx * dx + dy * dy) / (2 * 95 * 95));
+  }
+  return l;
+}
+function lumSolG(x, y) {
+  const v = lisse(1100, 1440, x);
+  let l = (.13 - (y - SOL) / 3000) * (1 - v) + (.2 - (y - SOL) / 1500) * v;
+  for (const L of LAMPES) {
+    const dx = (x - L.x) / 115, dy = (y - SOL - 50) / 80, dy2 = (y - SOL - 150) / 150;
+    l += .36 * Math.exp(-(dx * dx + dy * dy) / 2) + .1 * Math.exp(-(dx * dx / 4 + dy2 * dy2) / 2) * (1 - v);
+  }
+  for (const L of LANTERNES) {
+    const dx = (x - OX - L.x) / 130, dy = (y - SOL - 50) / 80;
+    l += .38 * Math.exp(-(dx * dx + dy * dy) / 2);
+  }
+  return l;
+}
+// Flamme orange dans la lumière ; dans l'ombre, le noir bleuté du charbon,
+// qui verdit en approchant de l'arche (c'est l'éclairage des caves à x 1440).
+function eclairerG(r, g, b, l, x) {
+  const o = Math.max(0, .5 - l) * 18, v = lisse(1100, 1440, x);
+  return [r * l * 1.05, g * l * .86 + o * (.3 + .7 * v), b * l * .62 + o * (.9 - .5 * v)];
+}
+
+// ---------------------------------------------------------------------------
+// Outils (sur une toile de largeur quelconque)
+// ---------------------------------------------------------------------------
+function zoneG(t, x0, y0, x1, y1, f) {
+  x0 = Math.max(0, x0 | 0); y0 = Math.max(0, y0 | 0); x1 = Math.min(t.l - 1, x1 | 0); y1 = Math.min(H - 1, y1 | 0);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const c = f(x, y, t.px[y * t.l + x]);
+    if (c) t.px[y * t.l + x] = c;
+  }
+}
+// Un rondin de bois vu de face (montant, chapeau) : bombé, fibre, nœuds.
+function bois(x, y, nx, l, graine, fibre) {
+  const bombe = .5 + .62 * Math.sin(Math.PI * nx) - nx * .18;
+  let v = 104 * bombe + (fbm(fibre ? x * .9 : x * .05, fibre ? y * .05 : y * .9, 2, graine) - .5) * 34;
+  if (hacher(x >> 2, y >> 3, graine + 1) < .03) v -= 30;        // nœud, gerce
+  const [r, g, b] = eclairerG(v, v * .74, v * .52, l, x);
+  return BOIS.tramer(r, g, b, x, y, 2.2);
+}
+
+// ---------------------------------------------------------------------------
+// Le plafond bas : planches de garnissage le long de la galerie, chapeaux du
+// boisage qui s'élargissent en venant vers nous.
+// ---------------------------------------------------------------------------
+const POTEAUX = [
+  { x: 44, r: 7 }, { x: 186, r: 9 }, { x: 338, r: 9 }, { x: 420, r: 7 }, { x: 560, r: 7 },
+  { x: 700, r: 7 }, { x: 790, r: 7 }, { x: 940, r: 7 }, { x: 1200, r: 7 }, { x: 1336, r: 7 }
+];
+function plafondG(t) {
+  for (let y = 0; y < PLAF; y++) {
+    const s = (PLAF - y) / PLAF;
+    const a = Math.pow(s, .8) * 8, rang = Math.floor(a), fr = a - rang;
+    const hb = Math.max(3, Math.round(4 + rang * 1.5));
+    const py = Math.floor((1 - fr) * hb);
+    const lp = 70 + hacher(rang, 3, 81) * 70, dec = hacher(rang, 4, 81) * 100;
+    for (let x = 0; x < GW; x++) {
+      const k = Math.floor((x + dec) / lp), px = x + dec - k * lp;
+      const l = lumG(x, y) * (.5 + s * .3);
+      let c;
+      if (hacher(k, rang, 82) < .12) {
+        // planche tombée : le schiste du toit
+        const v = 34 + (fbm(x * .1, y * .2, 2, 83) - .5) * 24;
+        c = SCHISTE.tramer(...eclairerG(v * .9, v * .95, v * 1.1, l, x), x, y, 2);
+      } else if (py === hb - 1 || px < 1) c = G.k0;
+      else {
+        let v = 88 + (hacher(k, rang, 84) - .5) * 30 + (fbm(x * .04, y * 1.3, 2, 85) - .5) * 30;
+        if (py === 0) v += 16;
+        c = BOIS.tramer(...eclairerG(v, v * .76, v * .55, l, x), x, y, 2.2);
+      }
+      if (s < .12) c = PALG.teinter(c, G.n0, .55 * (1 - s / .12), x, y);
+      t.px[y * GW + x] = c;
+    }
+  }
+  // les chapeaux (poutres en travers) au droit de chaque montant
+  for (const P of POTEAUX) {
+    for (let y = 0; y < PLAF; y++) {
+      const s = (PLAF - y) / PLAF, e = Math.round(s * 9);
+      const x0 = P.x - P.r - e, x1 = P.x + P.r + e;
+      for (let x = x0; x <= x1; x++) {
+        if (x < 0 || x >= GW) continue;
+        const nx = (x - x0) / (x1 - x0);
+        const l = (lumG(x, y) * .75 + .05) * (1 - s * .3);
+        t.px[y * GW + x] = x === x0 || x === x1 ? G.n0 : bois(x, y, nx, l, 86 + P.x, false);
+      }
+      for (let x = x1 + 1; x < x1 + 5; x++) t.teinte(x, y, PALG, G.n0, .5 - (x - x1) * .1);
+      for (let x = x0 - 3; x < x0; x++) t.teinte(x, y, PALG, G.n0, .3);
+    }
+  }
+  // la longrine : la poutre qui court le long du mur, sous le plafond
+  zoneG(t, 0, PLAF, GW - 1, PLAF + 8, (x, y) => {
+    if (y === PLAF + 8) return G.n0;
+    if (x % 296 === 0) return G.n0;
+    const l = lumG(x, y) * .9 + .04;
+    return bois(x, y, (y - PLAF) / 8 * .9 + .05, l, 87, false);
+  });
+  for (let x = 0; x < GW; x++) for (let y = PLAF + 9; y < PLAF + 14; y++) t.teinte(x, y, PALG, G.n0, .5 - (y - PLAF - 9) * .1);
+  // clameaux de fer aux joints de la longrine
+  for (let x = 296; x < GW; x += 296) { t.vl(x - 2, PLAF + 1, PLAF + 7, G.f2); t.vl(x + 2, PLAF + 1, PLAF + 7, G.f2); t.hl(x - 2, x + 2, PLAF + 3, G.f3); }
+}
+
+// ---------------------------------------------------------------------------
+// La paroi : schiste feuilleté, veine de charbon, eau qui suinte.
+// ---------------------------------------------------------------------------
+const SUINTES = [{ x: 96, w: 26 }, { x: 1270, w: 34 }, { x: 742, w: 14 }];
+function suintement(x, y) {
+  let h = 0;
+  for (const S of SUINTES) {
+    const d = (x - S.x) / S.w;
+    if (d > -2.2 && d < 2.2) h += Math.exp(-d * d * 1.5) * (fbm(x * .35, y * .015, 2, 88) > .45 ? 1 : .35);
+  }
+  return Math.min(1, h);
+}
+function veine(x) { return 196 + Math.sin(x * .011) * 8 + (fbm(x * .02, 0, 2, 76) - .5) * 16; }
+function paroiG(t) {
+  for (let y = PLAF + 9; y < SOL; y++) for (let x = 0; x < GW; x++) {
+    const l = lumG(x, y);
+    const vc = veine(x), ep = 7 + fbm(x * .03, 1, 2, 77) * 8;
+    const hum = suintement(x, y);
+    let v, c;
+    if (Math.abs(y - vc) < ep / 2) {
+      // la veine : charbon en facettes ; certaines renvoient la flamme
+      const fy = Math.floor(y / 3), fx = Math.floor((x + fy * 2) / 4);
+      const h = hacher(fx, fy, 78);
+      v = 20 + h * 22;
+      if (Math.abs(y - vc) > ep / 2 - 1) v -= 8;
+      let [r, g, b] = eclairerG(v * .85, v * .9, v * 1.1, l, x);
+      if (h > .93) { const k = Math.min(1, Math.max(0, l - .12) * 2.2); r += 150 * k; g += 120 * k; b += 90 * k + 10; }
+      c = CHARBON.tramer(r, g, b, x, y, 2.4);
+    } else {
+      // schiste : strates inclinées, débitées en blocs, fissures
+      const sy = y + x * .035 + (fbm(x * .008, 3.1, 2, 71) - .5) * 40;
+      const band = Math.floor(sy / 10), py = sy - band * 10;
+      const blocL = 26 + hacher(band, 1, 74) * 44;
+      const bxx = x + hacher(band, 2, 74) * 60;
+      const bk = Math.floor(bxx / blocL), pbx = bxx - bk * blocL;
+      v = 70 + (hacher(band, 0, 72) - .5) * 24 + (hacher(bk, band, 79) - .5) * 16 + (fbm(x * .06, y * .14, 3, 73) - .5) * 30;
+      if (py < 1) v += 18; else if (py > 9) v -= 24;
+      if (pbx < 1 && hacher(bk, band, 80) < .6) v -= 28;
+      v -= hum * 18;
+      v -= lisse(SOL - 30, SOL, y) * 14;
+      c = SCHISTE.tramer(...eclairerG(v * .9, v * .95, v * 1.1, l, x), x, y, 2.2);
+    }
+    t.px[y * GW + x] = c;
+  }
+  // l'eau qui coule : quelques filets, noirs et luisants, coupés par endroits
+  for (const S of SUINTES) for (let k = 0; k < 7; k++) {
+    const x = S.x + Math.round((hacher(k, S.x, 89) - .5) * S.w * 1.6);
+    const y0 = PLAF + 12 + Math.floor(hacher(k, S.x, 90) * 50);
+    for (let y = y0; y < SOL - 2; y++) {
+      if (fbm(x * .3, y * .06, 2, 91 + k) < .4) continue;
+      const l = lumG(x, y);
+      const brille = (y + k * 7) % 17 === 0 && l > .25;
+      t.px[y * GW + x] = brille ? G.e3 : PALG.teinter(t.px[y * GW + x], G.e1, .5, x, y);
+    }
+  }
+  // éboulis et poussière noire au pied de la paroi
+  for (let x = 0; x < GW; x++) {
+    const hh = 4 + Math.floor(fbm(x * .05, 9, 2, 90) * 12);
+    for (let y = SOL - hh; y < SOL; y++) {
+      if (hacher(x, y, 91) < .55) continue;
+      const v = 30 + hacher(x >> 1, y >> 1, 92) * 34;
+      t.pt(x, y, SCHISTE.tramer(...eclairerG(v, v, v * 1.1, lumG(x, y), x), x, y, 2));
+    }
+  }
+}
+
+// Un montant du boisage, posé contre la paroi.
+function montant(t, P) {
+  const x0 = P.x - P.r, x1 = P.x + P.r;
+  for (let y = PLAF + 9; y <= SOL + 1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const nx = (x - x0) / (x1 - x0);
+      const l = lumG(x, y) * .95 + .04;
+      t.px[y * GW + x] = x === x0 || x === x1 ? G.n0 : bois(x, y, nx, l, 93 + P.x, true);
+    }
+    for (let x = x1 + 1; x < x1 + 6; x++) t.teinte(x, y, PALG, G.n0, .45 - (x - x1) * .07);
+    t.teinte(x0 - 1, y, PALG, G.n0, .35);
+  }
+  // la cale sous la longrine, et le pied enterré
+  zoneG(t, x0 + 1, PLAF + 9, x1 - 1, PLAF + 12, (x, y) => y === PLAF + 12 ? G.b0 : bois(x, y, .5, lumG(x, y) + .1, 94, false));
+  t.hl(x0 - 1, x1 + 1, SOL + 2, G.k0);
+}
+
+// ---------------------------------------------------------------------------
+// Le puits de la fosse 9 : cuvelage, guides, câble, cage, barrière.
+// ---------------------------------------------------------------------------
+const PU = { x0: 196, x1: 328, y0: 115 };
+function puitsG(t) {
+  // le cuvelage : maçonnerie noire, en anneaux, à peine éclairée
+  for (let y = PU.y0; y < SOL - 4; y++) for (let x = PU.x0; x <= PU.x1; x++) {
+    const rang = Math.floor(y / 6), py = y % 6, dec = (rang & 1) * 9;
+    const px = (x + dec) % 18;
+    const l = lumG(x, y) * .32;
+    let v = py === 5 || px === 17 ? 14 : 40 + (hacher(Math.floor((x + dec) / 18), rang, 95) - .5) * 16;
+    const fond = 1 - Math.min(1, Math.min(x - PU.x0, PU.x1 - x) / 22);
+    v *= 1 - fond * .5;
+    v *= .55 + .45 * lisse(PU.y0, PU.y0 + 60, y);           // le haut se perd dans le noir
+    t.px[y * GW + x] = SCHISTE.tramer(...eclairerG(v * 1.2, v * .8, v * .7, l, x), x, y, 2);
+  }
+  // guides de bois verticaux, et câbles-guides
+  for (const gx of [206, 314]) zoneG(t, gx, PU.y0, gx + 5, SOL - 4, (x, y) => x === gx + 5 ? G.n0 : bois(x, y, (x - gx) / 5, lumG(x, y) * .7, 96, true));
+  for (const gx of [218, 306]) for (let y = PU.y0; y < SOL - 4; y++) t.pt(gx, y, (y & 3) ? G.f2 : G.f3);
+  // plancher de recette : tôle striée
+  zoneG(t, PU.x0, SOL - 4, PU.x1, SOL + 1, (x, y) => {
+    if (y === SOL - 4) return G.f3;
+    const v = ((x + y * 2) % 6 < 2 ? 80 : 56);
+    return FER.tramer(...eclairerG(v, v, v * 1.05, lumG(x, y), x), x, y, 2);
+  });
+  // le chapeau du puits et sa plaque
+  zoneG(t, 175, 100, 349, 114, (x, y) => (y === 114 ? G.n0 : bois(x, y, (y - 100) / 14 * .9 + .05, lumG(x, y) * .9 + .06, 97, false)));
+  for (const r of [[208, 104], [316, 104]]) { t.pt(r[0], r[1], G.f3); t.pt(r[0], r[1] + 6, G.f3); }
+  plaqueEmail(t, 231, 101, 62, 17, [40, 76, 160], EMAIL_B, [{ s: 'FOSSE 9', e: 2, y: 4 }]);
+}
+// La cage : sprite précalculé (fer, grillage, une berline dedans).
+let CAGE = null;
+const CG = { x0: 220, y0: 128, l: 86, h: 158 };
+function peindreCage() {
+  const s = new Toile(CG.l, CG.h);
+  const pose = (i, j, c) => { if (i >= 0 && j >= 0 && i < CG.l && j < CG.h) s.px[j * CG.l + i] = c; };
+  const coul = (i, j, v, k) => {
+    const X = CG.x0 + i, Y = CG.y0 + j, l = lumG(X, Y) * 1.1 + .05;
+    return FER.tramer(...eclairerG(v * (k ? 1.25 : .95), v * (k ? .7 : .95), v * (k ? .45 : 1.02), l, X), X, Y, 2);
+  };
+  const ix0 = 4, ix1 = 80, toit = 22, sol = 154;
+  // intérieur sombre de la cage
+  for (let j = toit; j <= sol; j++) for (let i = ix0; i <= ix1; i++) pose(i, j, (j + i) % 7 === 0 ? G.k2 : G.k0);
+  // grillage du haut (losanges)
+  for (let j = toit + 6; j < toit + 58; j++) for (let i = ix0; i <= ix1; i++)
+    if ((i + j) % 6 === 0 || (i - j + 600) % 6 === 0) pose(i, j, coul(i, j, 96 + (i > 60 ? 30 : 0), false));
+  // la berline dedans
+  for (let j = 0; j < 30; j++) {
+    const ins = Math.round(j / 30 * 3);
+    for (let i = 12 + ins; i <= 72 - ins; i++) {
+      const bord = i === 12 + ins || i === 72 - ins || j === 29;
+      const v = 70 + (j < 2 ? 36 : 0) + (i === 32 || i === 52 ? 18 : 0);
+      pose(i, 112 + j, bord ? G.n0 : coul(i, 112 + j, v, fbm(i * .1, j * .2, 2, 98) > .62));
+    }
+  }
+  for (let i = 15; i <= 69; i++) { const hm = Math.round(6 * Math.sin(Math.PI * (i - 15) / 54)); for (let j = 112 - hm; j < 112; j++) pose(i, j, hacher(i >> 1, j, 99) > .88 ? G.k5 : G.k1); }
+  for (const rx of [24, 60]) balayerDisque(rx, 146, 5, (y, a, b) => { for (let x = a; x <= b; x++) { const d = Math.hypot(x - rx, y - 146); pose(x, y, d > 4 ? G.f1 : d < 2 ? G.f3 : G.f2); } });
+  // barre de sécurité
+  for (let i = ix0; i <= ix1; i++) { pose(i, toit + 66, coul(i, toit + 66, 130, false)); pose(i, toit + 67, G.f0); }
+  // cadre : montants, toit riveté, plancher
+  for (const [a, b] of [[ix0 - 3, ix0], [41, 43], [ix1, ix1 + 3]]) for (let j = toit; j <= sol + 2; j++) for (let i = a; i <= b; i++)
+    pose(i, j, i === b ? G.f0 : coul(i, j, i === a ? 150 : 110, fbm(i * .3, j * .1, 2, 100) > .66));
+  for (let j = toit - 5; j <= toit; j++) for (let i = ix0 - 4; i <= ix1 + 4; i++)
+    pose(i, j, j === toit ? G.f0 : coul(i, j, j === toit - 5 ? 160 : 100, false));
+  for (let i = ix0; i <= ix1; i += 6) pose(i, toit - 3, coul(i, toit - 3, 190, false));
+  for (let j = sol; j <= sol + 3; j++) for (let i = ix0 - 3; i <= ix1 + 3; i++) pose(i, j, j === sol + 3 ? G.n0 : coul(i, j, 90, true));
+  // les chaînes de suspension jusqu'à l'anneau
+  for (const a of [ix0, ix1]) for (let k = 0; k <= 20; k++) {
+    const i = Math.round(a + (42 - a) * k / 20), j = Math.round(toit - 5 - (toit - 10) * k / 20);
+    pose(i, j, k & 1 ? G.f3 : G.f1);
+  }
+  balayerDisque(42, 6, 3, (y, a, b) => { for (let x = a; x <= b; x++) if (Math.hypot(x - 42, y - 6) > 1.6) pose(x, y, G.f3); });
+  CAGE = s;
+}
+// La barrière de recette : posée devant la cage, redessinée à chaque image.
+let BARRIERE = null;
+function peindreBarriere() {
+  const pts = [];
+  for (const px of [199, 323]) for (let y = 228; y <= SOL; y++) for (let x = px; x <= px + 2; x++) pts.push(x, y, x === px + 2 ? G.n0 : x === px ? G.f3 : G.f2);
+  for (let y = 230; y <= 234; y++) for (let x = 199; x <= 325; x++) {
+    const rouge = Math.floor((x - y + 300) / 9) & 1;
+    const l = lumG(x, y) * 1.1 + .1;
+    const base = rouge ? [170, 40, 30] : [220, 214, 190];
+    const c = y === 234 ? G.n0 : EMAIL_R.tramer(...eclairerG(base[0] * (y === 230 ? 1.2 : 1), base[1], base[2], l, x), x, y, 2);
+    pts.push(x, y, c);
+  }
+  BARRIERE = pts;
+}
+
+// ---------------------------------------------------------------------------
+// Panneaux émaillés, planches peintes
+// ---------------------------------------------------------------------------
+function plaqueEmail(t, x0, y0, w, h, rgb, pal, lignes) {
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+    const bx = Math.min(x - x0, x0 + w - 1 - x), by = Math.min(y - y0, y0 + h - 1 - y);
+    if (bx === 0 && by === 0) continue;
+    const l = .28 + lumG(x, y) * .85;
+    let c;
+    if (bx === 0 || by === 0) c = G.n0;
+    else if (bx === 2 || by === 2) c = pal.tramer(...eclairerG(230, 222, 200, l, x), x, y, 2);
+    else {
+      const k = 1.15 - (y - y0) / h * .3 - (x - x0) / w * .1;
+      c = pal.tramer(...eclairerG(rgb[0] * k, rgb[1] * k, rgb[2] * k, l, x), x, y, 2);
+    }
+    // éclats d'émail : le fer noir et la rouille
+    if (Math.min(bx, by) < 4 && hacher(x >> 1, y >> 1, 101) < .07) c = hacher(x, y, 102) < .5 ? G.n0 : G.u2;
+    t.pt(x, y, c);
+  }
+  for (const L of lignes) {
+    const lw = largeur(L.s, L.e);
+    const lx = x0 + Math.round((w - lw) / 2);
+    const lumi = .28 + lumG(lx, y0 + L.y) * .85;
+    texte(t, L.s, lx, y0 + L.y, L.e, lumi > .5 ? G.c7 : G.c5);
+  }
+  t.pt(x0 + 1, y0 + 1, G.f3); t.pt(x0 + w - 2, y0 + 1, G.f3); t.pt(x0 + 1, y0 + h - 2, G.f3); t.pt(x0 + w - 2, y0 + h - 2, G.f3);
+}
+function planche(t, x0, y0, w, h, s, encre) {
+  zoneG(t, x0, y0, x0 + w - 1, y0 + h - 1, (x, y) => {
+    if (x === x0 || y === y0 || x === x0 + w - 1 || y === y0 + h - 1) return G.b0;
+    const v = 120 + (fbm(x * .05, y * .8, 2, 103) - .5) * 40;
+    return BOIS.tramer(...eclairerG(v, v * .76, v * .55, lumG(x, y) + .08, x), x, y, 2);
+  });
+  texte(t, s, x0 + Math.round((w - largeur(s)) / 2), y0 + Math.round((h - 5) / 2), 1, encre);
+  t.pt(x0 + 2, y0 + 2, G.f3); t.pt(x0 + w - 3, y0 + 2, G.f3);
+}
+
+// ---------------------------------------------------------------------------
+// Les berlines
+// ---------------------------------------------------------------------------
+function roue(t, cx, cy, a) {
+  balayerDisque(cx, cy, 6, (y, x0, x1) => {
+    for (let x = x0; x <= x1; x++) {
+      const d = Math.hypot(x - cx, y - cy);
+      let c;
+      if (d > 5.2) c = G.f0;
+      else if (d > 4.1) c = (y < cy ? G.f3 : G.f2);
+      else if (d < 1.6) c = G.f3;
+      else {
+        const an = Math.atan2(y - cy, x - cx) - a;
+        c = Math.abs(Math.sin(an * 2)) < .38 ? G.f2 : G.n0;
+      }
+      t.pt(x, y, c);
+    }
+  });
+}
+function berline(t, x, yb, num, inverse) {
+  const w = 66, ht = 30;
+  const top = inverse ? yb - 31 : yb - 44;
+  for (let j = 0; j <= ht; j++) {
+    const jj = inverse ? ht - j : j;               // 0 = le rebord, ht = le fond
+    const ins = Math.round(jj / ht * 4), y = top + j;
+    for (let i = ins; i <= w - ins; i++) {
+      const X = x + i;
+      const bord = i === ins || i === w - ins || j === 0 || j === ht;
+      let v = 82 + (fbm(X * .2, y * .2, 2, 110) - .5) * 24;
+      if (jj < 2) v += 40;
+      if (i === 22 || i === 44) v += 22; else if (i === 23 || i === 45) v -= 26;
+      if ((i === 21 || i === 43) && y % 5 === 0) v += 46;
+      if (i < ins + 3) v += 12; else if (i > w - ins - 4) v -= 22;
+      const l = inverse ? lumSolG(X, y) * 1.4 + .16 : lumG(X, y) * 1.05 + .04;
+      const rouille = fbm(X * .08, y * .15, 3, 111) > .6;
+      const c = FER.tramer(...eclairerG(v * (rouille ? 1.25 : .95), v * (rouille ? .7 : .95), v * (rouille ? .45 : 1.02), l, X), X, y, 2);
+      t.pt(X, y, bord ? G.n0 : c);
+    }
+  }
+  if (num) texte(t, num, x + 33 - (largeur(num) >> 1), top + (inverse ? 14 : 12), 1, G.c4);
+  // longeron et roues
+  const yc = inverse ? top - 4 : top + ht + 1;
+  zoneG(t, x + 5, yc, x + 61, yc + 3, (X, y) => y === yc + 3 ? G.n0 : FER.tramer(...eclairerG(y === yc ? 130 : 84, y === yc ? 126 : 80, y === yc ? 130 : 84, (inverse ? lumSolG(X, y) * 1.4 + .16 : lumG(X, y)) + .04, X), X, y, 2));
+  if (!inverse) { roue(t, x + 15, yc + 9, .3); roue(t, x + 51, yc + 9, 1.1); }
+  else for (const ax of [x + 15, x + 51]) { t.vl(ax - 4, yc - 4, yc, G.f2); t.vl(ax + 4, yc - 4, yc, G.f2); t.vl(ax + 5, yc - 3, yc, G.f0); }
+  // le charbon qui dépasse
+  if (!inverse) for (let i = 4; i <= 62; i++) {
+    const hm = Math.round(9 * Math.sin(Math.PI * (i - 4) / 58) + (hacher(x + i, 0, 112) - .5) * 3);
+    for (let y = top - hm; y < top; y++) {
+      const X = x + i, h = hacher(Math.floor((X + y * 2) / 3), y >> 1, 113);
+      let [r, g, b] = eclairerG(18 + h * 22, 19 + h * 22, 24 + h * 24, lumG(X, y), X);
+      if (h > .9) { const k = Math.min(1, lumG(X, y) * 1.6); r += 140 * k; g += 110 * k; b += 80 * k + 30; }
+      t.pt(X, y, CHARBON.tramer(r, g, b, X, y, 2));
+    }
+  }
+}
+function tasCharbon(t, cx, yb, rx, h) {
+  for (let y = yb - h; y <= yb; y++) {
+    const k = (yb - y) / h, w = Math.round(rx * Math.sqrt(Math.max(0, 1 - k * k)) * (1 - k * .3));
+    for (let x = cx - w; x <= cx + w; x++) {
+      const hh = hacher(Math.floor((x + y * 2) / 3), y >> 1, 114);
+      const dessus = y < yb - h * .4 ? 18 : 0;
+      let [r, g, b] = eclairerG(30 + hh * 34 + dessus, 32 + hh * 34 + dessus, 40 + hh * 38 + dessus, lumSolG(x, y) * 1.4 + .2, x);
+      if (hh > .82) { r += 50; g += 52; b += 60; }
+      if (y === yb) { r *= .4; g *= .4; b *= .4; }
+      t.pt(x, y, CHARBON.tramer(r, g, b, x, y, 2));
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// La lampisterie, l'écurie
+// ---------------------------------------------------------------------------
+function lampisterie(t) {
+  const x0 = 800, x1 = 918, y0 = 128, y1 = 246;
+  zoneG(t, x0, y0, x1, y1, (x, y) => {
+    if (x === x0 || x === x1 || y === y0 || y === y1) return G.b0;
+    if ((x - x0) % 20 === 0) return G.b1;
+    const v = 96 + (hacher(Math.floor((x - x0) / 20), 0, 115) - .5) * 24 + (fbm(x * .7, y * .04, 2, 116) - .5) * 26;
+    return BOIS.tramer(...eclairerG(v, v * .76, v * .55, lumG(x, y) + .05, x), x, y, 2);
+  });
+  zoneG(t, x0 + 3, y0 + 3, x1 - 3, y0 + 12, (x, y) => SCHISTE.tramer(...eclairerG(30, 30, 34, lumG(x, y), x), x, y, 2));
+  const s = 'LAMPISTERIE';
+  texte(t, s, ((x0 + x1) >> 1) - (largeur(s) >> 1), y0 + 5, 1, G.c5);
+  const MANQUE = [4, 13, 22];
+  for (let j = 0; j < 5; j++) for (let i = 0; i < 6; i++) {
+    const n = j * 6 + i, cx = x0 + 14 + i * 18, cy = y0 + 30 + j * 19;
+    t.pt(cx, cy - 7, G.f3); t.pt(cx, cy - 6, G.f1);
+    if (MANQUE.includes(n)) {
+      // la place vide : le bois plus clair où pendait la taillette
+      for (let a = 0; a < 6.28; a += .25) t.teinte(Math.round(cx + Math.cos(a) * 4), Math.round(cy + Math.sin(a) * 4), PALG, G.b5, .5);
+      continue;
+    }
+    balayerDisque(cx, cy, 5, (y, a, b) => { for (let x = a; x <= b; x++) {
+      const d = Math.hypot(x - cx + 1.5, y - cy + 1.5);
+      const v = 200 - d * 18;
+      t.pt(x, y, Math.hypot(x - cx, y - cy) > 4.6 ? G.j0 : LAITON.tramer(...eclairerG(v, v * .82, v * .4, lumG(x, y) * 1.2 + .15, x), x, y, 2));
+    } });
+    const num = String(n + 1);
+    glyphes3x5(num, (gx, gy) => t.pt(cx - (num.length * 2 - 1) + gx, cy - 2 + gy, G.j1));
+  }
+  // l'ardoise, à la craie
+  zoneG(t, 820, 252, 858, 264, (x, y) => (x === 820 || x === 858 || y === 252 || y === 264) ? G.b1 : G.k2);
+  texte(t, 'MANQUE 3', 823, 256, 1, G.c4);
+  t.ligne(822, 252, 839, 247, G.h3); t.ligne(856, 252, 839, 247, G.h3);
+}
+function ecurie(t) {
+  const X0 = 948, X1 = 1192, Y0 = 134;
+  // fond des stalles : planches verticales dans l'ombre
+  zoneG(t, X0, Y0 + 8, X1, SOL, (x, y) => {
+    if ((x - X0) % 11 === 0) return G.n0;
+    const v = 58 + (hacher(Math.floor((x - X0) / 11), 1, 117) - .5) * 20 + (fbm(x * .8, y * .03, 2, 118) - .5) * 22 - (1 - lisse(Y0 + 8, Y0 + 30, y)) * 26;
+    return BOIS.tramer(...eclairerG(v, v * .76, v * .55, lumG(x, y) * .65, x), x, y, 2);
+  });
+  // le linteau
+  zoneG(t, X0 - 4, Y0, X1 + 4, Y0 + 8, (x, y) => y === Y0 + 8 ? G.n0 : bois(x, y, (y - Y0) / 8 * .9 + .05, lumG(x, y) + .04, 119, false));
+  for (let x = X0 - 4; x <= X1 + 4; x++) for (let y = Y0 + 9; y < Y0 + 16; y++) t.teinte(x, y, PALG, G.n0, .5 - (y - Y0 - 9) * .07);
+  // la cloison du milieu
+  zoneG(t, 1076, Y0 + 8, 1082, SOL + 1, (x, y) => x === 1082 ? G.n0 : bois(x, y, (x - 1076) / 6, lumG(x, y) + .04, 120, true));
+  // mangeoires et foin
+  for (const [a, b] of [[956, 1070], [1088, 1186]]) {
+    zoneG(t, a, 212, b, 226, (x, y) => (y === 212 || y === 226 || x === a || x === b) ? G.b0 : bois(x, y, (y - 212) / 14, lumG(x, y) + .04, 121, false));
+    for (let k = 0; k < 70; k++) {
+      const x = a + 3 + Math.floor(hacher(k, a, 122) * (b - a - 6)), h = 2 + Math.floor(hacher(k, a, 123) * 8);
+      const dx = hacher(k, a, 124) < .5 ? -1 : 1;
+      for (let j = 0; j < h; j++) t.pt(x + (j > h / 2 ? dx : 0), 212 - j, j === h - 1 ? C.h5 : hacher(k, j, 125) < .5 ? C.h4 : C.h3);
+    }
+  }
+  // portes basses : la première fermée, la seconde arrachée et penchée
+  zoneG(t, 956, 240, 1070, SOL, (x, y) => {
+    if (y === 240 || x === 956 || x === 1070 || (y - 240) % 12 === 11) return G.b0;
+    const diag = Math.abs((x - 956) - (y - 240) * 2.3);
+    const v = diag < 3 ? 130 : 104 + (fbm(x * .05, y * .9, 2, 126) - .5) * 30;
+    return BOIS.tramer(...eclairerG(v, v * .76, v * .55, lumG(x, y) + .04, x), x, y, 2);
+  });
+  balayerPoly([[1094, 252], [1170, 236], [1176, 262], [1100, 288]], (y, a, b) => { for (let x = a; x <= b; x++) {
+    const bord = x === a || x === b;
+    const v = 100 + (fbm(x * .9, y * .05, 2, 127) - .5) * 30 - ((x + y * 3) % 13 === 0 ? 50 : 0);
+    t.pt(x, y, bord ? G.b0 : BOIS.tramer(...eclairerG(v, v * .76, v * .55, lumG(x, y) + .04, x), x, y, 2));
+  } });
+  // plaques des chevaux, fer à cheval, toiles d'araignée
+  planche(t, 986, Y0 + 14, 31, 11, 'BIJOU', G.b0);
+  planche(t, 1118, Y0 + 14, 31, 11, 'CADET', G.b0);
+  for (let a = 0; a <= Math.PI; a += .15) t.pt(Math.round(1079 + Math.cos(a) * 4), Math.round(196 + Math.sin(a) * 5), G.f3);
+  t.pt(1075, 195, G.f4); t.pt(1083, 195, G.f4);
+  for (const [cx, cy, sx] of [[X0, Y0 + 9, 1], [X1, Y0 + 9, -1], [1082, Y0 + 9, 1]]) {
+    for (let k = 0; k < 5; k++) t.ligne(cx, cy, cx + sx * (16 - k * 3), cy + k * 4, G.c3);
+    for (let r = 5; r < 16; r += 5) for (let k = 0; k < 5; k++) t.pt(cx + sx * Math.round(r * (1 - k * .18)), cy + Math.round(r * k * .26), G.c4);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Le sol : terre noire et poussière de charbon, rigole, flaques, la voie.
+// ---------------------------------------------------------------------------
+const FLAQUES_G = [{ x: 112, y: 324, rx: 44, ry: 7 }, { x: 520, y: 532, rx: 56, ry: 10 }, { x: 1010, y: 362, rx: 40, ry: 7 }, { x: 1318, y: 308, rx: 26, ry: 5 }];
+const RY_F = 420, RY_N = 438;          // champignons des deux rails
+function solG(t) {
+  for (let y = SOL; y < H; y++) {
+    const f = 15 / (y + 200);
+    for (let x = 0; x < GW; x++) {
+      const l = lumSolG(x, y);
+      let v = 60 + (fbm(x * f, y * f * 2.6, 3, 130) - .5) * 18 + (fbm(x * f * 4, y * f * 10, 2, 136) - .5) * 10;
+      const h = hacher(Math.floor(x / 5), Math.floor(y / 3), 131);
+      if (h < .02) v += (x % 5 === 0 ? -10 : 22) * (y % 3 === 2 ? -.6 : 1);     // éclats de schiste
+      else if (hacher(x, y, 132) < .03) v -= 18;                                 // grains de charbon
+      t.px[y * GW + x] = TERRE.tramer(...eclairerG(v * .92, v * .9, v * .98, l, x), x, y, 1.5);
+    }
+  }
+  // la rigole au pied de la paroi
+  for (let x = 0; x < GW; x++) for (let y = SOL + 1; y <= SOL + 4; y++) {
+    if (y < SOL + 3 && POTEAUX.some(P => Math.abs(x - P.x) <= P.r)) continue;
+    const l = lumSolG(x, y);
+    let c = EAUG.tramer(...eclairerG(22, 30, 36, l, x), x, y, 2);
+    if (y === SOL + 2 && hacher(x >> 2, 0, 133) < .2 + l * .3) c = l > .35 ? G.l2 : G.e3;
+    t.px[y * GW + x] = c;
+  }
+  // flaques : eau noire, traînée de la lampe la plus proche
+  for (const F of FLAQUES_G) {
+    for (let y = F.y - F.ry - 2; y <= F.y + F.ry + 2; y++) for (let x = F.x - F.rx - 4; x <= F.x + F.rx + 4; x++) {
+      const dd = Math.hypot((x - F.x) / F.rx, (y - F.y) / F.ry) + (fbm(x * .06, y * .2, 2, 134) - .5) * .5;
+      if (dd > 1 || x < 0 || x >= GW) continue;
+      const i = y * GW + x;
+      if (dd > .88) { t.px[i] = PALG.teinter(t.px[i], G.n0, .5, x, y); continue; }
+      const v = 26 + (1 - dd) * 14 + (bruit(x * .3, y * .9, 135) - .5) * 8;
+      t.px[i] = EAUG.tramer(v * .7, v, v * 1.15, x, y, 2);
+      for (const L of LAMPES) {
+        const e = Math.exp(-((x - L.x) ** 2) / (2 * 5 * 5));
+        const prox = Math.exp(-((F.x - L.x) ** 2) / (2 * 110 * 110));
+        if (e * prox > .05 && ((y + (x >> 1)) & 1)) t.px[i] = PALG.teinter(t.px[i], G.l2, e * prox * .9, x, y);
+      }
+    }
+    t.hl(F.x - (F.rx >> 1), F.x - (F.rx >> 2), F.y - F.ry + 2, G.e3);
+  }
+  // ombre au pied de la paroi (comme dans les caves)
+  for (let y = SOL; y < SOL + 10; y++) for (let x = 0; x < GW; x++) t.teinte(x, y, PALG, G.n0, .55 - (y - SOL) * .05);
+  voie(t);
+}
+// La voie de roulage : ballast de schiste, traverses, deux rails, butoir.
+function voie(t) {
+  const xf = RAILS[1];
+  // ballast, un peu plus clair et grumeleux que la terre
+  for (let y = RY_F - 9; y <= RY_N + 12; y++) for (let x = 0; x < xf + 6; x++) {
+    const bordure = y === RY_F - 9 || y === RY_N + 12;
+    if (bordure && hacher(x, y, 140) < .5) continue;
+    const h = hacher(x >> 1, y >> 1, 141);
+    const v = 50 + h * 26 - (y > RY_N + 9 ? 12 : 0);
+    t.px[y * GW + x] = TERRE.tramer(...eclairerG(v * .9, v * .9, v, lumSolG(x, y) * 1.25 + .03, x), x, y, 2);
+  }
+  // traverses : bois noirci, bords verticaux (pas de point de fuite)
+  for (let x0 = 3; x0 < xf - 6; x0 += 26) {
+    const k = x0 / 26 | 0;
+    if (hacher(k, 0, 142) < .06) continue;                     // une traverse pourrie, partie
+    const casse = hacher(k, 1, 142) < .1;
+    for (let y = RY_F - 7; y <= RY_N + 10; y++) for (let x = x0; x < x0 + 11; x++) {
+      if (casse && y > RY_N + 2 && x > x0 + 6) continue;
+      const face = y > RY_N + 7;                                // la tranche, vers nous
+      let v = face ? 46 : 84 + (fbm(x * .6, y * .05, 2, 143 + k) - .5) * 30;
+      if (x === x0 || x === x0 + 10) v -= 26;
+      if (!face && x === x0 + 1) v += 12;
+      t.px[y * GW + x] = (y === RY_F - 7 || y === RY_N + 10) ? G.k0 : BOIS.tramer(...eclairerG(v, v * .76, v * .58, lumSolG(x, y) * 1.5 + .08, x), x, y, 2);
+    }
+    // crampons
+    for (const ry of [RY_F + 3, RY_N + 4]) { t.pt(x0 + 2, ry, G.f3); t.pt(x0 + 8, ry, G.f3); }
+  }
+  // les rails : champignon brillant, âme dans l'ombre, patin rouillé
+  const rail = (yh, epais) => {
+    for (let x = 0; x <= xf; x++) {
+      const l = lumSolG(x, yh);
+      const eclisse = x % 156 > 150;
+      const reflet = l > .34 && ((x + yh) % 3 !== 0) ? (l > .48 ? G.l3 : G.l2) : G.f4;
+      t.pt(x, yh, x % 156 === 0 ? G.f1 : reflet);
+      t.pt(x, yh + 1, G.f3);
+      if (epais) t.pt(x, yh + 2, G.f2);
+      const ya = yh + (epais ? 3 : 2);
+      t.pt(x, ya, eclisse ? G.f3 : G.f0);
+      t.pt(x, ya + 1, hacher(x, yh, 144) < .3 ? G.u1 : G.f1);
+      t.teinte(x, ya + 2, PALG, G.n0, .5);
+    }
+  };
+  rail(RY_F, false);
+  rail(RY_N, true);
+  // le butoir : madrier en travers de la voie, rayé rouge et blanc
+  const bx = xf - 2;
+  for (let y = RY_F - 26; y <= RY_N + 10; y++) for (let x = bx; x <= bx + 12; x++) {
+    const dessus = y < RY_N - 12;
+    let c;
+    if (x === bx || x === bx + 12 || y === RY_F - 26) c = G.n0;
+    else if (dessus) c = BOIS.tramer(...eclairerG(110, 84, 60, lumSolG(x, y) + .1, x), x, y, 2);
+    else {
+      const rouge = Math.floor((y + x) / 6) & 1;
+      const base = rouge ? [160, 36, 28] : [200, 196, 176];
+      c = EMAIL_R.tramer(...eclairerG(base[0], base[1], base[2], lumSolG(x, y) + .14, x), x, y, 2);
+    }
+    t.pt(x, y, c);
+  }
+  // jambes de force et sacs de sable derrière
+  t.ligne(bx + 12, RY_F - 20, bx + 24, RY_F - 4, G.b2); t.ligne(bx + 12, RY_F - 19, bx + 24, RY_F - 3, G.b0);
+  t.ligne(bx + 12, RY_N - 4, bx + 24, RY_N + 8, G.b2); t.ligne(bx + 12, RY_N - 3, bx + 24, RY_N + 9, G.b0);
+  for (const [sx, sy] of [[bx + 16, RY_F + 6], [bx + 26, RY_F + 12], [bx + 18, RY_N + 2]]) balayerEllipse(sx, sy, 7, 4, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, y === sy + 4 ? G.k0 : BOUT.tramer(...eclairerG(110, 92, 64, lumSolG(x, y) + .05, x), x, y, 2)); });
+}
+
+// Les étançons empilés (obstacle), bouts sciés vers nous.
+function tasEtancons(t, cx, yf) {
+  for (const [n, rg] of [[5, 0], [4, 1], [3, 2]]) {
+    const r = 8, cy = yf - r - rg * 14;
+    for (let i = 0; i < n; i++) {
+      const lx = cx + (i - (n - 1) / 2) * 17 + (hacher(i, rg, 150) - .5) * 2;
+      // le dessus du rondin, qui recule vers la paroi
+      for (let y = cy - 22; y < cy; y++) for (let x = Math.round(lx - r); x <= Math.round(lx + r); x++) {
+        const nx = (x - lx + r) / (2 * r);
+        t.pt(x, y, Math.abs(x - lx) > r - .6 ? G.n0 : bois(x, y, nx, lumSolG(x, y) * 1.3 + .1, 151 + i, true));
+      }
+      // le bout scié : aubier clair, cernes, écorce
+      balayerDisque(Math.round(lx), cy, r, (y, a, b) => { for (let x = a; x <= b; x++) {
+        const d = Math.hypot(x - lx, y - cy);
+        const l = lumSolG(x, y) * 1.4 + .12;
+        let c;
+        if (d > r - .4) c = G.b0;
+        else if (d > r - 1.6) c = BOUT.tramer(...eclairerG(70, 50, 34, l, x), x, y, 2);
+        else {
+          const cerne = Math.abs(Math.sin(d * 1.7)) < .25;
+          const v = (cerne ? 150 : 200) - d * 6 - (y > cy ? 20 : 0);
+          c = BOUT.tramer(...eclairerG(v, v * .78, v * .5, l, x), x, y, 2);
+        }
+        t.pt(x, y, c);
+      } });
+    }
+  }
+  // un étançon appuyé de travers sur le tas
+  for (let k = 0; k < 4; k++) t.ligne(cx - 58 + k, yf - 2, cx + 6 + k, yf - 58, k === 0 || k === 3 ? G.b0 : k === 1 ? G.b4 : G.b3);
+  // ombre au sol
+  for (let x = cx - 50; x <= cx + 52; x++) for (let y = yf + 1; y < yf + 4; y++) t.teinte(x, y, PALG, G.n0, .5);
+}
+
+// ---------------------------------------------------------------------------
+// Les lampes de mineur
+// ---------------------------------------------------------------------------
+function lampeMineur(t, L) {
+  const x = L.x, y = L.y;
+  if (L.pose === 'longrine') { for (let j = PLAF + 9; j < y - 15; j++) t.pt(x, j, (j & 1) ? G.f3 : G.f1); }
+  else { t.pt(x, y - 19, G.f4); t.pt(x + 1, y - 19, G.f2); }
+  // crochet
+  t.pt(x, y - 18, G.f3); t.pt(x - 1, y - 17, G.f3); t.pt(x - 1, y - 16, G.f3); t.pt(x, y - 15, G.f3);
+  // bonnet, tamis
+  for (let j = 0; j < 3; j++) { t.hl(x - 1 - j, x + 1 + j, y - 14 + j, j === 0 ? G.f3 : G.f2); t.pt(x + 1 + j, y - 14 + j, G.f1); }
+  for (let j = y - 11; j <= y - 6; j++) for (let i = x - 3; i <= x + 3; i++) t.pt(i, j, (i === x - 3 || i === x + 3) ? G.f1 : ((i + j) & 1) ? G.f2 : G.l1);
+  // le verre et ses colonnettes, la flamme
+  for (let j = y - 5; j <= y + 3; j++) for (let i = x - 4; i <= x + 4; i++) {
+    if (i === x - 4 || i === x + 4) { t.pt(i, j, G.f1); continue; }
+    const d = Math.hypot(i - x, (j - y) * .8);
+    t.pt(i, j, d < 1.5 ? G.l4 : d < 2.6 ? G.l3 : d < 3.6 ? G.l2 : G.l1);
+  }
+  // le pot de laiton
+  for (let j = 0; j < 6; j++) for (let i = x - 4; i <= x + 4; i++) {
+    const v = [210, 170, 150, 130, 100, 60][j] - (i > x + 1 ? 40 : 0) + (i === x - 3 ? 30 : 0);
+    t.pt(i, y + 4 + j, j === 5 ? G.j0 : LAITON.tramer(v, v * .82, v * .4, i, y + 4 + j, 2));
+  }
+}
+function haloG(t, L, ox) {
+  for (let y = L.y - 58; y < L.y + 66; y++) for (let xg = L.x - 66; xg <= L.x + 66; xg++) {
+    const x = xg - ox;
+    if (x < 0 || x >= t.l) continue;
+    const d = Math.hypot(xg - L.x, (y - L.y) * 1.1);
+    if (d < 9) continue;
+    const k = .42 * Math.exp(-d * d / (2 * 17 * 17));
+    if (k > .04) t.teinte(x, y, PALG, G.l2, k);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// L'arche : à cheval sur la jonction, peinte dans les deux toiles (ox = 0
+// pour la galerie, ox = OX pour les caves).
+// ---------------------------------------------------------------------------
+const AR = { x0: 1386, x1: 1446 };
+function arche(t, ox) {
+  const put = (xg, y, c) => { const x = xg - ox; if (x >= 0 && x < t.l && y >= 0 && y < H) t.px[y * t.l + x] = c; };
+  const tein = (xg, y, k) => { const x = xg - ox; if (x >= 0 && x < t.l) t.teinte(x, y, PALG, G.n0, k); };
+  // 1. l'intrados, au plafond : claveaux craie / brique, qui s'élargissent vers nous
+  const Y1 = PLAF + 4;
+  const bloc = y => Math.floor(Math.pow((Y1 - y) / Y1, .8) * 7);
+  for (let y = 0; y < Y1; y++) {
+    const s = (Y1 - y) / Y1, e = Math.round(s * 10);
+    const x0 = AR.x0 - e, x1 = AR.x1 + e;
+    const bl = bloc(y), joint = bloc(y + 1) !== bl;
+    for (let x = x0; x <= x1; x++) {
+      const nx = (x - x0) / (x1 - x0);
+      const bombe = .55 + .55 * Math.sin(Math.PI * nx) - nx * .15;
+      const l = (lumG(x, y) * .75 + .08) * bombe * (1 - s * .3);
+      let c;
+      if (x === x0 || x === x1 || joint) c = C.n1;
+      else if (bl & 1) c = brique(x, y, 5, 3, 12, 8, bl * 3 + (x > (x0 + x1) / 2 ? 1 : 0), l, .3);
+      else c = craie(x, y, l, bl * 7 + 5, 5, fbm(x * .03, y * .05, 2, 160) * .6);
+      if (x === Math.round((x0 + x1) / 2) && !(bl & 1)) c = C.n1;
+      put(x, y, c);
+    }
+    for (let k = 1; k < 5; k++) { tein(x0 - k, y, .5 - k * .09); tein(x1 + k, y, .5 - k * .09); }
+  }
+  // 2. le jambage, dans le plan du mur : blocs de craie, une assise de brique
+  //    toutes les trois, l'imposte en saillie
+  for (let y = Y1; y <= SOL + 1; y++) {
+    const rang = Math.floor((y - Y1) / 14), py = (y - Y1) % 14;
+    const dec = (rang & 1) ? 15 : 0;
+    for (let x = AR.x0; x <= AR.x1; x++) {
+      const l = lumG(x, y) * .95 + .05;
+      const humide = fbm(x * .04, y * .03, 3, 161) * .6 + lisse(SOL - 60, SOL, y) * .4;
+      let c;
+      if (rang % 3 === 2) {
+        const sh = py > 6 ? 6 : 0;
+        const bx = Math.floor((x - AR.x0 + sh) / 12), pxx = (x - AR.x0 + sh) % 12;
+        c = brique(x, y, pxx, py % 7, 12, 7, bx * 7 + rang * 13 + sh, l, humide);
+      } else {
+        const bx = Math.floor((x - AR.x0 + dec) / 30), pxx = (x - AR.x0 + dec) % 30;
+        const bord = Math.min(py, 13 - py, pxx === 0 ? 0 : 9, x - AR.x0, AR.x1 - x);
+        c = bord === 0 ? C.n1 : craie(x, y, l, bx * 5 + rang * 11 + 3, bord, humide);
+      }
+      if (x === AR.x0 + 1) c = PAL.teinter(c, C.c7, .2, x, y);
+      if (x > AR.x1 - 3) c = PAL.teinter(c, C.n0, .35, x, y);
+      put(x, y, c);
+    }
+    for (let k = 1; k < 7; k++) { tein(AR.x0 - k, y, .45 - k * .06); tein(AR.x1 + k, y, .45 - k * .06); }
+  }
+  // imposte : bandeau de craie en saillie
+  for (let y = Y1; y <= Y1 + 8; y++) for (let x = AR.x0 - 5; x <= AR.x1 + 5; x++) {
+    const bord = Math.min(y - Y1, Y1 + 8 - y, x - AR.x0 + 5, AR.x1 + 5 - x);
+    put(x, y, bord === 0 ? C.n1 : craie(x, y, lumG(x, y) + .06, 170 + Math.floor(x / 22), bord, .2));
+  }
+  for (let x = AR.x0 - 5; x <= AR.x1 + 5; x++) for (let y = Y1 + 9; y < Y1 + 13; y++) tein(x, y, .45 - (y - Y1 - 9) * .1);
+  // « CAVES » gravé dans la craie, et la date
+  for (const [s, yy] of [['CAVES', 222], ["D'AFFINAGE", 230]]) {
+    const xx = ((AR.x0 + AR.x1) >> 1) - (largeur(s) >> 1);
+    glyphes3x5(s, (gx, gy) => { put(xx + gx + 1, yy + gy + 1, C.c6); put(xx + gx, yy + gy, C.c1); });
+  }
+  // 3. le seuil au sol : grandes dalles de craie usées, à fleur de terre
+  for (let y = SOL + 1; y < H; y++) {
+    const d = y - VY, z = AV / d, rang = Math.floor(z * .9), fz = z * .9 - rang;
+    for (let x = AR.x0 + 2; x <= AR.x1 - 2; x++) {
+      const l = lumSolG(x, y);
+      const joint = x === AR.x0 + 2 || x === AR.x1 - 2 || fz * d * d / AV / .9 < 1.4 || x === AR.x0 + 30 + (rang & 1) * 6;
+      let v = 80 + (hacher(rang, x > AR.x0 + 30 ? 1 : 0, 171) - .5) * 14 + (fbm(x * .1, y * .1, 2, 172) - .5) * 20;
+      v -= Math.exp(-(((x - (AR.x0 + AR.x1) / 2) / 14) ** 2)) * 12;   // usé au milieu
+      const [r, g, b] = eclairer(v, v * .95, v * .8, l);
+      put(x, y, joint ? DALLE.tramer(r * .4, g * .4, b * .4, x, y, 2) : CRAIE.tramer(r, g, b, x, y, 2));
+    }
+  }
+}
+// Ce que la galerie laisse dans les caves : le bout de l'arche, le halo de sa
+// lampe, la poussière de charbon apportée par les berlines.
+function raccordCaves(t) {
+  arche(t, OX);
+  for (let y = SOL + 1; y < H; y++) for (let x = AR.x1 - OX - 1; x < 110; x++) {
+    const xg = x + OX;
+    const k = (1 - lisse(AR.x1 - 4, 1550, xg)) * (.5 + fbm(xg * .05, y * .08, 3, 173));
+    if (k > .55) t.px[y * t.l + x] = PAL.teinter(t.px[y * t.l + x], C.n1, Math.min(.75, (k - .4) * 1.2), x, y);
+    if (hacher(xg, y, 174) < .03 * (1 - lisse(1446, 1530, xg))) t.px[y * t.l + x] = C.n0;
+  }
+  haloG(t, LAMPES[4], OX);
+}
+
+// ---------------------------------------------------------------------------
+// Le fond fixe de la galerie
+// ---------------------------------------------------------------------------
+let FOND_G = null, SOMBRES_G = null;
+function peindreGalerie() {
+  const t = new Toile(GW, H);
+  plafondG(t);
+  paroiG(t);
+  solG(t);
+  puitsG(t);
+  for (const P of POTEAUX) montant(t, P);
+  // les panneaux
+  planche(t, 56, 116, 76, 13, "GALERIE D'ROULAGE", G.c4);
+  plaqueEmail(t, 452, 112, 72, 30, [150, 32, 24], EMAIL_R, [{ s: "DEFENSE D'FUMER", e: 1, y: 4 }, { s: 'GRISOU', e: 2, y: 13 }]);
+  // la voie de garage au pied de la paroi, et ses trois berlines pleines
+  for (let x = 440; x < 700; x++) { t.pt(x, SOL + 3, G.f3); t.pt(x, SOL + 4, G.f1); }
+  berline(t, 470, SOL + 4, '12', false);
+  berline(t, 542, SOL + 4, '47', false);
+  berline(t, 614, SOL + 4, '9', false);
+  for (const x of [536, 608]) { t.hl(x, x + 6, SOL - 12, G.f3); t.pt(x + 3, SOL - 11, G.f2); }
+  lampisterie(t);
+  ecurie(t);
+  // à la craie sur le schiste, dans le noir entre deux lampes
+  texte(t, 'BILOUTE', 722, 232, 1, G.c4);
+  for (let k = 0; k < 9; k++) t.vl(724 + k * 3, 242, 248, G.c4);
+  t.ligne(722, 247, 750, 243, G.c4);
+  // la berline renversée (obstacle), son charbon répandu
+  tasCharbon(t, 834, 541, 26, 12);
+  tasCharbon(t, 920, 541, 20, 9);
+  for (let k = 0; k < 26; k++) {
+    const x = 800 + Math.floor(hacher(k, 1, 115) * 150), y = 526 + Math.floor(hacher(k, 2, 115) * 22);
+    if (x > 846 && x < 906) continue;
+    t.pt(x, y, G.k3); t.pt(x + 1, y, G.k1); t.pt(x, y + 1, G.n0); if (k % 3 === 0) t.pt(x, y - 1, G.k5);
+  }
+  berline(t, 844, 540, '33', true);
+  for (let x = 844; x <= 910; x++) for (let y = 541; y < 545; y++) t.teinte(x, y, PALG, G.n0, .5);
+  // le tas d'étançons (obstacle)
+  tasEtancons(t, 1240, 346);
+  arche(t, 0);
+  for (const L of LAMPES) haloG(t, L, 0);
+  for (const L of LAMPES) lampeMineur(t, L);
+  // vignettage : le même que les caves (vertical), plus le noir de l'entrée
+  for (let y = 0; y < H; y++) for (let x = 0; x < GW; x++) {
+    const dx = x < 480 ? (x - 480) / 480 : 0, dy = (y - 300) / 300;
+    const k = (dx * dx * .4 + dy * dy * .5) - .35;
+    if (k > 0) t.teinte(x, y, PALG, G.n0, k * .8);
+  }
+  FOND_G = t;
+  peindreCage();
+  peindreBarriere();
+}
+
+// ---------------------------------------------------------------------------
+// Ce qui bouge dans la galerie, et l'assemblage
+// ---------------------------------------------------------------------------
+const GOUTTES_G = [[112, 324], [1318, 308], [1010, 362], [742, 300]];
+const RT_X = 859, RT_Y = 502;
+const FX = new Float32Array(OX), SX = new Float32Array(OX);      // la roue en l'air de la berline renversée
+export function creer() {
+  const caves = creerCaves();
+  if (!FOND_G) peindreGalerie();
+  const T = new Toile(LARGEUR, H);
+  // versions atténuées autour de chaque lampe (vacillement), prises sur le
+  // fond assemblé, au-dessus de la brume du pied de mur
+  if (!SOMBRES_G) {
+    const ref = caves.image(0);
+    const compose = new Toile(LARGEUR, H);
+    for (let y = 0; y < H; y++) {
+      compose.px.set(FOND_G.px.subarray(y * GW, y * GW + GW), y * LARGEUR);
+      compose.px.set(ref.px.subarray(y * W, y * W + W), y * LARGEUR + OX);
+    }
+    SOMBRES_G = LAMPES.map(L => {
+      const idx = [], col = [];
+      for (let y = Math.max(0, L.y - 66); y < Math.min(SOL - 28, L.y + 100); y++) for (let x = L.x - 84; x <= L.x + 84; x++) {
+        const d = Math.hypot(x - L.x, (y - L.y) * .9);
+        const k = .45 * Math.exp(-d * d / (2 * 42 * 42));
+        if (k < .08 || d < 10) continue;
+        if (x >= CG.x0 - 3 && x < CG.x0 + CG.l + 3 && y >= CG.y0) continue;      // la cage bouge
+        if (x >= 196 && x <= 328 && y >= 228) continue;                           // la barrière
+        const i = y * LARGEUR + x;
+        idx.push(i); col.push(PALG.teinter(compose.px[i], G.n0, k, x, y));
+      }
+      return [Uint32Array.from(idx), Uint32Array.from(col)];
+    });
+  }
+
+  function image(temps) {
+    const c = caves.image(temps);
+    const px = T.px;
+    for (let y = 0; y < H; y++) {
+      px.set(FOND_G.px.subarray(y * GW, y * GW + GW), y * LARGEUR);
+      px.set(c.px.subarray(y * W, y * W + W), y * LARGEUR + OX);
+    }
+
+    // Lampes : la flamme danse, et de temps en temps la lumière baisse.
+    LAMPES.forEach((L, i) => {
+      const n = Math.floor(temps * 11);
+      const baisse = hacher(n, i, 180) < .07;
+      if (baisse) { const [idx, col] = SOMBRES_G[i]; for (let k = 0; k < idx.length; k++) px[idx[k]] = col[k]; }
+      const hf = 3 + Math.round(hacher(n, i, 181) * 2) - (baisse ? 2 : 0);
+      const dx = Math.round(Math.sin(temps * 8 + i * 2) * .7);
+      for (let j = 0; j < hf; j++) T.pt(L.x + (j > 1 ? dx : 0), L.y + 1 - j, j === 0 ? G.l4 : j < hf - 1 ? G.l3 : G.l2);
+    });
+
+    // La cage balance doucement au bout de son câble.
+    const ox = Math.round(Math.sin(temps * 1.2) * 1.4);
+    for (let y = PU.y0; y < CG.y0 + 4; y++) {
+      const d = y > CG.y0 - 6 ? ox : 0;
+      T.pt(PUITS - 1 + d, y, G.f1); T.pt(PUITS + d, y, (y & 1) ? G.f3 : G.f2);
+    }
+    for (let j = 0; j < CG.h; j++) {
+      const ligne = (CG.y0 + j) * LARGEUR + CG.x0 + ox, s = j * CG.l;
+      for (let i = 0; i < CG.l; i++) { const v = CAGE.px[s + i]; if (v) px[ligne + i] = v; }
+    }
+    for (let k = 0; k < BARRIERE.length; k += 3) px[BARRIERE[k + 1] * LARGEUR + BARRIERE[k]] = BARRIERE[k + 2];
+
+    // La roue de la berline renversée tourne encore.
+    roue(T, RT_X, RT_Y, temps * 1.7);
+    roue(T, RT_X + 36, RT_Y, .4);
+
+    // Gouttes qui tombent du plafond dans les flaques.
+    GOUTTES_G.forEach(([gx, gy], i) => {
+      const per = 1.8 + hacher(i, 1, 182) * 1.6;
+      const ph = (temps + hacher(i, 2, 182) * per) % per;
+      const chute = .5, y0 = Math.round(PLAF * (1 - (gy - SOL) / (H - SOL)));
+      if (ph < chute) {
+        const k = ph / chute, y = Math.round(y0 + k * k * (gy - y0));
+        T.pt(gx, y, G.e4); T.pt(gx, y - 1, G.e3); T.pt(gx, y - 2, G.e2);
+      } else if (ph < chute + .45) {
+        const k = (ph - chute) / .45, r1 = 2 + k * 10, r2 = k * 6;
+        for (const [rr, a] of [[r1, .6 * (1 - k)], [r2, .5 * (1 - k)]]) {
+          if (rr < 1) continue;
+          for (let s = 0; s < 6.28; s += 1.5 / rr) T.teinte(Math.round(gx + Math.cos(s) * rr), Math.round(gy + Math.sin(s) * rr * .28), PALG, G.e4, a);
+        }
+        if (k < .3) { T.pt(gx, gy - 2 - Math.round(k * 10), G.e4); T.pt(gx - 2, gy - 1 - Math.round(k * 6), G.e3); T.pt(gx + 2, gy - 1 - Math.round(k * 6), G.e3); }
+      }
+    });
+
+    // Poussière de charbon qui flotte dans la lumière des lampes.
+    for (let k = 0; k < 40; k++) {
+      const L = LAMPES[k % 5];
+      const x = Math.round(L.x + (hacher(k, 1, 183) - .5) * 110 + Math.sin(temps * .7 + k) * 6);
+      const y = Math.round(L.y - 50 + ((hacher(k, 2, 183) + temps * (.025 + hacher(k, 3, 183) * .035)) % 1) * 150);
+      const d = Math.hypot(x - L.x, y - L.y);
+      const a = .8 * Math.exp(-d * d / (2 * 38 * 38));
+      if (a > .12 && d > 10) T.teinte(x, y, PALG, G.l3, a);
+    }
+
+    // La brume verte des caves déborde par l'arche et rampe dans la galerie.
+    const o1 = Math.floor(temps * 9), o2 = Math.floor(temps * -6);
+    for (const [ya, yb] of [[SOL - 26, SOL + 46], [H - 56, H - 1]]) {
+      const front = (ya < 400 ? 1060 : 1200) + Math.sin(temps * .5) * 40;    // la nappe respire
+      const xa = Math.max(0, Math.floor(front));
+      for (let x = xa; x < OX; x++) { const f = lisse(front, OX, x); FX[x - xa] = f; SX[x - xa] = (1 - f) * .07; }
+      for (let y = ya; y <= yb; y++) {
+        const dens = ya < 400 ? (y < SOL ? lisse(SOL - 26, SOL + 4, y) : 1 - lisse(SOL + 8, SOL + 46, y)) : lisse(H - 56, H - 4, y) * .7;
+        if (dens < .05) continue;
+        const ondule = Math.round(Math.sin(y * .09 + temps * .8) * 4);
+        const ry = ((y + ondule) % BH + BH) % BH, ry2 = ((y * 2 + 17) % BH + BH) % BH;
+        const b1 = ry * BL, b2 = ry2 * BL, s0 = .58 - dens * .16;
+        for (let x = xa; x < OX; x++) {
+          const fx = FX[x - xa];
+          if (fx < .04) continue;
+          const v = (BRUME[b1 + ((x - OX + o1) & 255)] + BRUME[b2 + ((x - OX + o2 + 91) & 255)]) * .5;
+          const seuil = s0 + SX[x - xa];
+          if (v > seuil) T.teinte(x, y, PALG, C.v4, Math.min(.36, (v - seuil) * 2.4) * dens * (.35 + .65 * fx));
+        }
+      }
+    }
+    return T;
   }
   return { image };
 }

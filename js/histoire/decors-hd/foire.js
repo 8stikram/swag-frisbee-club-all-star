@@ -20,10 +20,21 @@
 // Plan : ciel 0-200, manèges et stands 20-250, terre battue où l'on se bat
 // 250-600. Sortie en haut à droite : le portail du château gonflable
 // (x 800-900), que l'on voit dépasser derrière.
+//
+// DEUX ÉCRANS ET DEMI DE LARGE (2400 × 600) : la caméra suit le groupe. Le
+// premier écran garde la grande roue, la barbe à papa, le carrousel et le tir ;
+// puis le chamboule-tout (820-944), la piste des AUTO-TAMPONNEUSES (990-1556,
+// sa tôle est au sol, PISTE), le GRAND HUIT (1560-2010), la pêche aux canards
+// (2012-2136), le BWAH-O-MÈTRE (2180) ; le portail du château est au bout
+// (x 2240-2340) : c'est la sortie.
 // ---------------------------------------------------------------------------
 import { Toile, Palette, fbm, hacher, lisse, bayer, balayerDisque, balayerEllipse, balayerPoly, glyphes3x5 } from '../../render/pixelart.js';
 
-const W = 960, H = 600;
+export const LARGEUR = 2400;
+export const BORNES = [40, 254, 2350, 588];
+export const SORTIE = [2240, 196, 2340, 228];
+const W = LARGEUR, H = 600;
+const DX = W - 960;      // le portail et le château, poussés au bout de la foire
 const YB = 250;          // pied des manèges = début de la terre battue
 const YH = -320;
 
@@ -124,9 +135,9 @@ function ciel(t) {
 // LE CHÂTEAU GONFLABLE qui dépasse derrière le portail
 // ---------------------------------------------------------------------------
 function chateauLointain(t) {
-  const tours = [[812, 128, 18, C.q2, C.q3], [892, 118, 20, C.y2, C.y3], [852, 150, 26, C.t2, C.t3]];
+  const tours = [[812 + DX, 128, 18, C.q2, C.q3], [892 + DX, 118, 20, C.y2, C.y3], [852 + DX, 150, 26, C.t2, C.t3]];
   // le mur gonflé, boudins verticaux
-  for (let y = 150; y < YB; y++) for (let x = 790; x < 920; x++) {
+  for (let y = 150; y < YB; y++) for (let x = 790 + DX; x < 920 + DX; x++) {
     const m = (x - 790) % 14, l = 1 - Math.abs(m - 6) / 7;
     t.pt(x, y, m === 13 ? C.q0 : l > .75 ? C.q3 : l > .35 ? C.q2 : C.q1);
   }
@@ -368,7 +379,7 @@ function carrousel(t) {
 // LE PORTAIL DU CHÂTEAU : deux piliers gonflés, une arche d'ampoules, une
 // enseigne « CHATEAU GONFLABLE », le passage s'ouvre sur l'allée.
 // ---------------------------------------------------------------------------
-const PORTE = { x0: 800, x1: 900, y: 150 };
+const PORTE = { x0: 800 + DX, x1: 900 + DX, y: 150 };
 function portail(t) {
   const { x0, x1, y } = PORTE;
   // l'allée qui file derrière, éclairée
@@ -407,15 +418,15 @@ function portail(t) {
   texte(t, 'GONFLABLE', ex + Math.round((x1 + 4 - ex - largeurTexte('GONFLABLE', 1)) / 2), ey + 19, C.w4, 1, C.q0);
   t.rect(x0 + 3, ey + 30, 2, 8, C.n3); t.rect(x1 - 5, ey + 30, 2, 8, C.n3);
   // flèches au sol
-  for (const ax of [836, 862]) for (let k = 0; k < 6; k++) t.hl(ax - k, ax + k, YB - 16 + k, C.y4);
+  for (const ax of [836 + DX, 862 + DX]) for (let k = 0; k < 6; k++) t.hl(ax - k, ax + k, YB - 16 + k, C.y4);
   halo(t, (x0 + x1) / 2, y - 10, 70, C.q3, .25);
-  FLAQUES.push([850, YB + 16, 110, .5, C.q3]);
+  FLAQUES.push([850 + DX, YB + 16, 110, .5, C.q3]);
 }
 
 // ---------------------------------------------------------------------------
 // Pylônes, guirlandes d'ampoules et fanions
 // ---------------------------------------------------------------------------
-const POTEAUX = [[312, 30], [644, 36], [946, 22]];
+const POTEAUX = [[312, 30], [644, 36], [966, 22], [1572, 30], [1990, 26], [2390, 24]];
 const FANIONS = [];   // [x, y, couleur, phase]
 function guirlandes(t) {
   for (const [px, top] of POTEAUX) {
@@ -472,7 +483,7 @@ function terre(t) {
     }
   }
   // pop-corn, tickets, confettis
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 1050; i++) {
     const x = Math.floor(hacher(i, 0, 54) * W), y = YB + 8 + Math.floor(hacher(i, 1, 54) * (H - YB - 12));
     const s = i % 5;
     if (s === 0) { t.pt(x, y, C.w4); t.pt(x + 1, y, C.w3); t.pt(x, y - 1, C.y4); }
@@ -484,6 +495,199 @@ function terre(t) {
   for (let i = 0; i < 9; i++) t.pt(152 + Math.floor(hacher(i, 0, 55) * 12), 467 + Math.floor(hacher(i, 1, 55) * 7), C.w4);
   balayerEllipse(700, 520, 7, 4, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, y < 519 ? C.q4 : C.q2); });
   t.ligne(704, 522, 716, 527, C.w2);
+}
+
+// ===========================================================================
+// LA SUITE DE LA FOIRE (x 800-2240) : le chamboule-tout, la piste des
+// AUTO-TAMPONNEUSES (sa tôle est au sol : on s'y bat), le GRAND HUIT dont le
+// wagon passe, la pêche aux canards, le BWAH-O-MÈTRE. Même lumière : rien que
+// des ampoules ; chaque attraction a sa flaque chaude.
+// ===========================================================================
+// Le chamboule-tout : pyramide de boîtes de conserve à tête de lapin
+function chambouleTout(t) {
+  stand(t, 820, 944, 116, C.p3, C.w4, 'CHAMBOULE', C.y4);
+  for (let y = 136; y < YB - 26; y++) for (let x = 824; x < 940; x++) if (((x >> 2) + (y >> 2)) % 9 === 0) t.pt(x, y, C.v3);
+  const boite = (bx, by) => {
+    for (let y = by - 12; y < by; y++) for (let x = bx - 5; x <= bx + 5; x++) {
+      const u = (x - bx) / 5;
+      t.pt(x, y, Math.abs(u) > .9 ? C.n1 : y === by - 12 ? C.w4 : y < by - 9 || y > by - 3 ? (u < 0 ? C.w2 : C.w1) : u < -.3 ? C.q3 : C.q2);
+    }
+    t.pt(bx - 2, by - 7, C.k); t.pt(bx + 1, by - 7, C.k);
+  };
+  for (let r = 0; r < 4; r++) for (let i = 0; i <= 3 - r; i++) boite(850 + r * 6 + i * 12, YB - 26 - r * 12);
+  for (let r = 0; r < 3; r++) for (let i = 0; i <= 2 - r; i++) boite(900 + r * 6 + i * 12, YB - 26 - r * 12);
+  // les balles de chiffon dans un seau
+  balayerEllipse(930, YB - 30, 6, 3, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, C.n3); });
+  for (const [dx, c] of [[-3, C.y3], [0, C.t3], [3, C.q3]]) balayerDisque(930 + dx, YB - 33, 2, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, c); });
+}
+
+// La piste des auto-tamponneuses : au fond, le grand auvent et son enseigne ;
+// au sol, la tôle bordée de caoutchouc (PISTE, en pieds).
+export const PISTE = [1044, 300, 1500, 562];
+function autoTamponneuses(t) {
+  const x0 = 990, x1 = 1556, top = 66;
+  // le fond sous l'auvent : panneaux à chevrons
+  for (let y = top + 34; y < YB; y++) for (let x = x0 + 6; x < x1 - 6; x++) {
+    const m = ((x - x0) + Math.abs(((y - top) % 24) - 12) * 2) % 24;
+    let c = m < 3 ? C.t1 : (y & 1) && m > 12 ? C.v1 : C.v2;
+    if (y > YB - 30) c = (x & 8) ? C.n2 : C.n1;
+    if (y === YB - 30) c = C.y2;
+    t.pt(x, y, c);
+  }
+  // le filet électrique, vu par en dessous : des fils qui fuient vers nous
+  for (let k = 0; k < 5; k++) t.hl(x0 + 6, x1 - 7, top + 36 + k * k * 2, C.n4);
+  for (let x = x0 + 20; x < x1; x += 36) t.ligne(x, top + 34, x + (x - (x0 + x1) / 2) * .08, top + 70, C.n3);
+  // les poteaux rayés
+  for (const px of [x0, x1 - 8]) for (let y = top; y < YB + 2; y++) for (let x = px; x < px + 8; x++) t.pt(x, y, x === px ? C.n0 : (((y >> 3) & 1) ? C.y3 : C.n1));
+  // l'auvent : un bandeau d'or, festons rouges, l'enseigne lumineuse
+  for (let y = top; y < top + 30; y++) for (let x = x0 - 8; x < x1 + 8; x++) t.pt(x, y, y === top ? C.y5 : y < top + 3 ? C.y3 : y > top + 27 ? C.v0 : C.p1);
+  for (let x = x0 - 8; x < x1 + 8; x++) {
+    const m = (x - x0) % 18, h = Math.round(Math.sqrt(Math.max(0, 64 - (m - 8.5) ** 2)));
+    for (let k = 0; k < h; k++) t.pt(x, top + 30 + k, k === h - 1 ? C.v0 : (((x - x0) / 18) | 0) & 1 ? C.p3 : C.y3);
+  }
+  const s = 'AUTO-TAMPONNEUSES', lw = largeurTexte(s, 2);
+  texte(t, s, Math.round((x0 + x1 - lw) / 2), top + 9, C.y5, 2, C.p0);
+  for (let x = x0; x < x1; x += 10) AMPOULES.push([x, top + 4, (x / 10) & 1 ? C.y5 : C.q4, x / 10 | 0, 'portail']);
+  // les voitures garées au fond, perche dressée vers le filet
+  [[1110, C.p3, C.p4, C.p1], [1190, C.y3, C.y4, C.y1], [1270, C.t3, C.t4, C.t1], [1350, C.q2, C.q3, C.q0]].forEach(([vx, c1, c2, c0], i) => {
+    const vy = YB - 8;
+    for (let y = vy - 18; y < vy; y++) for (let x = vx - 26; x <= vx + 26; x++) {
+      const u = (x - vx) / 26, v = (y - vy + 18) / 18;
+      if (Math.abs(u) > 1 - (v < .3 ? (.3 - v) * .6 : 0)) continue;
+      t.pt(x, y, y > vy - 5 ? C.n1 : v < .2 ? c2 : u > .5 ? c0 : c1);
+    }
+    for (let x = vx - 25; x <= vx + 25; x++) { t.pt(x, vy - 5, C.n3); t.pt(x, vy - 4, C.n0); }
+    // le siège et le volant
+    t.rect(vx - 8, vy - 24, 10, 7, C.n2); t.hl(vx - 8, vx + 1, vy - 24, C.n3);
+    t.ligne(vx + 6, vy - 20, vx + 10, vy - 24, C.n4);
+    // la perche
+    for (let y = top + 70; y < vy - 18; y++) t.pt(vx - 14, y, C.n4);
+    t.pt(vx - 15, top + 70, C.y5); t.pt(vx - 13, top + 70, C.y5);
+    texte(t, String(i + 1), vx + 14, vy - 15, C.w4, 1);
+  });
+  // une pancarte « PRUDENCE » et un lapin peint qui conduit
+  const px = x1 - 100;
+  t.rect(px, top + 60, 76, 22, C.y3); t.rect(px + 2, top + 62, 72, 18, C.n1);
+  texte(t, 'PRUDENCE', px + 6, top + 65, C.y4, 1); texte(t, 'BWAH !', px + 6, top + 73, C.q3, 1);
+  // la caisse à jetons, à gauche
+  const cx = x0 + 30;
+  for (let y = YB - 60; y < YB - 4; y++) for (let x = cx; x < cx + 48; x++) t.pt(x, y, y < YB - 52 ? C.q2 : x === cx || x === cx + 47 ? C.v0 : y < YB - 30 && x > cx + 6 && x < cx + 41 ? C.t1 : C.c3);
+  texte(t, 'JETONS', cx + 5, YB - 58, C.w4, 1);
+  halo(t, (x0 + x1) / 2, top + 60, 160, C.q3, .18, 1.4);
+  FLAQUES.push([1270, 420, 300, .35, C.t3]);
+}
+// la tôle de la piste, peinte après la terre
+function tolePiste(t) {
+  const [a, b, c, d] = PISTE;
+  for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) {
+    const bord = Math.min(x - a, c - x, y - b, d - y);
+    let col;
+    if (bord < 7) {
+      // le boudin de caoutchouc : noir, cerclé de bandes rouges et jaunes
+      const seg = Math.floor(((x - a) + (y - b)) / 22) & 1;
+      col = bord === 0 ? C.k : bord < 3 ? (seg ? C.y3 : C.p3) : bord < 5 ? (seg ? C.y1 : C.p1) : C.n1;
+    } else {
+      // tôle larmée : des grains en losange, des reflets d'ampoules qui glissent
+      const gx = (x - a) % 8, gy = (y - b) % 8, larme = (gx === 2 && gy === 2) || (gx === 6 && gy === 6);
+      let k = 40 + (fbm(x * .02, y * .05, 2, 601) - .5) * 14 - (y - b) * .02;
+      const refl = Math.sin((x - a) * .03 + (y - b) * .01) + fbm(x * .01, y * .03, 2, 602);
+      if (refl > 1.15) k += 14;
+      if (larme) k += 14;
+      if (((x - a) % 92) === 0 || ((y - b) % 66) === 0) k -= 10;          // joints des plaques
+      col = FER.tramer(k * .9, k * .95, k * 1.15, x, y, 2.2);
+    }
+    t.pt(x, y, col);
+  }
+  // des marques de pneus noires, en traits courts
+  for (const [x0, y0, a0] of [[1120, 360, .3], [1300, 470, -.2], [1420, 340, 2.6], [1180, 520, -.6], [1360, 380, .9]]) {
+    for (let k = 0; k < 36; k++) { if ((k >> 2) % 3 === 2) continue; const x = x0 + Math.cos(a0) * k, y = y0 + Math.sin(a0) * k * .6; t.pt(x, y, C.n0); t.pt(x + 1, y + 7, C.n0); }
+  }
+  // les ampoules de l'enseigne se reflètent en points de couleur sur la tôle
+  for (let i = 0; i < 70; i++) {
+    const x = a + 10 + Math.floor(hacher(i, 0, 603) * (c - a - 20)), y = b + 10 + Math.floor(hacher(i, 1, 603) * 50);
+    const col = [C.y4, C.q3, C.t4][i % 3];
+    t.pt(x, y, col); if (i % 4 === 0) { t.teinte(x - 1, y, PAL, col, .5); t.teinte(x + 1, y, PAL, col, .5); }
+  }
+}
+
+// Le GRAND HUIT : un rail rose sur une charpente de fer, une boucle ; le wagon
+// (deux lapins, bras en l'air) passe en boucle (peint à chaque image).
+const HUIT = [];
+(function () {
+  // la courbe : [x, y] de 1560 à 2010, avec une boucle au milieu
+  const P = [];
+  for (let i = 0; i <= 400; i++) {
+    const s = i / 400;
+    let x = 1560 + s * 450, y = 210 - Math.sin(s * Math.PI) * 120 + Math.sin(s * Math.PI * 3) * 26;
+    // la boucle, autour de x 1790
+    const sb = (s - .45) / .14;
+    if (sb > 0 && sb < 1) { const a = sb * Math.PI * 2; x = 1762 + Math.sin(a) * 34 + sb * 46; y = 74 - (1 - Math.cos(a)) * 30 + 30; }
+    P.push([x, y]);
+  }
+  HUIT.push(...P);
+})();
+function grandHuit(t) {
+  // la charpente : des poteaux sous la voie, des croix
+  for (let i = 0; i < HUIT.length; i += 20) {
+    const [x, y] = HUIT[i];
+    if (y > YB - 10) continue;
+    const xi = Math.round(x);
+    for (let yy = Math.round(y) + 4; yy < YB; yy++) { t.pt(xi, yy, C.n3); t.pt(xi + 1, yy, C.n1); }
+    if (i + 20 < HUIT.length) { const [x2, y2] = HUIT[i + 20]; t.ligne(xi, y + 10, x2, YB - 4, C.n2); t.ligne(x2, y2 + 10, xi, YB - 4, C.n2); }
+  }
+  // la voie : deux rails roses, des traverses
+  for (let i = 0; i < HUIT.length - 1; i++) {
+    const [x, y] = HUIT[i], [x2, y2] = HUIT[i + 1];
+    const dx = x2 - x, dy = y2 - y, n = Math.hypot(dx, dy) || 1, nx = -dy / n, ny = dx / n;
+    t.pt(x + nx * 3, y + ny * 3, C.q3); t.pt(x - nx * 3, y - ny * 3, C.q1); t.pt(x, y, C.n1);
+    if (i % 6 === 0) t.ligne(x + nx * 4, y + ny * 4, x - nx * 4, y - ny * 4, C.c2);
+  }
+  // l'enseigne
+  const s = 'LE GRAND HUIT', lw = largeurTexte(s, 2);
+  for (let y = 214; y < 238; y++) for (let x = 1640; x < 1652 + lw; x++) t.pt(x, y, y === 214 || y === 237 ? C.y3 : C.v1);
+  texte(t, s, 1646, 220, C.q3, 2, C.q0);
+  for (let y = 238; y < YB; y++) { t.pt(1648, y, C.n3); t.pt(1640 + lw, y, C.n3); }
+  FLAQUES.push([1780, YB + 30, 160, .35, C.q3]);
+}
+
+// La pêche aux canards : un bassin bleu, des canards qui tournent
+const PECHE = { x0: 2012, x1: 2136 };
+function pecheCanards(t) {
+  stand(t, PECHE.x0, PECHE.x1, 120, C.t2, C.y4, 'PECHE', C.y4);
+  for (let y = YB - 44; y < YB - 26; y++) for (let x = PECHE.x0 + 6; x < PECHE.x1 - 6; x++) t.pt(x, y, y === YB - 44 ? C.w3 : ((x + y * 3) % 11 === 0 ? C.t4 : C.t2));
+  // les cannes à pêche posées
+  for (const gx of [2030, 2096]) { t.ligne(gx, YB - 30, gx + 28, YB - 64, C.c3); t.ligne(gx + 28, YB - 64, gx + 30, YB - 46, C.w2); }
+  // les lots : des peluches lapin pendues
+  for (let i = 0; i < 5; i++) {
+    const lx = PECHE.x0 + 18 + i * 22, ly = 150;
+    t.vl(lx, 140, ly - 6, C.w1);
+    balayerDisque(lx, ly, 5, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, x < lx ? C.w4 : C.w2); });
+    t.vl(lx - 2, ly - 11, ly - 5, C.w3); t.vl(lx + 2, ly - 11, ly - 5, C.w3); t.pt(lx - 2, ly - 1, C.k); t.pt(lx + 1, ly - 1, C.k);
+  }
+}
+
+// Le BWAH-O-MÈTRE : le test de force. Un mât gradué, une cloche, un palet qui
+// monte quand un lapin tape (peint à chaque image).
+const FORCE = { x: 2180, haut: 52, bas: YB - 10 };
+function bwahometre(t) {
+  const { x, haut, bas } = FORCE;
+  for (let y = haut; y < bas; y++) for (let dx = -6; dx <= 6; dx++) {
+    const g = Math.floor((y - haut) / ((bas - haut) / 8));
+    let c = Math.abs(dx) > 5 ? C.n0 : Math.abs(dx) > 3 ? [C.p3, C.o3, C.y3, C.y4, C.g3, C.t3, C.t2, C.v4][g] : dx < 0 ? C.w2 : C.w1;
+    if ((y - haut) % 16 === 0 && Math.abs(dx) <= 5) c = C.n2;
+    t.pt(x + dx, y, c);
+  }
+  // la cloche dorée
+  balayerDisque(x, haut - 8, 9, (y, a, b) => { for (let xx = a; xx <= b; xx++) if (y < haut - 2) t.pt(xx, y, xx < x - 2 ? C.y5 : xx < x + 4 ? C.y3 : C.y1); });
+  t.hl(x - 10, x + 10, haut - 2, C.y0);
+  // le socle et l'enclume
+  for (let y = bas; y < YB + 6; y++) t.hl(x - 18, x + 18, y, y === bas ? C.c4 : C.c2);
+  t.rect(x - 8, bas - 6, 16, 6, C.n3); t.hl(x - 8, x + 7, bas - 6, C.n4);
+  // la pancarte
+  const s = 'BWAH-O-METRE', lw = largeurTexte(s, 1);
+  t.rect(x + 12, 120, lw + 8, 12, C.n1); t.hl(x + 12, x + 19 + lw, 120, C.q2);
+  texte(t, s, x + 16, 124, C.y4, 1);
+  halo(t, x, haut - 6, 40, C.y4, .3);
 }
 
 // ---------------------------------------------------------------------------
@@ -499,13 +703,20 @@ function peindreFond() {
   barbeAPapa(t);
   carrousel(t);
   tirCarottes(t);
+  chambouleTout(t);
+  autoTamponneuses(t);
+  grandHuit(t);
+  pecheCanards(t);
+  bwahometre(t);
   portail(t);
   terre(t);
+  tolePiste(t);
   // ombres au pied des attractions
   for (let x = 0; x < W; x++) for (let k = 0; k < 6; k++) t.teinte(x, YB + 3 + k, PAL, C.v0, .4 - k * .06);
   // vignette
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const k = lisse(.6, 1.45, Math.hypot((x - 480) / 560, (y - 330) / 360)) * .55;
+    const ex = x < 480 ? x - 480 : x > W - 480 ? x - (W - 480) : 0;
+    const k = lisse(.6, 1.45, Math.hypot(ex / 560, (y - 330) / 360)) * .55;
     if (k > .05) t.teinte(x, y, PAL, C.v0, k);
   }
   FOND = t;
@@ -620,6 +831,45 @@ function fanions(t, temps) {
   }
 }
 
+// Le wagon du grand huit : deux lapins, bras en l'air ; il fait un tour, puis
+// une pause en gare.
+function wagon(t, temps) {
+  const q = (temps * .11) % 1.5;
+  if (q >= 1) return;
+  const i = Math.min(HUIT.length - 2, Math.floor(q * (HUIT.length - 1)));
+  const [x, y] = HUIT[i], [x2, y2] = HUIT[i + 1];
+  const dx = x2 - x, dy = y2 - y, n = Math.hypot(dx, dy) || 1, nx = -dy / n, ny = dx / n;
+  const cx = Math.round(x - nx * 7), cy = Math.round(y - ny * 7);
+  const bras = Math.floor(temps * 6) & 1;
+  for (const k of [-5, 4]) {
+    const hx = cx + k, hy = cy - 6;
+    t.rect(hx - 2, hy - 2, 5, 4, C.w4); t.pt(hx - 1, hy - 1, C.k); t.pt(hx + 1, hy - 1, C.k);
+    t.vl(hx - 2, hy - 7, hy - 3, C.w4); t.vl(hx + 2, hy - 7, hy - 3, C.w3);
+    t.vl(hx - 4, hy - 5 - bras, hy, C.w3); t.vl(hx + 4, hy - 4 - (1 - bras), hy, C.w3);
+  }
+  for (let yy = cy - 3; yy < cy + 3; yy++) t.hl(cx - 9, cx + 9, yy, yy === cy - 3 ? C.p4 : yy > cy + 1 ? C.p0 : C.p3);
+  t.pt(cx - 6, cy + 3, C.n4); t.pt(cx + 6, cy + 3, C.n4);
+}
+// Les canards du bassin de pêche
+function canardsPeche(t, temps) {
+  for (let i = 0; i < 6; i++) {
+    const L = PECHE.x1 - PECHE.x0 - 24, x = Math.round(PECHE.x0 + 12 + ((temps * 14 + i * L / 6) % L)), y = YB - 46 + Math.round(Math.sin(temps * 3 + i) * 1);
+    t.hl(x - 3, x + 3, y, C.y3); t.hl(x - 3, x + 3, y + 1, C.y2); t.rect(x + 1, y - 3, 3, 3, C.y4); t.pt(x + 3, y - 2, C.k); t.pt(x + 4, y - 1, C.o3);
+  }
+}
+// Le palet du BWAH-O-MÈTRE : un coup, il monte, retombe ; parfois DING
+function palet(t, temps) {
+  const { x, haut, bas } = FORCE, cycle = Math.floor(temps / 3), ph = (temps % 3) / 3;
+  const force = .45 + hacher(cycle, 0, 611) * .6;
+  const h = ph < .5 ? Math.sin(ph / .5 * Math.PI) * force : 0;
+  const y = Math.round(bas - 8 - Math.min(1, h) * (bas - haut - 10));
+  t.rect(x - 4, y - 3, 9, 6, C.p3); t.hl(x - 4, x + 4, y - 3, C.p4);
+  if (force > .95 && ph > .2 && ph < .32) {
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; t.pt(Math.round(x + Math.cos(a) * 14), Math.round(haut - 8 + Math.sin(a) * 12), C.y5); }
+    texte(t, 'DING', x + 12, haut - 22, C.y5, 1, C.k);
+  }
+}
+
 export function creer() {
   if (!FOND) peindreFond();
   const t = new Toile(W, H);
@@ -630,6 +880,9 @@ export function creer() {
     carottesTir(t, temps);
     ampoules(t, temps);
     fanions(t, temps);
+    wagon(t, temps);
+    canardsPeche(t, temps);
+    palet(t, temps);
     return t;
   }
   return { image };

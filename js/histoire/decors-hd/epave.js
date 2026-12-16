@@ -23,10 +23,27 @@
 // 20 à 246 (nez enfoui à gauche, tuyère levée à droite), plage où l'on se bat
 // 246-600. Sortie à droite : une passerelle de planches entre les palmiers,
 // panneau « FÊTE FORAINE », la grande roue de la foire au loin sur le cap.
+//
+// DEUX ÉCRANS ET DEMI DE LARGE (2400 × 600) : la caméra suit le groupe vers la
+// droite. Le premier écran (x 0-960) est la plage du crash (la coque) ; puis
+//   x 960-1200   les cabines de plage des lapins (WC de chantier, un ouvert) ;
+//   x 1220-1560  le camp : la paillote « BWAR », parasol, transat, tonneaux ;
+//   x 1580-1800  l'aile d'or arrachée et un réacteur qui fume, sous le soleil ;
+//   x 1860-2000  le mirador du maître-nageur (un trône de cuvette en haut) ;
+//   x 2040-2400  rochers, flaque, grand palmier, puis la passerelle (sortie)
+//                et le cap de la foire au loin.
+// Le soleil se couche maintenant entre l'aile et le mirador (x 1830) : il reste
+// derrière tout, à droite, pour toute la scène.
 // ---------------------------------------------------------------------------
 import { Toile, Palette, fbm, hacher, lisse, bayer, balayerDisque, balayerEllipse, balayerPoly, glyphes3x5 } from '../../render/pixelart.js';
 
-const W = 960, H = 600;
+// Ce dont le jeu se sert (BORNES : les PIEDS ; SORTIE : le centre du perso)
+export const LARGEUR = 2400;
+export const BORNES = [40, 254, 2350, 588];
+export const SORTIE = [2310, 300, 2400, 520];
+export const OBSTACLES = [];
+const W = LARGEUR, H = 600;
+const DX = W - 960;      // ce qui était au bord droit (la sortie, le cap) est poussé au bout
 const HZ = 150;          // horizon
 const RIVE = 214;        // la mer s'arrête là
 const YB = 246;          // début du sable sec (on se bat dessous)
@@ -60,6 +77,9 @@ const PAL = new Palette({
   q1: '#a02068', q2: '#ff4aa6', q3: '#ffa0d4', wh: '#fbf6ee', wg: '#cfc6d2',
   // Fumée
   u1: '#2a2232', u2: '#40364a', u3: '#5c5064', u4: '#7e6e82', u5: '#a48e9a',
+  // Plastique bleu des cabines, bambou et paille de la paillote
+  c0: '#0a1a3a', c1: '#123a6e', c2: '#1c5aa4', c3: '#2e82d0', c4: '#62b2ee', c5: '#b4e2ff',
+  h1: '#4a2e12', h2: '#7a5420', h3: '#a87c34', h4: '#d0a850', h5: '#f0d488',
   k: '#07050a'
 });
 const C = PAL.c;
@@ -73,6 +93,8 @@ const TRONC = PAL.sous(['t0', 't1', 't2', 't3', 't4', 't5']);
 const ROCHE = PAL.sous(['r0', 'r1', 'r2', 'r3', 'r4', 'r5']);
 const FUMEE = PAL.sous(['u1', 'u2', 'u3', 'u4', 'u5', 'i6', 'i7']);
 const BOIS = PAL.sous(['t0', 'b1', 'b2', 'b3', 'b4']);
+const PLAST = PAL.sous(['k', 'c0', 'c1', 'c2', 'c3', 'c4', 'c5']);
+const PAILLE = PAL.sous(['t0', 'h1', 'h2', 'h3', 'h4', 'h5']);
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -116,7 +138,7 @@ function pose(x, y, c) {
 // ---------------------------------------------------------------------------
 // Ciel, soleil, cap de la foire au loin
 // ---------------------------------------------------------------------------
-const SOLEIL = { x: 802, y: HZ + 2, r: 30 };
+const SOLEIL = { x: 1830, y: HZ + 2, r: 30 };
 function ciel(t) {
   for (let y = 0; y < HZ; y++) for (let x = 0; x < W; x++) {
     let k = Math.pow(y / HZ, 1.25) * .92;
@@ -135,7 +157,7 @@ function ciel(t) {
     t.px[y * W + x] = CIEL.tramer(r, g, b, x, y, 1.7);
   }
   // Les premières étoiles en haut
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 100; i++) {
     const x = Math.floor(hacher(i, 1, 13) * W), y = Math.floor(hacher(i, 2, 13) * 40);
     t.pt(x, y, hacher(i, 3, 13) < .3 ? C.ib : C.i5);
   }
@@ -158,19 +180,19 @@ function lointains(t) {
   // fumée de volcan figée
   for (let k = 0; k < 18; k++) balayerDisque(60 - k * 3, 124 - k * 2, 2 + k * .3, (y, a, b) => { for (let x = a; x <= b; x++) if (bayer(x, y) < .5 - k * .02) t.pt(x, y, C.i5); });
   // Le cap, à droite : terre sombre, palmiers en silhouette, la foire
-  for (let x = 820; x < W; x++) {
-    const top = Math.round(HZ - 4 - 10 * lisse(820, 900, x) - fbm(x * .06, 2, 2, 22) * 3);
+  for (let x = 820 + DX; x < W; x++) {
+    const top = Math.round(HZ - 4 - 10 * lisse(820 + DX, 900 + DX, x) - fbm(x * .06, 2, 2, 22) * 3);
     for (let y = top; y < HZ + 2; y++) t.pt(x, y, y === top ? C.i5 : C.i2);
   }
   // la grande roue de la foire, minuscule : un rouleau de papier
-  const wx = 918, wy = 102, wr = 30;
+  const wx = 918 + DX, wy = 102, wr = 30;
   t.ligne(wx - 16, HZ - 12, wx, wy, C.i2); t.ligne(wx + 16, HZ - 12, wx, wy, C.i2);
   balayerDisque(wx, wy, wr, (y, a, b) => { t.pt(a, y, C.i3); t.pt(b, y, C.i3); });
   balayerDisque(wx, wy, wr - 1, (y, a, b) => { t.pt(a, y, C.i2); t.pt(b, y, C.i2); });
   for (let s = 0; s < 8; s++) { const an = s / 8 * Math.PI * 2; t.ligne(wx, wy, wx + Math.cos(an) * wr, wy + Math.sin(an) * wr, C.i3); }
   balayerDisque(wx, wy, 5, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, C.wg); });
   // tentes de la foire au pied
-  for (const [tx, tl, col] of [[858, 18, C.q1], [884, 14, C.i6], [946, 20, C.q1]]) {
+  for (const [tx, tl, col] of [[858 + DX, 18, C.q1], [884 + DX, 14, C.i6], [946 + DX, 20, C.q1]]) {
     for (let k = 0; k < tl; k++) t.hl(tx - k, tx + k, HZ - 16 + k, (k & 2) ? col : C.i3);
   }
 }
@@ -183,7 +205,7 @@ function mer(t) {
   for (let y = HZ; y < RIVE; y++) {
     const p = (y - HZ) / (RIVE - HZ);
     for (let x = 0; x < W; x++) {
-      if (t.px[y * W + x] && y < HZ + 2 && x >= 820) continue;
+      if (t.px[y * W + x] && y < HZ + 2 && x >= 820 + DX) continue;
       const ciel = R_CIEL(.88 - p * .5);
       const prof = [30, 48, 100];
       let r = ciel[0] * (1 - p) * .7 + prof[0] * (.3 + p * .7);
@@ -217,7 +239,7 @@ function mer(t) {
 // ridé par le vent, en perspective.
 // ---------------------------------------------------------------------------
 function solXZ(x, y) { const D = y - YH; return [(x - 480) * 900 / D, 54000 / D]; }
-const SORTIE_X = 866;
+const SORTIE_X = 866 + DX;
 function sable(t) {
   for (let y = RIVE; y < YB + 2; y++) for (let x = 0; x < W; x++) {
     const p = (y - RIVE) / (YB - RIVE);
@@ -674,9 +696,9 @@ function passerelle(t) {
     }
   }
   // le panneau
-  const px = 904, py = 330;
+  const px = 904 + DX, py = 330;
   for (let y = py - 74; y < py + 6; y++) { t.pt(px, y, C.b3); t.pt(px + 1, y, C.b2); t.pt(px + 2, y, C.t1); }
-  const bx0 = 862, bx1 = 952, by0 = py - 76, by1 = py - 38;
+  const bx0 = 862 + DX, bx1 = 952 + DX, by0 = py - 76, by1 = py - 38;
   for (let y = by0; y < by1; y++) for (let x = bx0; x < bx1; x++) {
     const pl = Math.floor((y - by0) / 9), bord = x === bx0 || x === bx1 - 1 || y === by0 || y === by1 - 1;
     let k = 100 + (hacher(pl, 0, 95) - .5) * 14 + (fbm(x * .2, y * .5, 2, 96) - .5) * 18 + (x > bx1 - 20 ? 12 : 0);
@@ -694,6 +716,338 @@ function passerelle(t) {
   t.rect(bx1 - 20, by0 + 16, 8, 4, C.q2);
   // ventouse plantée dans le panneau, pour le style
   ventouse(t, bx0 + 4, by0 + 2, -2.2, 20);
+}
+
+// ===========================================================================
+// LA SUITE DE LA PLAGE (x 960-2400) : ce que les lapins ont fait du rivage.
+// Même lumière : le soleil couchant est derrière, à droite ; tout ce qui est
+// debout a son bord droit brûlé d'orange et son ombre violette vers l'avant.
+// ===========================================================================
+const R_PLAST = rampe(['#0a1a3a', '#123a6e', '#1c5aa4', '#2e82d0', '#62b2ee', '#b4e2ff']);
+const R_PAILLE = rampe(['#1c100e', '#4a2e12', '#7a5420', '#a87c34', '#d0a850', '#f0d488']);
+const R_FER = rampe(['#0b0810', '#17121e', '#26202e', '#3a3244', '#554a5e', '#73667a']);
+// Remplit une zone avec f(x, y) → couleur (0 = rien), cernée de noir ; marque OBJ.
+function forme(x0, y0, x1, y1, f, bord = C.k) {
+  x0 = Math.floor(x0); y0 = Math.floor(y0); x1 = Math.ceil(x1); y1 = Math.ceil(y1);
+  const l = x1 - x0 + 1, h = y1 - y0 + 1, m = new Uint32Array(l * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < l; x++) m[y * l + x] = f(x0 + x, y0 + y) || 0;
+  const v = (x, y) => x >= 0 && y >= 0 && x < l && y < h && m[y * l + x];
+  for (let y = -1; y <= h; y++) for (let x = -1; x <= l; x++) {
+    const c = v(x, y);
+    if (c) pose(x0 + x, y0 + y, c);
+    else if (bord && (v(x - 1, y) || v(x + 1, y) || v(x, y - 1) || v(x, y + 1))) pose(x0 + x, y0 + y, bord);
+  }
+}
+const tr = (R, P, k, x, y, d = 2.4) => { const [r, g, b] = R(k); return P.tramer(r, g, b, x, y, d); };
+// le sable amassé au pied de ce qui est planté
+function butte(xa, xb, base, haut) {
+  for (let x = xa; x <= xb; x++) {
+    const u = (x - xa) / Math.max(1, xb - xa), top = Math.round(base - Math.sin(u * Math.PI) * haut);
+    for (let y = top; y <= base + 1; y++) pose(x, y, tr(R_SABLE, SABLE, .62 + (y === top ? .16 : 0) + u * .08 - (y - top) * .02, x, y, 2.2));
+  }
+}
+
+// ---- Les cabines de plage (WC de chantier) : plastique bleu côtelé, toit
+// blanc arrondi, lune découpée dans la porte. La troisième est ouverte.
+const CABINES = [{ x: 1004, tag: false }, { x: 1062, tag: true }, { x: 1120, ouverte: true }];
+const CAB_H = 84, CAB_L = 46, CAB_BASE = YB + 10;
+function cabine(t, C0) {
+  const x0 = C0.x, x1 = x0 + CAB_L - 1, base = CAB_BASE, haut = base - CAB_H;
+  // la caisse côtelée
+  forme(x0, haut + 8, x1, base, (x, y) => {
+    const u = (x - x0) / (CAB_L - 1);
+    let k = .32 + u * .4 - (y > base - 5 ? .12 : 0);
+    if ((x - x0) % 6 === 0) k -= .1; else if ((x - x0) % 6 === 1) k += .06;
+    if (x - x0 < 3) k -= .12; if (x1 - x < 3) k += .1;
+    return tr(R_PLAST, PLAST, k, x, y, 2.2);
+  });
+  // le toit blanc
+  forme(x0 - 2, haut, x1 + 2, haut + 9, (x, y) => {
+    const u = (x - x0 + 2) / (CAB_L + 3), dy = y - haut;
+    if (dy < 2 && (u < .06 || u > .94)) return 0;
+    return dy < 2 ? (u > .55 ? C.wh : C.wg) : dy > 7 ? C.u4 : u > .62 ? C.wh : u > .2 ? C.wg : C.u5;
+  });
+  for (let x = x0 + 6; x < x1 - 4; x += 8) pose(x, haut + 1, C.u4);
+  // la porte
+  const px0 = x0 + 7, px1 = x1 - 7, py0 = haut + 15, py1 = base - 4;
+  if (C0.ouverte) {
+    // dedans : le noir, et la cuvette blanche qui luit un peu
+    for (let y = py0; y <= py1; y++) for (let x = px0; x <= px1; x++) pose(x, y, y > py1 - 22 ? C.n1 : C.n0);
+    const cx = (px0 + px1) >> 1;
+    forme(cx - 8, py1 - 20, cx + 8, py1 - 2, (x, y) => {
+      const dy = y - (py1 - 20);
+      if (dy < 7) return Math.abs(x - cx) <= 7 - (dy < 2 ? 1 : 0) ? (dy < 3 ? C.wh : C.wg) : 0;
+      return Math.abs(x - cx) <= 4 ? (x > cx ? C.wg : C.u5) : 0;
+    }, C.n0);
+    for (let x = cx - 5; x <= cx + 5; x++) pose(x, py1 - 15, C.u3);
+    // le battant, ouvert vers nous à gauche (vu de biais)
+    forme(px0 - 16, py0 - 3, px0, py1 + 3, (x, y) => {
+      const u = (x - (px0 - 16)) / 16, ytop = py0 - 3 + (1 - u) * 6, ybas = py1 + 3 - (1 - u) * 4;
+      if (y < ytop || y > ybas) return 0;
+      return tr(R_PLAST, PLAST, .5 + u * .2 - (Math.round(y) % 9 === 0 ? .1 : 0), x, y, 2);
+    });
+  } else {
+    for (let y = py0; y <= py1; y++) { pose(px0, y, C.c1); pose(px1, y, C.c4); }
+    for (let x = px0; x <= px1; x++) { pose(x, py0, C.c1); pose(x, py1, C.c0); }
+    // la lune
+    const lx = (px0 + px1) >> 1, ly = py0 + 10;
+    balayerDisque(lx, ly, 5, (y, a, b) => { for (let x = a; x <= b; x++) if (Math.hypot(x - lx - 2.5, y - ly + 1) > 4.2) pose(x, y, C.n0); });
+    // la poignée et le voyant
+    pose(px1 - 4, py0 + 34, C.wg); pose(px1 - 4, py0 + 35, C.wg); pose(px1 - 3, py0 + 35, C.u3);
+    for (let x = px1 - 9; x <= px1 - 2; x++) for (let y = py0 + 26; y <= py0 + 28; y++) pose(x, y, x < px1 - 5 ? C.p3 : C.wg);
+  }
+  // l'aération sur le toit
+  for (let y = haut - 6; y < haut; y++) for (let x = x1 - 12; x < x1 - 6; x++) pose(x, y, y === haut - 6 ? C.wh : x === x1 - 7 ? C.u5 : C.wg);
+  // le tag des lapins
+  if (C0.tag) {
+    texte(t, 'BWAH', x0 + 6, haut + 46, C.q2, 2, C.q1);
+    for (const dx of [8, 14, 27]) for (let k = 0; k < 3 + (dx % 4); k++) t.pt(x0 + dx, haut + 57 + k, C.q2);
+  } else if (!C0.ouverte) lapinTag(t, x0 + 23, haut + 58, C.q3);
+  butte(x0 - 4, x1 + 4, base + 1, 3);
+}
+
+// ---- La paillote « BWAR » : bambou, toit de paille effilochée, comptoir à
+// cocktails de carotte. Deux torches tiki de part et d'autre.
+const PAIL = { x0: 1234, x1: 1378, sol: YB + 12, toit: 118 };
+const TORCHES = [{ x: 1220, y: 176 }, { x: 1394, y: 176 }];
+function bambou(x, y0, y1, l = 2) {
+  for (let y = y0; y <= y1; y++) {
+    const noeud = (y - y0) % 15 < 2;
+    for (let d = -l; d <= l; d++) pose(x + d, y, Math.abs(d) === l ? C.t0 : noeud ? (d > 0 ? C.h4 : C.h2) : d > 0 ? C.h5 : d === 0 ? C.h4 : C.h3);
+  }
+}
+function paillote(t) {
+  const { x0, x1, sol: s, toit } = PAIL;
+  // le fond sous le toit : étagère dans l'ombre, bouteilles
+  for (let y = toit + 34; y < s - 44; y++) for (let x = x0 + 8; x < x1 - 8; x++) pose(x, y, (y + (x >> 3)) % 17 === 0 ? C.n2 : C.n1);
+  for (let x = x0 + 14; x < x1 - 14; x += 9) {
+    const c = [C.p3, C.g4, C.f3, C.c3, C.q2][(x >> 3) % 5], h = 8 + ((x * 7) % 5);
+    for (let y = s - 52 - h; y < s - 52; y++) { pose(x, y, c); pose(x + 1, y, c); pose(x + 2, y, C.n0); }
+    pose(x, s - 52 - h, C.wh);
+  }
+  for (let x = x0 + 8; x < x1 - 8; x++) { pose(x, s - 52, C.b3); pose(x, s - 51, C.t1); }
+  // les poteaux
+  for (const x of [x0 + 4, x1 - 4]) bambou(x, toit + 20, s, 2);
+  // le comptoir : lattes de bambou debout, plateau de bois
+  forme(x0, s - 44, x1, s, (x, y) => {
+    const lat = (x - x0) % 7, noeud = (y - (s - 44) + (x >> 3) * 5) % 18 < 2;
+    if (lat === 0) return C.t1;
+    let k = .45 + (lat / 7) * .3 - (y > s - 4 ? .2 : 0) + (noeud ? -.15 : 0) + (x - x0) / (x1 - x0) * .12;
+    return tr(R_PAILLE, PAILLE, k, x, y, 2);
+  });
+  forme(x0 - 6, s - 50, x1 + 6, s - 44, (x, y) => y === s - 50 ? C.b4 : (y === s - 44 ? C.t1 : x > x1 - 30 ? C.b3 : C.b2));
+  // sur le comptoir : noix de coco à paille, cocktail de carotte, une ventouse
+  for (const cx of [x0 + 26, x0 + 58, x1 - 40]) {
+    balayerDisque(cx, s - 55, 5, (y, a, b) => { for (let x = a; x <= b; x++) if (y < s - 50) pose(x, y, x > cx + 1 ? C.t4 : y < s - 57 ? C.wg : C.t2); });
+    t.ligne(cx + 2, s - 59, cx + 6, s - 68, C.q2); pose(cx + 6, s - 69, C.q3);
+  }
+  for (let y = s - 64; y < s - 50; y++) for (let x = x0 + 88; x < x0 + 96; x++) pose(x, y, y < s - 62 ? C.wg : x === x0 + 88 ? C.f2 : C.f3);
+  for (let k = 0; k < 4; k++) { pose(x0 + 92 + k, s - 66 - k, C.g4); pose(x0 + 90 - k, s - 66 - k, C.g3); }
+  ventouse(t, x1 - 14, s - 52, -1.9, 18);
+  // l'enseigne
+  const ex0 = x0 + 34, ex1 = x1 - 34, ey0 = toit + 40, ey1 = toit + 58;
+  forme(ex0, ey0, ex1, ey1, (x, y) => tr(R_PAILLE, PAILLE, .55 + (fbm(x * .2, y * .5, 2, 501) - .5) * .2 + (x > ex1 - 12 ? .1 : 0), x, y, 2));
+  const lw = largeurTexte('BWAR', 3);
+  texte(t, 'BWAR', Math.round((ex0 + ex1 - lw) / 2), ey0 + 2, C.q2, 3, C.q1);
+  // le toit de paille : un grand trapèze effiloché
+  const tx0 = x0 - 20, tx1 = x1 + 20, ty0 = toit, ty1 = toit + 38;
+  forme(tx0, ty0 - 12, tx1, ty1 + 12, (x, y) => {
+    const u = (x - tx0) / (tx1 - tx0);
+    const haut = ty0 - 12 + Math.abs(u - .5) * 2 * 18;          // le faîte au milieu
+    const frange = ty1 + Math.floor(hacher(x, 0, 502) * 10) - (x % 3 === 0 ? 3 : 0);
+    if (y < haut || y > frange) return 0;
+    const brin = fbm(x * .7, y * .05, 2, 503);
+    let k = .5 + (u - .5) * .25 + (brin - .5) * .5 - (y - haut) * .004 + (y > ty1 ? -.12 : 0);
+    if ((y - Math.round(haut)) % 11 === 0) k -= .18;              // les rangs de paille
+    return tr(R_PAILLE, PAILLE, k, x, y, 2.2);
+  });
+  // les torches tiki
+  for (const T0 of TORCHES) {
+    bambou(T0.x, T0.y, PAIL.sol + 2, 1);
+    forme(T0.x - 4, T0.y - 8, T0.x + 4, T0.y, (x, y) => y === T0.y - 8 ? C.n4 : x > T0.x + 1 ? C.n3 : C.n2);
+  }
+  butte(x0 - 10, x1 + 10, s + 1, 2);
+}
+
+// ---- Parasol, transat, tonneaux de « jus de carotte »
+function parasol(t) {
+  const cx = 1430, top = 160, base = YB + 14;
+  for (let y = top; y <= base; y++) { pose(cx, y, C.wg); pose(cx + 1, y, C.u3); }
+  forme(cx - 50, top - 22, cx + 50, top + 8, (x, y) => {
+    const dx = (x - cx) / 50, dome = top + 6 - Math.sqrt(Math.max(0, 1 - dx * dx)) * 26;
+    const festons = top + 4 + Math.round(Math.abs(Math.sin(dx * 9)) * 4);
+    if (y < dome || y > festons || Math.abs(dx) > 1) return 0;
+    const sect = Math.floor((Math.atan2(y - top - 20, x - cx) + Math.PI) / .32) & 1;
+    const lum = .55 + dx * .3 - (y - dome) * .01;
+    return sect ? (lum > .7 ? C.q3 : lum > .4 ? C.q2 : C.q1) : (lum > .6 ? C.wh : lum > .3 ? C.wg : C.u4);
+  });
+  pose(cx, top - 21, C.o6); pose(cx + 1, top - 21, C.o5); pose(cx, top - 22, C.o7);
+  // le transat : toile rayée cyan sur cadre de bois, penché vers la mer
+  const ax = 1460, ay = YB + 12;
+  forme(ax, ay - 36, ax + 44, ay, (x, y) => {
+    const u = (x - ax) / 44;
+    const yHaut = ay - 36 + u * 22, yBas = yHaut + 7;
+    if (u < .62 ? (y < yHaut || y > yBas) : (y < ay - 14 || y > ay - 8)) return 0;
+    return ((x - ax) >> 2) & 1 ? (u > .5 ? C.wh : C.wg) : (u > .5 ? C.c4 : C.c3);
+  });
+  t.ligne(ax + 2, ay - 30, ax + 8, ay, C.b2); t.ligne(ax + 40, ay - 10, ax + 42, ay, C.b2); t.ligne(ax + 26, ay - 12, ax + 24, ay, C.b1);
+  // les tonneaux : deux couchés, un debout dessus
+  const tonneau = (bx, by, couche) => {
+    const L = couche ? 30 : 22, Hh = couche ? 22 : 30;
+    forme(bx, by - Hh, bx + L, by, (x, y) => {
+      const u = couche ? (y - (by - Hh)) / Hh : (x - bx) / L, v = couche ? (x - bx) / L : (y - (by - Hh)) / Hh;
+      const bombe = 1 - Math.pow(Math.abs(u - .5) * 2, 2);
+      let k = (couche ? .3 + (1 - u) * .3 : .25 + u * .45) + bombe * .15;
+      const cercle = Math.abs(v - .18) < .05 || Math.abs(v - .82) < .05;
+      if (cercle) return k > .5 ? C.n5 : C.n3;
+      if ((couche ? Math.round((y - by) * 1.3) : x - bx) % 5 === 0) k -= .12;
+      return tr(R_SABLE, SABLE, k * .9, x, y, 2);
+    });
+    if (couche) { balayerEllipse(bx + L - 1, by - Hh / 2, 4, Hh / 2 - 1, (y, a, b) => { for (let x = a; x <= b; x++) pose(x, y, x > bx + L ? C.a5 : C.a3); }); pose(bx + L, by - Hh / 2, C.t0); }
+    else texte(t, 'CAR', bx + 2, by - 18, C.wh, 1, C.t0);
+  };
+  tonneau(1512, YB + 12, true); tonneau(1544, YB + 12, true); tonneau(1530, YB - 10, false);
+  butte(1506, 1580, YB + 13, 2);
+}
+
+// ---- L'aile d'or arrachée, plantée dans le sable devant le soleil (contre-
+// jour : face sombre, bords brûlés), et le réacteur couché qui fume.
+const AILE = [[1604, YB + 8], [1618, 178], [1690, 92], [1764, 82], [1772, 98], [1734, 134], [1672, YB + 8]];
+const REACT = { x: 1790, y: YB + 2, r: 18, L: 56 };
+function aile(t) {
+  balayerPoly(AILE, (y, a, b) => {
+    for (let x = a; x <= b; x++) {
+      const u = (x - a) / Math.max(1, b - a);
+      let k = .2 + u * .22 + (fbm(x * .06, y * .06, 2, 511) - .5) * .12 + (y < 140 ? .06 : 0);
+      if ((x * .6 + y) % 26 < 1.2) k -= .1;                                       // les plaques
+      if (Math.abs((x - 1604) * .55 - (YB + 8 - y) * .3 - 40) < 4) k = .12;      // une bande noircie
+      pose(x, y, tr(R_OR, OR, k, x, y, 2.6));
+    }
+  });
+  for (let i = 0; i < AILE.length - 1; i++) t.ligne(AILE[i][0], AILE[i][1], AILE[i + 1][0], AILE[i + 1][1], i >= 1 && i <= 3 ? C.o7 : C.o0);
+  // la bande rose et blanche du bout d'aile, et les rivets
+  for (let k = 0; k < 7; k++) t.ligne(1740 + k, 90 + k * .5, 1706 + k, 128, k < 3 ? C.q2 : C.wh);
+  for (let y = 150; y < YB; y += 9) { pose(1640 + (y - 150) * .1, y, C.o6); pose(1652 + (y - 150) * .05, y + 4, C.o6); }
+  texte(t, 'PRISE-1', 1630, 196, C.o1, 1);
+  // le réacteur couché : un cylindre de fer, la bouche vers nous à droite
+  const { x: rx, y: ry, r, L } = REACT;
+  forme(rx - L, ry - 2 * r, rx, ry, (x, y) => {
+    const v = (y - (ry - r)) / r;
+    if (Math.abs(v) > 1) return 0;
+    let k = .45 - v * .32 + (Math.round(x) % 11 === 0 ? -.15 : 0) + (fbm(x * .1, y * .1, 2, 512) - .5) * .15;
+    if (v < -.75) k += .2;
+    return tr(R_FER, FER, k, x, y, 2);
+  });
+  balayerEllipse(rx, ry - r, 6, r, (y, a, b) => { for (let x = a; x <= b; x++) pose(x, y, Math.hypot((x - rx) / 4, (y - ry + r) / (r - 4)) < 1 ? C.n0 : C.n4); pose(b, y, C.f2); });
+  balayerEllipse(rx, ry - r, 2, r - 6, (y, a, b) => { for (let x = a; x <= b; x++) pose(x, y, (y & 1) ? C.f1 : C.f2); });
+  butte(1596, 1680, YB + 9, 5); butte(rx - L - 6, rx + 8, YB + 3, 3);
+}
+
+// ---- Le mirador du maître-nageur, version lapin : une cuvette en guise de
+// siège, une bouée, une pancarte « SURVEILLE » raturée en « BWAH ».
+const MIR = { x0: 1878, x1: 1986, plate: 148, sol: YB + 16 };
+function mirador(t) {
+  const { x0, x1, plate, sol: s } = MIR;
+  // les pieds de derrière (dans l'ombre), puis les croisillons, puis ceux de devant
+  for (const x of [x0 + 14, x1 - 14]) for (let y = plate; y < s - 6; y++) { pose(x, y, C.t1); pose(x + 1, y, C.t2); pose(x + 2, y, C.t0); }
+  t.ligne(x0 + 4, plate + 10, x1 - 4, s - 6, C.t1); t.ligne(x1 - 4, plate + 10, x0 + 4, s - 6, C.t1);
+  t.ligne(x0 + 4, plate + 11, x1 - 4, s - 5, C.t2); t.ligne(x1 - 4, plate + 11, x0 + 4, s - 5, C.t2);
+  for (const x of [x0 + 2, x1 - 4]) for (let y = plate; y <= s; y++) for (let d = 0; d < 4; d++) pose(x + d, y, d === 0 ? C.t0 : d === 3 ? C.b4 : d === 2 ? C.b3 : C.b2);
+  // l'échelle
+  for (let y = plate + 6; y <= s; y++) { pose(1926 + (s - y) * .04, y, C.b2); pose(1940 + (s - y) * .04, y, C.b3); }
+  for (let y = plate + 12; y < s; y += 10) t.hl(1927, 1939, y, C.b4);
+  // la plateforme
+  forme(x0 - 6, plate - 6, x1 + 6, plate + 4, (x, y) => y < plate - 4 ? C.b4 : y > plate + 2 ? C.t1 : ((x - x0) % 12 === 0 ? C.t1 : x > x1 - 20 ? C.b4 : C.b3));
+  // la rambarde et sa pancarte
+  for (const x of [x0 - 4, x0 + 50, x1 + 4]) for (let y = plate - 30; y < plate - 6; y++) { pose(x, y, C.b3); pose(x + 1, y, C.b1); }
+  t.hl(x0 - 4, x1 + 5, plate - 30, C.b4); t.hl(x0 - 4, x1 + 5, plate - 29, C.b1);
+  forme(x0 + 58, plate - 28, x1 - 2, plate - 10, (x, y) => (y - plate) % 6 === 0 ? C.b2 : x > x1 - 12 ? C.wh : C.wg);
+  texte(t, 'SURVEILLE', x0 + 60, plate - 25, C.c2, 1);
+  t.ligne(x0 + 59, plate - 22, x1 - 5, plate - 24, C.p3);
+  texte(t, 'BWAH', x0 + 68, plate - 18, C.q2, 1, C.q1);
+  // la bouée
+  const bx = x0 + 24, by = plate - 16;
+  balayerDisque(bx, by, 10, (y, a, b) => {
+    for (let x = a; x <= b; x++) {
+      const d = Math.hypot(x - bx, y - by); if (d < 5) continue;
+      const q = Math.floor((Math.atan2(y - by, x - bx) + Math.PI) / (Math.PI / 2)) & 1;
+      pose(x, y, q ? (x > bx ? C.p4 : C.p3) : (x > bx ? C.wh : C.wg));
+    }
+  });
+  // le siège : une cuvette blanche, couvercle relevé
+  forme(1934, plate - 40, 1966, plate - 6, (x, y) => {
+    const dy = y - (plate - 40);
+    if (dy < 16) return x > 1940 && x < 1960 ? (x > 1953 ? C.wh : C.wg) : 0;           // couvercle relevé
+    if (dy < 24) return Math.abs(x - 1950) < 15 ? (dy === 16 ? C.wh : x > 1952 ? C.wg : C.u5) : 0;
+    return Math.abs(x - 1950) < 9 ? (x > 1951 ? C.wg : C.u4) : 0;
+  });
+  // le mât du fanion
+  for (let y = 70; y < plate - 6; y++) { pose(x1 - 2, y, C.wg); pose(x1 - 1, y, C.u3); }
+  butte(x0 - 6, x0 + 12, s + 1, 3); butte(x1 - 12, x1 + 6, s + 1, 3);
+}
+
+// ---- Les rochers du bout de la plage, leur flaque, un crabe
+function rochers(t) {
+  const P = [[2052, YB + 8], [2058, 214], [2078, 196], [2108, 190], [2134, 204], [2150, 226], [2156, YB + 8]];
+  balayerPoly(P, (y, a, b) => {
+    for (let x = a; x <= b; x++) {
+      const cx = Math.floor((x + y * .6) / 18), cy = Math.floor((y - x * .35) / 14);
+      let k = 40 + (x - 2052) * .3 - (y - 190) * .1 + (hacher(cx, cy, 521) - .5) * 26;
+      if (y > YB - 8) k -= (y - (YB - 8)) * 2.4;
+      pose(x, y, ROCHE.tramer(k * .95, k * .8, k * 1.08, x, y, 2.4));
+    }
+  });
+  for (let i = 0; i < P.length - 1; i++) t.ligne(P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], i >= 3 ? C.r5 : C.r0);
+  const Q = [[2160, YB + 8], [2166, 226], [2184, 218], [2200, 228], [2204, YB + 8]];
+  balayerPoly(Q, (y, a, b) => { for (let x = a; x <= b; x++) { const k = 36 + (x - 2160) * .5 + (hacher(x >> 3, y >> 3, 522) - .5) * 18; pose(x, y, ROCHE.tramer(k * .95, k * .8, k * 1.08, x, y, 2.4)); } });
+  lapinTag(t, 2100, 220, C.q3);
+}
+
+// ---- Sur le sable (à plat : on marche dessus)
+const ECLATS_LOIN = [];
+function plageLoin(t) {
+  // une serviette rayée, un seau et sa pelle, un château de sable en tête de lapin
+  for (let y = 440; y < 462; y++) {
+    const dec = (y - 440) * .6;
+    for (let x = 1286 + dec; x < 1352 + dec; x++) t.pt(x, y, (Math.floor((x - dec - 1286) / 7) & 1) ? C.wh : C.q2);
+  }
+  t.hl(1286, 1352, 440, C.q3); t.hl(1300, 1366, 462, C.a2);
+  forme(1146, 512, 1162, 530, (x, y) => y < 514 ? C.p4 : x > 1156 ? C.p3 : C.p2);
+  t.ligne(1166, 534, 1180, 516, C.b3); forme(1162, 532, 1170, 540, (x, y) => x > 1166 ? C.c4 : C.c3);
+  // château de sable : une tête de lapin, deux oreilles, deux tours
+  forme(1594, 520, 1646, 552, (x, y) => {
+    const dx = (x - 1620) / 22, dy = (y - 540) / 13;
+    const tete = dx * dx + dy * dy < 1, oreille = (Math.abs(x - 1611) < 4 || Math.abs(x - 1629) < 4) && y < 530 && y > 520;
+    if (!tete && !oreille) return 0;
+    if (Math.hypot(x - 1613, y - 538) < 2.5 || Math.hypot(x - 1627, y - 538) < 2.5) return C.a2;
+    return tr(R_SABLE, SABLE, .55 + dx * .2 - dy * .1, x, y, 2);
+  });
+  // des ventouses plantées dans le sable, comme des fanions
+  ventouse(t, 1230, 560, -1.3, 26); ventouse(t, 1720, 330, -1.8, 22); ventouse(t, 2000, 520, -1.45, 28);
+  // la flaque devant les rochers : elle reflète le ciel
+  balayerEllipse(2110, 300, 46, 10, (y, a, b) => {
+    for (let x = a; x <= b; x++) {
+      const c = R_CIEL(.75 - (y - 290) * .02);
+      t.pt(x, y, x === a || x === b ? C.w1 : MOUILLE.tramer(c[0] * .8, c[1] * .8, c[2] * .9, x, y, 2));
+    }
+  });
+  // un crabe rouge au bord
+  forme(2150, 310, 2160, 316, (x, y) => y === 310 ? C.f4 : C.f2);
+  t.pt(2149, 308, C.f3); t.pt(2161, 308, C.f3); t.pt(2152, 309, C.k); t.pt(2158, 309, C.k);
+  // des coquillages, des éclats d'or, des traces de lapins qui filent vers la droite
+  for (let i = 0; i < 40; i++) {
+    const x = 980 + Math.floor(hacher(i, 0, 531) * 1300), y = YB + 16 + Math.floor(hacher(i, 1, 531) * (H - YB - 30));
+    if (i % 3 === 0) { t.pt(x, y, C.o5); t.pt(x + 1, y, C.o3); t.pt(x, y + 1, C.o2); t.pt(x - 1, y, C.o6); ECLATS_LOIN.push([x, y, hacher(i, 2, 531) * 6]); }
+    else { t.pt(x, y, C.wh); t.pt(x + 1, y, C.q3); t.pt(x - 1, y, C.wg); t.pt(x, y + 1, C.a3); }
+  }
+  for (const [x0, y0, n] of [[1000, 300, 24], [1180, 520, 22], [1700, 420, 18]]) {
+    for (let i = 0; i < n; i++) {
+      const x = x0 + i * 34, y = y0 + Math.round(Math.sin(i * .7) * 14 + (i % 2) * 6);
+      for (const [dx, dy, lo] of [[0, -3, 4], [0, 3, 4], [12, -1, 1], [17, 1, 1]]) for (let k = -lo; k <= lo; k++) t.pt(x + dx + k, y + dy, k === lo ? C.a6 : C.a3);
+    }
+  }
+  // les torches éclairent le sable devant la paillote
+  for (const T0 of TORCHES) halo(t, T0.x, YB + 40, 70, C.f4, .16, 2.2);
 }
 
 // ---------------------------------------------------------------------------
@@ -715,6 +1069,15 @@ function peindreFond() {
   palmier(t, 640, YB + 1, 668, 108, -10, 4, 7, 102);            // petit palmier derrière la queue
   coque(t);
   debris(t);
+  // la suite de la plage
+  palmier(t, 1204, YB + 3, 1218, 96, 14, 4, 8, 105);
+  for (const c of CABINES) cabine(t, c);
+  paillote(t);
+  parasol(t);
+  aile(t);
+  mirador(t);
+  rochers(t);
+  palmier(t, 2262, YB + 4, 2236, 66, 34, 5, 9, 104);            // grand palmier qui cadre la sortie
   MARQUE = false;
   // Ventouses plantées dans la coque, et quelques flèches-ventouses
   for (const [s, l, d, L] of [[-90, -66, -1.95, 34], [8, -70, -1.55, 30], [150, 40, .9, 26], [-40, 60, 1.75, 22], [64, -66, -1.25, 24]]) {
@@ -728,15 +1091,23 @@ function peindreFond() {
     const i = y * W + x;
     if (OBJ[i] && !OBJ[i + 1] && !OBJ[i - W + 1]) t.px[i] = (y & 1) ? C.o7 : C.f4;
   }
+  // pareil pour ce qui se tient debout dans la suite de la plage
+  for (let y = 60; y < YB + 16; y++) for (let x = 990; x < 2220; x++) {
+    const i = y * W + x;
+    if (OBJ[i] && !OBJ[i + 1] && !OBJ[i - W + 1] && hacher(x, y, 550) < .8) t.px[i] = (y & 1) ? C.o7 : C.f4;
+  }
+  plageLoin(t);
   passerelle(t);
   // Le palmier du premier plan, à gauche, cadre la scène
   palmier(t, 22, 372, 96, 46, -40, 6, 10, 103);
   for (let x = 6; x < 46; x++) t.teinte(x, 373, PAL, C.w0, .5);
   // Halo de la foire qui vient du cap
-  halo(t, 920, 120, 80, C.ia, .18);
+  halo(t, 920 + DX, 120, 80, C.ia, .18);
   // Vignette violette
   for (let y = YB; y < H; y++) for (let x = 0; x < W; x++) {
-    const k = lisse(.55, 1.45, Math.hypot((x - 480) / 560, (y - 300) / 340)) * .5;
+    // (en stade : la vignette ne mange pas le milieu de la plage)
+    const ex = x < 480 ? x - 480 : x > W - 480 ? x - (W - 480) : 0;
+    const k = lisse(.55, 1.45, Math.hypot(ex / 560, (y - 300) / 340)) * .5;
     if (k > .05) t.teinte(x, y, PAL, C.i0, k);
   }
   // Panaches : la déchirure, la tuyère, la tôle qui brûle
@@ -745,6 +1116,7 @@ function peindreFond() {
   const [tx, ty] = versEcran(1.08 * CQ.A, -16);
   PANACHES.push({ x: tx, y: ty, n: 8, vit: .2, montee: 110, vent: -.4, r: 15, g: 311, sombre: .7 });
   PANACHES.push({ x: FEU.x, y: FEU.y - 6, n: 6, vit: .3, montee: 70, vent: -.3, r: 8, g: 321, sombre: .5 });
+  PANACHES.push({ x: REACT.x + 2, y: REACT.y - REACT.r - 2, n: 8, vit: .18, montee: 130, vent: -.5, r: 16, g: 331, sombre: .8 });
   // Le drapeau des lapins sur le dos de la coque
   const [fx, fy] = versEcran(-6, -70);
   DRAPEAU = { x: Math.round(fx), y: Math.round(fy) };
@@ -830,7 +1202,7 @@ function paillettes(t, temps) {
 
 // Le canard en caoutchouc égaré qui flotte dans la lumière
 function canard(t, temps) {
-  const x = 758 + Math.round(Math.sin(temps * .3) * 6), y = 192 + Math.round(Math.sin(temps * 2.1) * 1.4);
+  const x = SOLEIL.x - 44 + Math.round(Math.sin(temps * .3) * 6), y = 192 + Math.round(Math.sin(temps * 2.1) * 1.4);
   const S = ['....yy...', '...yyyk..', '...yyyyoo', 'y..yyyy..', 'yyyyyyyy.', 'yyyyyyyy.', '.yyyyyy..', '.mmmmmm..'];
   const col = { y: C.o6, k: C.k, o: C.f3, m: C.e1 };
   S.forEach((l, j) => { for (let i = 0; i < l.length; i++) if (l[i] !== '.') t.pt(x + i - 4, y + j - 6, j > 3 && i < 3 && l[i] === 'y' ? C.o5 : col[l[i]]); });
@@ -882,9 +1254,9 @@ function drapeau(t, temps) {
 
 // Les mouettes
 function mouettes(t, temps) {
-  for (let i = 0; i < 3; i++) {
-    const x = Math.round(((temps * (10 + i * 3) + i * 380) % 1100) - 70);
-    const y = Math.round(54 + i * 22 + Math.sin(temps * .6 + i * 2) * 6);
+  for (let i = 0; i < 6; i++) {
+    const x = Math.round(((temps * (10 + i * 3) + i * 380) % (W + 140)) - 70);
+    const y = Math.round(54 + (i % 3) * 22 + Math.sin(temps * .6 + i * 2) * 6);
     const haut = Math.sin(temps * 5 + i * 1.3) > 0;
     const c = C.i1;
     t.pt(x, y, c); t.pt(x + 1, y, c);
@@ -895,7 +1267,7 @@ function mouettes(t, temps) {
 
 // La foire au loin : les ampoules de la petite roue clignotent en chenillard
 function ampoulesLointaines(t, temps) {
-  const wx = 918, wy = 102, wr = 30, n = 16, tour = temps * .25;
+  const wx = 918 + DX, wy = 102, wr = 30, n = 16, tour = temps * .25;
   for (let i = 0; i < n; i++) {
     const an = i / n * Math.PI * 2 + tour;
     const on = ((i + Math.floor(temps * 6)) % 4) === 0;
@@ -926,6 +1298,48 @@ function braises(t, temps) {
   }
 }
 
+// ---- Ce qui bouge dans la suite de la plage
+// Les torches tiki : une flamme qui danse
+function torches(t, temps) {
+  const fr = Math.floor(temps * 12);
+  TORCHES.forEach((T0, n) => {
+    for (let k = -3; k <= 3; k++) {
+      const h = Math.round((7 - Math.abs(k) * 1.6) * (.8 + hacher(k + n * 9, fr, 541) * .7));
+      for (let j = 0; j < h; j++) t.pt(T0.x + k, T0.y - 9 - j, j < h * .35 ? C.f5 : j < h * .7 ? C.f4 : C.f3);
+    }
+    if (hacher(n, fr, 542) < .4) t.pt(T0.x + Math.round((hacher(n, fr, 543) - .5) * 6), T0.y - 20 - (fr % 4), C.f4);
+  });
+}
+// Le fanion rose du mirador
+function fanion(t, temps) {
+  const px = MIR.x1 - 3, py = 72;
+  for (let k = 0; k < 22; k++) {
+    const dy = Math.round(Math.sin(temps * 7 - k * .45) * k / 8);
+    const hh = Math.max(1, Math.round(12 * (1 - k / 22)));
+    for (let j = 0; j < hh; j++) t.pt(px - 1 - k, py + j + dy + Math.round((12 - hh) / 2), j === 0 ? C.q3 : C.q2);
+  }
+}
+// Dans la cabine ouverte, deux yeux qui clignent dans le noir
+function yeuxCabine(t, temps) {
+  const c = CABINES.find(q => q.ouverte), x = c.x + 18, y = CAB_BASE - CAB_H + 30;
+  const cycle = (temps * .7) % 4;
+  if (cycle > 2.6) return;
+  const ferme = (temps * 3.1) % 3 < .15;
+  for (const dx of [0, 9]) {
+    if (ferme) { t.hl(x + dx, x + dx + 4, y + 2, C.wg); continue; }
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) if ((i - 2) ** 2 + (j - 2) ** 2 < 6) t.pt(x + dx + i, y + j, C.wh);
+    const r = Math.round(Math.sin(temps * 1.3) * 1.2);
+    t.pt(x + dx + 2 + r, y + 2, C.k); t.pt(x + dx + 2 + r, y + 3, C.k);
+  }
+}
+function scintilleLoin(t, temps) {
+  for (const [x, y, ph] of ECLATS_LOIN) {
+    const v = Math.sin(temps * 1.7 + ph * 3);
+    if (v < .8) continue;
+    t.pt(x, y, C.o7); t.pt(x - 1, y, C.o7); t.pt(x + 1, y, C.o7); t.pt(x, y - 1, C.o7); t.pt(x, y + 1, C.o7);
+  }
+}
+
 // Les éclats d'or dans le sable scintillent
 function scintille(t, temps) {
   for (const [x, y, ph] of ECLATS) {
@@ -950,6 +1364,10 @@ export function creer() {
     drapeau(t, temps);
     for (const P of PANACHES) panache(t, temps, P);
     scintille(t, temps);
+    torches(t, temps);
+    fanion(t, temps);
+    yeuxCabine(t, temps);
+    scintilleLoin(t, temps);
     return t;
   }
   return { image };

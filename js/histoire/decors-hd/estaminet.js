@@ -1,26 +1,55 @@
 // ---------------------------------------------------------------------------
 // ESTAMINET « AU BILOUTE ÉTERNEL » — repaire du Gardien de la BIÈRE.
 // Chapitre 2, salle 3. Pixel art HD, même moteur que les terrains du versus.
+// Salle large (1200 px) : la caméra suit le héros.
 //
-// LA LUMIÈRE, déclarée d'abord : quatre suspensions de laiton à ampoule nue,
+// LE PLAN, de gauche à droite :
+//   x    0– 60  pilier : horloge, patère, écharpe ;
+//   x   60–172  la porte « VERS L'STADE » (SORTIE), la rue sous la drache ;
+//   x  186–350  le coin des jeux : photos des Gardiens, fléchettes, billard ;
+//   x  356–806  le comptoir, l'arrière-bar, l'ardoise, la chope sacrée ;
+//   x  818–958  le vitrail et les tonneaux ;
+//   x  960–1200 L'ARRIÈRE-SALLE : le jeu de javelot (cible ronde du Nord sur
+//               panneau de planches, javelots plantés, ardoise des points),
+//               une chaise de bistrot avec un accordéon dessus, la porte
+//               basse de la cave « PRIVÉ — CAVE À BIÈRE » entrouverte (un rai
+//               de lumière en sort et s'allonge sur le carrelage), la
+//               pyramide de fûts couchés (OBSTACLE, elle mord sur le sol).
+//
+// LA LUMIÈRE, déclarée d'abord : cinq suspensions de laiton à ampoule nue,
 // très chaudes (ambre), pendent du plafond ; elles font des flaques de
 // lumière sur les murs de brique et sur le carrelage. Une lumière froide,
 // bleue, entre par le vitrail et la porte ouverte (dehors : la Grande Drache,
-// la nuit). Tout ce qui est loin des lampes tombe dans un brun presque noir.
+// la nuit). La cinquième lampe éclaire l'arrière-salle ; la cave, en bas,
+// a sa propre ampoule jaune qu'on ne voit que par la porte entrouverte.
+// Tout ce qui est loin des lampes tombe dans un brun presque noir.
 //
 // LES MATIÈRES : brique rouge sombre jointée, lambris et comptoir en chêne
 // sombre verni, laiton et cuivre des pompes, ardoise et craie, carreaux de
 // ciment en damier (ocre / sang-de-bœuf) usés, verre au plomb du vitrail,
-// grès des cruchons de genièvre, feutre vert du billard Nicolas.
+// grès des cruchons de genièvre, feutre vert du billard Nicolas ; dans
+// l'arrière-salle : planches de sapin, cible de javelot en terre peinte,
+// plumes, celluloïd rouge nacré et soufflet de l'accordéon, cannage de la
+// chaise, voussoirs de brique, ferrures de la porte, fonds de fûts cerclés.
 //
 // CE QUI BOUGE : la mousse qui déborde d'une pompe et coule sur le comptoir,
 // les lampes qui vacillent, la fumée de la pipe, la pluie sur les vitres et
-// dans la rue, le balancier de l'horloge, l'aura de la chope sacrée.
+// dans la rue, le balancier de l'horloge, l'aura de la chope sacrée ; le rai
+// de la cave qui frémit, et l'ombre de quelqu'un qui passe en bas, de temps
+// en temps.
 // ---------------------------------------------------------------------------
 import { Toile, Palette, fbm, bruit, hacher, lisse, balayerDisque, balayerEllipse, balayerPoly, glyphes3x5 } from '../../render/pixelart.js';
 
-const W = 960, H = 600;
+export const LARGEUR = 1200;
+const W = LARGEUR, H = 600;
 const SOL = 288;                         // pied du mur = début du carrelage
+// Zone des PIEDS, sortie (coordonnées CENTRE de perso), obstacles (PIEDS).
+export const BORNES = [40, 298, 1160, 588];
+export const SORTIE = [60, 236, 170, 262];
+export const OBSTACLES = [[1106, 298, 1200, 320]];      // la pyramide de fûts
+// Repères : la porte de la cave (centre de perso devant elle) et la cible.
+export const PORTE_CAVE = [1066, 252, 1106, 270];
+export const CIBLE_JAVELOT = [1000, 134];
 
 const PAL = new Palette({
   // Noirs chauds
@@ -68,7 +97,7 @@ const ARDOISE = PAL.sous(['d0', 'd1', 'd2']);
 // ---------------------------------------------------------------------------
 // La lumière
 // ---------------------------------------------------------------------------
-const LAMPES = [{ x: 266, y: 124 }, { x: 452, y: 86 }, { x: 640, y: 86 }, { x: 812, y: 92 }];
+const LAMPES = [{ x: 266, y: 124 }, { x: 452, y: 86 }, { x: 640, y: 86 }, { x: 812, y: 92 }, { x: 1050, y: 96, s: 100 }];
 const VITRAIL = { x0: 836, x1: 944, y0: 46, y1: 206 };
 const PORTE = { x0: 60, x1: 172, y0: 128, y1: SOL };
 // Éclairage d'un point du mur (0 = noir, ~1,6 = plein feu sous une lampe).
@@ -76,7 +105,8 @@ function lumMur(x, y) {
   let l = .26;
   for (const L of LAMPES) {
     const dx = x - L.x, dy = (y - L.y) * (y > L.y ? .75 : 1.6);
-    l += 1.05 * Math.exp(-(dx * dx + dy * dy) / (2 * 115 * 115));
+    const s = L.s || 115;
+    l += 1.05 * Math.exp(-(dx * dx + dy * dy) / (2 * s * s));
   }
   // Froid du vitrail et de la porte
   return l;
@@ -100,8 +130,8 @@ function lumSol(x, y) {
     const rx = (x - L.x) / 9, ry = (y - SOL - 30) / 60;
     l += .32 * Math.exp(-(rx * rx + ry * ry) / 2);
   }
-  // bords de l'image plus sombres
-  const v = Math.abs(x - 480) / 480;
+  // bords de l'image plus sombres (à droite, l'arrière-salle prolonge)
+  const v = x < 480 ? (480 - x) / 480 : (x - 480) / 720;
   l -= v * v * .25;
   return l;
 }
@@ -202,7 +232,7 @@ function houblon(t) {
     t.pt(x + 1, y + 4, C.g1);
   };
   const feuille = (x, y) => { t.pt(x, y, C.g1); t.pt(x + 1, y, C.e1); t.pt(x - 1, y + 1, C.g1); t.pt(x, y + 1, C.g2); t.pt(x + 1, y + 1, C.e1); t.pt(x, y + 2, C.e0); };
-  const festons = [[0, 150], [150, 330], [330, 520], [520, 720], [720, 960]];
+  const festons = [[0, 150], [150, 330], [330, 520], [520, 720], [720, 960], [960, 1200]];
   for (const [a, b] of festons) {
     const sag = 16 + (b - a) / 30;
     const yAt = x => { const k = (x - a) / (b - a); return Math.round(38 + sag * 4 * k * (1 - k)); };
@@ -858,17 +888,369 @@ function tonneaux(t) {
 }
 
 // ---------------------------------------------------------------------------
+// L'ARRIÈRE-SALLE (x 960–1200)
+// ---------------------------------------------------------------------------
+// Le jeu de javelot : panneau de planches sous un auvent, cible ronde en
+// terre peinte (anneaux crème et noirs, mouche rouge), javelots plantés.
+const JAV = { x0: 968, x1: 1032, y0: 88, y1: 186, cx: CIBLE_JAVELOT[0], cy: CIBLE_JAVELOT[1], R: 24 };
+function javelot(t) {
+  const { x0, x1, y0, y1, cx, cy, R } = JAV;
+  // ombre portée sur la brique (la lampe est au-dessus, à droite)
+  for (let y = y0 - 4; y <= y1 + 4; y++) for (let x = x0 - 5; x < x0; x++) t.teinte(x, y, PAL, C.n0, .45 - (x0 - x) * .08);
+  for (let y = y1 + 1; y <= y1 + 4; y++) for (let x = x0 - 3; x <= x1 - 4; x++) t.teinte(x, y, PAL, C.n0, .5 - (y - y1) * .1);
+  // panneau : planches de sapin verticales, cadre
+  zone(t, x0, y0, x1, y1, (x, y) => {
+    const l = lumMur(x, y);
+    const bord = Math.min(x - x0, x1 - x, y - y0, y1 - y);
+    if (bord === 0) return C.n0;
+    if (bord < 4) return bois(x, y, bord === 1 ? 150 : 100, l, .4, 60);
+    const pl = Math.floor((x - x0 - 4) / 9), p = (x - x0 - 4) % 9;
+    if (p === 0) return C.b1;
+    return bois(x, y * 2 + pl * 37, (p === 1 ? 98 : 78) + hacher(pl, 0, 61) * 18, l, .9, 61);
+  });
+  // auvent : une planche épaisse vue d'en dessous, deux consoles
+  zone(t, x0 - 6, y0 - 9, x1 + 6, y0 - 1, (x, y) => {
+    const l = lumMur(x, y);
+    if (y === y0 - 9 || x === x0 - 6 || x === x1 + 6) return C.n0;
+    if (y === y0 - 8) return bois(x, y, 160, l, .2, 62);
+    if (y === y0 - 1) return C.n0;
+    if (y >= y0 - 3) return bois(x, y, 52, l, .4, 62);
+    return bois(x * .5, y * 3, 92, l, .8, 62);
+  });
+  for (const xc of [x0 + 3, x1 - 6]) zone(t, xc, y0, xc + 3, y0 + 5, (x, y) => (x === xc || y === y0 + 5 - (x - xc)) ? C.n0 : bois(x, y, 110, lumMur(x, y), .3, 62));
+  // la cible : couronne de fer, anneaux crème et noirs, mouche rouge
+  for (let y = cy - R - 1; y <= cy + R + 1; y++) for (let x = cx - R - 1; x <= cx + R + 1; x++) {
+    const d = Math.hypot(x - cx, y - cy);
+    if (d > R + .4) continue;
+    const l = lumMur(x, y) * (1.08 - ((x - cx) + (y - cy)) / (R * 5));
+    let c;
+    if (d > R - .8) c = C.n0;
+    else if (d > R - 2.6) c = (x - cx) + (y - cy) < -6 ? C.z1 : C.z0;
+    else if (d < 2.4) c = d < 1 ? C.o3 : C.o2;
+    else if (d < 3.4) c = C.n0;
+    else {
+      const anneau = Math.floor((R - 2.6 - d) / 3.6);
+      const noir = anneau & 1;
+      const n = (fbm(x * .3, y * .3, 2, 63) - .5) * 26;
+      const v = (noir ? 34 : 196) + n;
+      const [r, g, b] = eclairer(v, v * (noir ? .9 : .9), v * (noir ? .85 : .7), l);
+      c = PAL.tramer(r, g, b, x, y, 2);
+      // trous des javelots d'avant
+      if (hacher(x, y, 64) < .025) c = PAL.teinter(c, C.n0, .7, x, y);
+    }
+    t.pt(x, y, c);
+  }
+  // chiffres peints sur les anneaux, comme au concours
+  texte(t, '1', cx - 1, cy - 12, 1, C.o1);
+  texte(t, '2', cx - 1, cy - 19, 1, C.o2);
+  // trois javelots plantés : tige de frêne, plumes rouges et blanches
+  for (const [px, py, dx, dy, plume] of [[cx - 8, cy - 6, 12, 9, C.q1], [cx + 6, cy + 7, 13, 7, C.m2], [cx + 1, cy - 1, 10, 11, C.q1]]) {
+    // ombre de la tige sur la cible
+    t.ligne(px + 1, py + 2, px + dx - 2, py + dy + 3, PAL.teinter(C.m1, C.n0, .6, px, py));
+    t.ligne(px, py, px + dx, py + dy, C.b2);
+    t.ligne(px + 1, py, px + dx + 1, py + dy, C.b6);
+    t.pt(px, py, C.n0);
+    const ex = px + dx, ey = py + dy;
+    // empennage : plumes en éventail, liseré sombre
+    const clair = plume === C.q1 ? C.o3 : C.w3, fonce = plume === C.q1 ? C.o1 : C.m0;
+    for (let k = 0; k < 6; k++) {
+      const e = Math.min(k, 5 - k) + 1;
+      for (let j = -e; j <= e; j++) t.pt(ex + k, ey + j + (k >> 1), j === -e ? clair : j === e ? fonce : plume);
+      t.pt(ex + k, ey - e - 1 + (k >> 1), C.n0); t.pt(ex + k, ey + e + 1 + (k >> 1), C.n0);
+    }
+    t.vl(ex + 6, ey + 1, ey + 4, C.n0);
+  }
+  // ardoise des points, dans le bas du panneau
+  const ax0 = x0 + 6, ax1 = x1 - 6, ay0 = cy + R + 4, ay1 = y1 - 5;
+  zone(t, ax0, ay0, ax1, ay1, (x, y) => {
+    const bord = Math.min(x - ax0, ax1 - x, y - ay0, ay1 - y);
+    if (bord === 0) return C.n0;
+    if (bord === 1) return bois(x, y, 140, lumMur(x, y), .3, 65);
+    const n = fbm(x * .06, y * .06, 2, 66);
+    return ARDOISE.tramer(22 + n * 14, 26 + n * 16, 25 + n * 14, x, y, 1.4);
+  });
+  texte(t, 'JAVELOT', ((ax0 + ax1) >> 1) - 13, ay0 + 3, 1, C.w3);
+  // bâtons de craie par paquets de cinq
+  for (let g = 0; g < 3; g++) {
+    const gx = ax0 + 5 + g * 15, gy = ay0 + 11;
+    const n = g === 2 ? 3 : 4;
+    for (let k = 0; k < n; k++) t.vl(gx + k * 2, gy, gy + 5, hacher(g, k, 67) < .3 ? C.w1 : C.w2);
+    if (g < 2) t.ligne(gx - 1, gy + 4, gx + 7, gy + 1, C.w2);
+  }
+}
+
+// La chaise de bistrot (bois courbé, cannage) et l'accordéon posé dessus.
+const CHAISE = { cx: 1049, ys: SOL - 30 };
+function chaise(t) {
+  const { cx, ys } = CHAISE;
+  const B = (x, y, v) => bois(x, y, v, lumMur(x, y) * 1.05, .3, 68);
+  // ombre au sol
+  balayerEllipse(cx, SOL + 6, 17, 3, (y, a, b) => { for (let x = a; x <= b; x++) t.teinte(x, y, PAL, C.n0, .55); });
+  // pieds arrière (contre le mur), dossier en arceau
+  for (const xp of [cx - 11, cx + 10]) for (let y = ys - 42; y <= SOL + 2; y++) {
+    t.pt(xp - 1, y, C.n0); t.pt(xp, y, B(xp, y, 130)); t.pt(xp + 1, y, B(xp, y, 70)); t.pt(xp + 2, y, C.n0);
+  }
+  for (let x = cx - 12; x <= cx + 12; x++) {
+    const k = (x - cx) / 12, y = Math.round(ys - 42 - (1 - k * k) * 5);
+    t.pt(x, y - 1, C.n0); t.pt(x, y, B(x, y, 150)); t.pt(x, y + 1, B(x, y, 80)); t.pt(x, y + 2, C.n0);
+  }
+  // l'anneau du dossier, en bois courbé
+  for (let a = 0; a < Math.PI * 2; a += .03) {
+    const x = Math.round(cx + Math.cos(a) * 7), y = Math.round(ys - 24 + Math.sin(a) * 11);
+    t.pt(x, y, Math.cos(a) < -.3 ? B(x, y, 140) : B(x, y, 80));
+  }
+  // assise cannée vue un peu d'en haut
+  balayerEllipse(cx, ys, 14, 4, (y, a, b) => { for (let x = a; x <= b; x++) {
+    const bord = x === a || x === b || y === ys - 4;
+    t.pt(x, y, bord ? C.n0 : (Math.abs(x - a) < 2 || Math.abs(x - b) < 2) ? B(x, y, 120) : (((x + y) & 1) ? C.k5 : C.k3));
+  } });
+  zone(t, cx - 13, ys + 3, cx + 13, ys + 5, (x, y) => y === ys + 5 ? C.n0 : B(x, y, y === ys + 3 ? 140 : 90));
+  // pieds avant, un peu évasés, et l'anneau d'entretoise
+  for (const s of [-1, 1]) for (let y = ys + 6; y <= SOL + 7; y++) {
+    const xp = cx + s * 12 + Math.round(s * (y - ys) * .06) - (s > 0 ? 1 : 0);
+    t.pt(xp - 1, y, C.n0); t.pt(xp, y, B(xp, y, 140)); t.pt(xp + 1, y, B(xp, y, 76)); t.pt(xp + 2, y, C.n0);
+  }
+  for (let x = cx - 11; x <= cx + 11; x++) { const k = (x - cx) / 11, y = Math.round(SOL - 6 + (1 - k * k) * 2); t.pt(x, y, B(x, y, 110)); t.pt(x, y + 1, C.n0); }
+
+  // L'ACCORDÉON, debout sur l'assise, calé contre le dossier
+  const ax0 = cx - 16, ax1 = cx + 15, ay1 = ys - 2, ay0 = ay1 - 23;
+  for (let y = ay0; y <= ay1; y++) for (let x = ax0; x <= ax1; x++) {
+    const i = x - ax0, j = y - ay0;
+    let c;
+    if (x === ax0 || x === ax1 || y === ay0 || y === ay1) c = C.n0;
+    else if (i <= 12) {
+      // côté chant : clavier piano, coffre de celluloïd rouge nacré, grille
+      if (i >= 1 && i <= 4 && j >= 2 && j <= 21) {
+        const touche = (j - 2) % 3 === 2;
+        c = touche ? C.m0 : (i === 4 ? C.m1 : C.m3);
+        if (i <= 2 && (j - 2) % 6 > 2 && (j - 2) % 6 < 5) c = C.n0;      // touches noires
+      } else if (i === 5) c = C.n0;
+      else if (j < 5) c = ((i + j) & 1) ? C.c4 : C.c1;                     // grille chromée
+      else {
+        const n = bruit(x * .5, y * .5, 69);
+        c = n > .78 ? C.q5 : n > .66 ? C.q4 : (i > 10 ? C.o1 : i === 6 ? C.o3 : C.q1);   // nacre
+      }
+    } else if (i <= 20) {
+      // soufflet : plis noirs, coins de laiton
+      const pli = (i - 13) & 1;
+      c = (j <= 1 || j >= 21) ? ((i & 1) ? C.c4 : C.c2) : pli ? C.z1 : C.n1;
+      if (!pli && (j % 4 === 0)) c = C.z0;
+    } else {
+      // côté basses : coffre rouge et boutons nacrés en quinconce
+      c = i === 21 ? C.n0 : i > 28 ? C.o1 : C.q1;
+      if (i >= 22 && i <= 28 && j >= 4 && j <= 20 && ((i - 22) % 3 === 0) && ((j + ((i - 22) % 6 ? 1 : 0)) % 3 === 0)) c = C.m3;
+    }
+    t.pt(x, y, c);
+  }
+  // reflet de la lampe sur le celluloïd, sangle de cuir
+  t.vl(ax0 + 7, ay0 + 6, ay0 + 13, C.q5);
+  for (let j = 0; j < 14; j++) { t.pt(ax1 + 1, ay0 + 4 + j, C.b3); t.pt(ax1 + 2, ay0 + 5 + j, C.b1); }
+  t.hl(ax0 + 22, ax0 + 27, ay0 - 1, C.b3); t.pt(ax0 + 24, ay0 - 2, C.c3);
+}
+
+// La porte basse de la cave, cintrée, entrouverte : un rai de lumière.
+const CAVE = { x0: 1064, x1: 1108, y0: 198, y1: SOL };
+const CAVE_R = (CAVE.x1 - CAVE.x0) / 2, CAVE_CX = (CAVE.x0 + CAVE.x1) / 2, CAVE_YA = CAVE.y0 + CAVE_R;
+const RAI = { x: CAVE.x0 + 3 };          // la fente, côté gauche (gonds à droite)
+let RAI_SOL = null;                       // [indices, couleur allumée, couleur éteinte]
+function dansCave(x, y) { return y >= CAVE_YA ? (x >= CAVE.x0 && x <= CAVE.x1 && y < CAVE.y1) : Math.hypot(x - CAVE_CX, y - CAVE_YA) <= CAVE_R; }
+function cave(t) {
+  const { x0, x1, y1 } = CAVE, cx = CAVE_CX, ya = CAVE_YA, r = CAVE_R;
+  // arc de voussoirs de brique et jambages de pierre
+  for (let y = CAVE.y0 - 8; y < y1; y++) for (let x = x0 - 8; x <= x1 + 8; x++) {
+    if (dansCave(x, y)) continue;
+    const dd = y >= ya ? Math.max(x0 - x, x - x1, 0) : Math.hypot(x - cx, y - ya) - r;
+    if (dd > 7) continue;
+    const l = lumMur(x, y);
+    let c;
+    if (dd > 6.2) c = C.n0;
+    else if (y < ya) {
+      const a = Math.atan2(y - ya, x - cx), seg = Math.floor((a + Math.PI) / Math.PI * 9);
+      const fr = (a + Math.PI) / Math.PI * 9 - seg;
+      if (fr < .12) c = C.j1;
+      else { const v = 118 + (hacher(seg, 0, 70) - .5) * 40 - dd * 4; const [rr, g, b] = eclairer(v, v * .38, v * .27, l); c = BRIQUE.tramer(rr, g, b, x, y, 2.4); }
+    } else {
+      const bloc = Math.floor((y - ya) / 11);
+      if ((y - ya) % 11 === 0) c = C.j1;
+      else { const v = 120 + (hacher(bloc, x > cx ? 1 : 0, 71) - .5) * 30 - dd * 6 + (fbm(x * .2, y * .2, 2, 72) - .5) * 20; const [rr, g, b] = eclairer(v, v * .86, v * .7, l); c = CLAIR.tramer(rr, g, b, x, y, 2); }
+    }
+    t.pt(x, y, c);
+  }
+  // le battant : planches de chêne noirci, ferrures
+  for (let y = CAVE.y0; y < y1; y++) for (let x = x0; x <= x1; x++) {
+    if (!dansCave(x, y)) continue;
+    const l = lumMur(x, y) * .85;
+    const pl = Math.floor((x - x0) / 8), p = (x - x0) % 8;
+    let c = p === 0 ? C.n0 : bois(x, y * 2 + pl * 23, (p === 1 ? 70 : 54) + hacher(pl, 1, 73) * 14, l, .8, 73);
+    // bord intérieur ombré sous l'arc
+    const dd = y >= ya ? Math.min(x - x0, x1 - x) : r - Math.hypot(x - cx, y - ya);
+    if (dd < 2) c = C.n0;
+    t.pt(x, y, c);
+  }
+  // pentures (gonds à droite), clous
+  for (const yp of [ya + 4, y1 - 16]) {
+    zone(t, x0 + 12, yp, x1 - 1, yp + 2, (x, y) => y === yp ? C.z1 : y === yp + 2 ? C.n0 : C.z0);
+    for (let x = x0 + 15; x < x1 - 2; x += 7) t.pt(x, yp + 1, C.w1);
+    balayerDisque(x0 + 12, yp + 1, 2, (y, a, b) => t.hl(a, b, y, C.z0));
+  }
+  // anneau de tirage
+  for (let a = 0; a < Math.PI * 2; a += .2) t.pt(Math.round(x0 + 11 + Math.cos(a) * 3), Math.round(ya + 28 + Math.sin(a) * 3), Math.sin(a) < 0 ? C.z1 : C.n0);
+  // le battant est entrouvert : par la fente, l'escalier de la cave éclairé
+  for (let y = CAVE.y0; y < y1; y++) {
+    if (!dansCave(RAI.x, y)) continue;
+    const marche = y > y1 - 30 && ((y1 - y) % 7) < 2;
+    t.pt(RAI.x - 2, y, C.n0); t.pt(RAI.x - 1, y, marche ? C.a3 : C.l1); t.pt(RAI.x, y, C.l2); t.pt(RAI.x + 1, y, marche ? C.a2 : C.l1); t.pt(RAI.x + 2, y, C.n0);
+  }
+  // seuil de pierre, filet de lumière dessous
+  zone(t, x0 - 6, y1 - 3, x1 + 6, y1 + 1, (x, y) => y === y1 - 3 ? C.k5 : y === y1 + 1 ? C.n0 : C.k3);
+  t.hl(RAI.x - 1, RAI.x + 10, y1 - 3, C.a3);
+  // halo chaud sur le mur et sur le battant, autour de la fente
+  for (let y = CAVE.y0 - 4; y < y1; y++) for (let x = x0 - 14; x <= RAI.x + 14; x++) {
+    if (Math.abs(x - RAI.x) < 3) continue;
+    const k = .34 * Math.exp(-((x - RAI.x) ** 2) / 40);
+    t.teinte(x, y, PAL, C.a3, k);
+  }
+  // le rai s'allonge sur le carrelage, vers nous, en s'élargissant
+  const idx = [], on = [], off = [];
+  for (let y = y1 + 2; y < y1 + 110; y++) {
+    const k = (y - y1) / 110;
+    const xa = RAI.x - 2 - (y - y1) * .42, xb = RAI.x + 2 + (y - y1) * .2;
+    for (let x = Math.floor(xa); x <= Math.ceil(xb); x++) {
+      const bord = Math.min(x - xa, xb - x) / Math.max(1, (xb - xa) * .5);
+      const f = .42 * (1 - k) * lisse(0, .35, bord);
+      if (f < .03) continue;
+      const i = y * W + x;
+      idx.push(i); off.push(t.px[i]);
+      t.px[i] = PAL.teinter(t.px[i], k < .3 ? C.l1 : C.a4, f, x, y);
+      on.push(t.px[i]);
+    }
+  }
+  RAI_SOL = [Uint32Array.from(idx), Uint32Array.from(on), Uint32Array.from(off)];
+  // la pancarte au-dessus : PRIVÉ — CAVE À BIÈRE
+  const px0 = 1056, px1 = 1116, py0 = 168, py1 = 187;
+  t.ligne(px0 + 6, py0, cx, py0 - 8, C.z0); t.ligne(px1 - 6, py0, cx, py0 - 8, C.z0); t.pt(cx, py0 - 9, C.c3);
+  zone(t, px0, py0, px1, py1, (x, y) => {
+    const bord = Math.min(x - px0, px1 - x, y - py0, py1 - y);
+    if (bord === 0) return C.n0;
+    if (bord === 1) return bois(x, y, 130, lumMur(x, y), .3, 74);
+    return bois(x, y * 3, 92, lumMur(x, y), .9, 74);
+  });
+  texte(t, 'PRIVE !', cx - (largeur('PRIVE !') >> 1), py0 + 3, 1, C.o3, C.n0);
+  texte(t, 'CAVE A BIERE', cx - (largeur('CAVE A BIERE') >> 1), py0 + 11, 1, C.m2, C.n0);
+}
+
+// Les fûts couchés, empilés en pyramide sur un madrier (OBSTACLE).
+function fut(t, cx, cy, R, graine, marque) {
+  // le corps du fût, qui fuit derrière le fond : on en voit le dessus
+  for (let y = cy - R - 8; y <= cy; y++) for (let x = cx - R; x <= cx + R; x++) {
+    const dc = Math.hypot(x - cx, y - (cy - 7));
+    if (dc > R - .5 || Math.hypot(x - cx, y - cy) <= R + .3) continue;
+    const l = lumMur(x, y - 30) * 1.15;
+    let c;
+    if (dc > R - 1.5) c = C.n0;
+    else if (Math.abs(y - (cy - R - 3.5) - Math.abs(x - cx) * .1) < 1.1) c = C.z0;          // cercle de fer
+    else c = (x - cx + 100) % 6 === 0 ? C.b1 : bois(x, y * 2, 108 + hacher(Math.floor((x - cx + 100) / 6), graine, 75) * 26, l, .5, 75);
+    t.pt(x, y, c);
+  }
+  // le fond : bout des douves en couronne, puis les planches du fond en retrait
+  for (let y = cy - R; y <= cy + R; y++) for (let x = cx - R; x <= cx + R; x++) {
+    const d = Math.hypot(x - cx, y - cy);
+    if (d > R + .3) continue;
+    const l = lumMur(x, y - 30) * (1.15 - ((x - cx) + (y - cy)) / (R * 4.5));
+    let c;
+    if (d > R - .8) c = C.n0;
+    else if (d > R - 4.5) {
+      const a = Math.atan2(y - cy, x - cx), s = Math.floor((a + Math.PI) / (Math.PI * 2) * 22), fr = (a + Math.PI) / (Math.PI * 2) * 22 - s;
+      c = fr < .14 ? C.b1 : bois(x * 2, y * 2, 132 + hacher(s, graine, 76) * 30, l, .4, 76);
+    } else if (d > R - 5.6) c = C.n1;
+    else {
+      const pl = Math.floor((y - cy + R) / 8);
+      c = (y - cy + R) % 8 === 0 ? C.b1 : bois(x * .4, y * 4 + pl * 17, 84 + hacher(pl, graine, 77) * 16, l, .9, 77);
+      if (d > R - 7.5 && (y - cy) > 0) c = PAL.teinter(c, C.n0, .35, x, y);   // ombre du jable
+    }
+    t.pt(x, y, c);
+  }
+  // cercle de fer juste derrière la couronne (on le voit sur le haut)
+  for (let x = cx - R + 3; x <= cx + R - 3; x++) { const y = Math.round(cy - Math.sqrt(Math.max(0, R * R - (x - cx) ** 2)) - 1); if (y < cy - 6) t.pt(x, y, (x & 3) ? C.z1 : C.z0); }
+  if (marque) texte(t, marque, cx - (largeur(marque) >> 1), cy - 2, 1, C.w2);
+}
+function futs(t) {
+  const y0 = 313;
+  // ombre au sol, sous le madrier
+  for (let y = y0 + 5; y < y0 + 12; y++) for (let x = 1102; x < W; x++) t.teinte(x, y, PAL, C.n0, .6 - (y - y0 - 5) * .07);
+  // ombre portée sur le mur derrière la pyramide
+  for (let y = 216; y < SOL; y++) for (let x = 1100; x < 1112; x++) t.teinte(x, y, PAL, C.n0, .4 * (1 - (x - 1100) / 12));
+  fut(t, 1154, 253, 22, 1, 'ICHI');
+  fut(t, 1130, 291, 22, 2, 'XXX');
+  fut(t, 1176, 291, 22, 3, null);
+  // robinet de laiton du fût de droite, goutte figée, marque à la craie
+  t.hl(1174, 1180, 296, C.c4); t.hl(1174, 1180, 297, C.c1); t.vl(1176, 298, 301, C.c3); t.pt(1176, 302, C.a3);
+  texte(t, '1 AN', 1169, 282, 1, C.w2);
+  // cales de bois sous les fûts du bas
+  for (const xc of [1108, 1152, 1197]) balayerPoly([[xc - 5, y0], [xc + 5, y0], [xc, y0 - 6]], (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, x === a || x === b ? C.n0 : bois(x, y, 120, lumMur(x, y - 40), .4, 78)); });
+  // le madrier
+  zone(t, 1104, y0, W - 1, y0 + 5, (x, y) => {
+    const l = lumMur(x, 250);
+    if (y === y0 || y === y0 + 5 || x === 1104) return C.n0;
+    if (y === y0 + 1) return bois(x, y, 150, l, .3, 79);
+    return bois(x * .3, y * 3, 84, l, .8, 79);
+  });
+}
+// Une affiche de bal musette, punaisée au-dessus des fûts.
+function affiche(t) {
+  const x0 = 1128, x1 = 1180, y0 = 96, y1 = 168;
+  for (let y = y0 + 2; y <= y1 + 3; y++) for (let x = x0 - 3; x < x0; x++) t.teinte(x, y, PAL, C.n0, .35);
+  zone(t, x0, y0, x1, y1, (x, y) => {
+    // papier jauni, gondolé, coin du bas déchiré
+    if (x > x1 - (y - y1 + 9) && y > y1 - 9) return 0;
+    const n = fbm(x * .12, y * .12, 3, 80);
+    const l = lumMur(x, y) * (.9 + n * .2);
+    const v = 170 + (n - .5) * 40 - (x === x0 || y === y0 ? 40 : 0);
+    const [r, g, b] = eclairer(v, v * .86, v * .62, l);
+    return SEPIA.tramer(r, g, b, x, y, 1.6);
+  });
+  const m = x => ((x0 + x1) >> 1) - (largeur(x) >> 1);
+  texte(t, 'GRAND', m('GRAND'), y0 + 5, 1, C.o1);
+  texte(t, 'BAL', m('BAL') - 5, y0 + 12, 2, C.o2, C.o1);
+  texte(t, 'MUSETTE', m('MUSETTE'), y0 + 25, 1, C.o1);
+  // un accordéon dessiné à l'encre
+  zone(t, ((x0 + x1) >> 1) - 9, y0 + 34, ((x0 + x1) >> 1) + 9, y0 + 46, (x, y) => {
+    const i = x - (((x0 + x1) >> 1) - 9);
+    if (i < 6) return i === 0 || y === y0 + 34 || y === y0 + 46 ? C.s0 : C.o2;
+    if (i < 12) return (i & 1) ? C.s0 : C.s2;
+    return i === 18 || y === y0 + 34 || y === y0 + 46 ? C.s0 : C.o2;
+  });
+  texte(t, 'SAMEDI', m('SAMEDI'), y0 + 51, 1, C.s0);
+  texte(t, 'BIERE 2 F', m('BIERE 2 F'), y0 + 59, 1, C.s1);
+  // punaises
+  for (const [x, y] of [[x0 + 2, y0 + 2], [x1 - 2, y0 + 2], [x0 + 2, y1 - 2]]) { t.pt(x, y, C.c4); t.pt(x + 1, y + 1, C.c1); }
+}
+
+// ---------------------------------------------------------------------------
 // La plinthe et le carrelage
 // ---------------------------------------------------------------------------
 const VY = -520, BU = 17.2, AV = 22000;
+// Colonne de carreaux sous le pixel x. Jusqu'à x = 720, la perspective
+// d'origine (point de fuite à 480). Au-delà, les joints se redressent
+// doucement (vers des joints qui reculent droit, largeur du rang y = 430) :
+// sans ça, à 1200 px, ils se coucheraient à 45°. Le redressement est réparti
+// sur 480 px pour que les carreaux ne s'étirent pas.
+const DREF = 430 - VY;
+function solU(x, d) {
+  const uo = (x - 480) * BU / d + 100;
+  if (x <= 720) return uo;
+  const ur = (x - 480) * BU / DREF + 100;
+  return uo + (ur - uo) * .75 * lisse(720, 1200, x);
+}
 function carrelage(t) {
   for (let y = SOL; y < H; y++) {
-    const d = y - VY, v = AV / d, pv = d * d / AV, pu = d / BU;
+    const d = y - VY, v = AV / d, pv = d * d / AV;
     for (let x = 0; x < W; x++) {
-      const u = (x - 480) * BU / d + 100;
+      const u = solU(x, d);
+      const du = x < 720 ? BU / d : solU(x + 1, d) - u;
       const iu = Math.floor(u), iv = Math.floor(v), fu = u - iu, fv = v - iv;
       const l = lumSol(x, y);
-      const joint = fu * pu < 1.2 || fv * pv < 1.1;
+      const joint = fu < 1.2 * du || fv * pv < 1.1;
       const damier = (iu + iv) & 1;
       // usure : là où l'on passe, le motif part, le ciment gris remonte
       const passage = Math.exp(-((x - 480) ** 2) / (2 * 300 * 300)) * lisse(SOL, SOL + 120, y);
@@ -922,6 +1304,7 @@ function plinthe(t) {
   zone(t, 0, SOL - 10, W - 1, SOL - 1, (x, y) => {
     if (t.px[y * W + x] && (x >= CPT.x0 - 6 && x <= CPT.x1 + 6)) return 0;
     if ((x >= PORTE.x0 && x <= PORTE.x1)) return 0;
+    if (x >= CAVE.x0 - 6 && x <= CAVE.x1 + 6) return 0;
     if (y === SOL - 10) return C.n0;
     if (y === SOL - 9) return bois(x, y, 140, lumMur(x, y), .2);
     return bois(x, y, 60, lumMur(x, y), .6, 44);
@@ -947,6 +1330,11 @@ function peindreFond() {
   billard(t);
   vitrail(t);
   tonneaux(t);
+  javelot(t);
+  affiche(t);
+  cave(t);
+  chaise(t);
+  futs(t);
   arriereBar(t);
   comptoir(t);
   pompes(t);
@@ -963,7 +1351,7 @@ function peindreFond() {
   }
   // vignettage des coins hauts
   for (let y = 0; y < SOL; y++) for (let x = 0; x < W; x++) {
-    const k = Math.max(0, (Math.abs(x - 480) / 480) ** 3 * .5 + (1 - y / 160) * .2 - .1);
+    const k = Math.max(0, (x < 480 ? (480 - x) / 480 : (x - 480) / 720) ** 3 * .5 + (1 - y / 160) * .2 - .1);
     if (k > 0) t.teinte(x, y, PAL, C.n0, k);
   }
   // versions atténuées des zones éclairées, pour le vacillement
@@ -1080,6 +1468,25 @@ export function creer() {
       const on = Math.sin(temps * 5 + k * 2) > .2;
       if (!on) continue;
       t.pt(x, y, C.c5); t.teinte(x - 1, y, PAL, C.c4, .6); t.teinte(x + 1, y, PAL, C.c4, .6); t.teinte(x, y - 1, PAL, C.c4, .6); t.teinte(x, y + 1, PAL, C.c4, .6);
+    }
+
+    // La cave : l'ampoule d'en bas frémit, et de temps en temps quelqu'un
+    // passe dans l'escalier — son ombre bouche la fente et éteint le rai.
+    const pc = temps % 7.3;
+    const ombre = pc > 5.3 && pc < 6.1;
+    const frem = hacher(Math.floor(temps * 10), 7, 56) < .12;
+    if (ombre || frem) {
+      const [idx, on, off] = RAI_SOL;
+      if (ombre) for (let k = 0; k < idx.length; k++) t.px[idx[k]] = off[k];
+      else for (let k = 0; k < idx.length; k += 2) t.px[idx[k]] = off[k];
+      // l'ombre descend la fente de haut en bas
+      const yo = CAVE.y0 + Math.round((pc - 5.3) / .8 * (CAVE.y1 - CAVE.y0 + 40)) - 20;
+      for (let y = CAVE.y0; y < CAVE.y1; y++) {
+        if (!dansCave(RAI.x, y)) continue;
+        const noir = ombre && Math.abs(y - yo) < 26;
+        t.pt(RAI.x - 1, y, noir ? C.n1 : C.a2); t.pt(RAI.x, y, noir ? C.a0 : C.l1); t.pt(RAI.x + 1, y, noir ? C.n1 : C.a2);
+      }
+      if (ombre) t.hl(RAI.x - 1, RAI.x + 10, CAVE.y1 - 3, C.k3);
     }
     return t;
   }

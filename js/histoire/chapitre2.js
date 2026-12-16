@@ -23,6 +23,11 @@ import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD } from '../render/hd/persos-hd.js';
 import { susanooLibre } from '../render/susanoo.js';
 import { prechargerHD } from './decors-hd/index.js';
+import * as DGA from './decors-hd/gare.js';
+import * as DCO from './decors-hd/coron.js';
+import * as DES from './decors-hd/estaminet.js';
+import * as DST from './decors-hd/stade.js';
+import * as DCA from './decors-hd/cave.js';
 
 const B = [50, 206, 910, 540];
 export const SALLES = {
@@ -39,6 +44,20 @@ export const SALLES = {
   beffroi: { id: 'beffroi', decor: 'beffroi', bornes: [50, 250, 910, 540], depart: [480, 520], titre: 'LE BEFFROI ÉTERNEL', sous: 'SALLE 6 · GARDIEN ÉTERNEL DE LA FRICADELLE' },
 };
 SALLES.vaisseau_cine = { ...SALLE_VAISSEAU, id: 'vaisseau_cine' };
+// Les vraies dimensions des décors larges (BORNES/OBSTACLES en pieds, SORTIE en centre)
+for (const [id, m] of Object.entries({ gare: DGA, coron: DCO, estaminet: DES, stade: DST, cave: DCA })) {
+  const S = SALLES[id];
+  if (m.LARGEUR) S.largeur = m.LARGEUR;
+  if (m.BORNES) S.bornes = [m.BORNES[0], m.BORNES[1] - 48, m.BORNES[2], m.BORNES[3] - 48];
+  if (m.OBSTACLES) S.murs = m.OBSTACLES;
+  if (m.SORTIE) S.sortie = m.SORTIE;
+}
+// les objets qui cassent, répartis le long des salles larges
+SALLES.gare.cassables.push(['cartons', 1120, 300], ['bouteilles', 1500, 520], ['poubelle', 1990, 290], ['cartons', 2200, 520]);
+SALLES.coron.cassables = [['poubelle', 200, 280], ['cartons', 470, 540], ['bouteilles', 900, 300], ['cartons', 1500, 520], ['poubelle', 2120, 280], ['cartons', 2390, 540], ['cartons', 2520, 280], ['bouteilles', 2780, 520]];
+SALLES.stade.cassables = [['borne', 640, 290], ['borne', 1200, 290], ['borne', 1560, 290], ['borne', 2280, 290]];
+SALLES.cave.cassables = [['cartons', 360, 300], ['cartons', 1100, 520], ['cartons', 1550, 300], ['cartons', 2290, 520], ['cartons', 1910, 540]];
+SALLES.estaminet.cassables.push(['bouteilles', 1080, 520]);
 export const ORDRE = ['gare', 'coron', 'estaminet', 'stade', 'cave', 'beffroi'];
 export const BOSS_FINAL = 'beffroi';
 
@@ -120,13 +139,18 @@ async function lacher($, v, ou, pause = 170) {
   }
   return l.length;
 }
+// autour de ce que voit la caméra (les salles larges défilent)
+const vue = () => { const b = M.salle.bornes, cx = M.cam.cx ?? 480; return { b, cx, g: Math.max(b[0], cx - 450), d: Math.min(b[2], cx + 450) }; };
 const bords = () => {
-  const r = Math.random();
-  if (r < .35) return [930, 260 + Math.random() * 270];
-  if (r < .7) return [40, 260 + Math.random() * 270];
-  return [120 + Math.random() * 720, 230];
+  const { b, g, d } = vue(), r = Math.random(), y = () => b[1] + 30 + Math.random() * (b[3] - b[1] - 40);
+  if (r < .35) return [d, y()];
+  if (r < .7) return [g, y()];
+  return [g + 80 + Math.random() * Math.max(10, d - g - 160), b[1] - 10];
 };
+const haut = () => { const { b, g, d } = vue(); return [g + 40 + Math.random() * Math.max(10, d - g - 80), b[1] - 20]; };
 // La vie d'un boss : un peu plus par joueur en plus
+// quelqu'un de l'équipe a dépassé x
+const passe = x => quand(() => M.joueurs.some(q => !q.mort && q.x > x));
 const vieBoss = base => base * selonGroupe(10) / 10;
 
 // ---- LE SUSANO DES GARDIENS ----------------------------------------------------------
@@ -140,12 +164,15 @@ SUSANO.dessiner = (g, e, t, theme) => {
 // La zone d'un coup de Susano, au sol : elle se remplit, puis le coup tombe.
 // Dessinée par un accessoire NOMMÉ : la coop la montre aussi aux coéquipiers.
 Object.assign(DESSINS_PROPS, {
-  zoneCoup(g, p, t, x0, y0, x1, y1, larg, coul, t0, duree) {
+  zoneCoup(g, p, t, x0, y0, x1, y1, larg, coul, t0, duree, a0 = 0, a1 = 1) {
     const k = Math.min(1, (t - t0) / duree), a = Math.atan2(y1 - y0, x1 - x0), L2 = Math.hypot(x1 - x0, y1 - y0);
+    const u0 = L2 * a0, u1 = L2 * a1, kk = Math.max(u0, Math.min(u1, L2 * k));
     g.save(); g.translate(x0, y0); g.rotate(a); g.scale(1, .55);
-    g.globalAlpha = .18 + .12 * Math.sin(t * 30); g.fillStyle = coul; g.fillRect(0, -larg / 2, L2, larg);
-    g.globalAlpha = .5; g.fillRect(0, -larg / 2, L2 * k, larg);
-    g.globalAlpha = .9; g.strokeStyle = coul; g.lineWidth = 3; g.setLineDash([10, 8]); g.strokeRect(0, -larg / 2, L2, larg);
+    g.globalAlpha = .18 + .12 * Math.sin(t * 30); g.fillStyle = coul; g.fillRect(u0, -larg / 2, u1 - u0, larg);
+    g.globalAlpha = .5; if (kk > u0) g.fillRect(u0, -larg / 2, kk - u0, larg);
+    g.globalAlpha = .9; g.fillRect(u0, -larg / 2, u1 - u0, 3); g.fillRect(u0, larg / 2 - 3, u1 - u0, 3);
+    if (a0 === 0) g.fillRect(0, -larg / 2, 3, larg);
+    if (a1 === 1) g.fillRect(L2 - 3, -larg / 2, 3, larg);
     g.restore();
   },
   // le halo d'un sceau à briser (les âmes des Gardiens, au Beffroi)
@@ -162,8 +189,12 @@ function preparerCoup(e, { long = 440, larg = 70, degats = 18, delai = .85, coul
   const x0 = e.x, y0 = e.y + 40;
   const n = Math.hypot(j.x - x0, j.y + 40 - y0) || 1;
   const x1 = x0 + (j.x - x0) / n * long, y1 = y0 + (j.y + 40 - y0) / n * long;
-  const prop = propDessine('zoneCoup', [x0, y0, x1, y1, larg, coul, M.temps, delai], { x: x0, y: 0, sol: true });
-  e.coup = { t: 0, delai, x0, y0, x1, y1, larg, degats, coul, prop, fait: false };
+  const props = [];
+  for (let i = 0; i < 3; i++) {
+    const mx = x0 + (x1 - x0) * (i + .5) / 3, my = y0 + (y1 - y0) * (i + .5) / 3;
+    props.push(propDessine('zoneCoup', [x0, y0, x1, y1, larg, coul, M.temps, delai, i / 3, (i + 1) / 3], { x: mx, y: my + 70, sol: true }));
+  }
+  e.coup = { t: 0, delai, x0, y0, x1, y1, larg, degats, coul, props, fait: false };
   e.face = x1 >= x0 ? 1 : -1;
   son('special');
 }
@@ -175,7 +206,7 @@ function majCoup(e, dt) {
   if (!c.fait) e.sabre = -1.1 - .6 * Math.min(1, c.t / c.delai);
   if (!c.fait && c.t >= c.delai) {
     c.fait = true; e.sabre = .9; e.trace = 1;
-    const i = M.props.indexOf(c.prop); if (i >= 0) M.props.splice(i, 1);
+    retirer(c.props);
     M.secousse = Math.max(M.secousse, 12); M.flash = .12; M.flashCouleur = c.coul;
     son('bigbounce');
     for (let k = 0; k <= 6; k++) eclat(c.x0 + (c.x1 - c.x0) * k / 6, c.y0 - 20 + (c.y1 - c.y0) * k / 6, c.coul, 6, 200);
@@ -191,8 +222,9 @@ function majCoup(e, dt) {
   if (c.t >= c.delai + .45) e.coup = null;
 }
 function annulerCoup(e) {
-  if (e.coup) { const i = M.props.indexOf(e.coup.prop); if (i >= 0) M.props.splice(i, 1); e.coup = null; }
+  if (e.coup) { retirer(e.coup.props); e.coup = null; }
 }
+function retirer(l) { for (const p of l) { const i = M.props.indexOf(p); if (i >= 0) M.props.splice(i, 1); } }
 
 // Un Gardien : il dérive dans la moitié haute, tire selon son trésor, et une
 // fois son Susano levé, frappe avec. cfg : vitesse, tir(e, v), cadence,
@@ -214,7 +246,7 @@ function iaGardien(e, dt, cfg) {
     return;
   }
   if (!e.charging && !e.coup) {
-    e.but = e.but && Math.hypot(e.but.x - e.x, e.but.y - e.y) > 12 ? e.but : { x: 160 + Math.random() * 640, y: 290 + Math.random() * 150 };
+    if (!(e.but && Math.hypot(e.but.x - e.x, e.but.y - e.y) > 12)) { const { g, d } = vue(); e.but = { x: g + 110 + Math.random() * Math.max(10, d - g - 220), y: 290 + Math.random() * 150 }; }
     const n = Math.hypot(e.but.x - e.x, e.but.y - e.y) || 1;
     e.dep = { x: (e.but.x - e.x) / n * cfg.vitesse, y: (e.but.y - e.y) / n * cfg.vitesse };
   }
@@ -330,8 +362,21 @@ async function gare($) {
   ]));
   m.cache = true;
   cine(false);
+  objectif('Longe la voie de garage ►');
+  await $(passe(1000));
+  toast('« CH\'EST NOUS L\'CHARBON, BILOUTE ! » — i sortent des wagons !', '#ff7a2a');
+  objectif('Les Gueules Noires sautent des wagons !');
+  const W_ = DGA.WAGONS || [[1060, 172], [1210, 169], [1360, 172]];
+  await $(lacher($, { g: 3, l: 1 }, () => { const w = W_[Math.floor(Math.random() * W_.length)]; return [w[0] + (Math.random() - .5) * 60, SALLES.gare.bornes[1] - 10]; }, 260));
+  await $(tousVaincus());
+  objectif('Continue vers l\'poste d\'aiguillage ►');
+  await $(passe(1550));
+  toast('LA DRACHE ! Les pêcheurs en ciré sortent d\'sous l\'pluie !', '#f0c020');
+  objectif('Repousse les pêcheurs');
+  await $(lacher($, { l: 2, g: 2 }, bords));
+  await $(tousVaincus());
   ouvrirSortie();
-  objectif('Va vers les corons');
+  objectif('Va vers les corons ►');
   await $(sortir());
 }
 
@@ -361,10 +406,17 @@ async function coron($) {
   await $(quand(() => debout() <= 2));
   await $(lacher($, { g: 3, l: 2 }, bords));
   await $(tousVaincus());
+  objectif('Traverse la ducasse ►');
+  await $(passe(900));
+  toast('« LA DUCASSE, CH\'EST À NOUS, BILOUTE ! » — des supporters sur les chevaux d\'bois !', '#ff3a4a');
+  await $(lacher($, { r: 3, g: 1 }, bords));
+  await $(tousVaincus());
+  objectif('Va jusqu\'à l\'estaminet ►');
+  await $(passe(2150));
   // le Géant
   await $(attendre(500));
   M.secousse = 10; son('bigbounce');
-  const gayant = geant(820, 260, { nom: 'L\'GÉANT GAYANT', vie: selonGroupe(1) * 280, taille: 1.6, degats: 22, credits: [50, 80] });
+  const gayant = geant(Math.min(2700, (M.cam.cx ?? 2300) + 380), 260, { nom: 'L\'GÉANT GAYANT', vie: selonGroupe(1) * 280, taille: 1.6, degats: 22, credits: [50, 80] });
   cine(true);
   await $(attendre(900));
   await $(parler([
@@ -416,12 +468,12 @@ async function estaminet($) {
   let tournee = false;
   await $(quand(() => {
     barreBoss('GARDIEN DE LA BIÈRE', e.vie / e.vieMax);
-    if (!tournee && e.vie <= e.vieMax * .75) { tournee = true; toast('« TOURNÉE GÉNÉRALE, BILOUTE ! »', '#ffb02e'); lacher($, { b: 2 }, () => [Math.random() < .5 ? 80 : 880, 280 + Math.random() * 200]).catch(() => { }); }
+    if (!tournee && e.vie <= e.vieMax * .75) { tournee = true; toast('« TOURNÉE GÉNÉRALE, BILOUTE ! »', '#ffb02e'); lacher($, { b: 2 }, bords).catch(() => { }); }
     return e.vie <= e.vieMax * .5;
   }));
   await $(reveil($, e, 'biere', 'Ti m\'as énervé, biloute… Cha fait mille ans qu\'elle fermente. SUSANO D\'LA MOUSSE !', '#ffb02e'));
   objectif('Esquive la bouteille du Susano (la zone au sol), puis frappe');
-  lacher($, { b: 2 }, () => [Math.random() < .5 ? 80 : 880, 300 + Math.random() * 200]).catch(() => { });
+  lacher($, { b: 2 }, bords).catch(() => { });
   await $(quand(() => { barreBoss('GARDIEN DE LA BIÈRE', e.vie / e.vieMax); return e.mort; }));
   barreBoss(null); annulerCoup(e);
   for (const p of M.projectiles) if (p.camp === 'ennemi') p.mort = true;
@@ -452,14 +504,20 @@ async function stade($) {
   await $(parler([L(null, 'Le stade est plein à craquer. Sous la pluie, vingt mille voix chantent la même chose.'), L(null, '« ALLEZ VA ! ALLEZ VA ! ALLEZ VA ! »')]));
   cine(false);
   objectif('Les supporters descendent des tribunes !');
-  await $(lacher($, { r: 4 }, () => [80 + Math.random() * 800, 230]));
+  await $(lacher($, { r: 4 }, haut));
   await $(quand(() => debout() <= 2));
-  await $(lacher($, { r: 3, g: 2 }, () => [80 + Math.random() * 800, 230]));
+  await $(lacher($, { r: 3, g: 2 }, haut));
   await $(tousVaincus());
+  objectif('Avance vers l\'rond central ►');
+  await $(passe(1000));
+  toast('LES BANCS D\'TOUCHE SE VIDENT, BILOUTE !', '#ff3a4a');
+  await $(lacher($, { r: 3, g: 1, l: 1 }, bords));
+  await $(tousVaincus());
+  await $(passe(1600));
   const VIE = vieBoss(760);
-  const e = gardien('vafc', 'GARDIEN DU VAFC', VIE, 860, 300);
+  const e = gardien('vafc', 'GARDIEN DU VAFC', VIE, 2300, 300);
   cine(true);
-  await $(marcher(e, 640, 320, 260));
+  await $(marcher(e, (DST.CENTRE || 1920) + 60, 320, 300));
   j.face = 1;
   await $(parler([
     D('vafc', 'Ichi, ch\'est l\'stade, biloute ! L\'douzième homme, ch\'est mi ! Et l\'premier aussi, hein !'),
@@ -480,7 +538,7 @@ async function stade($) {
   let tribune = false;
   await $(quand(() => {
     barreBoss('GARDIEN DU VAFC', e.vie / e.vieMax);
-    if (!tribune && e.vie <= e.vieMax * .75) { tribune = true; toast('« LA TRIBUNE DESCEND, BILOUTE ! »', '#ff3a4a'); lacher($, { r: 3 }, () => [80 + Math.random() * 800, 230]).catch(() => { }); }
+    if (!tribune && e.vie <= e.vieMax * .75) { tribune = true; toast('« LA TRIBUNE DESCEND, BILOUTE ! »', '#ff3a4a'); lacher($, { r: 3 }, haut).catch(() => { }); }
     return e.vie <= e.vieMax * .5;
   }));
   await $(reveil($, e, 'vafc', 'T\'as un sacré jeu, biloute. Mais l\'stade i va s\'lever pour mi ! SUSANO ALLEZ VA !', '#ff3a4a'));
@@ -513,12 +571,25 @@ async function cave($) {
   const S = SALLES.cave;
   const j = entrerSalle(S);
   const VIE = vieBoss(820);
-  const e = gardien('maroilles', 'GARDIEN DU MAROILLES', VIE, 640, 300);
   cine(true);
   await $(fondu(false));
   titreSalle(S.titre, S.sous);
-  await $(parler([L(null, 'Les caves d\'affinage. L\'odeur pique les yeux. Quelque chose respire dans le noir, très lentement.')]));
-  await $(marcher(j, 300, 440, 120)); j.face = 1;
+  await $(parler([L(null, 'Une vieille galerie d\'roulage, sous l\'stade. Les berlines dorment sur les rails. Au bout, une arche… et une odeur qui pique les yeux.')]));
+  cine(false);
+  objectif('Suis la galerie ►');
+  await $(passe(350));
+  toast('« T\'es dins NOT\' fosse, biloute ! » — les Gueules Noires !', '#ff7a2a');
+  await $(lacher($, { g: 3, l: 1 }, bords));
+  await $(tousVaincus());
+  objectif('Passe l\'arche des caves ►');
+  await $(passe(900));
+  await $(lacher($, { g: 2, l: 2 }, bords));
+  await $(tousVaincus());
+  await $(passe(1500));
+  const e = gardien('maroilles', 'GARDIEN DU MAROILLES', VIE, 2050, 300);
+  cine(true);
+  await $(parler([L(null, 'Les caves d\'affinage. Quelque chose respire dans le noir, très lentement.')]));
+  await $(marcher(j, Math.min(1800, j.x + 160), 440, 120)); j.face = 1;
   await $(parler([
     D('maroilles', 'T\'sins cha, biloute ? Ch\'est l\'odeur d\'la fin. Cha fait mille ans qu\'elle affine, hein.'),
     D('maroilles', 'Les trois autres, i rigolent, i chantent, i boivent. Mi, j\'rigole pus d\'puis longtemps, biloute.'),

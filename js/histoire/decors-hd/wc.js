@@ -19,10 +19,19 @@
 // Plan : voûte et murs 0-290 (piliers 120, 340, 620, 840), autel au centre,
 // fontaine-chasse d'eau à gauche, porte du LABO à droite (x 866-946), sol où
 // l'on se bat 290-600.
+//
+// PLUS LARGE QU'UN ÉCRAN (1200 × 600) : une travée de plus à droite, avec un
+// troisième vitrail et le CONFESSIONNAL (x 892-1040) ; la porte du LABO est
+// au bout (x 1108-1184). La caméra suit le groupe.
 // ---------------------------------------------------------------------------
 import { Toile, Palette, fbm, bruit, hacher, lisse, balayerDisque, balayerEllipse, glyphes3x5 } from '../../render/pixelart.js';
 
-const W = 960, H = 600;
+export const LARGEUR = 1200;
+export const BORNES = [50, 298, 1150, 588];
+export const SORTIE = [1100, 236, 1190, 262];
+export const CONFESSIONNAL = [966, 262];     // devant ses portes, en centre de perso
+const W = LARGEUR, H = 600;
+const DX = W - 960;       // la porte du labo, poussée au bout de la nef
 const SOL = 290;           // pied du mur du fond
 const YH = -260;           // horizon de la perspective du sol
 const IMPOSTE = 64;        // naissance des arcs
@@ -176,15 +185,16 @@ function lumMur(x, y) {
   let l = .42 + .1 * lisse(SOL, 40, y) * 0;
   l += .62 * Math.exp(-(((x - 480) / 150) ** 2 + ((y - 170) / 120) ** 2));
   for (const [wx, k] of [[242, .2], [742, .2]]) l += k * Math.exp(-(((x - wx) / 70) ** 2 + ((y - 120) / 90) ** 2));
-  l += .3 * Math.exp(-(((x - 906) / 50) ** 2 + ((y - 250) / 60) ** 2));
+  l += .3 * Math.exp(-(((x - 906 - DX) / 50) ** 2 + ((y - 250) / 60) ** 2));
+  l += .2 * Math.exp(-(((x - 966) / 70) ** 2 + ((y - 100) / 70) ** 2));
   return l;
 }
 
 // ---------------------------------------------------------------------------
 // La nef : arcs, voûte, piliers, pierre, soubassement en faïence
 // ---------------------------------------------------------------------------
-const PILIERS = [120, 340, 620, 840];
-const BAIES = [[0, 108], [132, 328], [352, 608], [632, 828], [852, 960]];
+const PILIERS = [120, 340, 620, 840, 1080];
+const BAIES = [[0, 108], [132, 328], [352, 608], [632, 828], [852, 1068], [1092, 1200]];
 function dansArc(x, y, a, b) {
   // arc brisé de la baie [a, b] : vrai sous l'arc
   if (y >= IMPOSTE) return true;
@@ -470,7 +480,7 @@ function peindreBannieres(t) {
     // la bande jusqu'au pan (le pan lui-même flotte : image())
     for (let y = B.y0 + 1; y < B.y1 - 14; y++) bandePapier(t, B.x - 8, y, 16, lumMur(B.x, y), (y - B.y0) % 16 === 0);
     // inscription peinte en rouge sur le papier
-    const mots = ['BWAAAH', 'GLOU', 'PLOP', 'BWAAAH'][PILIERS.indexOf(B.x)];
+    const mots = ['BWAAAH', 'GLOU', 'PLOP', 'BWAAAH', 'PLOUF'][PILIERS.indexOf(B.x)];
     for (let i = 0; i < mots.length; i++) texte(t, mots[i], B.x - 1, B.y0 + 10 + i * 8, C.r2);
   }
   // guirlandes : papier drapé en chaînette entre les piliers
@@ -488,7 +498,7 @@ function peindreBannieres(t) {
 // La porte du LABO, à droite : une ogive ouverte sur un couloir baigné de vert,
 // une pancarte de bois clouée de travers, une flèche.
 // ---------------------------------------------------------------------------
-const PORTE = { x0: 868, x1: 944, y0: 172, y1: SOL };
+const PORTE = { x0: 868 + DX, x1: 944 + DX, y0: 172, y1: SOL };
 function peindrePorte(t) {
   const P = PORTE, cx = (P.x0 + P.x1) / 2, r = (P.x1 - P.x0) / 2;
   const dans = (x, y) => x >= P.x0 && x < P.x1 && y < P.y1 && (y >= P.y0 + r || Math.hypot(x - cx, y - P.y0 - r) < r);
@@ -628,7 +638,7 @@ function peindrePremierPlan(t) {
     return 0;
   });
   // pile de rouleaux en bas à droite
-  for (const [cx, cy] of [[932, 586], [952, 586], [942, 566], [918, 590]]) {
+  for (const [cx, cy] of [[932 + DX, 586], [952 + DX, 586], [942 + DX, 566], [918 + DX, 590]]) {
     forme(t, cx - 10, cy - 12, cx + 10, cy + 12, (x, y) => {
       const u = (x - cx) / 10, v = (y - cy) / 12;
       if (u * u + v * v > 1) return 0;
@@ -707,13 +717,53 @@ function scintille(t, temps) {
   }
   // lueur verte du labo qui palpite
   const kg = .18 + .1 * Math.sin(temps * 3.1) * Math.sin(temps * 1.3);
-  for (let y = 300; y < 360; y += 1) for (let x = 860; x < 952; x++) {
+  for (let y = 300; y < 360; y += 1) for (let x = 860 + DX; x < 952 + DX; x++) {
     if ((x + y) & 1) continue;
-    const d = Math.hypot((x - 906) / 50, (y - 300) / 50);
+    const d = Math.hypot((x - 906 - DX) / 50, (y - 300) / 50);
     if (d < 1) t.teinte(x, y, PAL, C.g3, kg * (1 - d));
   }
 }
 let VITRE = null;
+
+// ---------------------------------------------------------------------------
+// LE CONFESSIONNAL (bas-côté droit, x 892-1040) : une cabine de bois sombre
+// à deux portes et une grille, couronnée d'un abattant d'or. Les lapins
+// y « confessent » leurs bêtises… et en sortent en hurlant.
+// ---------------------------------------------------------------------------
+const CONF = { x0: 892, x1: 1040, y0: 150, y1: SOL - 2 };
+function peindreConfessionnal(t) {
+  const { x0, x1, y0, y1 } = CONF, mx = (x0 + x1) >> 1;
+  forme(t, x0, y0, x1, y1, (x, y) => {
+    const u = (x - x0) / (x1 - x0), l = .55 + lumMur(x, y) * .5;
+    let v = (70 + u * 40 + (fbm(x * .3, y * .02, 2, 91) - .5) * 20) * l;
+    if ((x - x0) % 12 === 0) v *= .6;                               // les planches
+    if (y < y0 + 10) v *= 1.3;
+    const porte = (x > x0 + 8 && x < mx - 14) || (x > mx + 14 && x < x1 - 8);
+    if (porte && y > y0 + 22 && y < y1 - 6) {
+      v *= .8;
+      if (y === y0 + 23 || x === x0 + 9 || x === mx + 15) v = 30;
+    }
+    return PAL.tramer(v * 1.15, v * .72, v * .45, x, y, 2);
+  });
+  // la grille du milieu, et la lueur dorée derrière
+  for (let y = y0 + 40; y < y0 + 80; y++) for (let x = mx - 10; x <= mx + 10; x++) {
+    const g = ((x - mx + 20) % 5 === 0) || ((y - y0) % 5 === 0);
+    t.pt(x, y, g ? C.o3 : (y < y0 + 60 ? C.o1 : C.k));
+  }
+  // les poignées, les rideaux pourpres entrebâillés
+  for (const px of [mx - 20, mx + 18]) t.rect(px, y0 + 90, 3, 6, C.o5);
+  for (let y = y0 + 26; y < y1 - 8; y++) { t.pt(x0 + 12, y, C.vp2); t.pt(x0 + 13, y, (y & 3) ? C.vp1 : C.vp3); t.pt(x1 - 13, y, C.vp2); }
+  // le fronton : un abattant d'or, et la pancarte
+  forme(t, mx - 26, y0 - 30, mx + 26, y0, (x, y) => {
+    const dx = (x - mx) / 26, dy = (y - (y0 - 2)) / 28;
+    if (dx * dx + dy * dy > 1 || y > y0) return 0;
+    const g = 120 + (1 - dx * dx - dy * dy) * 120 - dx * 40;
+    return dx * dx + dy * dy < .3 ? C.k : OR.tramer(g * 1.1, g * .78, g * .32, x, y, 2);
+  });
+  const s = 'CONFESSION', lw = glyphes3x5(s, () => {});
+  t.rect(mx - (lw >> 1) - 4, y0 + 6, lw + 8, 11, C.b1);
+  texte(t, s, mx - (lw >> 1), y0 + 9, C.o6);
+}
 
 let FOND = null;
 function peindreFond() {
@@ -723,16 +773,18 @@ function peindreFond() {
   vitrail(t, 200, 40, 285, 192, motifLancette(242, 40, 192, 1, 80));
   vitrail(t, 700, 40, 785, 192, motifLancette(742, 40, 192, -1, 80));
   vitrail(t, 428, 10, 533, 115, motifRosace(480, 62, 50));
+  vitrail(t, 924, 14, 1009, 140, motifLancette(966, 14, 140, -1, 80));
   VITRE = new Uint8Array(W * H);
   {
-    const m1 = motifLancette(242, 40, 192, 1, 80), m2 = motifLancette(742, 40, 192, -1, 80), m3 = motifRosace(480, 62, 50);
-    for (let y = 0; y < 200; y++) for (let x = 0; x < W; x++) if ((x > 195 && x < 290 && m1(x, y)) || (x > 695 && x < 790 && m2(x, y)) || (x > 425 && x < 536 && m3(x, y))) VITRE[y * W + x] = 1;
+    const m1 = motifLancette(242, 40, 192, 1, 80), m2 = motifLancette(742, 40, 192, -1, 80), m3 = motifRosace(480, 62, 50), m4 = motifLancette(966, 14, 140, -1, 80);
+    for (let y = 0; y < 200; y++) for (let x = 0; x < W; x++) if ((x > 195 && x < 290 && m1(x, y)) || (x > 695 && x < 790 && m2(x, y)) || (x > 425 && x < 536 && m3(x, y)) || (x > 920 && x < 1012 && m4(x, y))) VITRE[y * W + x] = 1;
   }
   // remplages de pierre autour des vitraux (seuil, appui)
   for (const cx of [242, 742]) { t.rect(cx - 46, 192, 92, 5, C.p6); t.hl(cx - 46, cx + 45, 192, C.p8); t.hl(cx - 46, cx + 45, 196, C.k); }
   peindreAutel(t);
   peindreBannieres(t);
   peindrePorte(t);
+  peindreConfessionnal(t);
   peindreSol(t);
   peindreBancs(t);
   peindreFontaine(t);
@@ -740,7 +792,8 @@ function peindreFond() {
   halo(t, 480, 170, 200, C.o5, .22, 1.2);
   // vignette
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const k = lisse(.62, 1.2, Math.hypot((x - 480) / 520, (y - 300) / 330)) * .6;
+    const ex = x < 480 ? x - 480 : x > W - 480 ? x - (W - 480) : 0;
+    const k = lisse(.62, 1.2, Math.hypot(ex / 520, (y - 300) / 330)) * .6;
     if (k > .05) t.teinte(x, y, PAL, C.p0, k);
   }
   peindrePremierPlan(t);

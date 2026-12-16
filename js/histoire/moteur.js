@@ -966,7 +966,8 @@ export function dessinerMonde(g = ctx) {
 // un perso HD posé dessus, qui garde sa finesse)
 function dessinerProp(g, p) {
   if (p.brut) { p.dessiner(g, p, M.temps); return; }
-  if (p.y <= 0) { dessinerEnPixels(g, 480, 300, v => p.dessiner(v, p, M.temps), 480, 300, 300); return; }
+  // plein écran : la fenêtre suit la caméra (les salles larges dépassent 960)
+  if (p.y <= 0) { dessinerEnPixels(g, Math.round(M.cam.cx || 480), 300, v => p.dessiner(v, p, M.temps), 480, 300, 300); return; }
   dessinerEnPixels(g, p.x, p.y, v => p.dessiner(v, p, M.temps));
 }
 

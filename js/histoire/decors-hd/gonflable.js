@@ -19,10 +19,20 @@
 // gonflable au centre, deux filets, le toboggan à droite), tapis où l'on
 // rebondit 292-600. La sortie est en haut à gauche : un trou rond dans le mur,
 // sous la pancarte « TOILETTES ».
+//
+// UN ÉCRAN ET DEMI DE LARGE (1440 × 600) : on arrive par le toboggan, à
+// droite ; la zone de rebond (x 916-1300 : filet, mur d'escalade, deux
+// trampolines, la piscine à balles) ; puis la salle d'origine et la sortie à
+// gauche. Le tapis fuit vers le milieu de la salle (x 720).
 // ---------------------------------------------------------------------------
 import { Toile, Palette, fbm, hacher, lisse, bayer, balayerDisque, balayerEllipse, glyphes3x5 } from '../../render/pixelart.js';
 
-const W = 960, H = 600;
+export const LARGEUR = 1440;
+export const BORNES = [50, 298, 1390, 588];
+export const SORTIE = [60, 236, 170, 262];
+const W = LARGEUR, H = 600;
+const DX = W - 960;      // le toboggan et le boudin de droite, poussés au bout
+const CX = W / 2;        // le point de fuite du tapis
 const SOL = 292;          // pied du mur = début du tapis
 const TOIT = 56;
 const YH = -260;
@@ -143,7 +153,7 @@ function toit(t) {
 // ---------------------------------------------------------------------------
 const COULEURS = ['b', 'y', 'r', 'g', 'p', 'b', 'y', 'g', 'r', 'p'];
 const PORTE = { x: 116, haut: 160, rx: 44 };
-const FILETS = [[268, 360, 110, 220], [600, 690, 110, 220]];
+const FILETS = [[268, 360, 110, 220], [600, 690, 110, 220], [944, 1034, 110, 220]];
 function mur(t) {
   for (let x0 = 0, i = 0; x0 < W; x0 += 32, i++) boudinV(t, x0, x0 + 32, TOIT + 20, SOL, COULEURS[i % COULEURS.length]);
   // la poutre du haut, et ses créneaux
@@ -154,6 +164,7 @@ function mur(t) {
   // mots sur la poutre
   texte(t, 'BWAAAH', 150, TOIT + 13, C.y3, 2, C.v0);
   texte(t, 'PARTY', 720, TOIT + 13, C.y3, 2, C.v0);
+  texte(t, 'BOING', 1120, TOIT + 13, C.y3, 2, C.v0);
 }
 
 // Les tours : larges boudins avec un cône gonflé au sommet
@@ -333,7 +344,7 @@ function tete(t) {
 function toboggan(t) {
   for (let y = 96; y < SOL - 4; y++) {
     const p = (y - 96) / (SOL - 100);
-    const cx = Math.round(888 - p * 64), demi = 30 + Math.round(p * 8);
+    const cx = Math.round(888 + DX - p * 64), demi = 30 + Math.round(p * 8);
     for (let x = cx - demi; x <= cx + demi; x++) {
       const u = (x - cx) / demi;
       let px;
@@ -352,15 +363,15 @@ function toboggan(t) {
     }
   }
   // le palier en haut
-  boudinH(t, 852, 930, 82, 100, 'g');
-  boule(t, 852, 84, 8, 'y'); boule(t, 930, 84, 8, 'y');
+  boudinH(t, 852 + DX, 930 + DX, 82, 100, 'g');
+  boule(t, 852 + DX, 84, 8, 'y'); boule(t, 930 + DX, 84, 8, 'y');
 }
 
 // ---------------------------------------------------------------------------
 // Le tapis de saut : grands carrés matelassés en perspective, coutures,
 // capitons aux croisements, bosses éclairées par le haut.
 // ---------------------------------------------------------------------------
-function solXZ(x, y) { const D = y - YH; return [(x - 480) * 800 / D, 52000 / D]; }
+function solXZ(x, y) { const D = y - YH; return [(x - CX) * 800 / D, 52000 / D]; }
 function tapis(t) {
   const Z0 = 52000 / (SOL + 4 - YH);
   for (let y = SOL + 4; y < H; y++) for (let x = 0; x < W; x++) {
@@ -380,9 +391,9 @@ function tapis(t) {
     t.px[y * W + x] = vinyle(c, k, x, y, 2.6);
   }
   // capitons aux croisements
-  for (let iz = 0; iz < 40; iz++) for (let ix = 0; ix < 80; ix++) {
+  for (let iz = 0; iz < 40; iz++) for (let ix = 0; ix < 110; ix++) {
     const Z = Z0 - iz * 9, X = ix * 74 - 2000;
-    const y = Math.round(52000 / Z + YH), x = Math.round(X * (y - YH) / 800 + 480);
+    const y = Math.round(52000 / Z + YH), x = Math.round(X * (y - YH) / 800 + CX);
     if (y < SOL + 6 || y >= H || x < -4 || x > W + 4) continue;
     const r = y > 420 ? 2 : 1;
     balayerDisque(x, y, r, (yy, a, b) => { for (let xx = a; xx <= b; xx++) t.pt(xx, yy, yy < y ? C.y4 : C.y1); });
@@ -394,8 +405,88 @@ function tapis(t) {
 // Les murs latéraux : un gros boudin rouge de chaque côté, en avant
 function cotes(t) {
   boudinV(t, 0, 44, TOIT + 10, H, 'r', 56);
-  boudinV(t, 916, W, TOIT + 10, H, 'r', 56);
-  for (const x of [22, 938]) boule(t, x, TOIT + 6, 16, 'y');
+  boudinV(t, W - 44, W, TOIT + 10, H, 'r', 56);
+  for (const x of [22, W - 22]) boule(t, x, TOIT + 6, 16, 'y');
+}
+
+// ===========================================================================
+// LA ZONE DE REBOND (x 916-1300) : un troisième filet, un mur d'escalade
+// gonflé (un lapin y est coincé), et au sol deux trampolines et la piscine à
+// balles. Les trampolines du sol (TRAMPOS, en pieds) renvoient les joueurs ;
+// la piscine (PISCINE) cache des lapins.
+// ===========================================================================
+export const TRAMPOS = [[300, 478, 54], [700, 478, 54], [1040, 344, 58], [1290, 344, 58]];
+export const PISCINE = [1010, 420, 1330, 566];
+function escalade(t) {
+  const x0 = 1080, x1 = 1230, y0 = TOIT + 40, y1 = SOL - 14;
+  boudinV(t, x0 - 12, x0, y0 - 6, y1, 't', 0); boudinV(t, x1, x1 + 12, y0 - 6, y1, 't', 0);
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const u = ((x - x0) % 30) / 30 * 2 - 1;
+    t.pt(x, y, vinyle('g', bombe(u) - (y > y1 - 6 ? .15 : 0), x, y));
+  }
+  // les prises : des boules de couleur
+  for (let i = 0; i < 22; i++) {
+    const hx = x0 + 10 + Math.floor(hacher(i, 0, 71) * (x1 - x0 - 20)), hy = y0 + 8 + Math.floor(hacher(i, 1, 71) * (y1 - y0 - 20));
+    boule(t, hx, hy, 4, ['y', 'r', 'p', 'b'][i % 4]);
+  }
+  // le lapin coincé à mi-hauteur : de dos, les fesses en l'air, une patte qui pend
+  const lx = 1156, ly = 152;
+  for (const dx of [-10, 9]) for (let k = 0; k < 18; k++) for (let j = 0; j < 5; j++) t.pt(lx + dx + j - 2, ly + 16 + k, vinyle('w', j < 2 ? .85 : .45, lx, ly));   // les pattes qui pendent
+  for (const dx of [-10, 9]) { balayerEllipse(lx + dx, ly + 35, 5, 3, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, y > ly + 35 ? vinyle('p', .6, x, y) : vinyle('w', .9, x, y)); }); }
+  balayerEllipse(lx, ly, 19, 21, (y, a, b) => { for (let x = a; x <= b; x++) { const k = .78 - (x - lx) * .02 - (y - ly) * .012; t.pt(x, y, x === a || x === b ? C.w0 : vinyle('w', k, x, y)); } });
+  balayerDisque(lx - 3, ly + 14, 6, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, vinyle('w', 1, x, y)); });   // la queue en pompon
+  balayerDisque(lx + 1, ly - 24, 12, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, x === a || x === b ? C.w0 : vinyle('w', .8 - (x - lx) * .025, x, y)); });
+  for (const s2 of [-1, 1]) for (let k = 0; k < 22; k++) for (let j = -2; j <= 2; j++) t.pt(lx + 1 + s2 * 6 + j + (k > 16 ? s2 : 0), ly - 34 - k, Math.abs(j) === 2 ? C.w0 : j === 0 && k > 3 && k < 18 ? vinyle('p', .6, lx, ly) : vinyle('w', .85, lx, ly));
+  texte(t, 'AU SECOURS', x0 + 18, y1 - 26, C.y3, 1, C.v0);
+}
+function trampoline(t, cx, cy, rx) {
+  const ry = rx * .36;
+  // le boudin bleu du cadre
+  balayerEllipse(cx, cy, rx, ry, (y, a, b) => {
+    for (let x = a; x <= b; x++) {
+      const d = Math.hypot((x - cx) / rx, (y - cy) / ry);
+      if (d > .78) { const u = (d - .89) / .11; t.px[y * W + x] = vinyle('b', bombe(u * (y < cy ? -1 : 1)), x, y); continue; }
+      // la toile noire tendue, et les ressorts
+      const a2 = Math.atan2((y - cy) / ry, (x - cx) / rx);
+      if (d > .68 && ((a2 * 12 / Math.PI) % 1 + 1) % 1 < .35) { t.px[y * W + x] = C.w1; continue; }
+      let k = 26 + (1 - d) * 22 - (y - cy) * .4;
+      t.px[y * W + x] = NUIT.tramer(k * .6, k * .55, k * .9, x, y, 2);
+    }
+  });
+  // une cible jaune au centre
+  balayerEllipse(cx, cy, rx * .22, ry * .22, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, C.y3); });
+  balayerEllipse(cx, cy, rx * .12, ry * .12, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, C.r2); });
+  // ombre sous le bord avant
+  for (let x = Math.round(cx - rx); x <= cx + rx; x++) { const y = Math.round(cy + ry * Math.sqrt(Math.max(0, 1 - ((x - cx) / rx) ** 2))); t.teinte(x, y + 1, PAL, C.v0, .5); t.teinte(x, y + 2, PAL, C.v0, .3); }
+}
+function piscine(t) {
+  const [x0, y0, x1, y1] = PISCINE, r = 18;
+  const dans = (x, y, m) => {
+    const cx = Math.max(x0 + r, Math.min(x1 - r, x)), cy = Math.max(y0 + r, Math.min(y1 - r, y));
+    return Math.hypot(x - cx, (y - cy) * 1.4) <= r - m;
+  };
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (!dans(x, y, 0)) continue;
+    if (!dans(x, y, 12)) {
+      // le boudin rouge qui fait le tour
+      const ext = dans(x, y, 6) ? (dans(x, y, 9) ? .35 : .75) : .5;
+      t.px[y * W + x] = vinyle('r', ext - (y > y1 - 14 ? .2 : 0), x, y);
+      continue;
+    }
+    t.px[y * W + x] = C.v0;
+  }
+  // les balles, rangées par profondeur (les plus loin d'abord)
+  for (let i = 0; i < 900; i++) {
+    const y = y0 + 10 + Math.floor((i / 900) * (y1 - y0 - 16)), x = x0 + 10 + Math.floor(hacher(i, 0, 81) * (x1 - x0 - 20));
+    if (!dans(x, y, 13)) continue;
+    const c = ['r', 'y', 'b', 'g', 'p', 't'][Math.floor(hacher(i, 1, 81) * 6)];
+    balayerDisque(x, y, 4, (yy, a, b) => { for (let xx = a; xx <= b; xx++) if (dans(xx, yy, 12)) { const k = .55 - (xx - x) * .08 - (yy - y) * .1; t.px[yy * W + xx] = vinyle(c, Math.hypot(xx - x + 1.5, yy - y + 1.5) < 1.2 ? 1 : k, xx, yy); } });
+  }
+  // la pancarte
+  const s = 'PISCINE A BALLES', lw = largeurTexte(s, 1);
+  t.rect(x0 + 30, y0 - 18, lw + 8, 11, C.v1); t.hl(x0 + 30, x0 + 37 + lw, y0 - 18, C.y3);
+  texte(t, s, x0 + 34, y0 - 15, C.y4, 1);
+  for (const px of [x0 + 34, x0 + 33 + lw]) t.vl(px, y0 - 7, y0 + 4, C.n3);
 }
 
 // ---------------------------------------------------------------------------
@@ -413,10 +504,14 @@ function peindreFond() {
   tete(t);
   porte(t);
   tapis(t);
+  escalade(t);
+  for (const [x, y, r] of TRAMPOS) trampoline(t, x, y, r);
+  piscine(t);
   cotes(t);
   // vignette
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const k = lisse(.65, 1.5, Math.hypot((x - 480) / 560, (y - 330) / 360)) * .45;
+    const ex = x < 480 ? x - 480 : x > W - 480 ? x - (W - 480) : 0;
+    const k = lisse(.65, 1.5, Math.hypot(ex / 560, (y - 330) / 360)) * .45;
     if (k > .05) t.teinte(x, y, PAL, C.v0, k);
   }
   FOND = t;
@@ -432,7 +527,7 @@ function respire(t, temps) {
     const d = Math.round(Math.sin(temps * 2.2 + y * .05) * 1.2 * Math.sin(temps * .9 + 1));
     if (!d) continue;
     const ligne = y * W;
-    t.px.set(FOND.px.subarray(ligne + 44 - d, ligne + 916 - d), ligne + 44);
+    t.px.set(FOND.px.subarray(ligne + 44 - d, ligne + W - 44 - d), ligne + 44);
   }
 }
 
@@ -448,8 +543,8 @@ function pupilles(t, temps) {
 
 // Les ballons collés sous le toit, qui dansent au bout de leur ficelle
 const BALLONS = [];
-for (let i = 0; i < 11; i++) {
-  const grappe = i < 6 ? 150 : 790;
+for (let i = 0; i < 16; i++) {
+  const grappe = i < 6 ? 150 : i < 11 ? 790 : 1240;
   BALLONS.push({ x: grappe + (hacher(i, 0, 31) - .5) * 80, y: 74 + hacher(i, 1, 31) * 22, r: 8 + Math.floor(hacher(i, 2, 31) * 4), c: ['r', 'y', 'b', 'g', 'p', 'v'][i % 6], ph: hacher(i, 3, 31) * 6.3 });
 }
 function ballons(t, temps) {
@@ -473,7 +568,7 @@ function ballons(t, temps) {
 
 // Confettis qui tombent en tournoyant
 const CONFETTIS = [];
-for (let i = 0; i < 170; i++) CONFETTIS.push({ x: hacher(i, 0, 41) * W, v: 22 + hacher(i, 1, 41) * 30, ph: hacher(i, 2, 41), c: ['y4', 'p3', 'b3', 'g3', 'r3', 't4', 'w4'][i % 7], a: hacher(i, 3, 41) * 6.3 });
+for (let i = 0; i < 255; i++) CONFETTIS.push({ x: hacher(i, 0, 41) * W, v: 22 + hacher(i, 1, 41) * 30, ph: hacher(i, 2, 41), c: ['y4', 'p3', 'b3', 'g3', 'r3', 't4', 'w4'][i % 7], a: hacher(i, 3, 41) * 6.3 });
 function confettis(t, temps) {
   for (const P of CONFETTIS) {
     const tour = H + 40;
@@ -490,8 +585,8 @@ function confettis(t, temps) {
 
 // Fanions sous le toit
 const FANIONS = [];
-for (let x = 52; x < 910; x += 18) {
-  const u = (x - 52) / 858;
+for (let x = 52; x < W - 50; x += 18) {
+  const u = (x - 52) / (W - 102);
   FANIONS.push([x, Math.round(TOIT + 38 + Math.sin(u * Math.PI * 3) * 6), ['r', 'y', 'b', 'g', 'p'][(x / 18 | 0) % 5]]);
 }
 function fanions(t, temps) {

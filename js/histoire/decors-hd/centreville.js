@@ -122,6 +122,7 @@ export function voile(t, x0, y0, l, h, cible, k) {
 }
 // Halo elliptique : une couronne de pixels plus clairs, qui décroît.
 export function halo(t, cx, cy, rx, ry, cible, k, puiss = 1.4, ymin = -1e9, ymax = 1e9) {
+  const W = t.l;
   for (let y = Math.max(0, Math.floor(cy - ry), ymin); y <= Math.min(H - 1, cy + ry, ymax); y++) {
     const dy = (y - cy) / ry;
     for (let x = Math.max(0, Math.floor(cx - rx)); x <= Math.min(W - 1, cx + rx); x++) {
@@ -205,6 +206,7 @@ export function neon(t, txt, x, y, s, rampe, { allume = true, halo: rh = 7, forc
 // Le ciel : dégradé tramé, nuages bas éclairés par la ville, étoiles, lune.
 // ---------------------------------------------------------------------------
 export function ciel(t, h, graine = 7, lune = [820, 52]) {
+  const W = t.l;
   for (let y = 0; y < h; y++) {
     const k = y / h;
     for (let x = 0; x < W; x++) {
@@ -249,7 +251,8 @@ export function ciel(t, h, graine = 7, lune = [820, 52]) {
 // brume violette de la ville qui monte du pied. `plan` : 0 loin, 1 milieu.
 // Renvoie les feux d'antenne (pour les faire clignoter).
 // ---------------------------------------------------------------------------
-export function tours(t, base, graine, { hmin = 80, hmax = 200, larg = [40, 90], plan = 0, fen = .4, x0 = -20, x1 = W + 20, eviter = null } = {}) {
+export function tours(t, base, graine, { hmin = 80, hmax = 200, larg = [40, 90], plan = 0, fen = .4, x0 = -20, x1 = t.l + 20, eviter = null } = {}) {
+  const W = t.l;
   const feux = [];
   const corps = plan === 0 ? [34, 26, 58] : plan === 1 ? [22, 17, 40] : [15, 12, 28];
   const arete = plan === 0 ? C.v5 : plan === 1 ? C.v4 : C.v3;
@@ -325,7 +328,8 @@ export function tours(t, base, graine, { hmin = 80, hmax = 200, larg = [40, 90],
 // ---------------------------------------------------------------------------
 export const JOINT = 0, ARETE = 1, CORPS = 2, HORS = 3, FLAQUE = 4;
 const GAIN = [.3, 1.6, .85, 1, 1.9];
-export function paver(t, y0, { ton = [.86, .8, 1.16], base = 44, graine = 5, special = null, hmax = 15, fuite = 300, masque = null, xf = W / 2 } = {}) {
+export function paver(t, y0, { ton = [.86, .8, 1.16], base = 44, graine = 5, special = null, hmax = 15, fuite = 300, masque = null, xf = t.l / 2 } = {}) {
+  const W = t.l;
   const M = masque || new Uint8Array(W * H).fill(HORS);
   // Perspective : les joints convergent vers un point de fuite au-dessus du
   // fond ; les rangs rapetissent en s'éloignant.
@@ -383,6 +387,7 @@ export function paver(t, y0, { ton = [.86, .8, 1.16], base = 44, graine = 5, spe
 // Une lumière au sol (ellipse), modulée par la matière : les arêtes mouillées
 // s'allument, les joints restent noirs.
 export function lumiere(t, M, cx, cy, rx, ry, cible, k, puiss = 1.3) {
+  const W = t.l;
   for (let y = Math.max(0, Math.floor(cy - ry)); y <= Math.min(H - 1, cy + ry); y++) {
     const dy = (y - cy) / ry;
     for (let x = Math.max(0, Math.floor(cx - rx)); x <= Math.min(W - 1, cx + rx); x++) {
@@ -394,6 +399,7 @@ export function lumiere(t, M, cx, cy, rx, ry, cible, k, puiss = 1.3) {
 // Reflet vertical d'une lumière dans le sol mouillé : des traînées cassées,
 // sous la source, qui s'effacent en descendant.
 export function refletSol(t, M, x, y0, larg, long, cible, k, graine = 1) {
+  const W = t.l;
   for (let y = Math.max(0, y0); y < Math.min(H, y0 + long); y++) {
     const f = 1 - (y - y0) / long;
     const ond = Math.sin(y * .35 + graine) * 1.5 * (1 - f);
@@ -414,6 +420,7 @@ export function refletSol(t, M, x, y0, larg, long, cible, k, graine = 1) {
 // vraiment ce qu'il y a au-dessus : les façades et leurs néons, à l'envers,
 // tassés, assombris et ridés.
 export function flaque(t, M, cx, cy, rx, ry, graine, horizon = null) {
+  const W = t.l;
   const ytop = Math.floor(cy - ry - 3), src = t.px.slice(0, Math.max(1, (horizon || 1)) * W);
   for (let y = ytop; y <= cy + ry + 3; y++) for (let x = Math.floor(cx - rx - 6); x <= cx + rx + 6; x++) {
     if (x < 0 || x >= W || y < 0 || y >= H) continue;
@@ -450,6 +457,7 @@ export function ondes(t, temps, f, n = 3, graine = 0) {
 // éclaboussures au sol (couronne, puis rond qui s'élargit).
 // ---------------------------------------------------------------------------
 export function pluie(t, temps, { n = 260, vent = .16, graine = 1, sol = 248 } = {}) {
+  const W = t.l;
   const P = t.px;
   for (let i = 0; i < n; i++) {
     const pres = i % 3 === 0;
@@ -469,6 +477,7 @@ export function pluie(t, temps, { n = 260, vent = .16, graine = 1, sol = 248 } =
   }
 }
 export function eclaboussures(t, temps, { n = 46, y0 = 252, y1 = H, graine = 2, sol = null } = {}) {
+  const W = t.l;
   for (let i = 0; i < n; i++) {
     const per = .5 + hacher(i, 1, graine) * .45, ph = temps / per + hacher(i, 2, graine), cyc = Math.floor(ph), u = ph - cyc;
     const x = Math.round(8 + hacher(i, cyc, graine + 5) * (W - 16)), y = Math.round(y0 + hacher(i, cyc, graine + 6) ** .8 * (y1 - y0));
@@ -514,7 +523,7 @@ const VOITURES_SP = [
   spriteVoiture(C.b4, C.b3, C.b2, C.y3), spriteVoiture(C.y3, C.y2, C.y1, C.c3),
   spriteVoiture(C.u3, C.u2, C.u1, C.g3)
 ];
-export function voituresVolantes(t, temps, y0, { n = 7, xmin = -40, xmax = W + 40 } = {}) {
+export function voituresVolantes(t, temps, y0, { n = 7, xmin = -40, xmax = t.l + 40 } = {}) {
   for (let k = 0; k < n; k++) {
     const voie = k % 2, v = (voie ? -1 : 1) * (60 + (k * 37) % 55), y = Math.round(y0 + voie * 24 + (k % 3) * 5 + Math.sin(temps * 1.7 + k) * 1.2);
     const span = xmax - xmin;
@@ -735,29 +744,75 @@ export function sculpter(t, formes, rampeRGB, pal, lum = [-.55, -.55, .63], { co
 }
 
 // ---------------------------------------------------------------------------
-// LA SALLE : CENTRE-VILLE
+// LA SALLE : CENTRE-VILLE — deux écrans et demi de large (2400 × 600) : la
+// caméra suit le héros vers la droite, jusqu'à l'entrée du métro.
+//
+//   x 0–700      le quartier des nouilles : NOODLES, PACHINKO, ARCADE, l'abri
+//                de bus et sa pub holographique, AERO COLA et SWAG CLUB sur
+//                les toits, une ruelle (x 470–510) ;
+//   x 700–1300   la place de la fontaine (statue dorée, cx 1000) : le kiosque
+//                AERO NEWS, SUSHI, DONUTS, KARAOKE, DISQUE D'OR au-dessus,
+//                une ruelle (x 1220–1262) ;
+//   x 1380–1880  le VIEUX THÉÂTRE : façade de brique et de pierre, fenêtres en
+//                arc aux rideaux rouges, marquise à ampoules « CE SOIR :
+//                RECRUTEMENT », colonnes, double porte, affiches du gang, tapis
+//                rouge à plat devant la porte (THEATRE.porte : le Recruteur) ;
+//   x 1880–2400  la charrette à yakitori, une ruelle (x 1994–2034), HOTEL,
+//                MANGA, BAR, AERO TAXI sur le toit, et l'entrée du métro tout
+//                à droite (la sortie).
+//
+// LUMIÈRES EN PLUS (en plus de la lune, des néons et des vitrines) :
+//  - la marquise du théâtre : une rangée d'ampoules chaudes qui courent (elles
+//    s'allument à tour de rôle), qui dore la façade sous elle, le trottoir,
+//    le tapis rouge et les pavés devant ;
+//  - trois réverbères : rose (x 120, faux contact), jaune (x 1300), cyan
+//    (x 2260, devant le métro) ;
+//  - la pub holographique de l'abri de bus : cyan, balayée par une ligne ;
+//  - au fond de chaque ruelle, une ampoule ambrée au-dessus d'une porte de
+//    service ; de la vapeur sort du caniveau à l'entrée ;
+//  - le kiosque et la charrette : de petites ampoules chaudes à l'intérieur.
+// MATIÈRES EN PLUS : brique rouge du théâtre, pierre de taille des colonnes et
+// de la corniche, dorures, velours rouge (rideaux, tapis, cordons), bois de
+// la charrette, tôle verte du kiosque et des bennes, verre de l'abri de bus.
 // ---------------------------------------------------------------------------
+export const LARGEUR = 2400;
+// Ce dont le jeu se sert : BORNES et OBSTACLES par les PIEDS des persos ;
+// SORTIE et THEATRE.porte au centre du perso (les pieds 48 px plus bas).
+export const BORNES = [50, 254, 2350, 588];
+export const OBSTACLES = [[890, 386, 1110, 428]];          // le bassin de la fontaine
+export const SORTIE = [2290, 300, 2400, 520];               // l'entrée du métro
+export const THEATRE = { x0: 1380, x1: 1880, porte: [1630, 206] };
+export const RUELLES = [490, 1241, 2014];                   // le milieu des trois ruelles (pieds à y ≈ 254)
+
+const LW = LARGEUR;
 const SOL = 248;                       // le sol commence ici (bordure du trottoir au-dessus)
-const FONT = { cx: 480, cy: 406, rx: 112, ry: 32, mur: 15 };
-const PLACE = { cx: 480, cy: 410, rx: 210, ry: 70 };
-const LAMPES = [{ x: 120, base: 300, h: 148, r: NEONS.rose, s: 1 }, { x: 820, base: 300, h: 148, r: NEONS.cyan, s: -1 }];
+const FONT = { cx: 1000, cy: 406, rx: 112, ry: 32, mur: 15 };
+const PLACE = { cx: 1000, cy: 410, rx: 210, ry: 70 };
+const DX = FONT.cx - 480;              // la statue a été dessinée pour cx 480
+const LAMPES = [{ x: 120, base: 300, h: 148, r: NEONS.rose, s: 1 }, { x: 1300, base: 300, h: 148, r: NEONS.jaune, s: -1 }, { x: 2260, base: 300, h: 148, r: NEONS.cyan, s: -1 }];
 const FLAQUES = [
-  { cx: 214, cy: 330, rx: 44, ry: 8, ref: [[-30, -2, 30, C.p2], [-10, 3, 18, C.p1]] },
-  { cx: 640, cy: 470, rx: 30, ry: 6, ref: [[-14, -1, 20, C.c2]] },
-  { cx: 330, cy: 548, rx: 62, ry: 11, ref: [[-40, -3, 40, C.p2], [10, 2, 30, C.c1]] },
-  { cx: 760, cy: 370, rx: 40, ry: 7, ref: [[-20, -1, 30, C.c2]] },
-  { cx: 900, cy: 560, rx: 46, ry: 9, ref: [[-30, -2, 28, C.y1]] }
+  { cx: 214, cy: 330, rx: 44, ry: 8 }, { cx: 640, cy: 470, rx: 30, ry: 6 }, { cx: 330, cy: 548, rx: 62, ry: 11 },
+  { cx: 760, cy: 370, rx: 40, ry: 7 }, { cx: 900, cy: 560, rx: 46, ry: 9 }, { cx: 1290, cy: 500, rx: 50, ry: 9 },
+  { cx: 1480, cy: 360, rx: 40, ry: 7 }, { cx: 1770, cy: 530, rx: 60, ry: 10 }, { cx: 1990, cy: 336, rx: 44, ry: 8 },
+  { cx: 2140, cy: 470, rx: 36, ry: 7 }, { cx: 2330, cy: 566, rx: 46, ry: 9 }
 ];
-const EGOUT = { x: 760, y: 560 };
+const EGOUTS = [{ x: 470, y: 556 }, { x: 1850, y: 456 }];
+const RUE_HAUT = { 490: 170, 1241: 156, 2014: 166 };      // le haut de chaque ruelle (le toit le plus bas des deux voisins)
 const dansPlace = (x, y) => ((x - PLACE.cx) / PLACE.rx) ** 2 + ((y - PLACE.cy) / PLACE.ry) ** 2 < 1;
 const dansBassin = (x, y) => ((x - FONT.cx) / FONT.rx) ** 2 + ((y - FONT.cy) / FONT.ry) ** 2 < 1.02 || (Math.abs(x - FONT.cx) < FONT.rx && y >= FONT.cy && y < FONT.cy + FONT.ry + FONT.mur + 1);
+// le tapis rouge, à plat, de la porte du théâtre jusqu'aux pavés
+const TAPIS = { y0: 226, y1: 326, l0: 22, l1: 36 };
+const dansTapis = (x, y) => y >= TAPIS.y0 && y < TAPIS.y1 && Math.abs(x - THEATRE.porte[0]) <= TAPIS.l0 + (TAPIS.l1 - TAPIS.l0) * (y - TAPIS.y0) / (TAPIS.y1 - TAPIS.y0);
 
-// Les trois grands panneaux publicitaires sur les toits.
+// Les grands panneaux publicitaires sur les toits.
 const PANNEAUX = [
   { x: 60, y: 40, l: 170, h: 90, titre: 'AERO COLA', rampe: NEONS.rose, fond: [[58, 10, 74], [138, 26, 106]], motif: 'cola' },
-  { x: 380, y: 20, l: 200, h: 70, titre: "DISQUE D'OR", rampe: NEONS.cyan, fond: [[10, 42, 74], [26, 106, 138]], motif: 'disque' },
-  { x: 730, y: 50, l: 170, h: 80, titre: 'VIEUX THEATRE', rampe: NEONS.jaune, fond: [[74, 42, 10], [138, 90, 26]], motif: 'theatre' }
+  { x: 420, y: 30, l: 150, h: 70, titre: 'SWAG CLUB', rampe: NEONS.violet, fond: [[34, 12, 70], [90, 36, 140]], motif: 'disque' },
+  { x: 900, y: 20, l: 200, h: 70, titre: "DISQUE D'OR", rampe: NEONS.cyan, fond: [[10, 42, 74], [26, 106, 138]], motif: 'disque' },
+  { x: 1545, y: 4, l: 170, h: 66, titre: 'VIEUX THEATRE', rampe: NEONS.jaune, fond: [[74, 42, 10], [138, 90, 26]], motif: 'theatre' },
+  { x: 1960, y: 40, l: 160, h: 80, titre: 'AERO TAXI', rampe: NEONS.vert, fond: [[8, 50, 30], [20, 110, 70]], motif: 'taxi' }
 ];
+const P_THEATRE = 3;
 
 function panneau(t, P) {
   const { x, y, l, h } = P;
@@ -798,6 +853,11 @@ function panneau(t, P) {
       t.rect(mx - 6, y + h / 2 - 9, 3, 2, C.k); t.rect(mx + 3, y + h / 2 - 9, 3, 2, C.k);
       for (let i = -4; i <= 4; i++) t.pt(mx + i, y + h / 2 + 2 + Math.round((triste ? -1 : 1) * (4 - Math.abs(i)) * .5), C.k);
     }
+  } else if (P.motif === 'taxi') {
+    // Un taxi volant jaune, en grand, qui file vers la droite, et ses traits de vitesse
+    const s = VOITURES_SP[3];
+    for (let j = 0; j < s.h; j++) for (let i = 0; i < s.l; i++) { const c = s.px[j * s.l + i]; if (c) t.rect(x + 14 + i * 2, y + 6 + j * 2, 2, 2, c); }
+    for (let k = 0; k < 4; k++) t.hl(x + 4, x + 10 + (k & 1) * 4, y + 12 + k * 5, C.g3);
   }
   // Spots au-dessus, et leur lumière sur l'affiche
   for (const sx of [x + 18, x + l - 22]) {
@@ -809,16 +869,18 @@ function panneau(t, P) {
 }
 
 function peindreFond() {
-  const t = new Toile(W, H);
-  ciel(t, 236, 7, [820, 52]);
+  const t = new Toile(LW, H);
+  ciel(t, 236, 7, [2300, 50]);
   // Deux plans de tours : la ville au loin, puis le quartier.
   const feux = tours(t, 236, 31, { hmin: 120, hmax: 220, larg: [30, 70], plan: 0, fen: .35 });
   feux.push(...tours(t, 238, 37, { hmin: 70, hmax: 150, larg: [50, 100], plan: 1, fen: .3 }));
   for (const P of PANNEAUX) panneau(t, P);
-  // Façades basses du quartier : rez-de-chaussée en vitrines
+  // Façades basses du quartier : rez-de-chaussée en vitrines, ruelles, théâtre
   facadesBasses(t);
+  for (const x of RUELLES) ruelle(t, x);
+  theatre(t);
   // Trottoir : dalles de béton, bordure de granit éclairée, caniveau
-  for (let y = 226; y < SOL; y++) for (let x = 0; x < W; x++) {
+  for (let y = 226; y < SOL; y++) for (let x = 0; x < LW; x++) {
     let c;
     if (y < 239) {
       const joint = (x + (y < 232 ? 0 : 23)) % 46 === 0 || y === 232;
@@ -826,7 +888,7 @@ function peindreFond() {
       c = joint ? C.s1 : PIERRE.tramer(v * .92, v * .86, v * 1.12, x, y, 2);
     }
     else if (y === 239) c = C.k; else if (y === 240) c = C.s7; else if (y === 241) c = C.s5; else if (y < 245) c = (x % 31 === 0 ? C.s2 : C.s4); else if (y === 245) c = C.s1; else c = C.k;
-    t.px[y * W + x] = c;
+    t.px[y * LW + x] = c;
   }
   // Les pavés, et la place en couronnes de dalles claires autour de la fontaine
   const M = paver(t, SOL, {
@@ -845,19 +907,26 @@ function peindreFond() {
     }
   });
   // La pierre s'assombrit vers l'avant : le fond est éclairé par les vitrines
-  for (let y = SOL; y < H; y++) { const k = lisse(SOL + 60, H, y) * .4; if (k > 0) for (let x = 0; x < W; x++) t.teinte(x, y, PAL, C.k, k); }
-  // Lumière des vitrines au sol
+  for (let y = SOL; y < H; y++) { const k = lisse(SOL + 60, H, y) * .4; if (k > 0) for (let x = 0; x < LW; x++) t.teinte(x, y, PAL, C.k, k); }
+  // Lumière des vitrines au sol, et celle, chaude, de la marquise du théâtre
   for (const v of VITRINES) lumiere(t, M, v.x + v.l / 2, SOL, v.l * .75, 36, C.a4, .42);
-  // Bouche d'égout
-  balayerEllipse(EGOUT.x, EGOUT.y, 28, 8, (y, a, b) => { t.hl(a, b, y, C.k); for (let x = a; x <= b; x++) M[y * W + x] = HORS; });
-  balayerEllipse(EGOUT.x, EGOUT.y - 1, 25, 6, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, (x - EGOUT.x) % 5 === 0 ? C.m0 : y < EGOUT.y - 3 ? C.m4 : C.m2); });
-  ecrireDiscret(t, 'AERO', EGOUT.x, EGOUT.y - 3);
+  lumiere(t, M, THEATRE.porte[0], SOL + 4, 230, 64, C.a5, .5, 1.2);
+  for (const x of RUELLES) lumiere(t, M, x, SOL, 34, 16, C.a3, .35);
+  lumiere(t, M, 600, SOL, 60, 20, C.c3, .4);                  // la pub holographique de l'abri de bus
+  // Le tapis rouge du théâtre, à plat (trottoir puis pavés), posé après les lumières : il reste rouge
+  tapis(t, M);
+  // Bouches d'égout
+  for (const E of EGOUTS) {
+    balayerEllipse(E.x, E.y, 28, 8, (y, a, b) => { t.hl(a, b, y, C.k); for (let x = a; x <= b; x++) M[y * LW + x] = HORS; });
+    balayerEllipse(E.x, E.y - 1, 25, 6, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, (x - E.x) % 5 === 0 ? C.m0 : y < E.y - 3 ? C.m4 : C.m2); });
+    ecrireDiscret(t, 'AERO', E.x, E.y - 3);
+  }
   // Flaques
   for (const f of FLAQUES) flaque(t, M, f.cx, f.cy, f.rx, f.ry, Math.round(f.cx), 239);
   // Ce que la nuit laisse traîner : prospectus du gang, papiers, canettes
-  for (let i = 0; i < 34; i++) {
-    const x = Math.round(20 + hacher(i, 1, 66) * 920), y = Math.round(SOL + 14 + hacher(i, 2, 66) ** .8 * (H - SOL - 20));
-    if (dansBassin(x, y) || M[y * W + x] === FLAQUE) continue;
+  for (let i = 0; i < 86; i++) {
+    const x = Math.round(20 + hacher(i, 1, 66) * (LW - 40)), y = Math.round(SOL + 14 + hacher(i, 2, 66) ** .8 * (H - SOL - 20));
+    if (dansBassin(x, y) || dansTapis(x, y) || M[y * LW + x] === FLAQUE || M[y * LW + x] === HORS) continue;
     const s = 1 + (y - SOL) / (H - SOL);
     if (i % 4 === 0) {
       // Prospectus bleu roi et or : la tête de Kirkito
@@ -867,19 +936,26 @@ function peindreFond() {
     } else if (i % 4 === 1) { t.pt(x, y, C.o3); t.pt(x + 1, y, C.w2); t.pt(x + 2, y, C.o2); t.hl(x, x + 2, y + 1, C.k); }
     else { const l = Math.round(4 * s); t.hl(x, x + l, y, C.w1); t.hl(x + 1, x + l - 1, y - 1, C.w2); t.hl(x, x + l, y + 1, C.s1); }
   }
+  // Le mobilier du trottoir
+  abriBus(t);
+  kiosque(t);
+  charrette(t);
+  cordons(t);
   // Entrée du métro, à droite
   entreeMetro(t);
   // La fontaine
   fontaine(t);
-  for (let y = FONT.cy - FONT.ry - 2; y < FONT.cy + FONT.ry + FONT.mur + 2; y++) for (let x = FONT.cx - FONT.rx - 2; x <= FONT.cx + FONT.rx + 2; x++) if (dansBassin(x, y)) M[y * W + x] = HORS;
+  for (let y = FONT.cy - FONT.ry - 2; y < FONT.cy + FONT.ry + FONT.mur + 2; y++) for (let x = FONT.cx - FONT.rx - 2; x <= FONT.cx + FONT.rx + 2; x++) if (dansBassin(x, y)) M[y * LW + x] = HORS;
   // Réverbères
   const tetes = LAMPES.map(L => reverbere(t, L.x, L.base, L.h, L.r, L.s));
-  // Reflets verticaux dans les pavés mouillés : vitrines, panneaux, fontaine
+  // Reflets verticaux dans les pavés mouillés : vitrines, panneaux, marquise, fontaine
   for (const v of VITRINES) refletSol(t, M, v.x + v.l / 2, SOL + 1, v.l * .6, 90, v.c, .55, v.x);
-  refletSol(t, M, PANNEAUX[0].x + 85, SOL + 1, 70, 150, C.p3, .4, 3);
-  refletSol(t, M, PANNEAUX[1].x + 100, SOL + 1, 90, 110, C.c3, .32, 4);
-  refletSol(t, M, PANNEAUX[2].x + 85, SOL + 1, 70, 150, C.y3, .36, 5);
-  refletSol(t, M, 868, SOL + 1, 14, 60, C.y3, .5, 8);
+  const RP = [C.p3, C.u3, C.c3, C.y3, C.g3];
+  PANNEAUX.forEach((P, i) => refletSol(t, M, P.x + P.l / 2, SOL + 1, P.l * .45, 120 + (i & 1) * 30, RP[i], .36, 3 + i));
+  refletSol(t, M, TOTEM, SOL + 1, 14, 60, C.y3, .5, 8);
+  refletSol(t, M, THEATRE.porte[0] - 120, SOL + 1, 50, 120, C.a4, .4, 11);
+  refletSol(t, M, THEATRE.porte[0] + 120, SOL + 1, 50, 120, C.a4, .4, 12);
+  refletSol(t, M, 600, SOL + 1, 30, 80, C.c3, .4, 13);
   refletSol(t, M, FONT.cx, FONT.cy + FONT.ry + FONT.mur + 1, 50, 110, C.d5, .5, 6);
   // Feux des antennes des tours (rouge sombre ; on les allume à l'image)
   for (const [x, y] of feux) t.pt(x, y, C.o1);
@@ -902,15 +978,25 @@ function ecrireDiscret(t, txt, x, y) {
 const VITRINES = [
   { x: 6, l: 86, nom: 'NOODLES', r: NEONS.rouge, c: C.o3 },
   { x: 262, l: 92, nom: 'PACHINKO', r: NEONS.violet, c: C.u3, genre: 'pachinko' },
-  { x: 604, l: 96, nom: 'HOTEL', r: NEONS.vert, c: C.g3, genre: 'hall' },
-  { x: 902, l: 50, nom: 'BAR', r: NEONS.rose, c: C.p3, genre: 'bar' }
+  { x: 376, l: 82, nom: 'ARCADE', r: NEONS.cyan, c: C.c3, genre: 'pachinko' },
+  { x: 800, l: 72, nom: 'SUSHI', r: NEONS.rouge, c: C.o3 },
+  { x: 1010, l: 86, nom: 'DONUTS', r: NEONS.rose, c: C.p3, genre: 'hall' },
+  { x: 1124, l: 86, nom: 'KARAOKE', r: NEONS.violet, c: C.u3, genre: 'bar' },
+  { x: 2044, l: 96, nom: 'HOTEL', r: NEONS.vert, c: C.g3, genre: 'hall' },
+  { x: 2162, l: 86, nom: 'MANGA', r: NEONS.jaune, c: C.y3 },
+  { x: 2342, l: 50, nom: 'BAR', r: NEONS.rose, c: C.p3, genre: 'bar' }
+];
+// Les immeubles bas : [x0, largeur, toit] (les trous entre eux : les ruelles, le théâtre)
+const BLOCS = [
+  [0, 100, 156], [100, 150, 176], [250, 116, 150], [366, 104, 160],
+  [510, 130, 170], [640, 110, 150], [750, 130, 180], [880, 120, 160], [1000, 110, 172], [1110, 110, 150],
+  [1262, 118, 156],
+  [1880, 114, 166], [2034, 116, 146], [2150, 130, 180], [2280, 120, 160]
 ];
 function facadesBasses(t) {
-  // Un bandeau de bâtiments de 3 étages, entre y=150 et le trottoir
-  const blocs = [[0, 100, 156], [100, 150, 176], [250, 116, 150], [366, 120, 184], [486, 108, 170], [594, 116, 146], [710, 130, 180], [840, 120, 160]];
-  blocs.forEach(([x0, l, top], n) => {
+  BLOCS.forEach(([x0, l, top], n) => {
     const brique = n % 2 === 0;
-    for (let y = top; y < 226; y++) for (let x = x0; x < x0 + l && x < W; x++) {
+    for (let y = top; y < 226; y++) for (let x = x0; x < x0 + l && x < LW; x++) {
       let c;
       if (brique) {
         const rang = Math.floor((y - top) / 4), dec = rang & 1 ? 5 : 0;
@@ -922,7 +1008,7 @@ function facadesBasses(t) {
         c = PIERRE.tramer(34 + v, 31 + v, 46 + v, x, y, 2);
       }
       if (x === x0) c = C.k; else if (x >= x0 + l - 2) c = C.s5;
-      t.px[y * W + x] = c;
+      t.px[y * LW + x] = c;
     }
     // Corniche
     t.hl(x0, x0 + l - 1, top, C.k); t.hl(x0, x0 + l - 1, top + 1, brique ? C.r5 : C.s6); t.hl(x0, x0 + l - 1, top + 2, C.s2);
@@ -1007,23 +1093,326 @@ export function vitrine(t, v, y0, h, genre = v.genre || 'resto') {
   halo(t, x + l / 2, y0 + 14, l * .75, 24, C.a4, .28, 1.4, y0 + h + 2);
 }
 
+// Une ruelle entre deux immeubles : un couloir sombre qui s'enfonce, une porte
+// de service sous son ampoule, un escalier de secours, une benne, des sacs.
+// C'est par là que sortent les hommes de main.
+function ruelle(t, xc) {
+  const a = xc - 20, b = xc + 20, top = RUE_HAUT[xc], fond = { a: xc - 9, b: xc + 9, y0: top + 12, y1: 210 };
+  for (let y = top; y < 226; y++) for (let x = a; x <= b; x++) {
+    let c;
+    const dedans = x >= fond.a && x <= fond.b && y >= fond.y0 && y < fond.y1;
+    if (dedans) {
+      // le mur du fond, très loin : brique noyée d'ombre, plus claire sous l'ampoule
+      const l = Math.max(0, 1 - Math.hypot(x - xc, (y - fond.y0 - 6) * 1.4) / 26);
+      const j = (y % 3 === 0) || ((x + (Math.floor(y / 3) & 1) * 2) % 5 === 0);
+      c = BRIQUE.tramer((j ? 16 : 24) + l * 40, (j ? 9 : 12) + l * 22, (j ? 14 : 18) + l * 12, x, y, 2);
+    } else if (y >= fond.y1) {
+      // le sol de la ruelle, mouillé, qui vient vers nous
+      const k = (y - fond.y1) / (226 - fond.y1);
+      c = PAVE.tramer(14 + k * 10, 12 + k * 9, 22 + k * 14, x, y, 2);
+      if (Math.abs(x - xc) < 3 + k * 6 && (y & 1)) c = C.s3;          // la rigole au milieu
+    } else {
+      // les murs latéraux, en biais : plus clairs à gauche (lune), noirs à droite
+      const g = x < xc;
+      const v = (fbm(x * .2, y * .08, 2, 150 + xc) - .5) * 6;
+      c = g ? PIERRE.tramer(22 + v, 19 + v, 32 + v, x, y, 2) : TOURS.tramer(9 + v, 7 + v, 16 + v, x, y, 2);
+      if (((y - top) + Math.abs(x - xc) * 2) % 9 === 0) c = g ? C.s2 : C.k;
+    }
+    t.px[y * LW + x] = c;
+  }
+  // arêtes des deux immeubles
+  for (let y = top; y < 226; y++) { t.pt(a - 1, y, C.k); t.pt(b + 1, y, C.k); }
+  // la porte de service et son ampoule
+  t.rect(xc - 5, fond.y1 - 22, 10, 22, C.k); t.rect(xc - 4, fond.y1 - 21, 8, 21, C.m2); t.pt(xc + 2, fond.y1 - 11, C.d4);
+  t.rect(xc - 2, fond.y1 - 28, 4, 3, C.k); t.pt(xc - 1, fond.y1 - 26, C.a5); t.pt(xc, fond.y1 - 26, C.a5);
+  halo(t, xc, fond.y1 - 24, 22, 18, C.a4, .42, 1.4);
+  // l'escalier de secours, contre le mur de droite
+  for (let k = 0; k < 3; k++) {
+    const y = top + 14 + k * 22;
+    if (y > 200) break;
+    t.hl(xc + 6, b, y, C.m4); t.hl(xc + 6, b, y + 1, C.k);
+    t.ligne(xc + 8, y + 1, b - 2, y + 20, C.m3);
+    for (let x = xc + 6; x <= b; x += 4) t.pt(x, y - 3, C.m3);
+    t.hl(xc + 6, b, y - 4, C.m3);
+  }
+  // la benne verte, couvercle relevé, et des sacs-poubelle
+  const bx = a + 2;
+  for (let y = 210; y < 226; y++) for (let x = bx; x < bx + 16; x++) {
+    const bord = x === bx || x === bx + 15 || y === 225;
+    t.pt(x, y, bord ? C.k : y === 210 ? C.g2 : (x - bx) % 4 === 0 ? C.g0 : C.g1);
+  }
+  t.ligne(bx, 209, bx + 6, 202, C.k); t.ligne(bx + 1, 209, bx + 7, 202, C.g2); t.hl(bx + 6, bx + 16, 202, C.k);
+  ecrireDiscret(t, 'AERO', bx + 9, 217);
+  for (const [sx, sy, r] of [[b - 5, 222, 4], [b - 11, 224, 3]]) {
+    balayerDisque(sx, sy, r + 1, (y, x0, x1) => t.hl(x0, x1, y, C.k));
+    balayerDisque(sx, sy, r, (y, x0, x1) => { for (let x = x0; x <= x1; x++) t.pt(x, y, x - sx + y - sy < -2 ? C.s4 : C.s1); });
+  }
+}
+
+// LE VIEUX THÉÂTRE : brique rouge, pierre de taille, dorures ; marquise à
+// ampoules, colonnes, double porte, affiches du gang.
+const MARQUISE = { x0: 1444, x1: 1816, y0: 146, y1: 168 };
+const AMPOULES = [];
+for (let x = MARQUISE.x0 + 4; x <= MARQUISE.x1 - 4; x += 7) { AMPOULES.push([x, MARQUISE.y0 + 1]); AMPOULES.push([x + 3, MARQUISE.y1 - 1]); }
+function theatre(t) {
+  const { x0, x1 } = THEATRE, xc = THEATRE.porte[0], TOP = 96;
+  // Le corps : brique rouge sombre
+  for (let y = TOP; y < 226; y++) for (let x = x0; x < x1; x++) {
+    const rang = Math.floor((y - TOP) / 4), dec = rang & 1 ? 5 : 0;
+    const joint = (y - TOP) % 4 === 3 || (x + dec) % 10 === 0;
+    const v = (hacher(Math.floor((x + dec) / 10), rang, 140) - .5) * 12 + (fbm(x * .05, y * .06, 2, 141) - .5) * 12;
+    t.px[y * LW + x] = BRIQUE.tramer(joint ? 34 : 64 + v, joint ? 16 : 26 + v * .5, joint ? 22 : 34 + v * .6, x, y, 2);
+  }
+  const pierre = (x, y, l) => PIERRE.tramer(l * .98, l * .9, l * 1.02, x, y, 2);
+  // Pilastres de pierre aux deux bouts
+  for (const px of [x0, x1 - 16]) for (let y = TOP; y < 226; y++) for (let x = px; x < px + 16; x++) {
+    const i = x - px, v = 70 - i * 1.6 + ((y - TOP) % 14 === 0 ? -22 : 0) + (fbm(x * .2, y * .1, 2, 142) - .5) * 8;
+    t.pt(x, y, i === 0 || i === 15 ? C.k : pierre(x, y, v));
+  }
+  // Balustrade et corniche à denticules, liseré d'or
+  for (let x = x0 - 4; x < x1 + 4; x++) {
+    t.pt(x, 82, C.k); t.pt(x, 83, C.s7); t.pt(x, 84, C.s5); t.pt(x, 85, C.k);
+    if ((x - x0) % 7 === 0) for (let y = 86; y < 96; y++) { t.pt(x, y, C.k); t.pt(x + 1, y, y === 90 ? C.s5 : C.s6); t.pt(x + 2, y, C.s4); t.pt(x + 3, y, C.k); }
+    for (let y = 96; y < 106; y++) t.pt(x, y, y === 96 ? C.k : y === 97 ? C.s8 : y < 100 ? C.s6 : y === 105 ? C.d4 : (x % 4 < 2 && y < 104) ? C.s2 : C.s5);
+    t.pt(x, 106, C.k);
+  }
+  // Étage : cinq fenêtres en arc, rideaux de velours rouge, lumière ambrée
+  for (let k = -2; k <= 2; k++) {
+    const wx = xc + k * 80, a = wx - 11, b = wx + 11, y0 = 112, y1 = 140;
+    for (let y = y0 - 3; y <= y1 + 2; y++) for (let x = a - 3; x <= b + 3; x++) {
+      const arc = y < y0 + 11 ? Math.hypot(x - wx, y - (y0 + 11)) : Math.abs(x - wx) * .99;
+      if (arc > 14.5) continue;
+      let c;
+      if (arc > 11.5 || y > y1) c = arc > 13.5 || y > y1 + 1 ? C.k : pierre(x, y, 86);
+      else {
+        const u = (x - a) / 22, kk = (y - y0) / (y1 - y0);
+        c = PAL.tramer(255 - kk * 60, 184 - kk * 70, 96 - kk * 50, x, y, 1.6);
+        // les rideaux, noués sur les côtés
+        const pli = Math.abs(u - .5) > .5 - (.18 + .14 * Math.sin(kk * Math.PI));
+        if (pli) c = ((x + y) % 3 === 0) ? C.o1 : (x % 2 ? C.o2 : C.r4);
+        if (x === wx && !pli && y > y0 + 2) c = C.a2;
+      }
+      t.pt(x, y, c);
+    }
+    halo(t, wx, 128, 30, 24, C.a4, .22, 1.5, 106, 145);
+    // clé de voûte dorée
+    t.rect(wx - 2, y0 - 5, 5, 4, C.k); t.rect(wx - 1, y0 - 4, 3, 2, C.d4);
+  }
+  // Frise sous l'étage
+  for (let x = x0 + 16; x < x1 - 16; x++) { t.pt(x, 142, C.k); t.pt(x, 143, C.d3); t.pt(x, 144, C.s6); t.pt(x, 145, C.k); }
+  // Rez-de-chaussée : la façade sous la marquise, dorée par les ampoules
+  for (let y = 168; y < 226; y++) for (let x = x0 + 16; x < x1 - 16; x++) t.teinte(x, y, PAL, C.a4, .26 * (1 - (y - 168) / 70));
+  // Colonnes de pierre (fût cannelé, chapiteau, base)
+  for (const cx of [xc - 162, xc - 90, xc + 90, xc + 162]) {
+    for (let y = 168; y < 226; y++) for (let x = cx - 6; x <= cx + 6; x++) {
+      const i = x - cx;
+      let v = 92 - i * 3.2 + (Math.abs(i) % 3 === 0 ? -12 : 0);
+      if (y < 174 || y > 219) v = 104 - i * 2;
+      let c = pierre(x, y, v);
+      if (Math.abs(i) === 6 || y === 174 || y === 219) c = C.k;
+      t.pt(x, y, c);
+    }
+    t.hl(cx - 8, cx + 8, 168, C.k); t.hl(cx - 7, cx + 7, 169, C.d4); t.hl(cx - 8, cx + 8, 225, C.k);
+  }
+  // La double porte : cadre doré, battants de bois rouge, hublots éclairés
+  const pa = xc - 30, pb = xc + 30, py = 178;
+  for (let y = py - 4; y < 226; y++) for (let x = pa - 4; x <= pb + 4; x++) {
+    let c;
+    if (x < pa || x > pb || y < py) c = (x === pa - 4 || x === pb + 4 || y === py - 4) ? C.k : (x + y) % 5 === 0 ? C.d3 : C.d4;
+    else if (x === xc) c = C.k;
+    else {
+      const u = (x - pa) % 30;
+      c = u === 0 || u === 29 || (y - py) % 16 === 0 ? C.t1 : (u < 3 ? C.r5 : C.r3);
+      if (y > py + 5 && y < py + 15 && Math.hypot(u - 15, y - py - 10) < 5) c = Math.hypot(u - 13, y - py - 8) < 2 ? C.a5 : C.a4;
+      if ((u === 26 || u === 3) && y > 204 && y < 210) c = C.d5;
+    }
+    t.pt(x, y, c);
+  }
+  halo(t, xc, 196, 50, 30, C.a4, .2, 1.4, 170, 226);
+  // Les affiches du gang, entre les colonnes
+  affiche(t, x0 + 22, 176, 54, 42, ['DON', 'KIRKITO', 'EMBAUCHE'], C.b1, C.y3, true);
+  affiche(t, xc - 136 + 1, 180, 38, 30, ['SANS', 'CV'], C.y2, C.k);
+  affiche(t, xc + 98 + 1, 180, 38, 30, ['BATTE', 'FOURNIE'], C.y2, C.k);
+  affiche(t, x1 - 76, 176, 54, 42, ['MUTUELLE', 'NON', 'INCLUSE'], C.w2, C.o2);
+  // La marquise : panneau à lettres, bords dorés, ampoules (éteintes ici ;
+  // elles courent à l'image), tiges qui la tiennent à la façade
+  const { x0: ma, x1: mb, y0: my, y1: mz } = MARQUISE;
+  for (const tx of [ma + 20, mb - 20]) t.ligne(tx, 108, tx + (tx < xc ? -10 : 10), my, C.m2);
+  for (let y = my; y <= mz + 3; y++) for (let x = ma; x <= mb; x++) {
+    let c;
+    if (y > mz) c = y === mz + 3 ? C.k : C.t1;                       // le dessous, dans l'ombre
+    else if (x === ma || x === mb || y === my || y === mz) c = C.k;
+    else if (y < my + 3 || y > mz - 3) c = (x + y) % 6 === 0 ? C.d3 : C.d5;
+    else c = (y - my) % 5 === 0 ? C.s7 : C.w2;                     // le panneau blanc à rainures
+    t.pt(x, y, c);
+  }
+  texte(t, 'CE SOIR : RECRUTEMENT', xc, my + 6, 2, C.k, null);
+  for (const [x, y] of AMPOULES) { t.pt(x, y, C.y1); }
+}
+// Une affiche collée : fond, bord, lignes de texte (3×5) ; le gang y met la
+// tête de Kirkito (chapeau, lunettes, costard bleu roi).
+function affiche(t, x, y, l, h, lignes, fond, encre, tete = false) {
+  t.rect(x - 1, y - 1, l + 2, h + 2, C.k);
+  for (let j = 0; j < h; j++) for (let i = 0; i < l; i++) t.pt(x + i, y + j, hacher(i, j, x) > .94 ? C.s5 : fond);
+  if (tete) {
+    const cx = x + l - 13, cy = y + 13;
+    for (let j = 0; j < 12; j++) for (let i = -7; i <= 7; i++) if (Math.abs(i) < 7 - (j < 4 ? 0 : j - 4) * .2) t.pt(cx + i, cy + 6 + j * .5, C.b3);
+    balayerDisque(cx, cy, 5, (yy, a, b) => t.hl(a, b, yy, C.d4));
+    t.hl(cx - 4, cx + 4, cy - 1, C.k);
+    t.rect(cx - 7, cy - 6, 15, 2, C.b2); t.rect(cx - 4, cy - 10, 9, 5, C.b2); t.hl(cx - 4, cx + 4, cy - 7, C.d4);
+  }
+  lignes.forEach((s, k) => texte(t, s, tete ? x + 3 : x + l / 2, y + 4 + k * 8 + (tete && k === 2 ? 6 : 0), 1, encre, null, !tete));
+  // coin décollé
+  t.pt(x + l - 1, y + h - 1, C.w1); t.pt(x + l - 2, y + h - 1, C.w1); t.pt(x + l - 1, y + h - 2, C.w1);
+}
+// le tapis rouge, à plat sur le trottoir puis les pavés, liseré d'or
+function tapis(t, M) {
+  const xc = THEATRE.porte[0];
+  for (let y = TAPIS.y0; y < TAPIS.y1; y++) {
+    const l = TAPIS.l0 + (TAPIS.l1 - TAPIS.l0) * (y - TAPIS.y0) / (TAPIS.y1 - TAPIS.y0);
+    for (let x = Math.round(xc - l); x <= Math.round(xc + l); x++) {
+      const bord = Math.abs(x - xc) > l - 2.5, f = (y - TAPIS.y0) / (TAPIS.y1 - TAPIS.y0);
+      const v = (fbm(x * .15, y * .2, 2, 143) - .5) * 14;
+      const c = bord ? (y & 1 ? C.d4 : C.d3) : PAL.tramer(128 + v - f * 40 + (1 - f) * 30, 20 + v * .3 + (1 - f) * 12, 36 + v * .4, x, y, 2);
+      t.pt(x, y, c); M[y * LW + x] = HORS;      // le velours ne renvoie pas les reflets
+    }
+    if (y === TAPIS.y1 - 1) t.hl(Math.round(xc - l), Math.round(xc + l), y, C.r1);
+  }
+}
+// Les cordons de velours, sur le trottoir, de part et d'autre du tapis
+function cordons(t) {
+  const xc = THEATRE.porte[0];
+  for (const s of [-1, 1]) {
+    const p = [xc + s * 34, xc + s * 70, xc + s * 106];
+    for (const px of p) {
+      ombreSol(t, px, 246, 5, 2, .5);
+      for (let y = 228; y < 246; y++) { t.pt(px - 1, y, C.k); t.pt(px, y, C.d5); t.pt(px + 1, y, C.d3); t.pt(px + 2, y, C.k); }
+      balayerDisque(px, 227, 2, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, x < px ? C.d6 : C.d4); });
+      t.hl(px - 3, px + 3, 246, C.k);
+    }
+    for (let k = 0; k < 2; k++) {
+      const a = Math.min(p[k], p[k + 1]), b = Math.max(p[k], p[k + 1]);
+      for (let x = a + 2; x < b - 1; x++) { const u = (x - a) / (b - a), y = Math.round(231 + Math.sin(u * Math.PI) * 6); t.pt(x, y, C.o2); t.pt(x, y + 1, C.r2); }
+    }
+  }
+}
+
+// L'abri de bus (x 560–650) : poteaux, toit, vitre, banc, et la pub
+// holographique (une ligne la balaie à l'image).
+const HOLO = { x: 574, y: 198, l: 44, h: 36 };
+function abriBus(t) {
+  const a = 560, b = 650;
+  ombreSol(t, 605, 246, 50, 4, .5);
+  // la vitre du fond
+  for (let y = 194; y < 240; y++) for (let x = a + 2; x < b - 2; x++) t.teinte(x, y, PAL, C.c1, .45);
+  for (let x = a + 2; x < b - 2; x++) if ((x - a) % 17 === 3) for (let y = 194; y < 240; y++) if ((x + y) % 23 < 2) t.teinte(x, y, PAL, C.w3, .35);
+  // la pub holographique
+  for (let y = HOLO.y; y < HOLO.y + HOLO.h; y++) for (let x = HOLO.x; x < HOLO.x + HOLO.l; x++) {
+    const bord = x === HOLO.x || x === HOLO.x + HOLO.l - 1 || y === HOLO.y || y === HOLO.y + HOLO.h - 1;
+    t.pt(x, y, bord ? C.c2 : (y & 1) ? C.c0 : C.c1);
+  }
+  texte(t, 'AERO', HOLO.x + HOLO.l / 2, HOLO.y + 5, 1, C.c4, null);
+  texte(t, 'COLA', HOLO.x + HOLO.l / 2, HOLO.y + 12, 1, C.c3, null);
+  texte(t, '0 SUCRE', HOLO.x + HOLO.l / 2, HOLO.y + 22, 1, C.c3, null);
+  texte(t, '100 NEON', HOLO.x + HOLO.l / 2, HOLO.y + 28, 1, C.c4, null);
+  halo(t, HOLO.x + HOLO.l / 2, HOLO.y + HOLO.h / 2, 46, 34, C.c3, .25, 1.5);
+  // poteaux et toit
+  for (const px of [a, b]) for (let y = 186; y < 246; y++) { t.pt(px - 1, y, C.k); t.pt(px, y, C.m4); t.pt(px + 1, y, C.m2); t.pt(px + 2, y, C.k); }
+  for (let x = a - 6; x <= b + 6; x++) for (let y = 184; y < 192; y++) t.pt(x, y, y === 184 || y === 191 || x === a - 6 || x === b + 6 ? C.k : y < 186 ? C.m5 : C.m3);
+  // le banc
+  for (let x = a + 52; x < b - 4; x++) { t.pt(x, 230, C.k); t.pt(x, 231, C.t4); t.pt(x, 232, C.t2); t.pt(x, 233, C.k); }
+  for (const px of [a + 54, b - 8]) for (let y = 234; y < 246; y++) t.pt(px, y, C.m2);
+  // le panneau de la ligne
+  const sx = b + 12;
+  for (let y = 176; y < 246; y++) { t.pt(sx, y, C.k); t.pt(sx + 1, y, C.m4); t.pt(sx + 2, y, C.k); }
+  balayerDisque(sx + 1, 172, 9, (y, x0, x1) => t.hl(x0, x1, y, C.k));
+  balayerDisque(sx + 1, 172, 8, (y, x0, x1) => { for (let x = x0; x <= x1; x++) t.pt(x, y, C.b2); });
+  texte(t, '42', sx + 2, 170, 1, C.w3, null);
+}
+
+// Le kiosque à journaux AERO NEWS (x 716–792) : tôle verte, auvent rayé,
+// magazines en éventail, une ampoule.
+function kiosque(t) {
+  const a = 716, b = 792;
+  ombreSol(t, (a + b) / 2, 246, 44, 4, .55);
+  for (let y = 192; y < 246; y++) for (let x = a; x <= b; x++) {
+    let c;
+    if (x === a || x === b || y === 245) c = C.k;
+    else if (y < 202) c = y === 192 ? C.k : y < 196 ? C.g2 : C.g1;
+    else if (y >= 206 && y < 226 && x > a + 6 && x < b - 6) {
+      // l'ouverture : l'intérieur éclairé, les magazines
+      const i = x - a - 7, rang = y < 216 ? 0 : 1;
+      c = PAL.tramer(220 - (y - 206) * 4, 160 - (y - 206) * 4, 90, x, y, 1.6);
+      if ((y - 206) % 10 > 1 && i % 8 < 6) { const q = hacher(Math.floor(i / 8), rang, 160); c = q < .25 ? C.p3 : q < .45 ? C.c3 : q < .6 ? C.y3 : q < .8 ? C.w2 : C.o3; if ((y - 206) % 10 === 2) c = PAL.teinter(c, C.w3, .4, x, y); }
+    }
+    else if (y >= 226 && y < 230) c = y === 226 ? C.k : C.t4;                      // le comptoir
+    else c = (x - a) % 6 === 0 ? C.g0 : (y > 230 ? C.g1 : C.g2);
+    t.pt(x, y, c);
+  }
+  // l'auvent rayé vert et blanc
+  for (let x = a - 5; x <= b + 5; x++) for (let j = 0; j < 7; j++) {
+    if (j === 6 && (x & 3) === 3) continue;
+    t.pt(x, 186 + j, j === 0 ? C.k : ((x >> 3) & 1) ? (j < 3 ? C.g3 : C.g2) : (j < 3 ? C.w3 : C.w1));
+  }
+  texte(t, 'AERO NEWS', (a + b) / 2, 196, 1, C.y3, C.k);
+  halo(t, (a + b) / 2, 214, 40, 22, C.a4, .3, 1.4);
+  // journaux empilés devant
+  for (let k = 0; k < 3; k++) for (let y = 238 - k * 3; y < 241 - k * 3; y++) for (let x = b + 4 + k; x < b + 18 - k; x++) t.pt(x, y, y === 238 - k * 3 ? C.w3 : C.w1);
+}
+
+// La charrette à yakitori (x 1896–1976) : bois, noren rouge, lanternes, un
+// barbecue qui fume (la fumée bouge à l'image).
+const GRILL = { x: 1946, y: 212 };
+function charrette(t) {
+  const a = 1896, b = 1976;
+  ombreSol(t, (a + b) / 2, 246, 46, 4, .55);
+  // le toit et ses montants
+  for (const px of [a + 2, b - 2]) for (let y = 186; y < 222; y++) { t.pt(px - 1, y, C.k); t.pt(px, y, C.t3); t.pt(px + 1, y, C.k); }
+  for (let x = a - 4; x <= b + 4; x++) for (let y = 182; y < 188; y++) t.pt(x, y, y === 182 || y === 187 ? C.k : y < 184 ? C.t4 : C.t2);
+  // le noren rouge, en lés
+  for (let x = a + 3; x < b - 2; x++) for (let y = 188; y < 200; y++) { if ((x - a) % 13 === 0) continue; t.pt(x, y, y === 199 ? C.k : (x + y) % 9 === 0 ? C.o1 : C.o2); }
+  texte(t, 'YAKITORI', (a + b) / 2, 191, 1, C.w3, null);
+  // la caisse en bois
+  for (let y = 214; y < 238; y++) for (let x = a; x <= b; x++) {
+    const bord = x === a || x === b || y === 214 || y === 237;
+    t.pt(x, y, bord ? C.k : y < 218 ? C.t4 : (x - a) % 10 === 0 ? C.t1 : (y % 6 === 0 ? C.t2 : C.t3));
+  }
+  // les roues
+  for (const rx of [a + 14, b - 14]) {
+    balayerDisque(rx, 240, 6, (y, x0, x1) => t.hl(x0, x1, y, C.k));
+    balayerDisque(rx, 240, 4, (y, x0, x1) => { for (let x = x0; x <= x1; x++) t.pt(x, y, (x + y) & 1 ? C.t3 : C.t2); });
+    t.pt(rx, 240, C.k);
+  }
+  // le grill et les brochettes
+  t.rect(GRILL.x - 14, GRILL.y, 28, 3, C.k); t.hl(GRILL.x - 13, GRILL.x + 13, GRILL.y + 1, C.o3);
+  for (let k = 0; k < 5; k++) { const x = GRILL.x - 11 + k * 5; t.pt(x, GRILL.y - 1, C.t4); t.pt(x + 1, GRILL.y - 1, C.a3); t.pt(x + 2, GRILL.y - 1, C.a2); }
+  halo(t, GRILL.x, GRILL.y, 24, 10, C.o3, .3);
+  // les lanternes rouges
+  for (const lx of [a + 12, b - 12]) {
+    t.pt(lx, 200, C.k); t.pt(lx, 201, C.k);
+    balayerEllipse(lx, 206, 4, 5, (y, x0, x1) => { for (let x = x0; x <= x1; x++) t.pt(x, y, x === x0 || x === x1 ? C.k : x < lx ? C.o4 : C.o3); });
+    halo(t, lx, 206, 16, 14, C.o3, .3);
+  }
+}
+
 // L'entrée du métro, à droite : rambarde art-déco verte et totem « M ».
+const TOTEM = 2308;
 function entreeMetro(t) {
-  const x0 = 878, y0 = 262;
+  const x0 = 2318, y0 = 262;
   // La trémie (escalier qui descend), vue de biais
-  for (let y = y0; y < y0 + 38; y++) for (let x = x0; x < W; x++) {
+  for (let y = y0; y < y0 + 38; y++) for (let x = x0; x < LW; x++) {
     const marche = Math.floor((y - y0) / 5);
     t.pt(x, y, (y - y0) % 5 === 0 ? C.s5 : PAVE.tramer(18 - marche * 2, 16 - marche * 2, 28 - marche * 3, x, y, 2));
   }
   // Rambarde
-  for (let x = x0 - 2; x < W; x++) {
+  for (let x = x0 - 2; x < LW; x++) {
     t.pt(x, y0 - 14, C.k); t.pt(x, y0 - 13, C.g2); t.pt(x, y0 - 12, C.g1); t.pt(x, y0 - 11, C.k);
     if ((x - x0) % 8 === 0) for (let y = y0 - 11; y < y0; y++) { t.pt(x, y, C.k); t.pt(x + 1, y, C.g1); }
     if ((x - x0) % 16 === 4) { balayerDisque(x + 4, y0 - 6, 2, (yy, a, b) => { t.pt(a, yy, C.g1); t.pt(b, yy, C.g1); }); }
   }
   for (let y = y0 - 11; y < y0 + 38; y++) { t.pt(x0 - 2, y, C.k); t.pt(x0 - 1, y, C.g2); t.pt(x0, y, C.k); }
   // Totem
-  const tx = 868;
+  const tx = TOTEM;
   for (let y = 196; y < 262; y++) { t.pt(tx - 2, y, C.k); t.pt(tx - 1, y, C.m2); t.pt(tx, y, C.m4); t.pt(tx + 1, y, C.m2); t.pt(tx + 2, y, C.k); }
   ombreSol(t, tx, 262, 10, 3);
   balayerDisque(tx, 186, 13, (y, a, b) => t.hl(a, b, y, C.k));
@@ -1109,34 +1498,34 @@ function fontaine(t) {
   const GOLD = [[26, 14, 6], [58, 34, 12], [102, 68, 24], [152, 108, 42], [202, 156, 68], [242, 208, 122]];
   sculpter(t, [
     // Jambe arrière (gauche), basket
-    { cap: 1, x0: 465, y0: 327, x1: 460, y1: 336, r0: 3.6, r1: 3 },
-    { cx: 459, cy: 338, rx: 5, ry: 2.6 },
+    { cap: 1, x0: 465 + DX, y0: 327, x1: 460 + DX, y1: 336, r0: 3.6, r1: 3 },
+    { cx: 459 + DX, cy: 338, rx: 5, ry: 2.6 },
     // Jambe avant (droite), basket
-    { cap: 1, x0: 496, y0: 324, x1: 498, y1: 335, r0: 3.6, r1: 3 },
-    { cx: 501, cy: 338, rx: 5.5, ry: 2.6 },
+    { cap: 1, x0: 496 + DX, y0: 324, x1: 498 + DX, y1: 335, r0: 3.6, r1: 3 },
+    { cx: 501 + DX, cy: 338, rx: 5.5, ry: 2.6 },
     // Short ample
-    { cap: 1, x0: 475, y0: 314, x1: 466, y1: 327, r0: 6, r1: 5 },
-    { cap: 1, x0: 484, y0: 314, x1: 495, y1: 324, r0: 6, r1: 5 },
+    { cap: 1, x0: 475 + DX, y0: 314, x1: 466 + DX, y1: 327, r0: 6, r1: 5 },
+    { cap: 1, x0: 484 + DX, y0: 314, x1: 495 + DX, y1: 324, r0: 6, r1: 5 },
     // Torse vrillé (maillot), épaules
-    { cap: 1, x0: 479, y0: 313, x1: 482, y1: 293, r0: 8, r1: 9.5 },
-    { cap: 1, x0: 472, y0: 290, x1: 491, y1: 289, r0: 4.5, r1: 4.5 },
+    { cap: 1, x0: 479 + DX, y0: 313, x1: 482 + DX, y1: 293, r0: 8, r1: 9.5 },
+    { cap: 1, x0: 472 + DX, y0: 290, x1: 491 + DX, y1: 289, r0: 4.5, r1: 4.5 },
     // Bras arrière, tendu vers la gauche pour l'équilibre
-    { cap: 1, x0: 471, y0: 290, x1: 458, y1: 296, r0: 3.6, r1: 3 }, { cap: 1, x0: 458, y0: 296, x1: 447, y1: 299, r0: 3, r1: 2.4 },
-    { cx: 446, cy: 299, rx: 2.6, ry: 2.6 },
+    { cap: 1, x0: 471 + DX, y0: 290, x1: 458 + DX, y1: 296, r0: 3.6, r1: 3 }, { cap: 1, x0: 458 + DX, y0: 296, x1: 447 + DX, y1: 299, r0: 3, r1: 2.4 },
+    { cx: 446 + DX, cy: 299, rx: 2.6, ry: 2.6 },
     // Cou, tête, casquette à l'envers
-    { cap: 1, x0: 483, y0: 287, x1: 485, y1: 281, r0: 3, r1: 3 },
-    { cx: 486, cy: 275, rx: 6.5, ry: 7 },
-    { cx: 485, cy: 270, rx: 7, ry: 4 },
-    { cap: 1, x0: 480, y0: 270, x1: 472, y1: 272, r0: 2, r1: 1.6 },
+    { cap: 1, x0: 483 + DX, y0: 287, x1: 485 + DX, y1: 281, r0: 3, r1: 3 },
+    { cx: 486 + DX, cy: 275, rx: 6.5, ry: 7 },
+    { cx: 485 + DX, cy: 270, rx: 7, ry: 4 },
+    { cap: 1, x0: 480 + DX, y0: 270, x1: 472 + DX, y1: 272, r0: 2, r1: 1.6 },
     // Bras lanceur, tendu vers la droite
-    { cap: 1, x0: 491, y0: 289, x1: 508, y1: 291, r0: 4, r1: 3.4 }, { cap: 1, x0: 508, y0: 291, x1: 523, y1: 294, r0: 3.4, r1: 2.8 },
-    { cx: 526, cy: 295, rx: 3, ry: 3 }
+    { cap: 1, x0: 491 + DX, y0: 289, x1: 508 + DX, y1: 291, r0: 4, r1: 3.4 }, { cap: 1, x0: 508 + DX, y0: 291, x1: 523 + DX, y1: 294, r0: 3.4, r1: 2.8 },
+    { cx: 526 + DX, cy: 295, rx: 3, ry: 3 }
   ], GOLD, OR, [-.72, -.42, .55], { interieur: C.d1, spec: C.d6 });
   // Le disque, tenu du bout des doigts, en or plus vif
-  balayerEllipse(538, 296, 11, 4, (y, a, b) => t.hl(a - 1, b + 1, y, C.k));
-  balayerEllipse(538, 296, 10, 3, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, y < 295 ? C.y4 : y > 297 ? C.y2 : C.y3); });
-  t.hl(532, 540, 294, C.w3);
-  t.rect(527, 293, 3, 3, C.d4);
+  balayerEllipse(538 + DX, 296, 11, 4, (y, a, b) => t.hl(a - 1, b + 1, y, C.k));
+  balayerEllipse(538 + DX, 296, 10, 3, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, y < 295 ? C.y4 : y > 297 ? C.y2 : C.y3); });
+  t.hl(532 + DX, 540 + DX, 294, C.w3);
+  t.rect(527 + DX, 293, 3, 3, C.d4);
 }
 
 // ---------------------------------------------------------------------------
@@ -1178,33 +1567,43 @@ function jet(t, temps) {
   // Scintillement de l'or (reflets d'eau sur la statue)
   for (let k = 0; k < 4; k++) {
     const u = (temps * .8 + k * .25) % 1;
-    if (u < .25) t.pt(470 + k * 13, 290 + ((k * 7) % 20), C.d6);
+    if (u < .25) t.pt(470 + DX + k * 13, 290 + ((k * 7) % 20), C.d6);
   }
 }
 
 export function creer() {
   const { t: FOND, feux, cq, M } = peindreFond();
-  const t = new Toile(W, H);
-  const surSol = (x, y) => M[y * W + x] !== HORS;
+  const t = new Toile(LW, H);
+  const surSol = (x, y) => M[y * LW + x] !== HORS;
   function image(temps) {
     t.copier(FOND);
     // Les néons qui grésillent : le théâtre souvent, AERO COLA de temps en temps
     const gres = (f, ph) => Math.sin(temps * f + ph) + Math.sin(temps * f * 2.7 + ph * 2) < -1.35;
-    if (gres(3.1, 0)) eteindre(t, cq.neons[2]);
+    if (gres(3.1, 0)) eteindre(t, cq.neons[P_THEATRE]);
     if (gres(1.3, 2) && Math.sin(temps * 31) > 0) eteindre(t, cq.neons[0]);
     cq.enseignes.forEach((c, i) => { if (gres(2.2 + i * 1.7, i * 3)) eteindre(t, c); });
     // Le réverbère rose a un faux contact
     if ((Math.sin(temps * 23) + Math.sin(temps * 7.3)) < -1.5) eteindre(t, cq.lampes[0]);
     // Feux d'antennes
     feux.forEach(([x, y], i) => { if (Math.sin(temps * 2.4 + i * 1.7) > .2) { t.pt(x, y, C.o4); t.teinte(x - 1, y, PAL, C.o3, .6); t.teinte(x + 1, y, PAL, C.o3, .6); t.teinte(x, y - 1, PAL, C.o3, .6); } });
-    voituresVolantes(t, temps, 112);
+    // Les ampoules de la marquise courent (une sur trois éteinte, qui avance)
+    const pas = Math.floor(temps * 7);
+    AMPOULES.forEach(([x, y], i) => { if ((i >> 1) % 3 !== pas % 3) { t.pt(x, y, C.y4); t.teinte(x - 1, y, PAL, C.y3, .5); t.teinte(x + 1, y, PAL, C.y3, .5); } else t.pt(x, y, C.y2); });
+    // La pub holographique : une ligne claire qui descend, et un hoquet de temps en temps
+    const hy = HOLO.y + Math.floor((temps * 26) % HOLO.h);
+    for (let x = HOLO.x + 1; x < HOLO.x + HOLO.l - 1; x++) { t.teinte(x, hy, PAL, C.c4, .6); t.teinte(x, hy - 1, PAL, C.c3, .3); }
+    if (Math.sin(temps * 5.3) + Math.sin(temps * 13.1) > 1.7) for (let y = HOLO.y; y < HOLO.y + HOLO.h; y += 2) for (let x = HOLO.x; x < HOLO.x + HOLO.l; x++) t.teinte(x, y, PAL, C.c0, .5);
+    voituresVolantes(t, temps, 112, { n: 17 });
     jet(t, temps);
     for (const f of FLAQUES) ondes(t, temps, f, 3, f.cx);
-    vapeur(t, temps, EGOUT.x, EGOUT.y - 4);
-    pigeons(t, temps, 640, 470);
-    drone(t, temps, 40, { sol: 452, M });
-    pluie(t, temps, { sol: SOL });
-    eclaboussures(t, temps, { y0: SOL + 2, sol: surSol });
+    for (const E of EGOUTS) vapeur(t, temps + E.x, E.x, E.y - 4);
+    for (const x of RUELLES) vapeur(t, temps + x * .01, x + 6, 226, { n: 4, haut: 70 });
+    vapeur(t, temps * 1.4, GRILL.x, GRILL.y - 2, { n: 4, haut: 60, cible: C.w1 });
+    pigeons(t, temps, 1180, 500);
+    pigeons(t, temps + 5, 420, 330, 4);
+    drone(t, temps, 40, { xc: 1200, amp: 1050, sol: 452, M });
+    pluie(t, temps, { sol: SOL, n: 650 });
+    eclaboussures(t, temps, { y0: SOL + 2, sol: surSol, n: 115 });
     return t;
   }
   return { image };

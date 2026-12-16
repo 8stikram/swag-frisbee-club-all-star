@@ -19,11 +19,21 @@
 // bois, tôle larmée du sol, bandes de danger jaune et noir.
 //
 // Plan : plafond 0-44 (rail des ventouses), mur 44-250, cuves 30-320,
-// levier 352, ascenseur 404-556 (la sortie), pupitres 590-930, sol 250-600.
+// levier 352, cuve géante éventrée 420-540, pupitres 590-930, sol 250-600.
+//
+// UN LONG COULOIR (2400 × 600) : après le labo d'origine, la chaîne des
+// ventouses (presse VENTOUSATRON, tapis roulant au sol, x 960-1680), puis la
+// soute des Sans-Visage (capsules d'or ouvertes, x 1680-2100) et l'ascenseur
+// d'or tout au bout (la sortie, x 2160-2312). Le sol fuit vers trois centres
+// (480, 1320, 2236), les raccords cachés sous deux bandes de danger.
 // ---------------------------------------------------------------------------
 import { Toile, Palette, fbm, hacher, lisse, balayerEllipse, glyphes3x5 } from '../../render/pixelart.js';
 
-const W = 960, H = 600;
+export const LARGEUR = 2400;
+export const BORNES = [40, 254, 2350, 588];
+export const SORTIE = [2170, 196, 2300, 228];
+const W = LARGEUR, H = 600;
+const AX = 2236;          // le milieu de l'ascenseur
 const SOL = 250;
 const YH = -300;
 
@@ -58,7 +68,8 @@ function texte(t, s, x, y, c, ech = 1, ombre = 0) {
   return glyphes3x5(s, (gx, gy) => t.rect(x + gx * ech, y + gy * ech, ech, ech, c)) * ech;
 }
 const largeurTexte = (s, ech = 1) => glyphes3x5(s, () => {}) * ech;
-function solXZ(x, y) { const D = y - YH; return [(x - 480) * 852 / D, 51000 / D]; }
+const centreSol = x => x < 960 ? 480 : x < 1680 ? 1320 : AX;
+function solXZ(x, y) { const D = y - YH; return [(x - centreSol(x)) * 852 / D, 51000 / D]; }
 function halo(t, cx, cy, r, cible, k, ey = 1) {
   for (let y = Math.max(0, Math.floor(cy - r / ey)); y < Math.min(H, cy + r / ey); y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) {
     const d = Math.hypot(x - cx, (y - cy) * ey) / r;
@@ -98,9 +109,9 @@ function lapin(u, v) {
 // La lumière
 // ---------------------------------------------------------------------------
 const CUVES = [{ x: 74 }, { x: 170 }, { x: 266 }];
-const ASC = { x0: 404, x1: 556, y0: 106, y1: SOL };
-function lumVert(x, y) { let k = 0; for (const c of CUVES) k += Math.exp(-(((x - c.x) / 70) ** 2 + ((y - 150) / 110) ** 2)); return Math.min(1.2, k); }
-function lumOr(x, y) { return Math.exp(-(((x - 480) / 110) ** 2 + ((y - 170) / 120) ** 2)); }
+const ASC = { x0: AX - 76, x1: AX + 76, y0: 106, y1: SOL };
+function lumVert(x, y) { let k = 0; for (const c of [...CUVES, { x: 480 }]) k += Math.exp(-(((x - c.x) / 70) ** 2 + ((y - 150) / 110) ** 2)); return Math.min(1.2, k); }
+function lumOr(x, y) { return Math.exp(-(((x - AX) / 110) ** 2 + ((y - 170) / 120) ** 2)) + lumPlafond(x, y); }
 function lumCyan(x, y) { return Math.exp(-(((x - 760) / 160) ** 2 + ((y - 110) / 80) ** 2)); }
 function eclairer(v, x, y) {
   const g = lumVert(x, y), o = lumOr(x, y), c = lumCyan(x, y);
@@ -194,18 +205,18 @@ function peindreAscenseur(t) {
     const e = Math.min(ex, ey);
     if (e >= 18) continue;
     let v = 120 + (e % 6 < 2 ? 70 : e % 6 === 5 ? -60 : 0) + (fbm(x * .1, y * .1, 2, 20) - .5) * 30;
-    if (ex < ey && x > 480) v *= .75;
+    if (ex < ey && x > AX) v *= .75;
     v *= .8 + lumOr(x, y) * .5;
     t.pt(x, y, e === 0 || e === 17 ? C.k : OR.tramer(v * 1.15, v * .82, v * .32, x, y, 2));
   }
   // les portes coulissantes, fermées : panneaux d'or brossé, joint au centre
   for (let y = A.y0 - 4; y < A.y1; y++) for (let x = A.x0; x < A.x1; x++) {
-    const gauche = x < 480, u = gauche ? (x - A.x0) / 76 : (A.x1 - 1 - x) / 76;
+    const gauche = x < AX, u = gauche ? (x - A.x0) / 76 : (A.x1 - 1 - x) / 76;
     let v = 140 + u * 30 + ((x * 3 + y) % 7 === 0 ? -14 : 0);
-    if (x === 479 || x === 480) v = 20;
-    if (x === 478 || x === 481) v = 210;
+    if (x === (AX - 1) || x === AX) v = 20;
+    if (x === (AX - 2) || x === (AX + 1)) v = 210;
     // tête de lapin gravée à cheval sur le joint
-    const p = lapin((x - 480) / 30, (y - 186) / 30);
+    const p = lapin((x - AX) / 30, (y - 186) / 30);
     if (p) v = p === 1 ? v + 26 : p === 2 ? v - 30 : p === 3 ? 230 : p === 4 ? 30 : p === 5 ? 50 : 230;
     const yl = y - A.y0;
     if (yl === 26 || yl === 128) v -= 50; if (yl === 27 || yl === 129) v += 40;
@@ -214,18 +225,18 @@ function peindreAscenseur(t) {
   }
   t.hl(A.x0, A.x1 - 1, A.y0 - 5, C.k);
   // fronton : panneau noir, TRÔNE et flèche
-  const fx0 = 430, fx1 = 530, fy0 = A.y0 - 50, fy1 = A.y0 - 26;
+  const fx0 = (AX - 50), fx1 = (AX + 50), fy0 = A.y0 - 50, fy1 = A.y0 - 26;
   t.rect(fx0, fy0, fx1 - fx0, fy1 - fy0, C.k);
   t.rect(fx0 + 2, fy0 + 2, fx1 - fx0 - 4, fy1 - fy0 - 4, C.s1);
   const lt = largeurTexte('TRONE', 2);
-  texte(t, 'TRONE', 480 - lt / 2 + 8, fy0 + 7, C.o6, 2, C.o1);
-  for (let k = 0; k < 6; k++) t.hl(448 - k, 448 + k, fy0 + 6 + k, C.o5);
-  t.rect(446, fy0 + 12, 5, 5, C.o5);
+  texte(t, 'TRONE', AX - lt / 2 + 8, fy0 + 7, C.o6, 2, C.o1);
+  for (let k = 0; k < 6; k++) t.hl((AX - 32) - k, (AX - 32) + k, fy0 + 6 + k, C.o5);
+  t.rect((AX - 34), fy0 + 12, 5, 5, C.o5);
   // couronne de lampes autour du cadre (elles s'allument en chenillard)
   for (let x = A.x0 - 10; x <= A.x1 + 10; x += 12) LAMPES.push([x, A.y0 - 14]);
   for (let y = A.y0 - 2; y < A.y1 - 14; y += 12) { LAMPES.push([A.x0 - 10, y]); LAMPES.push([A.x1 + 9, y]); }
   for (const [x, y] of LAMPES) { t.rect(x - 2, y - 2, 5, 5, C.k); t.rect(x - 1, y - 1, 3, 3, C.o2); }
-  halo(t, 480, 175, 150, C.o5, .3, 1);
+  halo(t, AX, 175, 150, C.o5, .3, 1);
   // bouton d'appel
   t.rect(A.x1 + 24, 170, 12, 20, C.k); t.rect(A.x1 + 25, 171, 10, 18, C.s4);
   t.rect(A.x1 + 27, 174, 6, 5, C.y3); t.rect(A.x1 + 27, 181, 6, 5, C.s2);
@@ -343,19 +354,26 @@ function peindreSol(t) {
   }
   // palier devant l'ascenseur, cerné de bandes de danger
   for (let y = SOL; y < 330; y++) {
-    const [X0] = solXZ(400, y), D = y - YH;
-    for (let x = 384; x < 576; x++) {
+    const [X0] = solXZ(AX - 80, y), D = y - YH;
+    for (let x = AX - 96; x < AX + 96; x++) {
       const [X, Z] = solXZ(x, y);
       const bandeX = Math.abs(X) > 150 * 852 / 600 - 0 && Math.abs(X) < 999;
-      const bord = Math.abs(Math.abs((x - 480) / (96 + (y - SOL) * .2)) - 1) < 10 / (96 + (y - SOL) * .2) || (y >= 318);
-      if (Math.abs(x - 480) > 96 + (y - SOL) * .2) continue;
+      const bord = Math.abs(Math.abs((x - AX) / (96 + (y - SOL) * .2)) - 1) < 10 / (96 + (y - SOL) * .2) || (y >= 318);
+      if (Math.abs(x - AX) > 96 + (y - SOL) * .2) continue;
       if (bord) t.pt(x, y, (Math.floor((X + Z * 6) / 9) & 1) ? C.y2 : C.k);
     }
   }
   t.hl(0, W - 1, SOL, C.s6); t.hl(0, W - 1, SOL + 1, C.k);
   // flaque de vert sous les cuves, d'or devant l'ascenseur
   for (const c of CUVES) halo(t, c.x, SOL + 30, 100, C.g4, .24, 2);
-  halo(t, 480, SOL + 30, 130, C.o5, .28, 2);
+  halo(t, AX, SOL + 30, 130, C.o5, .28, 2);
+  halo(t, 480, SOL + 30, 110, C.g4, .2, 2);
+  for (const lx of LAMPES_PL) halo(t, lx, SOL + 40, 120, C.a3, .1, 2);
+  // les raccords du sol : deux bandes de danger, de biais
+  for (const sx of [960, 1680]) for (let y = SOL + 2; y < H; y++) for (let k = -8; k <= 8; k++) {
+    const x = sx + k + Math.round((y - SOL) * .04 * (sx < 1300 ? 1 : -1));
+    t.pt(x, y, Math.abs(k) === 8 ? C.k : ((y + k * 2) >> 3) & 1 ? C.y2 : C.s1);
+  }
   halo(t, 760, SOL + 30, 170, C.c3, .2, 2.2);
 }
 
@@ -440,6 +458,222 @@ function etincelles(t, temps) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// LA CUVE GÉANTE ÉVENTRÉE (x 420-540), là où se cachaient les Sans-Visage :
+// le verre a éclaté en couronne, l'intérieur est vide et dégouline de vert.
+// ---------------------------------------------------------------------------
+function peindreCuveGeante(t) {
+  const cx = 480, y0 = 70, y1 = 226, r = 58;
+  for (const dx of [-20, 18]) for (let y = 44; y < y0 - 10; y++) for (let k = -4; k <= 4; k++) t.pt(cx + dx + k, y, k === -4 || k === 4 ? C.k : k < 0 ? C.s6 : C.s4);
+  // la cassure : un bord dentelé, plus haut sur les côtés
+  const casse = x => { const u = Math.abs(x - cx) / r; return y0 + 60 - u * u * 52 + Math.floor(hacher(Math.floor(x / 5), 0, 90) * 22); };
+  for (let y = y0; y < y1; y++) for (let x = cx - r; x <= cx + r; x++) {
+    const u = (x - cx) / r, n = Math.sqrt(Math.max(0, 1 - u * u));
+    let c;
+    if (y < casse(x)) {
+      // le vide : le mur du fond, vu à travers, assombri
+      const v = 30 + n * 20 + (fbm(x * .1, y * .05, 2, 91) - .5) * 12;
+      c = ACIER.tramer(v * .8, v * .95, v * 1.1, x, y, 2);
+      if (Math.abs(u) > .9) c = C.g1;
+    } else {
+      // le fond de la cuve : métal mouillé, filets de vert qui coulent
+      let v = 50 + n * 60 - (y1 - y) * .1;
+      const coule = hacher(x, 0, 92) < .18 && ((y + Math.floor(hacher(x, 1, 92) * 40)) % 40) < 26;
+      c = coule ? (y % 7 === 0 ? C.g5 : C.g3) : VERT.tramer(v * .3, v * .8, v * .35, x, y, 2);
+      if (y === casse(x) || y === casse(x) + 1) c = C.g6;
+    }
+    // le verre restant : épais, verdâtre, avec un reflet
+    if (y >= casse(x) && Math.abs(u) > .82) c = Math.abs(u) > .95 ? C.g1 : (u < 0 ? C.g5 : C.g3);
+    t.pt(x, y, c);
+  }
+  // le couvercle arraché, qui pend de travers sur un tuyau
+  for (let k = 0; k < 90; k++) {
+    const x = Math.round(cx - 54 + k), y = Math.round(y0 - 22 + k * .28);
+    for (let d = 0; d < 7; d++) t.pt(x, y + d, d === 0 || d === 6 ? C.k : d < 3 ? C.s7 : C.s4);
+  }
+  // le socle, d'or cabossé
+  for (let y = y1; y < SOL - 12; y++) for (let x = cx - r - 6; x <= cx + r + 6; x++) {
+    const u = (x - cx) / (r + 6), v = 60 + (1 - u * u) * 90 - u * 40 + (y === y1 ? 50 : 0) + (fbm(x * .2, y * .2, 2, 93) - .5) * 40;
+    t.pt(x, y, x === cx - r - 6 || x === cx + r + 6 || y === SOL - 13 ? C.k : OR.tramer(v * 1.2, v * .85, v * .3, x, y, 2));
+  }
+  t.vl(cx - r - 1, y0, y1 - 1, C.k); t.vl(cx + r + 1, y0, y1 - 1, C.k);
+  // des éclats de verre au pied
+  for (let i = 0; i < 24; i++) {
+    const x = cx - 90 + Math.floor(hacher(i, 0, 94) * 180), y = SOL + 4 + Math.floor(hacher(i, 1, 94) * 40);
+    t.pt(x, y, C.g6); t.pt(x + 1, y, C.g4); if (i % 3 === 0) t.pt(x, y - 1, C.g5);
+  }
+  // la plaque : SUJET 0
+  t.rect(cx - 26, y1 + 10, 52, 11, C.k); t.rect(cx - 25, y1 + 11, 50, 9, C.s2);
+  texte(t, 'SUJET 0', cx - largeurTexte('SUJET 0') / 2, y1 + 13, C.a3);
+}
+
+// ---------------------------------------------------------------------------
+// LA CHAÎNE DES VENTOUSES (x 960-1680) : la trémie de caoutchouc, la presse
+// VENTOUSATRON 3000 (son piston bouge, image()), les caisses de la sortie de
+// chaîne ; et au sol, le TAPIS ROULANT, qui pousse vers la gauche (le script
+// fait la même chose aux joueurs).
+// ---------------------------------------------------------------------------
+export const TAPIS = [1010, 352, 1630, 452];   // en pieds (= l'écran au sol)
+const PRESSE = { x: 1320, y0: 62, enclume: 204 };
+function peindreChaine(t) {
+  // la trémie : un entonnoir d'acier plein de caoutchouc rouge
+  forme(t, 1060, 70, 1180, 200, (x, y) => {
+    const q = (y - 70) / 130, w = q < .55 ? 60 : 60 - (q - .55) / .45 * 44;
+    if (Math.abs(x - 1120) > w) return 0;
+    const u = (x - 1120) / w;
+    if (q < .08) return u < -.8 ? C.s8 : C.s6;
+    const v = 60 + (1 - u * u) * 70 - u * 30;
+    return ACIER.tramer(v * .9, v, v * 1.1, x, y, 2);
+  });
+  for (let x = 1064; x < 1176; x++) for (let y = 62; y < 72; y++) { const b = Math.sin(x * .3) * 2 + Math.sin(x * .11) * 3; if (y > 68 - b) t.pt(x, y, (x + y) % 5 ? C.r2 : C.r3); }
+  texte(t, 'CAOUTCHOUC', 1120 - largeurTexte('CAOUTCHOUC') / 2, 110, C.y3, 1, C.k);
+  for (let y = 200; y < SOL - 12; y++) for (let k = -5; k <= 5; k++) t.pt(1120 + k, y, k === -5 || k === 5 ? C.k : k < 0 ? C.s5 : C.s3);
+  // la presse : deux montants, une traverse, l'enclume
+  const P = PRESSE;
+  for (const [a, b] of [[1236, 1262], [1378, 1404]]) for (let y = 44; y < SOL - 12; y++) for (let x = a; x < b; x++) {
+    const u = (x - a) / (b - a) * 2 - 1, v = 60 + (1 - u * u) * 80 - u * 40;
+    let c = ACIER.tramer(v * .85, v * .95, v * 1.1, x, y, 2);
+    if (((x + y) >> 3) & 1 && y > SOL - 40) c = C.y2;
+    if (x === a || x === b - 1) c = C.k;
+    t.pt(x, y, c);
+  }
+  for (let y = P.y0 - 18; y < P.y0 + 6; y++) for (let x = 1228; x < 1412; x++) {
+    const v = 80 + (y < P.y0 - 14 ? 60 : 0) - (y - P.y0 + 18) * 2;
+    t.pt(x, y, y === P.y0 - 18 || y === P.y0 + 5 ? C.k : ACIER.tramer(v * .9, v, v * 1.1, x, y, 2));
+  }
+  texte(t, 'VENTOUSATRON 3000', 1320 - largeurTexte('VENTOUSATRON 3000') / 2, P.y0 - 11, C.a3);
+  // le corps du vérin, fixe
+  for (let y = P.y0 + 6; y < P.y0 + 40; y++) for (let x = 1296; x < 1344; x++) {
+    const u = (x - 1320) / 24, v = 70 + (1 - u * u) * 90 - u * 40;
+    t.pt(x, y, x === 1296 || x === 1343 ? C.k : ACIER.tramer(v * .9, v, v * 1.1, x, y, 2));
+  }
+  // l'enclume, et une ventouse à moitié écrasée dessus
+  forme(t, 1276, P.enclume, 1364, SOL - 12, (x, y) => {
+    const v = 90 - (y - P.enclume) * 2 + (y < P.enclume + 4 ? 70 : 0);
+    return ACIER.tramer(v * .9, v, v * 1.1, x, y, 2);
+  });
+  // les voyants de la presse
+  for (let k = 0; k < 4; k++) { t.rect(1384, 90 + k * 12, 14, 8, C.k); t.rect(1386, 92 + k * 12, 10, 4, [C.r3, C.a3, C.g4, C.c3][k]); }
+  // la sortie de chaîne : caisses de ventouses empilées, un écran « QUOTA »
+  for (const [x, y, w, h] of [[1440, 168, 70, 50], [1520, 168, 64, 50], [1470, 118, 70, 50], [1600, 190, 56, 28]]) {
+    forme(t, x, y, x + w, y + h, (xx, yy) => (yy - y) % 12 === 0 || xx === x || xx === x + w ? C.b1 : xx < x + 5 ? C.b3 : C.b2);
+    texte(t, 'PLOP', x + w / 2 - 7, y + 18, C.b1);
+    for (let k = 0; k < Math.floor(w / 18); k++) { const vx = x + 9 + k * 18; t.rect(vx - 5, y - 7, 11, 7, C.r2); t.hl(vx - 5, vx + 5, y - 7, C.r3); t.rect(vx - 1, y - 17, 3, 10, C.b2); }
+  }
+  t.rect(1530, 66, 110, 64, C.k); t.rect(1534, 70, 102, 56, C.c1);
+  for (let y = 70; y < 126; y += 3) t.hl(1534, 1635, y, C.c2);
+  texte(t, 'QUOTA', 1546, 76, C.c4, 2);
+  texte(t, '9999 %', 1552, 96, C.a3, 2);
+  texte(t, 'BWAH', 1562, 114, C.c3);
+}
+function peindreTapis(t) {
+  const [x0, y0, x1, y1] = TAPIS;
+  // l'épaisseur du tapis, et ses rouleaux vus de face
+  for (let y = y1; y < y1 + 16; y++) for (let x = x0 - 12; x <= x1 + 12; x++) {
+    const k = ((x - x0 + 1000) % 26);
+    let c = y === y1 + 15 ? C.k : k < 2 ? C.k : ACIER.tramer(60 + (y1 + 8 - y) * 4, 66 + (y1 + 8 - y) * 4, 80 + (y1 + 8 - y) * 4, x, y, 2);
+    if (k >= 8 && k <= 18 && y > y1 + 3 && y < y1 + 13) c = Math.hypot(k - 13, y - y1 - 8) < 5 ? (k < 12 ? C.s7 : C.s4) : c;
+    t.pt(x, y, c);
+  }
+  // la bande de caoutchouc noir (les chevrons défilent dans image())
+  for (let y = y0; y < y1; y++) for (let x = x0; x <= x1; x++) {
+    let v = 34 + (hacher(x >> 2, y >> 2, 95) - .5) * 6 + (y < y0 + 4 ? 20 : 0);
+    t.px[y * W + x] = SOLP.tramer(v * .8, v * .85, v, x, y, 2);
+  }
+  // les rails, cerclés de bandes de danger, et les tambours des extrémités
+  for (const ya of [y0 - 8, y1 - 2]) for (let y = ya; y < ya + 8; y++) for (let x = x0 - 12; x <= x1 + 12; x++) {
+    const raie = ((x + y) >> 3) & 1;
+    t.pt(x, y, y === ya || y === ya + 7 ? C.k : raie ? (y < ya + 3 ? C.y3 : C.y2) : C.s1);
+  }
+  for (const xa of [x0 - 12, x1 + 1]) for (let y = y0; y < y1; y++) for (let x = xa; x < xa + 12; x++) {
+    const u = (x - xa) / 11, v = 60 + Math.sin(u * Math.PI) * 100;
+    t.pt(x, y, x === xa || x === xa + 11 ? C.k : ACIER.tramer(v * .9, v, v * 1.1, x, y, 2));
+  }
+  // les flèches peintes de chaque côté : ça part vers la gauche
+  for (const x of [x0 + 20, x1 - 40]) for (let k = 0; k < 9; k++) { t.hl(x + 8 - k, x + 22 - k, y0 - 22 + k, C.y3); t.hl(x + 8 - k, x + 22 - k, y0 - 22 + 17 - k, C.y3); }
+}
+function chevrons(t, temps) {
+  const [x0, y0, x1, y1] = TAPIS, dec = (temps * 70) % 40;
+  for (let x = x0 + 40 - dec; x < x1; x += 40) for (let y = y0 + 6; y < y1 - 4; y++) {
+    const dx = Math.round(Math.abs(y - (y0 + y1) / 2) * .35);
+    const xx = Math.round(x + dx);
+    if (xx < x0 + 2 || xx > x1 - 4) continue;
+    t.pt(xx, y, C.s5); t.pt(xx + 1, y, C.s4); t.pt(xx + 2, y, C.s2);
+  }
+}
+function presse(t, temps) {
+  // le piston descend d'un coup, reste, remonte doucement
+  const P = PRESSE, q = (temps % 1.8) / 1.8;
+  const k = q < .1 ? q / .1 : q < .3 ? 1 : q < .8 ? 1 - (q - .3) / .5 : 0;
+  const yb = Math.round(P.y0 + 40 + k * (P.enclume - P.y0 - 58));
+  for (let y = P.y0 + 40; y < yb; y++) for (let x = 1312; x < 1328; x++) t.pt(x, y, x === 1312 || x === 1327 ? C.k : x < 1317 ? C.s8 : C.s6);
+  for (let y = yb; y < yb + 14; y++) for (let x = 1292; x < 1348; x++) t.pt(x, y, x === 1292 || x === 1347 || y === yb + 13 ? C.k : y < yb + 3 ? C.s8 : C.s5);
+  // la ventouse sous le piston : ronde, puis aplatie
+  const plat = q > .08 && q < .8;
+  const w = plat ? 20 : 13, h = plat ? 4 : 10, yv = P.enclume - h;
+  for (let y = yv; y < P.enclume; y++) for (let x = 1320 - w; x <= 1320 + w; x++) t.pt(x, y, y === yv ? C.r3 : x < 1316 - w / 2 ? C.r3 : C.r2);
+  if (q > .1 && q < .18) {
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI, rr = 10 + (q - .1) * 300; t.pt(Math.round(1320 + Math.cos(a) * rr * 1.6), Math.round(P.enclume - 2 - Math.sin(a) * rr * .3), C.a3); }
+    texte(t, 'PLOP', 1306, P.enclume - 40, C.w, 2, C.k);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// LA SOUTE DES SANS-VISAGE (x 1680-2400) : deux capsules d'or ouvertes et
+// vides, l'emblème au masque lisse, une pancarte des lapins, et l'ascenseur.
+// ---------------------------------------------------------------------------
+const CAPSULES = [1740, 1880];
+function peindreSoute(t) {
+  for (const cx of CAPSULES) {
+    const y0 = 70, y1 = SOL - 14, r = 38;
+    forme(t, cx - r, y0, cx + r, y1, (x, y) => {
+      const u = (x - cx) / r, yy = y < y0 + r ? Math.hypot(x - cx, y - y0 - r) / r : Math.abs(u);
+      if (yy > 1) return 0;
+      // l'intérieur ouvert, sombre, capitonné, avec la forme d'un corps
+      if (yy < .72 && y > y0 + 14) {
+        const corps = (((x - cx) / 14) ** 2 + ((y - y0 - 40) / 12) ** 2 <= 1) || (Math.abs(x - cx) < 16 - Math.max(0, y - y0 - 120) * .1 && y > y0 + 50 && y < y1 - 10);
+        const v = corps ? 16 : 34 + ((x + y) % 10 < 2 ? -10 : 0);
+        return ACIER.tramer(v * .7, v * .7, v, x, y, 2);
+      }
+      const g = 90 + (1 - u * u) * 120 - u * 60 + (fbm(x * .1, y * .05, 2, 96) - .5) * 30;
+      return OR.tramer(g * 1.15, g * .82, g * .32, x, y, 2);
+    });
+    // la porte arrachée, posée de travers au pied
+    forme(t, cx + 18, y1 - 30, cx + 70, y1 + 4, (x, y) => {
+      const u = (x - cx - 44) / 26, v = (y - y1 + 13) / 17 + u * .3;
+      if (u * u + v * v > 1) return 0;
+      const g = 110 - u * 50 + (v < -.3 ? 60 : 0);
+      return OR.tramer(g * 1.15, g * .82, g * .32, x, y, 2);
+    });
+    // l'œil jaune d'un voyant encore allumé
+    t.rect(cx - 3, y0 + 4, 6, 4, C.k); t.rect(cx - 2, y0 + 5, 4, 2, C.a3);
+  }
+  // l'emblème : un masque lisse, sans visage, sur une plaque d'or arrachée
+  const ex = 2010, ey = 130;
+  forme(t, ex - 50, ey - 60, ex + 50, ey + 60, (x, y) => {
+    const d = Math.hypot((x - ex) / 50, (y - ey) / 60);
+    if (d > 1 || (x - ex) + (y - ey) * .6 > 42 + hacher(y >> 2, 0, 97) * 8) return 0;   // le coin arraché
+    const g = 120 + (fbm(x * .08, y * .08, 2, 98) - .5) * 60;
+    return OR.tramer(g * 1.1, g * .8, g * .3, x, y, 2);
+  });
+  balayerEllipse(ex, ey - 4, 22, 30, (y, a, b) => { for (let x = a; x <= b; x++) t.pt(x, y, x === a || x === b ? C.k : (x - ex) < -8 ? C.o6 : C.o4); });
+  for (const s of [-1, 1]) t.hl(ex + s * 9 - 4, ex + s * 9 + 4, ey - 8, C.o1);
+  // la pancarte des lapins, clouée sur l'emblème
+  forme(t, ex - 36, ey + 34, ex + 40, ey + 58, (x, y) => { const yy = y - Math.round((x - ex) * .08); return yy < ey + 36 || yy > ey + 54 ? 0 : (yy - ey) % 6 === 5 ? C.b1 : C.b2; });
+  texte(t, 'PAS TOUCHE', ex - 26, ey + 40, C.r3);
+  texte(t, 'BWAH', ex - 6, ey + 48, C.r3);
+}
+// Les lampes du plafond du couloir
+const LAMPES_PL = [1110, 1520, 1810, 2090];
+function lumPlafond(x, y) { let k = 0; for (const lx of LAMPES_PL) k += Math.exp(-(((x - lx) / 120) ** 2 + ((y - 90) / 160) ** 2)); return Math.min(1, k) * .55; }
+function peindreLampes(t) {
+  for (const lx of LAMPES_PL) {
+    for (let y = 44; y < 54; y++) t.vl(lx, 44, 54, C.s3);
+    forme(t, lx - 20, 54, lx + 20, 64, (x, y) => { const u = (x - lx) / 20; return Math.abs(u) > (y - 54) / 10 * .6 + .4 ? 0 : y > 61 ? C.a3 : u < -.3 ? C.s7 : C.s5; });
+    halo(t, lx, 70, 90, C.a3, .18, 1.2);
+  }
+}
+
 let FOND = null;
 function peindreFond() {
   const t = new Toile(W, H);
@@ -448,18 +682,24 @@ function peindreFond() {
   peindreCuves(t);
   peindreAscenseur(t);
   peindreLevier(t);
+  peindreCuveGeante(t);
   peindrePupitres(t);
+  peindreChaine(t);
+  peindreSoute(t);
+  peindreLampes(t);
+  peindreTapis(t);
   // rail de la chaîne au plafond
   for (let x = 0; x < W; x++) { t.pt(x, 14, C.s8); t.pt(x, 15, C.s5); t.pt(x, 16, C.k); }
   // vignette
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const k = lisse(.62, 1.2, Math.hypot((x - 480) / 520, (y - 300) / 330)) * .6;
+    const ex = x < 480 ? x - 480 : x > W - 480 ? x - (W - 480) : 0;
+    const k = lisse(.62, 1.2, Math.hypot(ex / 520, (y - 300) / 330)) * .6;
     if (k > .05) t.teinte(x, y, PAL, C.s0, k);
   }
   // premier plan : caisse de ventouses en bas à droite, bidon vert à gauche
-  forme(t, 900, 540, 958, 598, (x, y) => (y - 540) % 14 === 0 || x === 900 || x === 958 ? C.b1 : x < 906 ? C.b3 : C.b2);
-  texte(t, 'PLOP', 913, 566, C.b1);
-  for (const dx of [910, 926, 942]) { t.rect(dx - 5, 532, 11, 9, C.r2); t.hl(dx - 5, dx + 5, 532, C.r3); t.rect(dx - 1, 522, 3, 10, C.b2); }
+  forme(t, 2340, 540, 2398, 598, (x, y) => (y - 540) % 14 === 0 || x === 2340 || x === 2398 ? C.b1 : x < 2346 ? C.b3 : C.b2);
+  texte(t, 'PLOP', 2353, 566, C.b1);
+  for (const dx of [2350, 2366, 2382]) { t.rect(dx - 5, 532, 11, 9, C.r2); t.hl(dx - 5, dx + 5, 532, C.r3); t.rect(dx - 1, 522, 3, 10, C.b2); }
   forme(t, 6, 530, 44, 598, (x, y) => { const u = (x - 25) / 19; const v = 80 + (1 - u * u) * 100 - u * 40 - ((y - 530) % 22 < 2 ? 40 : 0); return VERT.tramer(v * .35, v, v * .4, x, y, 2); });
   texte(t, 'BWA', 15, 560, C.g0);
   FOND = t;
@@ -474,6 +714,8 @@ export function creer() {
     voyants(t, temps);
     chaine(t, temps);
     etincelles(t, temps);
+    chevrons(t, temps);
+    presse(t, temps);
     return t;
   }
   return { image };
