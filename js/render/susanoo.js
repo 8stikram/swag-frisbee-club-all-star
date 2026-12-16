@@ -54,15 +54,33 @@ const TETE_C = { x: 4, y: -222 };
 const EPAULE_G = { x: -80, y: -176 }, EPAULE_D = { x: 80, y: -176 };
 const BRAS_D = { x: 70, y: -150 };
 
-const R = a => 'rgba(255,150,220,' + a + ')';
-const BORD = 'rgba(255,218,246,.92)';
-const CREUX = a => 'rgba(255,70,180,' + a + ')';
+// LES QUATRE GARDIENS DU CH'NORD ont chacun leur Susanoo : même corps, même
+// geste, mais sa couleur et son arme viennent de son trésor. Les teintes sont
+// des triplets RVB ; `arme` remplace la fricadelle-lame (même longueur, même
+// épaisseur : la zone de touche ne change pas) ; `bulles` change les
+// étincelles qui montent.
+export const THEMES = {
+  fricadelle: { coul: [255, 150, 220], bord: [255, 218, 246], creux: [255, 70, 180], lueur: [255, 110, 200], pale: [255, 200, 240],
+    dense: [206, 32, 140], sombre: [58, 6, 42], trait: [232, 74, 176], hex: '#ff7fd0', arme: 'fricadelle', bulles: 'etincelles' },
+  biere: { coul: [255, 196, 96], bord: [255, 238, 200], creux: [230, 140, 30], lueur: [255, 170, 60], pale: [255, 246, 220],
+    dense: [196, 120, 20], sombre: [60, 32, 4], trait: [226, 150, 40], hex: '#ffb02e', arme: 'bouteille', bulles: 'mousse' },
+  vafc: { coul: [255, 96, 108], bord: [255, 232, 234], creux: [220, 20, 44], lueur: [255, 60, 80], pale: [255, 236, 238],
+    dense: [196, 16, 40], sombre: [60, 4, 10], trait: [226, 40, 60], hex: '#ff3a4a', arme: 'drapeau', bulles: 'confettis' },
+  maroilles: { coul: [190, 240, 110], bord: [236, 255, 206], creux: [110, 190, 40], lueur: [150, 220, 70], pale: [230, 255, 190],
+    dense: [90, 150, 20], sombre: [24, 44, 4], trait: [120, 186, 40], hex: '#9ae04a', arme: 'fromage', bulles: 'odeur' },
+};
+let TH = THEMES.fricadelle;
+const rgba = (c, a) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+const R = a => rgba(TH.coul, a);
+let BORD = rgba(THEMES.fricadelle.bord, .92);
+const CREUX = a => rgba(TH.creux, a);
+function choisirTheme(id) { TH = THEMES[id] || THEMES.fricadelle; BORD = rgba(TH.bord, .92); }
 function forme(g, chemin, a = .5, bord = BORD, lw = 1.8) {
   // Sur sol clair : un rose plus dense et un contour SOMBRE. Le liseré rose
   // pâle d'origine, lui, ne se voit pas du tout sur de la neige.
-  g.fillStyle = CLAIR ? 'rgba(206,32,140,' + Math.min(1, a * 1.9) + ')' : R(a);
+  g.fillStyle = CLAIR ? rgba(TH.dense, Math.min(1, a * 1.9)) : R(a);
   g.fill(chemin);
-  g.strokeStyle = CLAIR && bord === BORD ? 'rgba(58,6,42,.95)' : bord;
+  g.strokeStyle = CLAIR && bord === BORD ? rgba(TH.sombre, .95) : bord;
   g.lineWidth = CLAIR ? lw * 1.3 : lw; g.stroke(chemin);
 }
 const path = f => { const p = new Path2D(); f(p); return p; };
@@ -86,7 +104,7 @@ function fricadelle(g, x0, x1, lar, stries = 5) {
     g.beginPath(); g.moveTo(xx, -lar * .78); g.quadraticCurveTo(xx + lar * .35, 0, xx, lar * .78); g.stroke();
   }
   g.globalCompositeOperation = melangeur();
-  g.strokeStyle = CLAIR ? 'rgba(150,40,110,.9)' : 'rgba(255,140,215,.9)';
+  g.strokeStyle = CLAIR ? rgba(TH.sombre, .9) : rgba(TH.coul, .9);
   g.lineWidth = Math.max(1, lar * .18); g.stroke(p);
   g.restore();
 }
@@ -110,14 +128,104 @@ function flamme(g, t, bx, by, a, L, w, ph) {
                     bx + nx * larg, by + ny * larg);
     p.closePath();
   }), alpha, bord, lw);
-  langue(w, .55, 'rgba(255,228,250,.85)', 1.3);
+  langue(w, .55, rgba(TH.bord, .85), 1.3);
   g.save(); g.translate(bx, by); g.scale(.55, .7); g.translate(-bx, -by);
-  langue(w * .8, .5, 'rgba(255,245,255,.5)', 1);
+  langue(w * .8, .5, rgba(TH.pale, .5), 1);
   g.restore();
 }
 function boiteFlamme(bx, by, a, L, w) {
   const tx = bx + Math.cos(a) * L, ty = by + Math.sin(a) * L, m = w + 6 + L * .18;
   return [Math.min(bx, tx) - m, Math.min(by, ty) - m, Math.max(bx, tx) + m, Math.max(by, ty) + m];
+}
+
+// LES ARMES des autres Gardiens, posées sur le même axe que la fricadelle
+// (de x0 à x1, demi-épaisseur lar) : la bouteille de la Bière, le drapeau de
+// coin du VAFC, le couteau à fromage du Maroilles, son maroilles planté au bout.
+function arrondi(q, x0, y0, x1, y1, r) { q.roundRect(x0, y0, x1 - x0, y1 - y0, r); }
+const ARMES = {
+  fricadelle(g, x0, x1, lar) { fricadelle(g, x0, x1, lar, 6); },
+  bouteille(g, x0, x1, lar, t) {
+    g.save(); g.globalCompositeOperation = 'source-over';
+    const col = x1 - 46;
+    const corps = path(q => { arrondi(q, x0, -lar - 2, col, lar + 2, 8); });
+    const lg = g.createLinearGradient(0, -lar, 0, lar);
+    lg.addColorStop(0, '#ffd27a'); lg.addColorStop(.5, '#d68a1e'); lg.addColorStop(1, '#6a3a08');
+    g.globalAlpha *= .92; g.fillStyle = lg; g.fill(corps);
+    // l'étiquette crème et son blason
+    g.fillStyle = '#f4ead0'; g.fillRect(x0 + 34, -lar + 2, 52, lar * 2 - 4);
+    g.fillStyle = '#c0301e'; g.fillRect(x0 + 34, -3, 52, 6);
+    g.fillStyle = '#3a2008'; g.font = 'bold 9px monospace'; g.fillText('CH\u2019TI', x0 + 46, -5);
+    // le goulot, puis la mousse qui déborde au bout
+    const goulot = path(q => { q.moveTo(col, -lar + 2); q.quadraticCurveTo(col + 18, -lar + 2, col + 26, -6); q.lineTo(x1 - 6, -6); q.lineTo(x1 - 6, 6); q.lineTo(col + 26, 6); q.quadraticCurveTo(col + 18, lar - 2, col, lar - 2); q.closePath(); });
+    g.fillStyle = '#b8701a'; g.fill(goulot);
+    g.fillStyle = '#e8e2d0'; g.fillRect(x1 - 10, -7, 6, 14);
+    for (let i = 0; i < 6; i++) {
+      const a = t * 3 + i * 1.7, r = 7 + (i % 3) * 3;
+      g.fillStyle = i % 2 ? '#fffaf0' : '#f4e6c4';
+      g.beginPath(); g.arc(x1 + 4 + Math.cos(a) * 6 + i * 3, Math.sin(a * 1.3) * 9, r, 0, TAU); g.fill();
+    }
+    g.globalCompositeOperation = melangeur();
+    g.strokeStyle = CLAIR ? rgba(TH.sombre, .9) : rgba(TH.bord, .9); g.lineWidth = 2.2; g.stroke(corps); g.stroke(goulot);
+    g.restore();
+  },
+  drapeau(g, x0, x1, lar, t) {
+    g.save(); g.globalCompositeOperation = 'source-over';
+    // la hampe rayée rouge et blanc
+    const n = 9, pas = (x1 - x0) / n;
+    for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? '#f4f4f6' : '#d81e32'; g.fillRect(x0 + i * pas, -6, pas + .5, 12); }
+    g.strokeStyle = 'rgba(40,0,6,.7)'; g.lineWidth = 1.5; g.strokeRect(x0, -6, x1 - x0, 12);
+    // le drapeau qui claque, au bout
+    const ond = k => Math.sin(t * 9 + k * 2.4) * 6 * k;
+    const f = path(q => { q.moveTo(x1 - 4, -6); q.quadraticCurveTo(x1 - 26, -30 + ond(.5), x1 - 58, -44 + ond(1)); q.lineTo(x1 - 62, -10 + ond(1)); q.quadraticCurveTo(x1 - 30, -4 + ond(.5), x1 - 30, -6); q.closePath(); });
+    g.fillStyle = '#d81e32'; g.fill(f);
+    g.save(); g.clip(f); g.fillStyle = '#f4f4f6'; g.fillRect(x1 - 70, -30, 80, 9); g.restore();
+    g.strokeStyle = 'rgba(40,0,6,.8)'; g.lineWidth = 1.5; g.stroke(f);
+    g.fillStyle = '#ffd83a'; g.beginPath(); g.arc(x1 + 2, 0, 7, 0, TAU); g.fill();
+    g.globalCompositeOperation = melangeur();
+    g.strokeStyle = CLAIR ? rgba(TH.sombre, .9) : rgba(TH.bord, .9); g.lineWidth = 2; g.strokeRect(x0, -7, x1 - x0, 14);
+    g.restore();
+  },
+  fromage(g, x0, x1, lar, t) {
+    g.save(); g.globalCompositeOperation = 'source-over';
+    // la lame du couteau à fromage, trouée, puis le maroilles planté au bout
+    const lame = path(q => { q.moveTo(x0, -lar * .7); q.lineTo(x1 - 40, -lar); q.quadraticCurveTo(x1 - 8, -lar * .6, x1 - 2, 0); q.lineTo(x0, lar * .7); q.closePath(); });
+    const lg = g.createLinearGradient(0, -lar, 0, lar);
+    lg.addColorStop(0, '#f4f8fc'); lg.addColorStop(.5, '#b8c2ce'); lg.addColorStop(1, '#5a6474');
+    g.globalAlpha *= .95; g.fillStyle = lg; g.fill(lame);
+    g.fillStyle = 'rgba(20,24,30,.8)';
+    for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(x0 + 30 + i * 26, 0, 4, 0, TAU); g.fill(); }
+    // le maroilles : un carré à croûte orange, mie crème, qui fume vert
+    const cx = x1 - 52;
+    g.save(); g.translate(cx, 0); g.rotate(.18);
+    g.fillStyle = '#c2621a'; g.fillRect(-20, -20, 40, 40);
+    g.fillStyle = '#e8893a'; g.fillRect(-20, -20, 40, 6); g.fillRect(-20, -20, 6, 40);
+    g.fillStyle = '#fff0c4'; g.fillRect(4, 4, 16, 16);
+    g.strokeStyle = '#5a2a08'; g.lineWidth = 1.5; g.strokeRect(-20, -20, 40, 40);
+    g.restore();
+    g.globalCompositeOperation = melangeur();
+    for (let i = 0; i < 3; i++) {
+      const k = (t * .6 + i / 3) % 1;
+      lueur(g, cx + Math.sin(t * 2 + i) * 10, -24 - k * 50, 10 + k * 10, rgba(TH.lueur, 1), .5 * (1 - k));
+    }
+    g.strokeStyle = CLAIR ? rgba(TH.sombre, .9) : rgba(TH.bord, .9); g.lineWidth = 2; g.stroke(lame);
+    g.restore();
+  },
+};
+// Ce qui monte autour de lui : étincelles roses, bulles de mousse, confettis
+// rouges et blancs, ou bouffées vertes.
+function bulles(g, t) {
+  for (let i = 0; i < 16; i++) {
+    const cyc = (t * .35 + alea(i)) % 1, x = (alea(i + 40) - .5) * 170, y = -cyc * 260;
+    if (TH.bulles === 'mousse') {
+      g.save(); g.globalCompositeOperation = 'source-over'; g.globalAlpha *= .8 * (1 - cyc);
+      g.strokeStyle = '#fff6e0'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 3 + alea(i + 9) * 4, 0, TAU); g.stroke(); g.restore();
+    } else if (TH.bulles === 'confettis') {
+      g.save(); g.globalCompositeOperation = 'source-over'; g.globalAlpha *= .9 * (1 - cyc);
+      g.translate(x, y); g.rotate(t * 4 + i); g.fillStyle = i % 2 ? '#f4f4f6' : '#e81e36'; g.fillRect(-3, -1.5, 6, 3); g.restore();
+    } else if (TH.bulles === 'odeur') {
+      lueur(g, x + Math.sin(t * 2 + i) * 8, y, 7 + cyc * 8, rgba(TH.lueur, 1), .45 * (1 - cyc));
+    } else lueur(g, x, y, 3.5, rgba(TH.pale, 1), .7 * (1 - cyc));
+  }
 }
 
 /* =========== LES ÉLÉMENTS, du fond vers l'avant, avec leur boîte =========== */
@@ -137,7 +245,7 @@ const FL_BAS = [
 
 const ELEMENTS = [
   { id: 'aura', box: [-170, -290, 170, 90],
-    f(g) { lueur(g, 0, -120, 170, 'rgba(255,110,200,1)', .2); lueur(g, 0, 0, 90, 'rgba(255,90,190,1)', .28); } },
+    f(g) { lueur(g, 0, -120, 170, rgba(TH.lueur, 1), .2); lueur(g, 0, 0, 90, rgba(TH.creux, 1), .28); } },
 
   ...FL_BAS.map((fl, i) => ({ id: 'flammeBas' + (i + 1),
     box: boiteFlamme(fl.bx, fl.by, fl.a, fl.L, fl.w), f(g, t) { flamme(g, t, fl.bx, fl.by, fl.a, fl.L, fl.w, fl.ph); } })),
@@ -151,10 +259,10 @@ const ELEMENTS = [
       const coude = Math.sin(t * .87 + .6) * 4;
       g.save();
       g.translate(-74, -164); g.rotate(pivot); g.translate(74, 164);
-      g.strokeStyle = CLAIR ? 'rgba(232,74,176,.9)' : R(.55); g.lineWidth = 15; g.lineCap = 'round';
+      g.strokeStyle = CLAIR ? rgba(TH.trait, .9) : R(.55); g.lineWidth = 15; g.lineCap = 'round';
       g.beginPath(); g.moveTo(-74, -164);
       g.quadraticCurveTo(-96 - coude, -120, -92 + coude * .5, -74); g.stroke();
-      lueur(g, -92 + coude * .5, -70, 12, 'rgba(255,200,240,1)', .6);
+      lueur(g, -92 + coude * .5, -70, 12, rgba(TH.pale, 1), .6);
       g.restore();
     } },
 
@@ -238,10 +346,7 @@ const ELEMENTS = [
 
   { id: 'etincelles', box: [-90, -270, 90, 0],
     f(g, t) {
-      for (let i = 0; i < 16; i++) {
-        const cyc = (t * .35 + alea(i)) % 1;
-        lueur(g, (alea(i + 40) - .5) * 170, -cyc * 260, 3.5, 'rgba(255,200,240,1)', .7 * (1 - cyc));
-      }
+      bulles(g, t);
     } },
 ];
 
@@ -303,7 +408,7 @@ function peindre(g, t, sabre, trace, force) {
   for (const el of ELEMENTS) {
     const v = REG[el.id];
     if (el.special === 'bras') {
-      g.strokeStyle = CLAIR ? 'rgba(232,74,176,.95)' : R(.7); g.lineWidth = 15 * v.ey; g.lineCap = 'round';
+      g.strokeStyle = CLAIR ? rgba(TH.trait, .95) : R(.7); g.lineWidth = 15 * v.ey; g.lineCap = 'round';
       g.beginPath(); g.moveTo(p.epaule.x, p.epaule.y); g.lineTo(p.main.x, p.main.y); g.stroke();
       continue;
     }
@@ -311,12 +416,12 @@ function peindre(g, t, sabre, trace, force) {
       if (trace > 0) for (let i = 0; i < 14; i++) {
         const aa = p.angle - (i / 14) * 1.5;
         lueur(g, p.main.x + Math.cos(aa) * 145 * v.ex, p.main.y + Math.sin(aa) * 145 * v.ex, 26,
-              'rgba(255,120,210,1)', .35 * (1 - i / 14) * trace);
+              rgba(TH.lueur, 1), .35 * (1 - i / 14) * trace);
       }
       g.save(); g.translate(p.main.x, p.main.y); g.rotate(p.angle); g.scale(v.ex, v.ey);
       forme(g, path(q => q.ellipse(6, 0, 5, 20, 0, 0, TAU)), .8);
-      fricadelle(g, 10, 170, 13, 6);
-      lueur(g, 95, 0, 42, 'rgba(255,110,200,1)', .22);
+      ARMES[TH.arme](g, 10, 170, 13, t);
+      lueur(g, 95, 0, 42, rgba(TH.lueur, 1), .22);
       g.restore();
       continue;
     }
@@ -335,6 +440,7 @@ function peindre(g, t, sabre, trace, force) {
 // quelle que soit la visée : c'est une présence, pas un deuxième joueur.
 export function dessinerSusanoo(g, p, t, solClair = false) {
   CLAIR = solClair;
+  choisirTheme(p.ck || (p.char && p.char.theme));
   const dir = p.side === 1 ? 1 : -1;
   const x = (p.susX ?? p.x) - 18 * dir, y = (p.susY ?? p.y) + 44;
   // Il monte pendant l'invocation, tient, puis se dissout sur la dernière
@@ -344,7 +450,7 @@ export function dessinerSusanoo(g, p, t, solClair = false) {
   // L'appel : un anneau rose qui s'ouvre sous ses pieds.
   if (ecoule < LD_INVOC + .3) {
     const k = ecoule / (LD_INVOC + .3), r = 30 + k * 150;
-    anneau(g, p.x, p.y + 44, r, r * .4, (1 - k) * .9, 'rgb(255,120,210)', 3);
+    anneau(g, p.x, p.y + 44, r, r * .4, (1 - k) * .9, rgba(TH.lueur, 1), 3);
   }
   const { ang, trace } = etatLame(p);
   g.save();
@@ -371,9 +477,23 @@ export function barreRecharge(g, p, force = 1) {
   g.save();
   g.globalAlpha = Math.min(1, force) * (k < 1 ? 1 : fini);
   g.fillStyle = '#ffffff'; g.fillRect(x, y, L, H);
-  g.fillStyle = k < 1 ? '#ff7fd0' : '#ffffff';
+  g.fillStyle = k < 1 ? TH.hex : '#ffffff';
   g.fillRect(x, y, L * k, H);
   g.strokeStyle = '#111318'; g.lineWidth = 1.5;
   g.strokeRect(x - .75, y - .75, L + 1.5, H + 1.5);
+  g.restore();
+}
+
+// Un Susanoo hors match (mode histoire : dans le dos d'un Gardien qu'on
+// affronte). Pieds en (x, y), dir = 1 tourné vers la droite ; `sabre` est
+// l'angle du bras qui porte l'arme dans le repère tourné vers la droite
+// (-1,6 levé au ciel, +0,9 abattu), `trace` la traînée du coup (0 à 1).
+export function susanooLibre(g, x, y, dir, t, theme, sabre = -1.2, trace = 0, force = 1, echelle = 1) {
+  CLAIR = false;
+  choisirTheme(theme);
+  g.save();
+  g.translate(x, y);
+  g.scale(dir < 0 ? -echelle : echelle, echelle);
+  peindre(g, t, sabre, trace, force);
   g.restore();
 }

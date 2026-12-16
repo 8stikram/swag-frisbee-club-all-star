@@ -19,6 +19,13 @@ import { DIFFICULTES, lister, charger, nouvellePartie, sauver, supprimer, POINTS
 import { C, cine, preparerMonde } from './contexte.js';
 import { creerHeros, apercu } from './creation.js';
 import { SALLES, ORDRE, SCRIPTS, ANNULE, nouveauRun, brancherButin } from './chapitre1.js';
+import * as CH2 from './chapitre2.js';
+// Les chapitres : salles, ordre, scripts, salle du boss final, vêtements gagnés
+const CHAPS = {
+  1: { SALLES, ORDRE, SCRIPTS, BOSS: 'bureau' },
+  2: { SALLES: CH2.SALLES, ORDRE: CH2.ORDRE, SCRIPTS: CH2.SCRIPTS, BOSS: CH2.BOSS_FINAL },
+};
+const chapDe = p => (p.progression.salle && CH2.SALLES[p.progression.salle]) ? 2 : (p.progression.chapitre || 1);
 import { entrerVaisseau, sourisDeco, majDeco, toucheDeco, DECO } from './vaisseau.js';
 import { phaseFPS } from './fps.js';
 import { apparenceComplete, recevoir } from './machines.js';
@@ -127,7 +134,7 @@ function ecranEmplacements() {
     const s = el('div', 'hSlot hCarte');
     s.style.boxShadow = `.7cqh .7cqh 0 ${def.couleur}`;
     const temps = p ? Math.floor(p.tempsJeu / 60) + ' min' : '';
-    const ou = !p ? '' : !p.heros ? 'Création en cours' : p.progression.salle ? 'Chapitre 1 · ' + (SALLES[p.progression.salle] ? SALLES[p.progression.salle].titre : '') : p.progression.finis.length ? 'Vaisseau ' + echapper(p.vaisseau.nom) : 'Chapitre 1';
+    const ou = !p ? '' : !p.heros ? 'Création en cours' : p.progression.salle ? 'Chapitre ' + chapDe(p) + ' · ' + ((CHAPS[chapDe(p)].SALLES[p.progression.salle] || {}).titre || '') : p.progression.finis.length ? 'Vaisseau ' + echapper(p.vaisseau.nom) : 'Chapitre 1';
     s.innerHTML = `<div class="diff" style="color:${def.couleur};text-shadow:.3cqh .3cqh 0 #111318">${def.nom}</div>
       <div class="apercu">${p && p.heros ? '' : '<div class="vide">' + (p ? '…' : '+ NOUVELLE PARTIE') + '</div>'}</div>
       <div class="infos">${p && p.heros ? `<b>${echapper(p.heros.nom)}</b><br>${ou}<br>${temps} · ◈ ${p.monnaie}` : echapper(def.desc)}</div>`;
@@ -255,7 +262,7 @@ function jouerCoop(partie) {
   fermerEcrans();
   brancherButin();
   M.surMort = () => mort();
-  lancerChapitre(1, partie.progression.salle || null);
+  lancerChapitre(partie.progression.salle ? chapDe(partie) : (partie.progression.chapitre || 1), partie.progression.salle || null);
 }
 function salonInvite(partie) {
   C.partie = partie;
@@ -319,14 +326,15 @@ async function finCoopInvite(partie, m) {
   p.progression.debut = { ...p.stats, tempsJeu: p.tempsJeu - (m.duree || 0) };
   p.stats.degatsInfliges += moi.di; p.stats.degatsRecus += moi.dr; p.stats.ennemis += moi.en;
   p.progression.mortsBoss = m.mortsBoss || 0;
-  p.progression.finis = [...new Set([...p.progression.finis, 1])];
+  const nc = m.chapitre || 1;
+  p.progression.finis = [...new Set([...p.progression.finis, nc])];
   p.progression.salle = null;
-  for (const id of Object.keys(DEBLOCAGES)) debloquer(id, true);
+  for (const id of CHAPS[nc].ORDRE) debloquer(id, true);
   sauver(p);
   viderDialogues(); objectif(''); barreBoss(null); modeCine(false);
   entrerVaisseau(FX);
   await fondu(false);
-  await recompenses();
+  await recompenses(nc);
   allerAuVaisseau();
 }
 function confirmer(texte, oui) {
@@ -347,7 +355,7 @@ function jouer(partie) {
     creerHeros(partie, () => lancerChapitre(1), { retour: ecranEmplacements });
     return;
   }
-  if (partie.progression.salle) lancerChapitre(1, partie.progression.salle);
+  if (partie.progression.salle) lancerChapitre(chapDe(partie), partie.progression.salle);
   else allerAuVaisseau();
 }
 
@@ -369,6 +377,8 @@ const FX = {
 let mortEnCours = null;
 async function lancerChapitre(n, depuis = null) {
   const p = C.partie;
+  const { ORDRE, SCRIPTS, BOSS } = CHAPS[n] || CHAPS[1];
+  p.progression.chapitre = n;
   if (!depuis) {
     p.progression.debut = { ...p.stats, tempsJeu: p.tempsJeu };
     p.progression.mortsBoss = 0;
@@ -385,10 +395,10 @@ async function lancerChapitre(n, depuis = null) {
     p.progression.salle = id; sauver(p);
     // une salle se rejoue tant qu'on y tombe
     for (;;) {
-      const r = await executer($ => id === 'toit' ? SCRIPTS.toit($, () => fps($), () => matchKirkito()) : SCRIPTS[id]($));
+      const r = await executer($ => n === 1 && id === 'toit' ? SCRIPTS.toit($, () => fps($), () => matchKirkito()) : SCRIPTS[id]($));
       if (r === 'quitte') return;
       if (r) break;
-      if (id === 'bureau') p.progression.mortsBoss = (p.progression.mortsBoss || 0) + 1;
+      if (id === BOSS) p.progression.mortsBoss = (p.progression.mortsBoss || 0) + 1;
       const choix = await ecranMort();
       if (choix === 'quitter') { quitterHistoire(); return; }
       annoncerPhase(null);
@@ -400,15 +410,15 @@ async function lancerChapitre(n, depuis = null) {
   if (COOP.role === 'hote') {
     const joueurs = {};
     for (const j of M.distants) joueurs[j.idNet] = j.sNet || { di: 0, dr: 0, en: 0 };
-    annoncerFin({ joueurs, mortsBoss: p.progression.mortsBoss || 0, duree: p.tempsJeu - ((p.progression.debut && p.progression.debut.tempsJeu) || 0) });
+    annoncerFin({ chapitre: n, joueurs, mortsBoss: p.progression.mortsBoss || 0, duree: p.tempsJeu - ((p.progression.debut && p.progression.debut.tempsJeu) || 0) });
     setTimeout(() => fermerCoop(), 1500);
   }
-  await executer($ => SCRIPTS.fin($, async () => { await finVaisseau($); }));
+  await executer($ => SCRIPTS.fin($, async () => { await finVaisseau($, n); }));
 }
 // lance un script de salle ; true = fini, false = mort, 'quitte'
 async function executer(script) {
   const r = nouveauRun();
-  const $ = SCRIPTS.garde(r);
+  const $ = CHAPS[1].SCRIPTS.garde(r);
   scene = MONDE;
   return new Promise(resolve => {
     mortEnCours = () => resolve(false);
@@ -450,6 +460,7 @@ const DEBLOCAGES = {
   rue: [['veste', 'perfecto'], ['chapeau', 'paille'], ['veste', 'trench']], toit: [['veste', 'costume'], ['bas', 'costume'], ['haut', 'chemise_cravate']],
   couloir: [['veste', 'survetement'], ['haut', 'neon']],
   bureau: [['veste', 'kimono'], ['haut', 'uniforme'], ['bas', 'jupe'], ['chaussures', 'derbies'], ['lunettes', 'monocle'], ['lunettes', 'ski'], ['pilosite', 'barbe_longue'], ['arme', 'fusil']],
+  ...CH2.DEBLOCAGES,
 };
 function debloquer(id, discret) {
   for (const [cat, x] of DEBLOCAGES[id] || []) {
@@ -503,9 +514,9 @@ function matchKirkito() {
 }
 
 // ---- La fin du chapitre : le vaisseau, Léon et Neegy, les récompenses -------------------------
-async function finVaisseau($) {
+async function finVaisseau($, n = 1) {
   const p = C.partie;
-  p.progression.finis = [...new Set([...p.progression.finis, 1])];
+  p.progression.finis = [...new Set([...p.progression.finis, n])];
   p.progression.salle = null;
   const { L, parler } = await import('./contexte.js');
   entrerVaisseau(FX);
@@ -513,18 +524,30 @@ async function finVaisseau($) {
   j.x = 640; j.y = 300; j.face = 1;
   cine(true);
   await $(fondu(false));
-  await $(parler([
+  if (n === 2) {
+    const { portraitHD } = await import('../render/hd/persos-hd.js');
+    const F = { qui: 'GARDIEN ÉTERNEL DE LA FRICADELLE', face: portraitHD('fricadelle'), couleur: '#c24f9a', droite: true };
+    await $(parler([
+      L(null, 'Plus tard. À bord du vaisseau. Il drache encore sur le hublot, comme si le Nord ne voulait pas les laisser partir.'),
+      L(F, 'Ch\'est donc cha, un vaisseau, biloute ? Cha sint l\'neuf. Faudra mettre une friteuse, hein.'),
+      L('leon', 'Bienvenue à bord. On a plus de place que de frites, désolé.'),
+      L('neegy', 'Un vaisseau doré qui descend du ciel… Ce n\'est plus une bande de gangsters. C\'est une armée.'),
+      L('heros', 'Alors on ira la chercher, cette armée.'),
+      L(F, 'Et l\'Ch\'Nord i s\'ra derrière ti, biloute. Tout l\'Ch\'Nord, hein.'),
+    ]));
+  } else await $(parler([
     L(null, 'Plus tard. À bord du vaisseau.'),
     L('leon', 'Tu as fait ce qu\'il fallait. Il va s\'en sortir.'),
     L(null, 'Il regarde au loin, par le hublot. La planète Aeroworld tourne en silence.'),
     L('heros', 'Je vais la retrouver. Peu importe ce qu\'il m\'arrive.'),
   ]));
-  await $(recompenses());
+  await $(recompenses(n));
   cine(false);
   allerAuVaisseau();
 }
-function recompenses() {
+function recompenses(n = 1) {
   const p = C.partie;
+  if (n === 2) return recompenses2();
   const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
   const sansMourir = !(p.progression.mortsBoss > 0);
   // 2 caisses : une meuble, une armure ou bonus
@@ -549,6 +572,52 @@ function recompenses() {
         🗿 <b>NEEGY</b> et 🎩 <b>DON KIRKITO</b> jouables en versus — ton héros aussi<br>
         ☄ Nouvel ultime : PLUIE DE MÉTÉORES (à choisir dans le menu pause du vaisseau)<br>
         ${sansMourir ? '★ Boss battu sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre le boss)'}
+      </div>
+      <div class="pts"></div>
+      <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');
+    const pts = e.querySelector('.pts');
+    const rendre = () => {
+      pts.innerHTML = '';
+      if (!(p.heros.pointsBonus > 0)) return;
+      pts.appendChild(el('div', 'hAide', `Place tes ${p.heros.pointsBonus} point(s) :`));
+      const r2 = el('div', 'hRangee');
+      for (const [k, s] of Object.entries(STATS)) {
+        const b = el('button', 'hBtn petit', `${s.icone} ${s.nom} (${p.heros.stats[k]})`);
+        b.onclick = () => { p.heros.stats[k]++; p.heros.pointsBonus--; sfx('select'); sauver(p); rendre(); };
+        r2.appendChild(b);
+      }
+      pts.appendChild(r2);
+    };
+    rendre();
+    e.querySelector('.ok').onclick = () => { sfx('select'); fermerEcrans(); r(); };
+  });
+}
+
+// Les récompenses du chapitre 2 : 3 caisses, les trois Gardiens jouables en versus
+function recompenses2() {
+  const p = C.partie;
+  const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
+  const sansMourir = !(p.progression.mortsBoss > 0);
+  p.caisses.push('meuble', 'armure', Math.random() < .5 ? 'armure' : 'bonus');
+  if (sansMourir) p.heros.pointsBonus = (p.heros.pointsBonus || 0) + 3;
+  p.jouables = [...new Set([...(p.jouables || []), 'biere', 'vafc', 'maroilles'])];
+  sauver(p);
+  brancherJouables();
+  const t = Math.round((p.tempsJeu - d.tempsJeu) / 60);
+  return new Promise(r => {
+    const e = ecran(`<div class="hFin" style="gap:2.4cqh">
+      <div class="gros" style="font-size:6cqh;text-shadow:.6cqh .6cqh 0 #111318,0 0 3cqh rgba(255,127,208,.7)">FIN DU CHAPITRE 2</div>
+      <div class="hStatsFin">
+        <div><span>DÉGÂTS INFLIGÉS</span>${Math.round(p.stats.degatsInfliges - d.degatsInfliges)}</div>
+        <div><span>DÉGÂTS PRIS</span>${Math.round(p.stats.degatsRecus - d.degatsRecus)}</div>
+        <div><span>ENNEMIS VAINCUS</span>${p.stats.ennemis - d.ennemis}</div>
+        <div><span>TEMPS</span>${t} min</div>
+      </div>
+      <div class="hCarte" style="text-align:left;font:700 2cqh 'Chakra Petch';line-height:1.6">
+        📦 3 caisses à ouvrir dans le vaisseau<br>
+        🍺 <b>GARDIEN DE LA BIÈRE</b>, ⚽ <b>GARDIEN DU VAFC</b> et 🧀 <b>GARDIEN DU MAROILLES</b> jouables en versus, avec leur Susano<br>
+        🌭 Le <b>GARDIEN ÉTERNEL DE LA FRICADELLE</b> rejoint le vaisseau<br>
+        ${sansMourir ? '★ Gardien Éternel battu sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre le Gardien Éternel)'}
       </div>
       <div class="pts"></div>
       <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');

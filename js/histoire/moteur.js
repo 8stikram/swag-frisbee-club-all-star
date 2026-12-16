@@ -616,8 +616,8 @@ function iaRobot(e, j, dt) {
       const v = 340 + 25 * Math.max(0, M.niveau - 10);
       if (e.eventail) for (const off of [-.32, 0, .32]) {
         const a = Math.atan2(n.y, n.x) + off;
-        tirEnnemi({ x: e.x + n.x * 30, y: e.y - 24, vx: Math.cos(a) * v, vy: Math.sin(a) * v, degats: e.degats, couleur: e.projCouleur || '#ffd83a' });
-      } else tirEnnemi({ x: e.x + n.x * 30, y: e.y - 24, vx: n.x * v, vy: n.y * v, degats: e.degats, couleur: e.projCouleur || '#ffd83a' });
+        tirEnnemi({ x: e.x + n.x * 30, y: e.y - 24, vx: Math.cos(a) * v, vy: Math.sin(a) * v, degats: e.degats, couleur: e.projCouleur || '#ffd83a', forme: e.projForme });
+      } else tirEnnemi({ x: e.x + n.x * 30, y: e.y - 24, vx: n.x * v, vy: n.y * v, degats: e.degats, couleur: e.projCouleur || '#ffd83a', forme: e.projForme });
       son('throw');
       e.cd = rand(1.3, 2.1);
     }
@@ -1001,8 +1001,89 @@ function frDe(p) {
   return 'idle';
 }
 
+// Les projectiles ennemis qui ne sont pas des disques : nommés, pour la coop
+export const FORMES_PROJ = {
+  // la chope de la Bière : verre ambré, mousse, anse
+  chope(g, p, t) {
+    g.save(); g.translate(p.x, p.y); g.rotate(p.rot * .5);
+    g.fillStyle = '#3a2008'; g.fillRect(-9, -11, 18, 22);
+    g.fillStyle = '#e09a2a'; g.fillRect(-7, -6, 14, 15); g.fillStyle = '#ffd27a'; g.fillRect(-5, -4, 3, 11);
+    g.fillStyle = '#fff8e8'; g.fillRect(-8, -12, 16, 7); g.fillRect(-5, -15, 6, 4);
+    g.strokeStyle = '#3a2008'; g.lineWidth = 3; g.beginPath(); g.arc(9, 1, 5, -1.3, 1.3); g.stroke();
+    g.restore();
+  },
+  // le ballon du VAFC, rouge et blanc
+  ballon(g, p, t) {
+    g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
+    g.fillStyle = '#14161c'; g.beginPath(); g.arc(0, 0, p.r + 2, 0, TAU); g.fill();
+    g.fillStyle = '#f4f4f6'; g.beginPath(); g.arc(0, 0, p.r, 0, TAU); g.fill();
+    g.fillStyle = '#e81e36'; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; g.beginPath(); g.arc(Math.cos(a) * p.r * .62, Math.sin(a) * p.r * .62, p.r * .28, 0, TAU); g.fill(); }
+    g.beginPath(); g.arc(0, 0, p.r * .3, 0, TAU); g.fill();
+    g.restore();
+  },
+  // un maroilles qui tourne, croûte orange
+  fromage(g, p, t) {
+    g.save(); g.translate(p.x, p.y); g.rotate(p.rot * .4);
+    const r = p.r;
+    g.fillStyle = '#5a2a08'; g.fillRect(-r - 2, -r - 2, 2 * r + 4, 2 * r + 4);
+    g.fillStyle = '#d4722a'; g.fillRect(-r, -r, 2 * r, 2 * r);
+    g.fillStyle = '#f0a050'; g.fillRect(-r, -r, 2 * r, 4); g.fillStyle = '#fff0c0'; g.fillRect(r * .1, r * .1, r * .8, r * .8);
+    g.restore();
+    g.save(); g.globalAlpha = .35; g.fillStyle = '#9ae04a'; g.beginPath(); g.arc(p.x, p.y - r - 6 - Math.sin(t * 6) * 3, 6, 0, TAU); g.fill(); g.restore();
+  },
+  // la bouffée d'odeur : un nuage vert qui traîne
+  odeur(g, p, t) {
+    g.save();
+    for (let i = 0; i < 5; i++) {
+      const a = t * 1.5 + i * 1.3, rr = p.r * (.55 + .2 * Math.sin(a * 1.7));
+      g.globalAlpha = .28; g.fillStyle = i % 2 ? '#9ae04a' : '#6ab02a';
+      g.beginPath(); g.arc(p.x + Math.cos(a) * p.r * .35, p.y + Math.sin(a) * p.r * .25, rr, 0, TAU); g.fill();
+    }
+    g.globalAlpha = .9; g.fillStyle = '#2a4a0a';
+    g.fillRect(p.x - 4, p.y - 2, 2, 2); g.fillRect(p.x + 3, p.y - 2, 2, 2); g.fillRect(p.x - 2, p.y + 3, 5, 1);
+    g.restore();
+  },
+  // la fricadelle lancée comme un kunaï, dorée, traînée rose
+  fricadelle(g, p, t) {
+    const a = Math.atan2(p.vy, p.vx);
+    g.save(); g.translate(p.x, p.y); g.rotate(a);
+    g.globalAlpha = .35; g.fillStyle = '#ff7fd0'; g.fillRect(-30, -4, 26, 8); g.globalAlpha = 1;
+    g.fillStyle = '#6d3f12'; g.beginPath(); g.roundRect(-13, -6, 26, 12, 6); g.fill();
+    g.fillStyle = '#e8a94a'; g.beginPath(); g.roundRect(-12, -5, 24, 10, 5); g.fill();
+    g.fillStyle = '#f6cc7a'; g.fillRect(-9, -4, 18, 2);
+    g.restore();
+  },
+  // la bouteille d'un buveur, verte
+  bouteille(g, p, t) {
+    g.save(); g.translate(p.x, p.y); g.rotate(p.rot * .6);
+    g.fillStyle = '#123a1e'; g.fillRect(-5, -10, 10, 20); g.fillRect(-2, -15, 4, 6);
+    g.fillStyle = '#3a9a5a'; g.fillRect(-4, -9, 8, 17); g.fillStyle = '#9ae0b0'; g.fillRect(-3, -7, 2, 10);
+    g.fillStyle = '#f4ead0'; g.fillRect(-4, -2, 8, 5);
+    g.restore();
+  },
+  // un hareng saur, lancé par les pêcheurs en ciré
+  hareng(g, p, t) {
+    const a = Math.atan2(p.vy, p.vx);
+    g.save(); g.translate(p.x, p.y); g.rotate(a + Math.sin(t * 30) * .2);
+    g.fillStyle = '#3a2a14'; g.beginPath(); g.ellipse(0, 0, 14, 6, 0, 0, TAU); g.fill();
+    g.fillStyle = '#c8a050'; g.beginPath(); g.ellipse(0, 0, 12, 4.5, 0, 0, TAU); g.fill();
+    g.fillStyle = '#e8d090'; g.fillRect(-8, -2, 14, 2);
+    g.fillStyle = '#3a2a14'; g.beginPath(); g.moveTo(-12, 0); g.lineTo(-19, -6); g.lineTo(-19, 6); g.closePath(); g.fill();
+    g.fillStyle = '#111'; g.fillRect(8, -2, 2, 2);
+    g.restore();
+  },
+};
+
+// Le Susanoo dans le dos d'un Gardien (chapitre 2) : il est branché ici par
+// chapitre2.js (pour ne pas charger son dessin dans le chapitre 1).
+export const SUSANO = { dessiner: null };
+
 // Les effets accrochés à un perso (le boss) : nommés, pour que la coop les dessine aussi
 export const FX = {
+  susano_fricadelle(g, e, t, avant) { if (avant && SUSANO.dessiner) SUSANO.dessiner(g, e, t, 'fricadelle'); },
+  susano_biere(g, e, t, avant) { if (avant && SUSANO.dessiner) SUSANO.dessiner(g, e, t, 'biere'); },
+  susano_vafc(g, e, t, avant) { if (avant && SUSANO.dessiner) SUSANO.dessiner(g, e, t, 'vafc'); },
+  susano_maroilles(g, e, t, avant) { if (avant && SUSANO.dessiner) SUSANO.dessiner(g, e, t, 'maroilles'); },
   bouclier(g, e, t) { g.save(); g.strokeStyle = '#ffd83a'; g.globalAlpha = .5 + .3 * Math.sin(t * 20); g.lineWidth = 4; g.shadowColor = '#ffd83a'; g.shadowBlur = 16; g.beginPath(); g.arc(e.x, e.y - 14, 58, 0, TAU); g.stroke(); g.restore(); },
   statue(g, e, t, avant) { if (avant) return; g.save(); g.globalAlpha = .25 + .15 * Math.sin(t * 3); g.fillStyle = '#fff6c8'; g.beginPath(); g.ellipse(e.x, e.y - 10, 40, 66, 0, 0, TAU); g.fill(); g.restore(); },
   halo(g, e, t, avant) {
@@ -1025,6 +1106,7 @@ function dessinerProjectile(g, p) {
     return;
   }
   if (p.dessiner) { p.dessiner(g, p, M.temps); return; }
+  if (p.forme && FORMES_PROJ[p.forme]) { FORMES_PROJ[p.forme](g, p, M.temps); return; }
   // un disque doré ennemi
   g.save();
   g.shadowColor = p.couleur; g.shadowBlur = 10;

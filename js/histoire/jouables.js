@@ -65,6 +65,9 @@ export function brancherJouables() {
   try {
     const p = derniereAvecHeros();
     const fini = Object.values(lister()).some(x => x && x.progression && x.progression.finis.includes(1));
+    // Les trois Gardiens du Ch'Nord, battus au chapitre 2 : leurs dessins sont
+    // dans le code (data/characters.js), il suffit de les ouvrir au roster.
+    if (Object.values(lister()).some(x => x && x.progression && x.progression.finis.includes(2))) ouvrirGardiens();
     if (!p && !fini) return;
     const heros = p && fini ? { apparence: apparenceComplete(p), nom: p.heros.nom } : null;
     inscrireJouables(heros);
@@ -78,5 +81,10 @@ export function brancherPourMatch(partie) {
   inscrireJouables(heros);
   ajouter('kirkito', APPARENCES.kirkito);
   ajouter('heros', heros.apparence, heros.nom);
+}
+export const GARDIENS = ['biere', 'vafc', 'maroilles'];
+export function ouvrirGardiens() {
+  const i = ROSTER.indexOf('fricadelle');
+  for (const ck of GARDIENS) if (CHARS[ck] && !ROSTER.includes(ck)) ROSTER.splice(i >= 0 ? ROSTER.indexOf('fricadelle') + 1 + GARDIENS.indexOf(ck) : ROSTER.length, 0, ck);
 }
 export const estDuModeHistoire = ck => !!(CHARS[ck] && CHARS[ck].histoire);

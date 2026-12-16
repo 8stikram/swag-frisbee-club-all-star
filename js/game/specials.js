@@ -2,7 +2,7 @@ import { G, comment, Mouse } from './state.js';
 import { SPECIALS, RUEE_DISQUE, RUEE_POUSSEE, RUEE_CTRL, RUEE_LARGEUR,
          WT_CHANT, WT_VITESSE, WT_RAYON, WT_BANDE, WT_STUN, WT_ATTIRE, WT_SORTIE,
          PS_CHANT, PS_CHUTE, PS_IMPACT, PS_DUREE, PS_SLOW, PS_DRAIN,
-         LAME_REPOUSSE, LAME_ETOURDI, LAME_RECHARGE }
+         LAME_REPOUSSE, LAME_ETOURDI, LAME_RECHARGE, LAME_PAR_GARDIEN }
   from '../data/specials.js';
 import { COURT, CY, GOAL_TOP, GOAL_BOTTOM, TIR_ANGLE_MIN, DISC_RADIUS, throwSpeed } from '../core/constants.js';
 import { COUP_ARME, COUP_COUPE, LAME_DEBUT, LAME_FIN, LAME_DEMI, epauleLame, angleCoupe, segmentLame, distanceSegment } from './lame-geo.js';
@@ -452,18 +452,20 @@ function renvoyer(p, depuis) {
   // repart de là où la lame l'a touché.
   if (depuis) { G.disc.x = depuis.x; G.disc.y = depuis.y; }
   const d = G.disc;
-  burst(d.x, d.y, '#ff7fd0', 18);
+  const coul = p.char.accent || '#ff7fd0';
+  burst(d.x, d.y, coul, 18);
   G.shake = Math.max(G.shake, 9);
-  addPopup('SUSANO !', '#ff7fd0', 14, .7, p.y - 60);
+  addPopup('SUSANO !', coul, 14, .7, p.y - 60);
 }
 
 // La lame touche l'adversaire : il est repoussé loin du Gardien et étourdi un
 // instant. Réglage à l'essai : l'utilisateur jugera en jouant si c'est trop fort.
 function cogner(p, f) {
   const v = norm(f.x - p.x, f.y - p.y);
-  f.dashV.x += v.x * LAME_REPOUSSE; f.dashV.y += v.y * LAME_REPOUSSE;
-  f.stun = Math.max(f.stun || 0, LAME_ETOURDI);
-  burst(f.x, f.y - 20, '#ff7fd0', 14);
+  const r = LAME_PAR_GARDIEN[p.ck] || { repousse: LAME_REPOUSSE, etourdi: LAME_ETOURDI };
+  f.dashV.x += v.x * r.repousse; f.dashV.y += v.y * r.repousse;
+  f.stun = Math.max(f.stun || 0, r.etourdi);
+  burst(f.x, f.y - 20, p.char.accent || '#ff7fd0', 14);
   G.shake = Math.max(G.shake, 7);
   sfx('stun');
 }

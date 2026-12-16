@@ -97,7 +97,7 @@ export function recevoirDon(quoi, j) {
   }
   sauver(p);
 }
-function propCaisse(x, y) {
+export function propCaisse(x, y) {
   return propDessine('caisseFouille', [x, y], {
     x, y, h: 70, portee: 70, invite: 'FOUILLER',
     action(p, j) {

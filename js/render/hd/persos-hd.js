@@ -33,7 +33,23 @@ import { HOLLIS_HD } from './donnees/hollis.js';
 import { FLOWSER_HD } from './donnees/flowser.js';
 import { SORA_HD } from './donnees/sora.js';
 
+// Les trois autres Gardiens du Ch'Nord : le dessin HD de la Fricadelle,
+// repeint. Armure (W S T U V et q r s t u), plaques (c d e f g A) et lueur des
+// yeux et du fantôme (z y 0 1) prennent les couleurs de leur trésor.
+function gardienRepeint(armure, plaques, lueur, fantome) {
+  const [W, S, T, U, V] = armure, [c, d, e, f, g, A] = plaques, [z, y, o0, o1] = lueur;
+  return { ...GARDIEN_HD, fantome: { ...GARDIEN_HD.fantome, couleur: fantome },
+    pal: { ...GARDIEN_HD.pal, W, S, T, U, V, q: W, r: S, s: T, t: U, u: V, c, d, e, f, g, A, z, y, 0: o0, 1: o1 } };
+}
+const BIERE_HD = gardienRepeint(['#ffe6a0', '#f6c45a', '#dc9a2e', '#b0701a', '#6e400c'],
+  ['#ffffff', '#f6eedc', '#ddd0b0', '#b0a07a', '#5e5236', '#e8dcc0'], ['#ffb02e', '#ffe08a', '#a8661a', '#4a2a06'], '#ffb02e');
+const VAFC_HD = gardienRepeint(['#ff8a94', '#ee3446', '#c81e30', '#941424', '#560a14'],
+  ['#ffffff', '#eef0f4', '#c8ccd6', '#8a90a0', '#3e4250', '#dfe2ea'], ['#ff3a4a', '#ffb0b8', '#a01828', '#40060c'], '#ff3a4a');
+const MAROILLES_HD = gardienRepeint(['#ffc488', '#f0a050', '#d47c2a', '#a6561a', '#5e2c0a'],
+  ['#fffbe8', '#fff0c0', '#e8d08a', '#b89a52', '#5e4a1e', '#f4e0a0'], ['#8ad040', '#d0f8a0', '#4a8a18', '#1e3a06'], '#9ae04a');
+
 export const DONNEES = {
+  biere: BIERE_HD, vafc: VAFC_HD, maroilles: MAROILLES_HD,
   naruto: NARUTO_HD, jingle: JINGLE_HD, leon: LEON_HD, fricadelle: GARDIEN_HD, mamie: MAMIE_HD, yuki: YUKI_HD,
   isaac: ISAAC_HD, cyberleek: CYBERLEEK_HD, chopper: CHOPPER_HD, yoshi: YOSHI_HD, hollis: HOLLIS_HD,
   flowser: FLOWSER_HD, sora: SORA_HD

@@ -1351,8 +1351,48 @@ def tenues_plus():
 
 
 
+def tenues_nord():
+    F = {'A': '#f4f4f6', 'B': '#c9ccd4', 'C': '#1a1a20', 'D': '#14161c', 'E': '#fff2a0', 'N': '#14161c'}
+    # MAILLOT RAYÉ du stade : bandes verticales couleur 1 / couleur 2, col et poignets en couleur 2
+    p = piece('haut', 'raye', 'Maillot rayé du stade', ('#e8283a', '#f4f4f6'), fixes=F, depart=False)
+    b, m = _buste(col=ENCOLURE), _manches(jusque=38)
+    _poser_haut(p, b, m)
+    for q in b:
+        if (q[0] // 3) % 2 == 1 and p.calques['Torse'][q] in 'abc': p.calques['Torse'][q] = 'fgh'['abc'.index(p.calques['Torse'][q])]
+        if any((q[0] + dx, q[1] + dy) in ENCOLURE for dx, dy in ((0, -1), (1, 0), (-1, 0))): p.calques['Torse'][q] = 'h'
+    for q in m:
+        if q[1] >= 37: p.calques['Bras'][q] = 'g'
+    # CIRÉ DU PORT : long, jaune, boutons-pression, col relevé, ourlet raide
+    p = piece('veste', 'cire', 'Ciré du port', ('#f0c020', '#a88010'), fixes=F, depart=False)
+    b = _buste(haut=29, bas=49, ampleur=2) - ENCOLURE
+    pans = {(x, y) for y in range(48, 60) for x in range(20 - (y - 48) // 6, 44 + (y - 48) // 6)}
+    col = {(x, y) for y in range(26, 31) for x in range(25, 39) if not 29 <= x <= 34}
+    m = _manches(ampleur=2)
+    p.poser('Torse', ombrer(b | pans | col, largeur=.3, sur=M_TETE()))
+    p.poser('Bras', ombrer(m, largeur=.3))
+    for y in range(33, 58, 4): p.calques['Torse'][(32, y)] = 'D'
+    for y in range(30, 60):
+        if (31, y) in p.calques['Torse']: p.calques['Torse'][(31, y)] = 'h'
+    for q in m:
+        if q[1] >= 47: p.calques['Bras'][q] = 'h'
+    # CASQUE DE MINEUR : calotte, bord, et la lampe frontale allumée
+    def sous(y_bas):
+        zone = dilater(CRANE, 4)
+        return lambda x, y: (x, y) in zone and y <= y_bas
+    p = piece('chapeau', 'mineur', 'Casque de mineur', ('#e8c020', '#3a3a40'), fixes=F, cache=sous(13), depart=False)
+    m = {q for q in dilater(CRANE, 1) if q[1] <= 12} | {q for q in ellipse(31.5, 13, 15, 2.2) if q[1] >= 12}
+    p.poser('Tete', ombrer(m, largeur=.3))
+    for x in range(17, 47):
+        if (x, 13) in m: p.calques['Tete'][(x, 13)] = 'h'
+    for q in rect(38, 6, 42, 10): p.calques['Tete'][q] = 'g'
+    for q in rect(39, 7, 41, 9): p.calques['Tete'][q] = 'E'
+    p.calques['Tete'][(40, 8)] = 'A'
+    for y in range(3, 12):
+        if (31, y) in m: p.calques['Tete'][(31, y)] = 'c'
+
+
 def tout_le_reste():
-    armures(); armes(); costumes(); neegy(); tenues_plus()
+    armures(); armes(); costumes(); neegy(); tenues_plus(); tenues_nord()
 
 
 # ===========================================================================

@@ -140,6 +140,33 @@ export const LAME_ETOURDI = .4;
 // vingt coups sur les dix secondes — assez pour ne jamais se sentir bridé,
 // assez pour qu'un coup raté se paie.
 export const LAME_RECHARGE = .5;
+// LES AUTRES GARDIENS DU CH'NORD (débloqués au chapitre 2 du mode histoire) :
+// le même Susanoo, la même lame, mais chacun cogne à sa façon. La Bière fait
+// glisser (long étourdissement, peu de poussée) ; le VAFC dégage (grosse
+// poussée) ; le Maroilles asphyxie (étourdissement moyen, poussée moyenne).
+export const LAME_PAR_GARDIEN = {
+  fricadelle: { repousse: LAME_REPOUSSE, etourdi: LAME_ETOURDI },
+  biere: { repousse: 330, etourdi: .85 },
+  vafc: { repousse: 760, etourdi: .3 },
+  maroilles: { repousse: 450, etourdi: .65 },
+};
+
+// Le Susanoo d'un Gardien : la même invocation que la Fricadelle, son nom à lui.
+function susanoGardien(name, color, desc, phrases, phrasesN) {
+  return {
+    name, desc, needsDisc: false,
+    cast(p) {
+      p.meter = 0; p.stats.specials++;
+      p.lameT = LD_DUREE;
+      p.susX = p.x; p.susY = p.y;
+      p.lameVu = p.stats.catches;
+      p.lameCoupT = 9; p.lameFrappe = 0; p.lameCogne = 0;
+      G.banner = { text: name + ' !!', color, t: 0, dur: 1.3 };
+      G.shake = 8; G.flash = .7;
+      sfx('susanoo'); commentUlti(p, phrases, phrasesN);
+    }
+  };
+}
 
 // Registre des attaques spéciales. Pour ajouter une spéciale : une entrée ici,
 // puis `ult:'<clé>'` sur le personnage dans data/characters.js.
@@ -404,6 +431,19 @@ export const SPECIALS = {
         n => [`${n} INVOQUE LE SUSANO !!`, `LE SUSANO SSJ ROSE DE ${n} !`, `${n} RÉVEILLE LE DIEU DE LA FRICADELLE !`]);
     }
   },
+
+  susanobiere: susanoGardien('SUSANO DE LA MOUSSE', '#ffb02e',
+    'Le Susanoo ambré se dresse 10 s : sa bouteille géante frappe là où tu vises ; l\'adversaire touché glisse et titube longtemps.',
+    ['LE SUSANO DE LA MOUSSE !!', 'LA BIÈRE ÉTERNELLE DÉBORDE !', 'UNE TOURNÉE DE SUSANO !'],
+    n => [`${n} FAIT MOUSSER LE SUSANO !!`, `LE SUSANO AMBRÉ DE ${n} !`, `${n} OUVRE LA BOUTEILLE SACRÉE !`]),
+  susanovafc: susanoGardien('SUSANO ALLEZ VA', '#ff3a4a',
+    'Le Susanoo rouge et blanc se dresse 10 s : son drapeau de coin frappe là où tu vises ; l\'adversaire touché est dégagé très loin.',
+    ['ALLEZ VA !!', 'LE SUSANO DU HAINAUT SE LÈVE !', 'TOUTE LA TRIBUNE EST DEBOUT !'],
+    n => [`${n} LANCE LE CHANT DU SUSANO !!`, `LE SUSANO ROUGE ET BLANC DE ${n} !`, `${n} FAIT LEVER LE STADE !`]),
+  susanomaroilles: susanoGardien('SUSANO DU MAROILLES', '#9ae04a',
+    'Le Susanoo vert se dresse 10 s : son couteau à fromage frappe là où tu vises ; l\'odeur assomme l\'adversaire touché.',
+    ['LE SUSANO DU MAROILLES !!', 'ÇA SENT LA FIN !', 'L\'ODEUR SACRÉE SE RÉPAND !'],
+    n => [`${n} LIBÈRE L'ODEUR SACRÉE !!`, `LE SUSANO PUANT DE ${n} !`, `${n} SORT LE MAROILLES ÉTERNEL !`]),
 
   ruee: {
     name: 'LA RUÉE DES YOSHI',

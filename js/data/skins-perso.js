@@ -97,6 +97,9 @@ export const SKINS = {
   fricadelle: [
     { id: 'gardien', nom: 'GARDIEN', defaut: true }
   ],
+  biere: [{ id: 'gardien', nom: 'GARDIEN', defaut: true }],
+  vafc: [{ id: 'gardien', nom: 'GARDIEN', defaut: true }],
+  maroilles: [{ id: 'gardien', nom: 'GARDIEN', defaut: true }],
   sora: [
     { id: 'kh1', nom: 'KINGDOM HEARTS', defaut: true }
   ],

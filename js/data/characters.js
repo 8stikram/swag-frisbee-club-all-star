@@ -976,6 +976,21 @@ const GF_DIVE_B = [GF_HAUT, "..AKAWWWWAKAWW..", "..bFFbWWbFFbWS..", "..AKKAWWAKK
 const GF_DASH_B = [GF_HAUT, "WWAKAWWWWAKA....", "SWbFFbWWbFFb....", "..AKKAWWAKKA....", ...GF_BAS,
   "..KK..KK........", ".KK..KK.........", "FA..FA..........", "WW..WW.........."];
 
+// LES TROIS AUTRES GARDIENS DU CH'NORD (chapitre 2 du mode histoire) : le
+// même corps que la Fricadelle, ligne pour ligne, repeint aux couleurs de
+// leur trésor — armure et plaques changent, la combinaison noire reste.
+const PAL_GB = { ...PAL_GF, W: '#f0b040', A: '#b87418', F: '#fff6e0', b: '#c9b896', r: '#ffb02e' };   // la Bière
+const PAL_GV = { ...PAL_GF, W: '#e8283a', A: '#9a1422', F: '#f6f6f8', b: '#b8bcc6', r: '#ff3a4a' };   // le VAFC
+const PAL_GM = { ...PAL_GF, W: '#e88a34', A: '#a8561a', F: '#fff0c0', b: '#c9a860', r: '#8ad040' };   // le Maroilles
+const cadresGardien = pal => ({
+  idle: buildSprite([...GF_HEAD, ...GF_IDLE_B], pal),
+  run1: buildSprite([...GF_HEAD, ...GF_RUN1_B], pal),
+  run2: buildSprite([...GF_HEAD, ...GF_RUN2_B], pal),
+  throw: buildSprite([...GF_HEAD, ...GF_THROW_B], pal),
+  dive: buildSprite([...GF_HEAD, ...GF_DIVE_B], pal),
+  dash: buildSprite([...GF_HEAD, ...GF_DASH_B], pal)
+});
+
 // ---------------------------------------------------------------------------
 // CAIN, la tenue d'Isaac. Dessinée à la main par l'utilisateur dans
 // mockups/isaac-skins.html, et reprise ici telle quelle.
@@ -1375,6 +1390,39 @@ export const CHARS = {
       dive: buildSprite([...GF_HEAD, ...GF_DIVE_B], PAL_GF),
       dash: buildSprite([...GF_HEAD, ...GF_DASH_B], PAL_GF)
     }
+  },
+  // Débloqués en finissant le chapitre 2 du mode histoire (histoire/jouables.js
+  // les ajoute alors au ROSTER) ; leurs dessins sont dans le code, donc en
+  // ligne l'adversaire sait les dessiner.
+  biere: {
+    name: 'GARDIEN ÉTERNEL DE LA BIÈRE', short: 'GARDIEN ÉTERNEL DE LA BIÈRE',
+    icon: '\u{1F37A}', universe: "LE CH'NORD",
+    // Le costaud : lent, gros bras, grosses mains.
+    speed: 300, power: 1.16, catchR: 33, chargeT: .88,
+    color: '#e0a030', accent: '#ffb02e',
+    stats: { spd: 2, pow: 5, ctl: 3 },
+    ult: 'susanobiere', gardien: true,
+    frames: cadresGardien(PAL_GB)
+  },
+  vafc: {
+    name: 'GARDIEN ÉTERNEL DU VAFC', short: 'GARDIEN ÉTERNEL DU VAFC',
+    icon: '\u26BD', universe: "LE CH'NORD",
+    // L'ailier : rapide, bras léger.
+    speed: 350, power: .94, catchR: 29, chargeT: .74,
+    color: '#e8283a', accent: '#ff3a4a',
+    stats: { spd: 5, pow: 2, ctl: 3 },
+    ult: 'susanovafc', gardien: true,
+    frames: cadresGardien(PAL_GV)
+  },
+  maroilles: {
+    name: 'GARDIEN ÉTERNEL DU MAROILLES', short: 'GARDIEN ÉTERNEL DU MAROILLES',
+    icon: '\u{1F9C0}', universe: "LE CH'NORD",
+    // Le mur : grande zone d'attrapé, tir un peu lent.
+    speed: 312, power: 1.04, catchR: 35, chargeT: .92,
+    color: '#e88a34', accent: '#9ae04a',
+    stats: { spd: 3, pow: 3, ctl: 5 },
+    ult: 'susanomaroilles', gardien: true,
+    frames: cadresGardien(PAL_GM)
   },
   sora: {
     name: 'SORA', short: 'SORA', icon: '🗝️', universe: 'ÎLES DU DESTIN',

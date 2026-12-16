@@ -9,6 +9,8 @@
 import { M, ajouterPnj, ajouterProp, chargerSalle } from './moteur.js';
 import { C, L, parler, cine, entrerSalle, nouveauJoueur, preparerMonde } from './contexte.js';
 import { APPARENCES, hdDe } from './personnages.js';
+import { portraitHD } from '../render/hd/persos-hd.js';
+const QUI_FRIC = () => ({ qui: 'GARDIEN ÉTERNEL DE LA FRICADELLE', face: portraitHD('fricadelle'), couleur: '#c24f9a', droite: true });
 import { machineCaisses, machineASous, gardeRobe, inventaire } from './machines.js';
 import { dessinerMeuble } from './meubles.js';
 import { OBJETS } from './donnees/objets.js';
@@ -139,7 +141,14 @@ export function entrerVaisseau(fx) {
   // Léon (fixe), et Neegy blessé après le chapitre 1
   const leon = ajouterPnj({ ck: 'leon', x: 200, y: 420, face: 1, nom: 'LÉON', couleurNom: '#9fe8ff', invite: 'PARLER',
     async parler() { cine(true); await parler(dialogueLeon(p)); cine(false); } });
-  if (chap1) {
+  const chap2 = p.progression.finis.includes(2);
+  if (chap2) {
+    // après le Ch'Nord : Neegy est debout, et le Gardien Éternel de la Fricadelle est à bord
+    ajouterPnj({ x: 640, y: 400, hd: hdDe(APPARENCES.neegy), face: -1, nom: 'NEEGY', invite: 'PARLER',
+      async parler() { cine(true); await parler(dialogueNeegy(p)); cine(false); } });
+    ajouterPnj({ ck: 'fricadelle', x: 300, y: 505, face: 1, nom: 'GARDIEN DE LA FRICADELLE', couleurNom: '#ff7fd0', invite: 'PARLER',
+      async parler() { cine(true); await parler(dialogueFricadelle(p)); cine(false); } });
+  } else if (chap1) {
     // Neegy, allongé sur son lit médical : le dessin debout, couché sur le côté
     const H = hdDe(APPARENCES.neegy);
     ajouterProp({ x: 760, y: 470, h: 60, dessiner(g) { litMedical(g, 760, 470); } });
@@ -162,10 +171,26 @@ export function entrerVaisseau(fx) {
 }
 
 // Les dialogues évolutifs
+function dialogueFricadelle(p) {
+  const n = (p.progression.vus.fricadelle = (p.progression.vus.fricadelle || 0) + 1);
+  sauver(p);
+  const l = [
+    [L(QUI_FRIC(), 'Ah, t\'v\'là, biloute ! Ton vaisseau, i fait pas d\'bruit d\'friteuse. Cha m\'inquiète, hein.'), L('heros', 'On n\'a pas de friteuse.'), L(QUI_FRIC(), '… Pardon ? Mi, j\'redescinds, biloute.')],
+    [L(QUI_FRIC(), 'Mille ans j\'ai gardé l\'Beffroi, biloute. Et l\'jour où on m\'ment, ch\'est pour te taper d\'sus. J\'ai honte, hein.'), L(QUI_FRIC(), 'Les masques d\'or, j\'les r\'trouverai. Et j\'leur f\'rai manger leur masque, biloute.')],
+    [L(QUI_FRIC(), 'T\'sais pourquoi l\'Nord i drache depuis mille ans, biloute ? Ch\'est l\'ciel qui pleure, d\'avoir pas l\'droit d\'y habiter, hein.')],
+    [L(QUI_FRIC(), 'Si t\'as b\'soin d\'un Susano, tu siffles, biloute. Même au milieu d\'la nuit, hein. Sauf l\'dimanche : l\'dimanche, ch\'est ducasse.')],
+  ];
+  return l[(n - 1) % l.length];
+}
 function dialogueLeon(p) {
   const n = (p.progression.vus.leon = (p.progression.vus.leon || 0) + 1);
   sauver(p);
   if (!p.progression.finis.includes(1)) return [L('leon', 'Le vaisseau est à toi. Le cockpit te mène où tu veux sur Aeroworld.')];
+  if (p.progression.finis.includes(2)) return [
+    [L('leon', 'Un vaisseau doré, par le ciel… Les masques d\'or ont des moyens que Kirkito n\'avait pas.'), L('heros', 'Alors on monte d\'un cran nous aussi.')],
+    [L('leon', 'Ton nouvel ami a vidé le frigo. Trois fois. Je ne savais même pas qu\'on avait autant de frites.')],
+    [L('leon', 'Les trois autres Gardiens t\'attendent en versus, si tu veux t\'entraîner. Ils cognent fort.')],
+  ][(n - 1) % 3];
   const l = [
     [L('leon', 'Tu as fait ce qu\'il fallait. Il va s\'en sortir.'), L('leon', 'Laisse-le se reposer. Quand il pourra parler, on saura à qui on a affaire.')],
     [L('leon', 'J\'ai fouillé les archives de Raccoon City. Les robots dorés… leurs pièces viennent d\'une usine fermée depuis dix ans.'), L('heros', 'Fermée… mais quelqu\'un les fabrique encore.')],
@@ -176,6 +201,10 @@ function dialogueLeon(p) {
 function dialogueNeegy(p) {
   const n = (p.progression.vus.neegy = (p.progression.vus.neegy || 0) + 1);
   sauver(p);
+  if (p.progression.finis.includes(2)) return [
+    [L('neegy', 'Ils ont manipulé les Gardiens comme ils m\'ont manipulé moi. C\'est leur méthode : faire de toi le méchant.')],
+    [L('neegy', 'Un vaisseau doré… Je n\'en connais qu\'un. Et il n\'était pas censé exister.')],
+  ][(n - 1) % 2];
   const l = [
     [L('neegy', '…Tu m\'as ramené. Pourquoi ?'), L('heros', 'Parce que tu sais où elle est.'), L('neegy', 'Je sais qui l\'a prise. Pas où elle est. Pas encore.')],
     [L('neegy', 'Ce visage doré… c\'est leur marque. Tous ceux qui travaillent pour *lui* la portent.'), L('heros', 'Lui ? Qui ?'), L('neegy', 'Quelqu\'un qui a fait de Kirkito un simple coursier.')],
@@ -187,7 +216,7 @@ function dialogueNeegy(p) {
 // ---- LA CARTE DU MONDE (cockpit) ---------------------------------------------------
 const CHAPITRES = [
   { n: 1, nom: 'LE KIDNAPPING', lieu: 'AEROPOLIS', lat: 14, lon: -20 },
-  { n: 2, nom: '???', lieu: 'BIENTÔT', lat: 32, lon: 70 },
+  { n: 2, nom: 'LES GARDIENS DU CH\'NORD', lieu: 'LE CH\'NORD', lat: 32, lon: 70 },
   { n: 3, nom: '???', lieu: 'BIENTÔT', lat: -26, lon: 150 },
 ];
 // La carte : la planète en pixel art qui tourne dans l'espace ; on la fait
@@ -205,7 +234,7 @@ function carte(lancer) {
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let k = 0; k < 140; k++) etoiles.push([Math.floor(r() * LR * 2), Math.floor(r() * LR * 2), r()]);
   const pins = CHAPITRES.map(c => {
-    const ok = c.n === 1, fini = p.progression.finis.includes(c.n);
+    const ok = c.n === 1 || (c.n === 2 && p.progression.finis.includes(1)), fini = p.progression.finis.includes(c.n);
     const b = el('button', 'hBtn petit hPin ' + (ok ? (fini ? 'vert' : 'jaune') : ''), `${ok ? (fini ? '✔' : '▶') : '🔒'} CH.${c.n} · ${c.nom}<br><small>${c.lieu}</small>`);
     if (!ok) b.disabled = true;
     b.onclick = () => { sfx('select'); fini0(); fermerEcrans(); lancer(c.n); };

@@ -19,7 +19,9 @@ import { C, QUI } from './contexte.js';
 import { apparenceComplete } from './machines.js';
 import { statsEffectives, sauver, DIFFICULTES } from './sauvegarde.js';
 import { OBJETS } from './donnees/objets.js';
-import { SALLES, DESSINS_PROPS, recevoirDon } from './chapitre1.js';
+import { SALLES as SALLES1, DESSINS_PROPS, recevoirDon } from './chapitre1.js';
+import { SALLES as SALLES2 } from './chapitre2.js';
+const SALLES = { ...SALLES1, ...SALLES2 };
 import {
   UI_ETAT, ecran, el, echapper, fermerEcrans, toast, objectif, barreBoss, modeCine, fondu, titreSalle,
   ligneSpectateur, hud, majHud, couches,
@@ -49,6 +51,7 @@ const CH = {
   tP: 'throwPoseT', vT: 'viseT', m: 'moving', w: 'walk', st: 'stun', h: 'holding', a: 'alphaHD', sx: 'sixT', v: 'vie', vm: 'vieMax',
   mo: 'mort', mT: 'mortT', tT: 'touchT', iT: 'invulT', bo: 'bouclier', fx: 'fx', n: 'nom', cn: 'couleurNom', mn: 'montrerNom',
   ca: 'cache', B: 'boss', ty: 'type', l: 'lourd', u: 'ulti', tp: 'tp', ta: 'taille', et: 'etat',
+  sf: 'susForce', sb: 'sabre', tr: 'trace', se: 'susEchelle',
 };
 // un zéro qui compte (un perso effacé), et ce que vaut un champ absent chez le coéquipier
 const GARDER_ZERO = { alphaHD: 1 };
@@ -180,7 +183,7 @@ export function majHote(dt) {
     J: M.joueurs.map(emballerPerso),
     E: M.ennemis.map(emballerPerso),
     N: M.pnjs.map(emballerPerso),
-    R: M.projectiles.map(p => [p.camp === 'ennemi' ? 0 : p.camp === 'joueur' ? 1 : p.camp === 'nova' ? 2 : 3, Math.round(p.x), Math.round(p.y), p.r, r2(p.rot), p.camp === 'ennemi' ? p.couleur : (p.charge > .5 ? (p.plein ? 2 : 1) : 0)]),
+    R: M.projectiles.map(p => [p.camp === 'ennemi' ? 0 : p.camp === 'joueur' ? 1 : p.camp === 'nova' ? 2 : 3, Math.round(p.x), Math.round(p.y), p.r, r2(p.rot), p.camp === 'ennemi' ? p.couleur : (p.charge > .5 ? (p.plein ? 2 : 1) : 0), p.forme || 0, r2(p.vx || 0), r2(p.vy || 0)]),
     B: M.butins.map(b => [Math.round(b.x), Math.round(b.y), b.type === 'credits' ? 0 : 1]),
     T: M.textes.map(t => [Math.round(t.x), Math.round(t.y), t.texte, t.couleur, t.taille, r2(t.t), t.vie]),
     fx: [r2(M.secousse), r2(M.flash), M.flashCouleur],
@@ -417,8 +420,8 @@ function appliquerPhoto(P) {
     if (j.mort) { j.charging = false; j.diveDown = .001; }
   }
   if (!M.joueurs.includes(j)) M.joueurs.unshift(j);
-  M.projectiles = P.R.map(([c, x, y, r, rot, x2]) => ({
-    camp: ['ennemi', 'joueur', 'nova', 'meteore'][c], x, y, r, rot, vx: 0, vy: 0,
+  M.projectiles = P.R.map(([c, x, y, r, rot, x2, forme, vx, vy]) => ({
+    camp: ['ennemi', 'joueur', 'nova', 'meteore'][c], x, y, r, rot, vx: vx || 0, vy: vy || 0, forme: forme || null,
     couleur: c === 0 ? x2 : '#ffd83a', charge: c === 1 && x2 ? 1 : 0, plein: x2 === 2,
   }));
   M.butins = P.B.map(([x, y, t]) => ({ x, y, type: t ? 'objet' : 'credits' }));

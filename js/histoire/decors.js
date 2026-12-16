@@ -10,6 +10,7 @@
 // ---------------------------------------------------------------------------
 const W = 960, H = 600, TAU = Math.PI * 2;
 import { planete } from './planete.js';
+import { dessinerDecorHD, DECORS_HD } from './decors-hd/index.js';
 
 // un hasard semé : le même décor à chaque fois
 function graine(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
@@ -786,6 +787,8 @@ const DECORS = {
 // Les zones du vaisseau, dessinées par-dessus (elles changent avec la partie)
 export function dessinerDecor(g, salle, t) {
   if (!salle) { g.fillStyle = '#05080f'; g.fillRect(0, 0, W, H); return; }
+  // la version HD de la salle (au niveau des terrains du versus), qui s'anime seule
+  if (dessinerDecorHD(g, salle.decor, t)) return;
   const fn = DECORS[salle.decor];
   if (fn) g.drawImage(peint(salle.decor, fn, salle.decor === 'vaisseau' ? 64 : 48), 0, 0, W, H);
   enPixels(g, v => vivant(v, salle.decor, t));
@@ -1012,7 +1015,8 @@ function premierPlan(g, salle, vueX) {
 }
 function devant(g, salle, t, vueX) {
   premierPlan(g, salle, vueX);
-  if (['immeuble', 'centreville', 'rue', 'toit'].includes(salle.decor)) {
+  // (les décors HD peignent leur propre pluie, en pixels)
+  if (['immeuble', 'centreville', 'rue', 'toit'].includes(salle.decor) && !DECORS_HD.has(salle.decor)) {
     g.save(); g.strokeStyle = 'rgba(180,200,255,.3)'; g.lineWidth = 2;
     g.beginPath();
     for (let i = 0; i < 90; i++) {

@@ -65,7 +65,10 @@ const STYLES = {
   yoshi:      { agressivite: .5, ruse: .4, puissance: .55, sangFroid: .5, mobilite: .55, profondeur: .5, plongeon: .6, nervosite: .55 },
   hollis:     { agressivite: .7, ruse: .6, puissance: .65, sangFroid: .45, mobilite: .6, profondeur: .6, plongeon: .5, nervosite: .45 },
   flowser:    { agressivite: .45, ruse: .75, puissance: .35, sangFroid: .65, mobilite: .5, profondeur: .4, plongeon: .4, nervosite: .35 },
-  fricadelle: { agressivite: .55, ruse: .45, puissance: .6, sangFroid: .85, mobilite: .6, profondeur: .45, plongeon: .55, nervosite: .2 }
+  fricadelle: { agressivite: .55, ruse: .45, puissance: .6, sangFroid: .85, mobilite: .6, profondeur: .45, plongeon: .55, nervosite: .2 },
+  biere: { agressivite: .45, ruse: .35, puissance: .85, sangFroid: .6, mobilite: .4, profondeur: .5, plongeon: .4, nervosite: .35 },
+  vafc: { agressivite: .8, ruse: .5, puissance: .45, sangFroid: .45, mobilite: .9, profondeur: .35, plongeon: .7, nervosite: .55 },
+  maroilles: { agressivite: .35, ruse: .7, puissance: .55, sangFroid: .9, mobilite: .5, profondeur: .65, plongeon: .6, nervosite: .15 }
 };
 const STYLE_NEUTRE = { agressivite: .5, ruse: .5, puissance: .5, sangFroid: .5, mobilite: .5, profondeur: .5, plongeon: .5, nervosite: .5 };
 const style = p => STYLES[p.ck] || STYLE_NEUTRE;
