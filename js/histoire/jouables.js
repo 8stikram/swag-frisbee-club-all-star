@@ -42,11 +42,11 @@ function cadres(app) {
 
 const FICHES = {
   heros: () => ({ name: 'HÉROS', short: 'HÉROS', icon: '★', universe: 'AEROPOLIS', speed: 330, power: 1.05, catchR: 31, chargeT: .85,
-    color: '#35e0ff', accent: '#f2698c', stats: { spd: 4, pow: 4, ctl: 4 }, ult: 'matilda', histoire: true }),
+    color: '#35e0ff', accent: '#f2698c', stats: { spd: 4, pow: 4, ctl: 4 }, ult: 'disquegeant', histoire: true }),
   neegy: () => ({ name: 'NEEGY', short: 'NEEGY', icon: '🗿', universe: 'AEROPOLIS', speed: 312, power: 1.12, catchR: 33, chargeT: .9,
-    color: '#e8b830', accent: '#ffe36a', stats: { spd: 3, pow: 4, ctl: 5 }, ult: 'bell', histoire: true }),
+    color: '#e8b830', accent: '#ffe36a', stats: { spd: 3, pow: 4, ctl: 5 }, ult: 'statuedor', histoire: true }),
   kirkito: () => ({ name: 'DON KIRKITO', short: 'KIRKITO', icon: '🎩', universe: 'AEROPOLIS', speed: 318, power: 1.2, catchR: 30, chargeT: .95,
-    color: '#2a4ab0', accent: '#ffd83a', stats: { spd: 3, pow: 5, ctl: 3 }, ult: 'rafale', histoire: true }),
+    color: '#2a4ab0', accent: '#ffd83a', stats: { spd: 3, pow: 5, ctl: 3 }, ult: 'famiglia', histoire: true }),
 };
 
 function ajouter(ck, app, nom) {
@@ -68,6 +68,7 @@ export function brancherJouables() {
     // Les trois Gardiens du Ch'Nord, battus au chapitre 2 : leurs dessins sont
     // dans le code (data/characters.js), il suffit de les ouvrir au roster.
     if (Object.values(lister()).some(x => x && x.progression && x.progression.finis.includes(2))) ouvrirGardiens();
+    if (Object.values(lister()).some(x => x && x.progression && x.progression.finis.includes(3))) ouvrirLapins();
     if (!p && !fini) return;
     const heros = p && fini ? { apparence: apparenceComplete(p), nom: p.heros.nom } : null;
     inscrireJouables(heros);
@@ -88,3 +89,6 @@ export function ouvrirGardiens() {
   for (const ck of GARDIENS) if (CHARS[ck] && !ROSTER.includes(ck)) ROSTER.splice(i >= 0 ? ROSTER.indexOf('fricadelle') + 1 + GARDIENS.indexOf(ck) : ROSTER.length, 0, ck);
 }
 export const estDuModeHistoire = ck => !!(CHARS[ck] && CHARS[ck].histoire);
+export function ouvrirLapins() {
+  for (const ck of ['lapin', 'lapinroi']) if (CHARS[ck] && !ROSTER.includes(ck)) ROSTER.push(ck);
+}

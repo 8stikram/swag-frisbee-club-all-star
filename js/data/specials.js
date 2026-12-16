@@ -46,6 +46,43 @@ const LEG_ROWS = [
 export const LEG_SPRITE = buildSprite(LEG_ROWS, PAL_LEG);
 export const LEG_SPRITE_SCALE = 4;
 
+// La Chiotte Royale du Lapin-Roi (même gabarit que la Jambe : 16×32, elle
+// tombe du ciel au même endroit) : réservoir, abattant, cuvette, pied, en or.
+const PAL_WC = { G: '#ffd83a', g: '#e0a820', o: '#a8700e', E: '#4a2a06', W: '#fff6c8', B: '#7ad0ff', b: '#3a8ad0', P: '#ff5c7a' };
+const WC_ROWS = [
+  "................", "...EEEEEEEEEE...", "..EWGGGGGGGGgE..", "..EGGGGGGGGGgE..", "..EGGGPPGGGGgE..",
+  "..EGGGGGGGGGgE..", "..EGGGGGGGGGgE..", "..EgggggggggoE..", "...EEEEEEEEEE...", ".....EggggE.....",
+  ".....EGGGgE.....", "..EEEEEEEEEEEE..", ".EWGGGGGGGGGGgE.", "EWGGGGGGGGGGGGgE", "EGGEEEEEEEEEEGgE",
+  "EGEBBBBBBBBBBEgE", "EGEBbBBBBBBbBEgE", "EGEBBBBBBBBBBEgE", "EGGEEEEEEEEEEGgE", "EGGGGGGGGGGGGGoE",
+  ".EgGGGGGGGGGGoE.", ".EggGGGGGGGGgoE.", "..EggGGGGGGgoE..", "...EggGGGGgoE...", "....EgGGGGoE....",
+  "....EgGGGGoE....", "....EgGGGgoE....", "...EgGGGGGgoE...", "..EgGGGGGGGgoE..", "..EooooooooooE..",
+  "..EEEEEEEEEEEE..", "................",
+];
+export const CHIOTTE_SPRITE = buildSprite(WC_ROWS, PAL_WC);
+
+// La statue d'or de Neegy (16×32) qui s'écrase : un buste doré sur socle.
+const PAL_NG = { G: '#ffd83a', g: '#e0a820', o: '#a8700e', E: '#4a2a06', W: '#fff6c8', D: '#2a1a06' };
+const NG_ROWS = [
+  "................", ".....EEEEEE.....", "....EWGGGGgE....", "...EWGGGGGGgE...", "...EGGDGGDGgE...",
+  "...EGGGGGGGgE...", "...EGGGooGGgE...", "...EGGGGGGGoE...", "....EgGDDGgoE...", ".....EggggoE....",
+  "......EGGoE.....", "...EEEGGGgEEE...", "..EWGGGGGGGGgE..", ".EWGGGGGGGGGGgE.", ".EGGGGGGGGGGGgE.",
+  ".EGGgGGGGGGgGgE.", ".EGGgGGGGGGgGoE.", ".EgGgGGGGGGgGoE.", ".EgGEGGGGGGEGoE.", "..EE.EGGGGgE.EE.",
+  ".....EGGGGgE....", ".....EGGGGgE....", "....EEEEEEEEE...", "...EWGGGGGGGgE..", "...EGGGGGGGGoE..",
+  "...EEEEEEEEEEE..", "..EWGGGGGGGGGgE.", "..EGGGGGGGGGGoE.", "..EgggggggggooE.", "..EEEEEEEEEEEEE.",
+  "................", "................",
+];
+export const STATUE_SPRITE = buildSprite(NG_ROWS, PAL_NG);
+
+// Le disque géant du héros (16×32, vu de biais) qui tombe en tournant.
+const PAL_DG = { C: '#35e0ff', c: '#1a8ab0', P: '#f2698c', W: '#ffffff', E: '#0a1a2a' };
+const DG_ROWS = [
+  ...Array(12).fill("................"),
+  "....EEEEEEEE....", "..EECCCCCCCCEE..", ".ECCWWCCCCCCCcE.", "ECCWCCPPPPCCCCcE", "ECCCCPPWWPPCCCcE",
+  "ECCCCPPPPPPCCCcE", ".EcCCCCCCCCCCcE.", "..EEccccccccEE..", "....EEEEEEEE....",
+  ...Array(11).fill("................"),
+];
+export const DISQUE_SPRITE = buildSprite(DG_ROWS, PAL_DG);
+
 // Cloche de Minuit : la tête de Jingle Bells, devenue géante. Dessinée en pixel
 // art comme le reste du jeu plutôt qu'au vectoriel, pour rester dans le même
 // langage visuel. 24 de large, du crochet jusqu'au battant.
@@ -152,6 +189,24 @@ export const LAME_PAR_GARDIEN = {
 };
 
 // Le Susanoo d'un Gardien : la même invocation que la Fricadelle, son nom à lui.
+// Un objet géant qui tombe sur l'adversaire (même mécanique que la Jambe de Maman ;
+// render choisit le dessin selon le perso qui l'a lancé).
+function chute(name, color, desc) {
+  return {
+    name, desc, needsDisc: false,
+    cast(p) {
+      const foe = p.foe;
+      p.meter = 0; p.stats.specials++;
+      const err = p.ai ? p.ai.diff.err * .5 : 0;
+      const tx = clamp(foe.x + foe.vx * .35 + gaussJeu() * err, COURT.left + 40, COURT.right - 40);
+      const ty = clamp(foe.y + foe.vy * .35 + gaussJeu() * 20, COURT.top + 46, COURT.bottom - 46);
+      G.leg = { x: tx, yTarget: ty, phase: 'shadow', t: 0, caster: p, side: foe.side, aiDodges: foe.ai ? aleaJeu() < foe.ai.diff.smart : false };
+      G.banner = { text: name + ' !!', color, t: 0, dur: 1.2 };
+      sfx('legcast');
+    }
+  };
+}
+
 function susanoGardien(name, color, desc, phrases, phrasesN) {
   return {
     name, desc, needsDisc: false,
@@ -595,6 +650,60 @@ export const SPECIALS = {
     }
   },
 
+  // LE LAPIN CRÉTIN : la Ruée des Yoshi, mais en lapins (render/drawRuee lit le perso)
+  rueelapins: {
+    name: 'LA RUÉE DES LAPINS',
+    desc: 'Une horde de lapins crétins traverse le terrain en hurlant, pousse le disque et bouscule l\'adversaire.',
+    needsDisc: false,
+    cast(p) {
+      p.meter = 0; p.stats.specials++;
+      const dir = p.side === 1 ? 1 : -1;
+      G.ruee = { owner: p, t: 0, dur: RUEE_DUREE, dir, x: dir > 0 ? COURT.left - 70 : COURT.right + 70 };
+      G.banner = { text: 'BWAAAAAAAAH !!', color: '#ffffff', t: 0, dur: 1.3 };
+      G.shake = 18;
+      sfx('roar'); commentUlti(p,
+        ['BWAAAAAH !!', 'LA RUÉE DES LAPINS !!', 'ILS SONT DES CENTAINES !'],
+        n => [`${n} LÂCHE LES LAPINS !!`, `LA RUÉE DES LAPINS DE ${n} !!`, `${n} : BWAAAAAAH !`]);
+    }
+  },
+  // LE LAPIN-ROI : la Jambe de Maman, mais c'est sa chiotte en or qui tombe
+  chiotteroyale: {
+    name: 'LA CHIOTTE ROYALE',
+    desc: 'Le trône en or du Lapin-Roi tombe du ciel sur l\'adversaire.',
+    needsDisc: false,
+    cast(p) {
+      const foe = p.foe;
+      p.meter = 0; p.stats.specials++;
+      const err = p.ai ? p.ai.diff.err * .5 : 0;
+      const tx = clamp(foe.x + foe.vx * .35 + gaussJeu() * err, COURT.left + 40, COURT.right - 40);
+      const ty = clamp(foe.y + foe.vy * .35 + gaussJeu() * 20, COURT.top + 46, COURT.bottom - 46);
+      G.leg = { x: tx, yTarget: ty, phase: 'shadow', t: 0, caster: p, side: foe.side, aiDodges: foe.ai ? aleaJeu() < foe.ai.diff.smart : false };
+      G.banner = { text: 'LA CHIOTTE ROYALE !!', color: '#ffd83a', t: 0, dur: 1.2 };
+      sfx('legcast');
+    }
+  },
+  // NEEGY : sa statue d'or s'écrase sur l'adversaire (même mécanique que la Jambe)
+  statuedor: chute('LA STATUE D\'OR', '#ffd83a',
+    'Une statue d\'or géante de Neegy s\'écrase sur l\'adversaire.'),
+  // LE HÉROS : un disque géant tombe du ciel
+  disquegeant: chute('DISQUE GÉANT', '#35e0ff',
+    'Un disque géant tombe du ciel sur l\'adversaire.'),
+  // DON KIRKITO : toute la famille déboule (la Ruée, en Kirkito)
+  famiglia: {
+    name: 'LA FAMIGLIA',
+    desc: 'Une horde de Don Kirkito traverse le terrain, pousse le disque et bouscule l\'adversaire.',
+    needsDisc: false,
+    cast(p) {
+      p.meter = 0; p.stats.specials++;
+      const dir = p.side === 1 ? 1 : -1;
+      G.ruee = { owner: p, t: 0, dur: RUEE_DUREE, dir, x: dir > 0 ? COURT.left - 70 : COURT.right + 70 };
+      G.banner = { text: 'LA FAMIGLIA !!', color: '#ffd83a', t: 0, dur: 1.3 };
+      G.shake = 16;
+      sfx('roar'); commentUlti(p,
+        ['TOUTE LA FAMIGLIA DÉBARQUE !', 'ON NE TOUCHE PAS À LA FAMIGLIA !', 'LA FAMIGLIA !!'],
+        n => [`${n} APPELLE LA FAMIGLIA !!`, `LA FAMIGLIA DE ${n} !`, `${n} SIFFLE SES COUSINS !`]);
+    }
+  },
   leg: {
     name: 'LA JAMBE DE MAMAN',
     desc: 'La jambe de Mom tombe du ciel.',

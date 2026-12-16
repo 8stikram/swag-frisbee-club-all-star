@@ -32,6 +32,8 @@ import { YOSHI_HD } from './donnees/yoshi.js';
 import { HOLLIS_HD } from './donnees/hollis.js';
 import { FLOWSER_HD } from './donnees/flowser.js';
 import { SORA_HD } from './donnees/sora.js';
+import { LAPIN_HD } from './donnees/lapin.js';
+import { LAPINROI_HD } from './donnees/lapinroi.js';
 
 // Les trois autres Gardiens du Ch'Nord : le dessin HD de la Fricadelle,
 // repeint. Armure (W S T U V et q r s t u), plaques (c d e f g A) et lueur des
@@ -52,7 +54,7 @@ export const DONNEES = {
   biere: BIERE_HD, vafc: VAFC_HD, maroilles: MAROILLES_HD,
   naruto: NARUTO_HD, jingle: JINGLE_HD, leon: LEON_HD, fricadelle: GARDIEN_HD, mamie: MAMIE_HD, yuki: YUKI_HD,
   isaac: ISAAC_HD, cyberleek: CYBERLEEK_HD, chopper: CHOPPER_HD, yoshi: YOSHI_HD, hollis: HOLLIS_HD,
-  flowser: FLOWSER_HD, sora: SORA_HD
+  flowser: FLOWSER_HD, sora: SORA_HD, lapin: LAPIN_HD, lapinroi: LAPINROI_HD
 };
 
 const SCALE = 1.6;                 // celui de render.js

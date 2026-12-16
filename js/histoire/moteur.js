@@ -154,7 +154,7 @@ export function ajouterEnnemi(o) {
   return e;
 }
 // Le nombre d'ennemis selon la taille du groupe : +50 % par joueur en plus
-export function selonGroupe(n) { return Math.max(1, Math.round(n * (1 + .5 * Math.max(0, M.joueurs.length - 1)))); }
+export function selonGroupe(n) { return Math.max(1, Math.round(n * (1 + .25 * Math.max(0, M.joueurs.length - 1)))); }
 const TYPES = {
   gangster: { vie: 30, vitesse: 150, degats: 9, portee: 64, credits: [4, 9] },
   rapide: { vie: 18, vitesse: 245, degats: 7, portee: 54, credits: [5, 10], armeT: .22, taille: .9 },
@@ -199,7 +199,7 @@ function blesserJoueur(d, depuis, j = M.joueur) {
   const degats = d * M.difficulte.degats * (1 + .02 * Math.max(0, M.niveau - 10)) * (1 - Math.min(.5, .045 * j.defense));
   const perdu = Math.min(degats, j.vie);
   j.vie -= degats;
-  j.invulT = .75;
+  j.invulT = 1.05;
   M.secousse = Math.max(M.secousse, 7); M.flash = .22; M.flashCouleur = '#ff2a3a';
   if (depuis) {
     const n = norm(j.x - depuis.x, j.y - depuis.y); j.recul = { x: n.x * 320, y: n.y * 320 };
@@ -265,7 +265,16 @@ function mourir(e, j = M.joueur) {
 }
 
 // ---- Le disque du héros ----------------------------------------------------------
-function viseeDe(j) { return j.local ? Mouse : (j.entree ? j.entree.vise : { x: j.x + j.face * 100, y: j.y - 22 }); }
+// La souris en coordonnées du monde (la caméra peut zoomer et glisser)
+export function sourisMonde() {
+  const c = M.cam, z = c.zv || 1;
+  return { x: (Mouse.x - W / 2) / z + (c.cx ?? W / 2), y: (Mouse.y - H / 2) / z + (c.cy ?? H / 2) };
+}
+function versEcran(x, y) {
+  const c = M.cam, z = c.zv || 1;
+  return { x: (x - (c.cx ?? W / 2)) * z + W / 2, y: (y - (c.cy ?? H / 2)) * z + H / 2 };
+}
+function viseeDe(j) { return j.local ? sourisMonde() : (j.entree ? j.entree.vise : { x: j.x + j.face * 100, y: j.y - 22 }); }
 function lancer(j, charge, vise = viseeDe(j)) {
   const dir0 = norm(vise.x - j.x, vise.y - (j.y - 22));
   let dir = dir0;
@@ -356,7 +365,8 @@ function dasher(j, dir) {
   let d = dir || dirDe(j);
   if (!d.x && !d.y) d = { x: j.face, y: 0 };
   d = norm(d.x, d.y);
-  j.dashT = .2; j.dashCd = .55; j.dashDir = d; j.dashV = { x: d.x * 760, y: d.y * 760 }; j.dashGap = .55;
+  j.dashT = .2; j.dashCd = .4; j.dashDir = d; j.dashV = { x: d.x * 760, y: d.y * 760 }; j.dashGap = .55;
+  j.invulT = Math.max(j.invulT, .38);   // l'esquive pardonne : un peu d'invincibilité après le dash
   j.face = d.x >= 0 ? 1 : (d.x < 0 ? -1 : j.face);
   son('dash');
 }
@@ -407,7 +417,7 @@ export function majMonde(dt) {
   const j = M.joueur;
   for (const jj of M.joueurs) majJoueur(jj, dt);
   for (const e of M.ennemis) majEnnemi(e, dt);
-  for (const p of M.pnjs) majPantin(p, dt);
+  for (const p of M.pnjs) { if (p.maj && M.controle) p.maj(p, dt, M); majPantin(p, dt); }
   majProjectiles(dt);
   majButins(dt);
   for (const p of M.particules) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; }
@@ -501,6 +511,19 @@ export function majJoueur(j, dt) {
   // il regarde vers le viseur
   if (M.controle && j.dashT <= 0) j.face = viseeDe(j).x >= j.x ? 1 : -1;
   if (j.charging) j.charge = Math.min(1, j.charge + dt / j.chargeT);
+  // TIR AUTO : disque en main, pas de charge en cours, un ennemi dans l'axe de la visée → il part tout seul
+  if (j.local && M.controle && j.holding && !j.charging && j.rechargeT <= 0 && !(M.reseau && M.reseau.role === 'invite')) {
+    const v = viseeDe(j), d0 = norm(v.x - j.x, v.y - (j.y - 22));
+    let mieux = null, am = .42;
+    for (const e of M.ennemis) {
+      if (e.mort || e.entreeT > 0 || e.invuln) continue;
+      const dx = e.x - j.x, dy = e.y - 30 - (j.y - 22), dist = Math.hypot(dx, dy);
+      if (dist > j.portee * .95) continue;
+      const a = Math.acos(clamp((dx * d0.x + dy * d0.y) / (dist || 1), -1, 1));
+      if (a < am) { am = a; mieux = e; }
+    }
+    if (mieux) lancer(j, .3, { x: mieux.x, y: mieux.y - 30 });
+  }
   // le disque qui revient se rattrape au contact
   if (j.disque && j.disque.retour && Math.hypot(j.disque.x - j.x, j.disque.y - (j.y - 22)) < 34) rattraper(j);
 }
@@ -740,7 +763,7 @@ function majProjectiles(dt) {
       const b = M.salle.bornes;
       if (p.x < b[0] - 80 || p.x > b[2] + 80 || p.y < b[1] - 120 || p.y > b[3] + 80) p.mort = true;
       for (const j of M.joueurs) {
-        if (p.mort || j.mort || Math.hypot(j.x - p.x, j.y - 12 - p.y) >= 24 + p.r) continue;
+        if (p.mort || j.mort || Math.hypot(j.x - p.x, j.y - 12 - p.y) >= 15 + p.r) continue;
         if (blesserJoueur(p.degats, p, j)) { p.mort = true; eclat(p.x, p.y, p.couleur, 8); }
       }
     }
@@ -781,7 +804,12 @@ let camAvant = 0;
 function majCamera() {
   const now = performance.now(), dt = Math.min(.1, (now - (camAvant || now)) / 1000); camAvant = now;
   const c = M.cam, cb = c.cible && M.actif && !M.controle ? c.cible : null;
-  const z = cb ? 1.28 : 1, x = cb ? cb.x : 480, y = cb ? cb.y + 10 : 300;
+  // en jeu, la caméra suit le groupe d'un peu près (elle glisse avec le héros)
+  const vivants = M.actif && M.controle ? M.joueurs.filter(j => !j.mort) : [];
+  const suit = !cb && vivants.length && !M.salle.fixe;
+  const gx = suit ? vivants.reduce((s, j) => s + j.x, 0) / vivants.length : 480;
+  const gy = suit ? vivants.reduce((s, j) => s + j.y, 0) / vivants.length : 300;
+  const z = cb ? 1.28 : suit ? 1.12 : 1, x = cb ? cb.x : gx, y = cb ? cb.y + 10 : gy;
   const k = 1 - Math.pow(.02, dt);
   c.z += (z - c.z) * k; c.x += (x - c.x) * k; c.y += (y - c.y) * k;
 }
@@ -799,7 +827,8 @@ export function dessinerMonde(g = ctx) {
     const cx = clamp(c.x, hw, W - hw), cy = clamp(c.y, hh, H - hh + 90 * (c.z - 1) / .28);
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     g.translate(W / 2, H / 2); g.scale(c.z, c.z); g.translate(-cx, -cy);
-  }
+    c.zv = c.z; c.cx = cx; c.cy = cy;
+  } else { c.zv = 1; c.cx = W / 2; c.cy = H / 2; }
   if (M.secousse > .3) g.translate((Math.random() - .5) * M.secousse, (Math.random() - .5) * M.secousse);
   dessinerDecor(g, M.salle, M.temps);
   // les accessoires posés au sol
@@ -1095,6 +1124,7 @@ export const FX = {
 };
 
 function dessinerProjectile(g, p) {
+  if (p.camp !== 'ennemi' && p.forme && FORMES_PROJ[p.forme]) { FORMES_PROJ[p.forme](g, p, M.temps); return; }
   if (p.camp === 'joueur' || p.camp === 'nova' || p.camp === 'meteore') {
     // le disque du héros, à son skin de disque
     if (p.camp === 'joueur' && p.charge > .5) {
@@ -1152,9 +1182,11 @@ function dessinerViseur(g) {
   g.moveTo(x, y - 15); g.lineTo(x, y - 6); g.moveTo(x, y + 6); g.lineTo(x, y + 15); g.stroke();
   // la trajectoire, pendant la charge
   if (j.charging) {
-    const n = norm(x - j.x, y - (j.y - 22)), l = j.portee * (.75 + .45 * j.charge);
+    const sm = sourisMonde();
+    const n = norm(sm.x - j.x, sm.y - (j.y - 22)), l = j.portee * (.75 + .45 * j.charge);
+    const a = versEcran(j.x, j.y - 22), b = versEcran(j.x + n.x * l, j.y - 22 + n.y * l);
     g.setLineDash([6, 8]); g.globalAlpha = .55;
-    g.beginPath(); g.moveTo(j.x, j.y - 22); g.lineTo(j.x + n.x * l, j.y - 22 + n.y * l); g.stroke();
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
     g.setLineDash([]);
   }
   g.restore();

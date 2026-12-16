@@ -45,6 +45,8 @@ export const TIMBRES = {
   hollis:     { poids: .3, clair: .4 },
   flowser:    { poids: -.1, clair: .2 },
   fricadelle: { poids: .5, clair: -.2 },
+  lapin: { poids: .25, clair: .5 },
+  lapinroi: { poids: .7, clair: .1 },
   biere: { poids: .65, clair: -.3 },
   vafc: { poids: .35, clair: .1 },
   maroilles: { poids: .55, clair: -.25 }

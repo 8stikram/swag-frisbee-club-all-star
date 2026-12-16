@@ -1014,7 +1014,7 @@ function premierPlan(g, salle, vueX) {
   }
 }
 function devant(g, salle, t, vueX) {
-  premierPlan(g, salle, vueX);
+  // (le premier plan sombre est retiré : il gênait la lecture du combat)
   // (les décors HD peignent leur propre pluie, en pixels)
   if (['immeuble', 'centreville', 'rue', 'toit'].includes(salle.decor) && !DECORS_HD.has(salle.decor)) {
     g.save(); g.strokeStyle = 'rgba(180,200,255,.3)'; g.lineWidth = 2;

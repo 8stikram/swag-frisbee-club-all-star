@@ -1096,6 +1096,28 @@ const SORA_DASH_B = ["..WWKRRVRKWW....", "WWWWKRRVRKWW....", "WkWKKRRvRKKW....",
   "..bBBEEwbbbb....", "..RRRRRvEwRw....", "..rr..rw........", ".ss..ss.........",
   "yNY.yNY.........", "yYY.yYY........."];
 
+// Les lapins crétins en 16×20 (le dessin de secours, sous le HD) : oreilles,
+// gros yeux, deux dents ; la tête est la même, le corps change par pose.
+const PAL_LAPIN = { W: '#f4f4f6', w: '#c9ccd4', P: '#ff9ac0', E: '#14161c', T: '#fffbe8', R: '#f4f4f6', r: '#c9ccd4', C: '#c9ccd4' };
+const PAL_LAPINROI = { ...PAL_LAPIN, R: '#d8262c', r: '#8a1018', C: '#ffd83a' };
+const LAP_TETE = [
+  "....W.....W.....", "...WPW...WPW....", "...WPW...WPW....", "...WPW...WPW....", "...WWW...WWW....",
+  "..CCCCWWWWWCC...", ".WWWWWWWWWWWWW..", ".WWEEWWWWEEWWw..", ".WWEEWWWWEEWWw..", ".WWWWWEEEWWWWw..",
+];
+const LAP_CORPS = {
+  idle: [".WWWWWETEWWWWw..", "..WWWWWWWWWWw...", "..RRWWWWWWWRR...", ".WRRWWWWWWWRRW..", ".W.RRWWWWWRR.W..", "...RWWWWWWWR....", "...WWWWWWWWW....", "...WWw...WWw....", "...WW.....WW....", "..WWW.....WWW..."],
+  run1: [".WWWWWETEWWWWw..", "..WWWWWWWWWWw...", "W.RRWWWWWWWRR.W.", ".WRRWWWWWWWRRW..", "...RRWWWWWRR....", "...RWWWWWWWR....", "...WWWWWWWWW....", "..WWw....WWw....", ".WW.......WW....", ".W.........WWW.."],
+  run2: [".WWWWWETEWWWWw..", "..WWWWWWWWWWw...", "..RRWWWWWWWRR...", "WWRRWWWWWWWRRWW.", "...RRWWWWWRR....", "...RWWWWWWWR....", "...WWWWWWWWW....", "....WWw.WWw.....", "....WW..WW......", "...WWW..WWW....."],
+  throw: [".WWWWWEEEWWWWw..", "..WWWWWWWWWWwWW.", "..RRWWWWWWWRRWW.", ".WRRWWWWWWWRR...", ".W.RRWWWWWRR....", "...RWWWWWWWR....", "...WWWWWWWWW....", "...WWw...WWw....", "..WW......WW....", ".WWW......WWW..."],
+  dive: [".WWWWWEEEWWWWw..", "WWWWWWWWWWWWwWW.", "..RRWWWWWWWRR...", "..RRWWWWWWWRR...", "...RRWWWWWRR....", "...RWWWWWWWR....", "...WWWWWWWWW....", "...WWWWWWWWW....", "....WW...WW.....", "................"],
+  dash: [".WWWWWETEWWWWw..", "..WWWWWWWWWWw...", ".RRRWWWWWWWRRWWW", "RRRWWWWWWWRR....", "...RRWWWWWRR....", "...RWWWWWWWR....", "..WWWWWWWWWW....", ".WWw.....WWw....", "WW.........WW...", "............W..."],
+};
+function cadresLapin(pal) {
+  const f = {};
+  for (const [k, c] of Object.entries(LAP_CORPS)) f[k] = buildSprite([...LAP_TETE, ...c], pal);
+  return f;
+}
+
 export const ROSTER = ['naruto', 'isaac', 'leon', 'jingle', 'cyberleek', 'mamie', 'chopper', 'yuki', 'yoshi', 'hollis', 'flowser', 'fricadelle', 'sora'];
 
 export const CHARS = {
@@ -1423,6 +1445,26 @@ export const CHARS = {
     stats: { spd: 3, pow: 3, ctl: 5 },
     ult: 'susanomaroilles', gardien: true,
     frames: cadresGardien(PAL_GM)
+  },
+  // ---- LES LAPINS CRÉTINS (chapitre 3 du mode histoire) ----------------------
+  // Débloqués en finissant le chapitre 3 (jouables.js les ajoute au ROSTER).
+  lapin: {
+    name: 'LAPIN CRÉTIN', short: 'LAPIN CRÉTIN', icon: '\u{1F430}', universe: "L'ÎLE DES LAPINS",
+    // L'agité : le plus rapide du roster, mais bras de crevette et petites mains.
+    speed: 372, power: .86, catchR: 27, chargeT: .66,
+    color: '#f4f4f6', accent: '#ff9ac0',
+    stats: { spd: 5, pow: 1, ctl: 3 },
+    ult: 'rueelapins', lapin: true,
+    frames: cadresLapin(PAL_LAPIN)
+  },
+  lapinroi: {
+    name: 'LE LAPIN-ROI', short: 'LAPIN-ROI', icon: '\u{1F451}', universe: "L'ÎLE DES LAPINS",
+    // Le gros : lent, mais il tire fort et attrape large (sa cape).
+    speed: 296, power: 1.18, catchR: 34, chargeT: .9,
+    color: '#ffd83a', accent: '#d8262c',
+    stats: { spd: 2, pow: 5, ctl: 4 },
+    ult: 'chiotteroyale', lapin: true,
+    frames: cadresLapin(PAL_LAPINROI)
   },
   sora: {
     name: 'SORA', short: 'SORA', icon: '🗝️', universe: 'ÎLES DU DESTIN',

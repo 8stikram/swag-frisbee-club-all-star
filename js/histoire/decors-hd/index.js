@@ -21,7 +21,8 @@ const W = 960, H = 600, PAS = 1 / 30;
 // Les décors qui ont leur version HD.
 export const DECORS_HD = new Set([
   'immeuble', 'appartement', 'hall', 'centreville', 'metro', 'rue', 'toit', 'couloir', 'bureau',
-  'gare', 'coron', 'estaminet', 'stade', 'cave', 'beffroi'
+  'gare', 'coron', 'estaminet', 'stade', 'cave', 'beffroi',
+  'epave', 'foire', 'gonflable', 'wc', 'labo', 'trone'
 ]);
 
 const etat = new Map();   // id -> { r, toile canvas, t } | 'charge' | 'echec'

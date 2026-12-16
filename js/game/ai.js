@@ -66,6 +66,8 @@ const STYLES = {
   hollis:     { agressivite: .7, ruse: .6, puissance: .65, sangFroid: .45, mobilite: .6, profondeur: .6, plongeon: .5, nervosite: .45 },
   flowser:    { agressivite: .45, ruse: .75, puissance: .35, sangFroid: .65, mobilite: .5, profondeur: .4, plongeon: .4, nervosite: .35 },
   fricadelle: { agressivite: .55, ruse: .45, puissance: .6, sangFroid: .85, mobilite: .6, profondeur: .45, plongeon: .55, nervosite: .2 },
+  lapin: { agressivite: .9, ruse: .15, puissance: .4, sangFroid: .15, mobilite: .95, profondeur: .3, plongeon: .85, nervosite: .95 },
+  lapinroi: { agressivite: .55, ruse: .5, puissance: .9, sangFroid: .55, mobilite: .35, profondeur: .55, plongeon: .3, nervosite: .4 },
   biere: { agressivite: .45, ruse: .35, puissance: .85, sangFroid: .6, mobilite: .4, profondeur: .5, plongeon: .4, nervosite: .35 },
   vafc: { agressivite: .8, ruse: .5, puissance: .45, sangFroid: .45, mobilite: .9, profondeur: .35, plongeon: .7, nervosite: .55 },
   maroilles: { agressivite: .35, ruse: .7, puissance: .55, sangFroid: .9, mobilite: .5, profondeur: .65, plongeon: .6, nervosite: .15 }

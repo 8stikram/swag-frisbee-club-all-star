@@ -21,7 +21,7 @@ import { planete, projeter } from './planete.js';
 import { Mouse } from '../game/state.js';
 import { sfx } from '../audio/audio.js';
 
-export const SALLE_VAISSEAU = { id: 'vaisseau', decor: 'vaisseau', bornes: [50, 206, 910, 540], depart: [480, 470] };
+export const SALLE_VAISSEAU = { id: 'vaisseau', decor: 'vaisseau', fixe: true, bornes: [50, 206, 910, 540], depart: [480, 470] };
 
 // ---- les stations, dessinées au canvas ---------------------------------------
 function station(x, y, nom, couleur, dessin, action, h = 80) {

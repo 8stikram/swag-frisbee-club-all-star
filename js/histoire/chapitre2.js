@@ -104,7 +104,7 @@ const pecheur = (x, y, o = {}) => ajouterEnnemi({ type: 'lanceur', x, y, hd: hdD
 const buveur = (x, y, o = {}) => ajouterEnnemi({ type: 'lanceur', x, y, hd: hdDe(apparenceBuveur(nA++)), entree: true, couleur: '#3a9a5a', projForme: 'bouteille', projCouleur: '#3a9a5a', ...o });
 const geant = (x, y, o = {}) => ajouterEnnemi({ type: 'costaud', x, y, hd: hdDe(apparenceGeant()), entree: true, couleur: '#ff9a2a', ...o });
 const FABRIQUE = { g: mineur, r: supporter, l: pecheur, b: buveur, c: geant };
-const MAX_DEBOUT = 16;
+const MAX_DEBOUT = 8;
 const debout = () => M.ennemis.filter(e => !e.mort).length;
 function composer(v) {
   const l = [];

@@ -122,7 +122,7 @@ const FABRIQUE = { g: sbire, r: rapide, l: lanceur, c: costaud, b: (x, y, o) => 
 // Une vague : { g: 4, l: 1, … } (batteurs, rapides, lanceurs, costauds, robots),
 // multipliée selon le nombre de joueurs. Jamais plus de MAX debout à la fois :
 // les suivants arrivent au fur et à mesure.
-const MAX_DEBOUT = 16;
+const MAX_DEBOUT = 8;
 const debout = () => M.ennemis.filter(e => !e.mort).length;
 function composer(v) {
   const l = [];

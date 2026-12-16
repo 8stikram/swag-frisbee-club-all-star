@@ -11,7 +11,7 @@
 // joueur (le duel contre Don Kirkito : la visée puis le match) sont jouées par
 // l'hôte, les autres le regardent faire sur un écran d'attente.
 // ---------------------------------------------------------------------------
-import { M, pantin, creerJoueur, majJoueur, gesteDistant, dasher, eclat, onde, dirClavier } from './moteur.js';
+import { M, pantin, creerJoueur, majJoueur, gesteDistant, dasher, eclat, onde, dirClavier, sourisMonde } from './moteur.js';
 import { ModeLibre } from '../core/mode-libre.js';
 import { heberger, rejoindre, envoyerA } from '../reseau/groupe.js';
 import { persoHeros, portraitHeros } from './heros-hd.js';
@@ -315,7 +315,7 @@ function sourisInvite(e, bas) {
     else {
       Mouse.down = false;
       if (j.charging) {
-        I.g.l++; I.lance = { c: j.charge, x: Mouse.x, y: Mouse.y };
+        I.g.l++; I.lance = (sm => ({ c: j.charge, x: sm.x, y: sm.y }))(sourisMonde());
         j.charging = false; j.charge = 0; j.holding = false; j.throwPoseT = .28; j.attenteRetour = 1.2;
         sfx('throw');
       }
@@ -368,7 +368,7 @@ export function majInvite(dt) {
     I.envoiT = 1 / 30;
     const d = dirLocale();
     const m = { t: 'in', n: ++I.n, x: Math.round(j.x), y: Math.round(j.y), f: j.face, b: j.moving ? 1 : 0, c: j.charging ? 1 : 0, k: r2(j.charge || 0),
-      dx: d.x, dy: d.y, vx: Math.round(Mouse.x), vy: Math.round(Mouse.y), tp: I.tpVu, g: I.g };
+      dx: d.x, dy: d.y, vx: Math.round(sourisMonde().x), vy: Math.round(sourisMonde().y), tp: I.tpVu, g: I.g };
     if (I.lance) { m.lc = r2(I.lance.c); m.lx = Math.round(I.lance.x); m.ly = Math.round(I.lance.y); }
     if (I.dd) { m.ddx = r2(I.dd.x); m.ddy = r2(I.dd.y); }
     envoyerA(COOP.lien.pair, m, false);

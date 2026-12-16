@@ -11,7 +11,7 @@ import { drawCourtTemple } from './terrains/temple.js';
 import { dessinerTerrainHD, dessinerNeigeHD } from './hd/index.js';
 import { copieExacte, peindreHorsEcran, poserCalque, echelleDe } from './calques.js';
 import { getSkinId, drawSkinDisc, deformationDisque, tracerContour, teinteDeCharge, chaufferCouleur, avecAlpha } from '../data/skins.js';
-import { LEG_SPRITE, LEG_SPRITE_SCALE, BELL_SPRITE, SIX_ORBES, SIX_DUREE, GUN_SPRITE, RASENGAN, PIRATAGE_DUREE, CHIEN_VIDEO, CHIEN_DUREE, RUEE_N, TIGRE_SPRITE, WT_CHANT, WT_SORTIE, WT_STUN,
+import { LEG_SPRITE, CHIOTTE_SPRITE, STATUE_SPRITE, DISQUE_SPRITE, LEG_SPRITE_SCALE, BELL_SPRITE, SIX_ORBES, SIX_DUREE, GUN_SPRITE, RASENGAN, PIRATAGE_DUREE, CHIEN_VIDEO, CHIEN_DUREE, RUEE_N, TIGRE_SPRITE, WT_CHANT, WT_SORTIE, WT_STUN,
          PS_CHANT, PS_CHUTE, PS_IMPACT, PS_DUREE } from '../data/specials.js';
 import { CHARS } from '../data/characters.js';
 import { dessinerSusanoo } from './susanoo.js';
@@ -2134,7 +2134,8 @@ function drawLegSprite(x, y, alpha, squash = 1) {
   ctx.globalAlpha = alpha;
   ctx.translate(x, y);
   ctx.scale(1, squash);
-  ctx.drawImage(LEG_SPRITE, -LEG_W / 2, -LEG_H, LEG_W, LEG_H);
+  const ckC = G.leg && G.leg.caster && G.leg.caster.ck;
+  ctx.drawImage(ckC === 'lapinroi' ? CHIOTTE_SPRITE : ckC === 'neegy' ? STATUE_SPRITE : ckC === 'heros' ? DISQUE_SPRITE : LEG_SPRITE, -LEG_W / 2, -LEG_H, LEG_W, LEG_H);
   ctx.restore();
 }
 
@@ -2613,7 +2614,9 @@ const rueeAlea = i => { const v = Math.sin(i * 12.9898) * 43758.5453; return v -
 
 function drawRuee() {
   const r = G.ruee;
-  const yo = CHARS.yoshi;
+  // la horde du perso qui l'a lancée : des Yoshi, ou des lapins crétins
+  const ckR = r.owner && (r.owner.ck === 'lapin' || r.owner.ck === 'kirkito') ? r.owner.ck : 'yoshi';
+  const yo = CHARS[ckR];
   if (!yo) return;
   const haut = COURT.bottom - COURT.top;
   ctx.save();
@@ -2636,7 +2639,7 @@ function drawRuee() {
     // En HD : la vraie course de Yoshi (ses huit images), aux couleurs de ses
     // chromas. La cadence est décalée d'un Yoshi à l'autre, sinon ils courent
     // au pas cadencé et ça fait défilé, pas ruée.
-    const im = imageHD('yoshi', 'course', r.t * 1.7 + rueeAlea(i + 17), teinte === 'vert' ? null : teinte);
+    const im = imageHD(ckR, 'course', r.t * 1.7 + rueeAlea(i + 17), ckR !== 'yoshi' || teinte === 'vert' ? null : teinte);
     if (im) {
       const e = echelleDe(ctx), kd = Math.max(1, Math.round(im.K * e)) / e;
       ctx.save();
