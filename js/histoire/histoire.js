@@ -41,7 +41,7 @@ import {
 } from './coop.js';
 
 import { CHARS, ROSTER } from '../data/characters.js';
-import { tirer } from './donnees/objets.js';
+import { tirer, texteCaisses } from './donnees/objets.js';
 import {
   afficherHistoire, ecran, fermerEcrans, ecranOuvert, el, echapper, toucheDialogue, dialogueOuvert, viderDialogues,
   fondu, toast, objectif, barreBoss, hud, modeCine, invite, couches,
@@ -597,8 +597,9 @@ function recompenses(n = 1) {
   if (n === 4) return recompenses4();
   const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
   const sansMourir = !(p.progression.mortsBoss > 0);
-  // 2 caisses : une meuble, une armure ou bonus
-  p.caisses.push('meuble', Math.random() < .5 ? 'armure' : 'bonus');
+  // 2 caisses d'Aeropolis : une meuble, une armure ou bonus
+  const gagnees = ['meuble', Math.random() < .5 ? 'armure' : 'bonus'];
+  p.caisses.push(...gagnees);
   if (sansMourir) p.heros.pointsBonus = (p.heros.pointsBonus || 0) + 3;
   p.jouables = [...new Set([...(p.jouables || []), 'neegy', 'kirkito', 'heros'])];
   p.ultimes = [...new Set([...(p.ultimes || []), 'meteore'])];
@@ -615,7 +616,7 @@ function recompenses(n = 1) {
         <div><span>TEMPS</span>${t} min</div>
       </div>
       <div class="hCarte" style="text-align:left;font:700 2cqh 'Chakra Petch';line-height:1.6">
-        📦 2 caisses (meuble + ${p.caisses[p.caisses.length - 1]}) à ouvrir dans le vaisseau<br>
+        📦 ${texteCaisses(gagnees)} — à ouvrir à la machine à caisses du vaisseau<br>
         🗿 <b>NEEGY</b> et 🎩 <b>DON KIRKITO</b> jouables en versus — ton héros aussi<br>
         ☄ Nouvel ultime : PLUIE DE MÉTÉORES (à choisir dans le menu pause du vaisseau)<br>
         ${sansMourir ? '★ Boss battu sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre le boss)'}
@@ -645,7 +646,9 @@ function recompenses4() {
   const p = C.partie;
   const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
   const sansMourir = !(p.progression.mortsBoss > 0);
-  p.caisses.push('meuble', 'armure', 'bonus');
+  // les caisses du Projet Alphonse (meubles, armures et bonus du monde), plus une armure
+  const gagnees = ['alphonse', 'alphonse', 'armure'];
+  p.caisses.push(...gagnees);
   if (sansMourir) p.heros.pointsBonus = (p.heros.pointsBonus || 0) + 3;
   p.jouables = [...new Set([...(p.jouables || []), 'triade'])];
   p.trophees = [...new Set([...(p.trophees || []), 'piece_piltover'])];
@@ -662,7 +665,7 @@ function recompenses4() {
         <div><span>TEMPS</span>${t} min</div>
       </div>
       <div class="hCarte" style="text-align:left;font:700 2cqh 'Chakra Petch';line-height:1.6">
-        📦 3 caisses à ouvrir dans le vaisseau<br>
+        📦 ${texteCaisses(gagnees)} — à ouvrir à la machine à caisses du vaisseau<br>
         🐹 <b>LA TRIADE</b> jouable en versus : Marco, Alberto et Edouard, l'ultime les fait tourner<br>
         🪙 Trophée : la pièce d'un centime de Piltover<br>
         ${sansMourir ? '★ Ducoe Bue battu sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre Ducoe Bue)'}
@@ -692,7 +695,9 @@ function recompenses3() {
   const p = C.partie;
   const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
   const sansMourir = !(p.progression.mortsBoss > 0);
-  p.caisses.push('meuble', 'armure', 'bonus');
+  // les caisses lapines (meubles, armures et bonus de l'île), plus une caisse bonus
+  const gagnees = ['lapins', 'lapins', 'bonus'];
+  p.caisses.push(...gagnees);
   if (sansMourir) p.heros.pointsBonus = (p.heros.pointsBonus || 0) + 3;
   p.jouables = [...new Set([...(p.jouables || []), 'maia', 'lapin', 'lapinroi'])];
   sauver(p);
@@ -708,7 +713,7 @@ function recompenses3() {
         <div><span>TEMPS</span>${t} min</div>
       </div>
       <div class="hCarte" style="text-align:left;font:700 2cqh 'Chakra Petch';line-height:1.6">
-        📦 3 caisses à ouvrir dans le vaisseau<br>
+        📦 ${texteCaisses(gagnees)} — à ouvrir à la machine à caisses du vaisseau<br>
         ✦ <b>MAÏA</b> jouable en versus, avec son ultime LUMIÈRE DE LUMEN<br>
         🐰 <b>LE LAPIN CRÉTIN</b> et 👑 <b>LE LAPIN-ROI</b> jouables en versus<br>
         ${sansMourir ? '★ Lapin-Roi battu sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre le Lapin-Roi)'}
@@ -738,7 +743,9 @@ function recompenses2() {
   const p = C.partie;
   const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
   const sansMourir = !(p.progression.mortsBoss > 0);
-  p.caisses.push('meuble', 'armure', Math.random() < .5 ? 'armure' : 'bonus');
+  // les caisses du Ch'Nord (meubles, armures et bonus du monde), plus une armure ou un bonus
+  const gagnees = ['nord', 'nord', Math.random() < .5 ? 'armure' : 'bonus'];
+  p.caisses.push(...gagnees);
   if (sansMourir) p.heros.pointsBonus = (p.heros.pointsBonus || 0) + 3;
   p.jouables = [...new Set([...(p.jouables || []), 'biere', 'vafc', 'maroilles'])];
   sauver(p);
@@ -754,7 +761,7 @@ function recompenses2() {
         <div><span>TEMPS</span>${t} min</div>
       </div>
       <div class="hCarte" style="text-align:left;font:700 2cqh 'Chakra Petch';line-height:1.6">
-        📦 3 caisses à ouvrir dans le vaisseau<br>
+        📦 ${texteCaisses(gagnees)} — à ouvrir à la machine à caisses du vaisseau<br>
         🍺 <b>GARDIEN DE LA BIÈRE</b>, ⚽ <b>GARDIEN DU VAFC</b> et 🧀 <b>GARDIEN DU MAROILLES</b> jouables en versus, avec leur Susano<br>
         🌭 Le <b>GARDIEN ÉTERNEL DE LA FRICADELLE</b> rejoint le vaisseau<br>
         ${sansMourir ? '★ Gardien Éternel battu sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre le Gardien Éternel)'}

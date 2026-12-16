@@ -376,3 +376,83 @@
 #histoire .hDeco.gauche .hDecoPanneau{right:auto;left:1.2cqw}
 #histoire .hDeco.vide .hDecoPanneau{bottom:auto;max-height:69cqh}
 #histoire .hDeco.vide .hDecoAstuces{margin-top:.4cqh}
+
+/* ---- la machine à caisses : les caisses par monde, l'ouverture à la couleur du monde ---- */
+#histoire .hMachineCaisses{gap:1.4cqh}
+#histoire .hCaissesAide{font-size:1.55cqh;line-height:1.35;color:#b8c8e8}
+#histoire .hCaissesAide b{color:#fff}
+#histoire .hCaissesMondes{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:1.6cqh 1.4cqw}
+#histoire .hCaisMonde{--mc:#35e0ff;display:flex;flex-direction:column;min-height:0;background:var(--panneau);border:.45cqh solid var(--encre);border-radius:1.6cqh;
+  box-shadow:.6cqh .6cqh 0 var(--encre),inset 0 0 0 .3cqh color-mix(in srgb,var(--mc) 35%,transparent);overflow:hidden}
+#histoire .hCaisMonde .tete{display:flex;justify-content:space-between;align-items:baseline;gap:1cqw;padding:.7cqh 1cqw;background:color-mix(in srgb,var(--mc) 22%,#0d1222);
+  border-bottom:.35cqh solid var(--mc)}
+#histoire .hCaisMonde .tete b{font:900 2.2cqh 'Archivo Black',sans-serif;color:#fff;letter-spacing:.03em;text-shadow:.25cqh .25cqh 0 var(--encre)}
+#histoire .hCaisMonde .tete span{font:700 1.3cqh 'Chakra Petch',sans-serif;color:var(--mc);letter-spacing:.1em;white-space:nowrap}
+#histoire .hCaisMonde .sous{font:600 1.4cqh 'Barlow',sans-serif;color:#8fa3cc;padding:.5cqh 1cqw 0}
+#histoire .hCaisMonde .rang{flex:1;min-height:0;display:flex;gap:1cqw;justify-content:center;align-items:center;padding:.6cqh 1cqw 1cqh}
+#histoire .hCaisse{--cc:#5df08a;flex:0 1 13.5cqw;display:flex;flex-direction:column;align-items:center;gap:.4cqh;background:#fff;color:var(--encre);
+  border:.4cqh solid var(--encre);border-radius:1.4cqh;padding:.8cqh .6cqw;cursor:pointer;box-shadow:.6cqh .6cqh 0 var(--cc);transition:transform .08s;text-align:center}
+#histoire .hCaisse:hover{transform:translate(-2px,-2px)}
+#histoire .hCaisse.vide{background:#c9ccd4;cursor:default;box-shadow:.4cqh .4cqh 0 #4a5068}
+#histoire .hCaisse.vide .ic{filter:grayscale(.85) brightness(.85)}
+#histoire .hCaisse .ic{position:relative;height:7.5cqh;aspect-ratio:40/36}
+#histoire .hCaisse .ic canvas{width:100%;height:100%;image-rendering:pixelated}
+#histoire .hCaisse .ic .em{position:absolute;right:-1.2cqh;bottom:-.6cqh;font-size:3cqh;filter:drop-shadow(.2cqh .2cqh 0 var(--encre))}
+#histoire .hCaisse .n{font:900 1.5cqh 'Archivo Black',sans-serif;line-height:1.1}
+#histoire .hCaisse .nb{font:700 1.9cqh 'Chakra Petch',sans-serif}
+#histoire .hCaisse.vide .nb{font-size:1.3cqh;color:#4a5068}
+#histoire .hCaisse .btns{display:flex;gap:.4cqw}
+#histoire .hCaisse .btns .hBtn{font-size:1.3cqh;padding:.4cqh .5cqw}
+#histoire .hObjetMonde{position:absolute;top:.3cqh;right:.4cqh;font-size:1.7cqh;filter:drop-shadow(.15cqh .15cqh 0 var(--encre))}
+
+/* l'ouverture */
+#histoire .hOuverture{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:1.6cqh;--mc:#35e0ff}
+#histoire .hOuverture[data-monde=nord]{--mc:#ff7fd0}
+#histoire .hOuverture[data-monde=lapins]{--mc:#ffd83a}
+#histoire .hOuverture[data-monde=alphonse]{--mc:#5df08a}
+#histoire .hOuvTitre{text-align:center;font:900 4.4cqh 'Archivo Black',sans-serif;color:#fff;text-shadow:.4cqh .4cqh 0 var(--encre),0 0 2.4cqh var(--mc)}
+#histoire .hOuvTitre small{display:block;font:700 1.9cqh 'Chakra Petch',sans-serif;color:var(--mc);letter-spacing:.25em;text-shadow:none;margin-top:.4cqh}
+#histoire .hOuverture .hRuban .repere{background:var(--mc);box-shadow:0 0 1.6cqh var(--mc)}
+#histoire .hOuverture[data-monde=aeropolis] .hRuban{--case:#1e2a48;
+  background:linear-gradient(90deg,rgba(53,224,255,.08) 1px,transparent 1px) 0 0/4cqh 100%,linear-gradient(180deg,#0a0f20,#1a1240)}
+#histoire .hOuverture[data-monde=nord] .hRuban{--case:#2a3e58;
+  background:repeating-linear-gradient(105deg,rgba(200,225,255,.14) 0 .3cqh,transparent .3cqh 2.2cqh),linear-gradient(180deg,#16233a,#2e4a66)}
+#histoire .hOuverture[data-monde=lapins] .hRuban{--case:#5a2246;
+  background:repeating-linear-gradient(90deg,#4a1838 0 5cqh,#6a2a52 5cqh 10cqh)}
+#histoire .hOuverture[data-monde=alphonse] .hRuban{--case:#15301e;
+  background:radial-gradient(60% 90% at 50% 50%,rgba(93,240,138,.22),transparent),repeating-linear-gradient(135deg,#0c1810 0 3cqh,#122218 3cqh 6cqh)}
+#histoire .hOuverture[data-monde=alphonse] .hRuban::before,#histoire .hOuverture[data-monde=alphonse] .hRuban::after{content:'';position:absolute;left:0;right:0;height:1.1cqh;z-index:1;
+  background:repeating-linear-gradient(135deg,#ffd83a 0 1.2cqh,#111318 1.2cqh 2.4cqh)}
+#histoire .hOuverture[data-monde=alphonse] .hRuban::before{top:0}
+#histoire .hOuverture[data-monde=alphonse] .hRuban::after{bottom:0}
+#histoire .hOuverture[data-monde=lapins] .hRuban::before{content:'';position:absolute;left:0;right:0;top:0;height:1.4cqh;z-index:1;
+  background:radial-gradient(circle at 50% 0,#fff2a0 .45cqh,transparent .55cqh) 0 0/3cqh 100%}
+#histoire .hOuvBoutons{justify-content:center}
+#histoire .hCri{text-align:center;font:900 3.4cqh 'Archivo Black',sans-serif;min-height:0;letter-spacing:.04em;text-shadow:.4cqh .4cqh 0 var(--encre)}
+#histoire .hCri:not(:empty){animation:hCriPop .45s cubic-bezier(.2,1.6,.4,1)}
+#histoire .hCri.fort{font-size:7cqh;animation:hCriPop .5s cubic-bezier(.2,1.6,.4,1),hCriTremble .09s linear .5s 8}
+@keyframes hCriPop{from{transform:scale(.2) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes hCriTremble{0%,100%{transform:translate(0,0)}25%{transform:translate(-.4cqh,.2cqh)}75%{transform:translate(.4cqh,-.2cqh)}}
+#histoire .hFlash{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:4;mix-blend-mode:screen}
+#histoire .hFlash.on{animation:hFlash .6s ease-out}
+#histoire .hFlash.on.fort{animation:hFlashFort 1.2s ease-out}
+@keyframes hFlash{from{opacity:.45}to{opacity:0}}
+@keyframes hFlashFort{0%{opacity:.9}15%{opacity:.25}30%{opacity:.6}100%{opacity:0}}
+
+/* « CONTENU » : ce qui peut sortir d'une caisse */
+#histoire .hContenu{position:absolute;inset:0;z-index:5;background:rgba(5,8,18,.72);display:flex;align-items:center;justify-content:center}
+#histoire .hContenu .fen{--mc:#35e0ff;width:62cqw;max-height:86cqh;display:flex;flex-direction:column;gap:1cqh;background:var(--panneau);color:#eaf2ff;
+  border:.5cqh solid var(--encre);border-radius:1.8cqh;box-shadow:.8cqh .8cqh 0 var(--encre),inset 0 0 0 .3cqh color-mix(in srgb,var(--mc) 45%,transparent);padding:1.8cqh 1.6cqw}
+#histoire .hContenu .tete{display:flex;justify-content:space-between;align-items:baseline;border-bottom:.35cqh solid var(--mc);padding-bottom:.6cqh}
+#histoire .hContenu .tete b{font:900 3cqh 'Archivo Black',sans-serif;text-shadow:.3cqh .3cqh 0 var(--encre)}
+#histoire .hContenu .tete span{font:700 1.6cqh 'Chakra Petch',sans-serif;color:var(--mc);letter-spacing:.12em}
+#histoire .hContenu .lignes{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:.6cqh;padding-right:.4cqw}
+#histoire .hContenu .ligne{display:grid;grid-template-columns:5.5cqh 1fr 11cqw 7cqw;gap:1cqw;align-items:center;background:#16203a;border:.3cqh solid var(--encre);
+  border-left-width:1cqh;border-radius:1cqh;padding:.4cqh .8cqw}
+#histoire .hContenu .ligne .ic{width:5.5cqh;height:5.5cqh;display:flex;align-items:center;justify-content:center}
+#histoire .hContenu .ligne .ic canvas{max-width:100%;max-height:100%;image-rendering:pixelated}
+#histoire .hContenu .ligne .nom b{font:700 1.75cqh 'Chakra Petch',sans-serif}
+#histoire .hContenu .ligne .nom i{font-style:normal;color:#5df08a;font-weight:900}
+#histoire .hContenu .ligne .nom small{display:block;font:600 1.3cqh 'Barlow',sans-serif;color:#8fa3cc}
+#histoire .hContenu .ligne .rar{font:700 1.4cqh 'Chakra Petch',sans-serif;letter-spacing:.1em}
+#histoire .hContenu .ligne .pc{font:900 2.1cqh 'Archivo Black',sans-serif;text-align:right}

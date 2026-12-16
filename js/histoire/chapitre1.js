@@ -14,7 +14,9 @@ import { C, L, parler, cine, marcher, attendre, entrerSalle, sauverPoint, prepar
 import { APPARENCES, apparenceSbire, apparenceRobot, apparenceCostaud, apparenceLanceur, apparenceRapide, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, ecran, fermerEcrans, el } from './ui.js';
 import { caisse, plante, ombreSol, neon, cassable, COULEURS_DEBRIS, train, TRAIN_PORTES } from './decors.js';
-import { butin, OBJETS, RARETES } from './donnees/objets.js';
+import { butin, OBJETS, RARETES, CAISSES, caisseConnue, mondeDuChapitre } from './donnees/objets.js';
+// le monde du chapitre en cours (ses caisses, ses armures)
+const mondeEnCours = () => mondeDuChapitre(C.partie && C.partie.progression && C.partie.progression.chapitre);
 import { recevoir } from './machines.js';
 import { sauver } from './sauvegarde.js';
 import { sfx } from '../audio/audio.js';
@@ -82,9 +84,10 @@ export function donner(j, quoi) {
 export function recevoirDon(quoi, j) {
   const p = C.partie;
   if (quoi.caisse) {
-    p.caisses.push(quoi.caisse);
+    const t = caisseConnue(quoi.caisse);
+    p.caisses.push(t);
     sfx('coGain');
-    toast('📦 Caisse ' + quoi.caisse + ' trouvée — à ouvrir dans le vaisseau', '#ffd83a');
+    toast('📦 ' + CAISSES[t].nom + ' trouvée — à ouvrir dans le vaisseau', CAISSES[t].couleur);
   } else if (quoi.credits) {
     p.monnaie += quoi.credits;
     if (j) texteFlottant(j.x, j.y - 80, '+' + quoi.credits + ' ◈', '#ffd83a', 13);
@@ -102,7 +105,9 @@ export function propCaisse(x, y) {
     x, y, h: 70, portee: 70, invite: 'FOUILLER',
     action(p, j) {
       p.fait = true;
-      const t = Math.random() < .5 ? 'armure' : Math.random() < .5 ? 'meuble' : 'bonus';
+      // la caisse du monde où l'on est (chapitre 2 : le Ch'Nord…) ; à Aeropolis, une des trois
+      const m = mondeEnCours();
+      const t = m !== 'aeropolis' ? m : Math.random() < .5 ? 'armure' : Math.random() < .5 ? 'meuble' : 'bonus';
       donner(j, { caisse: t });
       eclat(x, y, '#ffd83a', 20, 220);
     },
@@ -145,7 +150,7 @@ function robot(x, y, plus = {}) {
 
 // Le butin des ennemis et ce qu'on ramasse
 export function brancherButin() {
-  M.surButin = e => butin(e.type);
+  M.surButin = e => butin(e.type, Math.random, mondeEnCours());
   M.surRamasser = (b, j) => donner(j, b.type === 'credits' ? { credits: b.n } : { objet: b.id });
 }
 

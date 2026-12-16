@@ -78,29 +78,138 @@ export const OBJETS = {
   poster: { type: 'meuble', nom: 'Poster du club', rarete: 'rare', taille: [44, 56], mural: true, desc: 'SWAG FRISBEE CLUB.' },
   juke_box: { type: 'meuble', nom: 'Juke-box', rarete: 'epique', taille: [44, 64], desc: 'Il ne connaît qu\'un morceau.' },
   table_basse: { type: 'meuble', nom: 'Table basse', rarete: 'commun', taille: [70, 34], desc: 'En verre, forcément.' },
-};
 
-// Ce que contient chaque caisse
-export const CAISSES = {
-  meuble: { nom: 'CAISSE MEUBLE', couleur: '#5df08a', types: ['meuble'], desc: 'Un meuble pour décorer le vaisseau.' },
-  armure: { nom: 'CAISSE ARMURE', couleur: '#4a9aff', types: ['armure'], desc: 'Un équipement à bonus de statistiques.' },
-  bonus: { nom: 'CAISSE BONUS', couleur: '#ffc83a', types: ['bonus'], desc: 'Un bonus de statistiques permanent.' },
+  // =========================================================================
+  // LE CH'NORD (chapitre 2) : frites, bière, VAFC, Maroilles, il pleut.
+  // =========================================================================
+  fanion_vafc: { type: 'meuble', monde: 'nord', nom: 'Fanion du VAFC', rarete: 'commun', taille: [48, 60], mural: true, desc: 'Rouge et blanc. Allez VA !' },
+  tireuse: { type: 'meuble', monde: 'nord', nom: 'Tireuse d\'estaminet', rarete: 'rare', taille: [44, 58], desc: 'Une pression, patron. Et une deuxième.' },
+  baraque_frites: { type: 'meuble', monde: 'nord', nom: 'Baraque à frites', rarete: 'epique', taille: [84, 74], desc: 'Frites, fricadelle, sauce samouraï.' },
+  geant_gayant: { type: 'meuble', monde: 'nord', nom: 'Géant de carnaval', rarete: 'legendaire', taille: [48, 100], desc: 'Il danse au carnaval. Il danse aussi dans ton vaisseau.' },
+  cire_jaune: { type: 'armure', monde: 'nord', nom: 'Ciré de pêcheur', rarete: 'commun', emplacement: 'torse',
+    piece: ['armure', 'gilet', '#ffd83a', '#b88a10'], stats: {}, desc: 'Dans l\'Ch\'Nord, il pleut. Et puis il repleut.' },
+  casque_mineur: { type: 'armure', monde: 'nord', nom: 'Casque de mineur', rarete: 'rare', emplacement: 'tete',
+    piece: ['armure', 'casque', '#3a3a40', '#ffd83a'], stats: { sante: 1, defense: 1 }, desc: 'Celui des corons. La lampe marche encore.' },
+  echarpe_vafc: { type: 'armure', monde: 'nord', nom: 'Écharpe du stade', rarete: 'epique', emplacement: 'epaules',
+    piece: ['armure', 'epaulieres', '#e5384f', '#f2f2f4'], stats: { attaque: 2, cadence: 1 }, desc: 'Rouge et blanche. Le virage chante pour toi.' },
+  bonus_maroilles: { type: 'bonus', monde: 'nord', nom: 'Part de Maroilles', rarete: 'epique', emoji: '🧀', stats: { defense: 1 },
+    desc: 'Ça sent si fort que les coups t\'évitent. +1 Défense.' },
+
+  // =========================================================================
+  // L'ÎLE DES LAPINS (chapitre 3) : BWAAAH, ventouses, fête foraine, toilettes d'or.
+  // =========================================================================
+  peluche_lapin: { type: 'meuble', monde: 'lapins', nom: 'Lapin en peluche', rarete: 'commun', taille: [32, 46], desc: 'Il crie quand on le serre. Il crie aussi sinon.' },
+  ventouse_geante: { type: 'meuble', monde: 'lapins', nom: 'Ventouse géante', rarete: 'rare', taille: [30, 68], desc: 'L\'outil sacré du labo des lapins.' },
+  barbe_a_papa: { type: 'meuble', monde: 'lapins', nom: 'Stand de barbe à papa', rarete: 'epique', taille: [58, 74], desc: 'Volé à la fête foraine. Ça colle partout.' },
+  trone_wc: { type: 'meuble', monde: 'lapins', nom: 'Trône-toilettes doré', rarete: 'legendaire', taille: [52, 74], desc: 'Le trône du Lapin-Roi. Ne pas tirer la chasse.' },
+  slip_tete: { type: 'armure', monde: 'lapins', nom: 'Slip sur la tête', rarete: 'commun', emplacement: 'tete',
+    piece: ['armure', 'casque', '#f2f2f4', '#e5384f'], stats: {}, desc: 'Pour un lapin, c\'est un casque.' },
+  bouee_canard: { type: 'armure', monde: 'lapins', nom: 'Bouée canard', rarete: 'rare', emplacement: 'torse',
+    piece: ['armure', 'gilet', '#ffd83a', '#ff8c1a'], stats: { sante: 1, recuperation: 1 }, desc: 'Elle ne coule pas. Toi non plus.' },
+  pattes_lapin: { type: 'armure', monde: 'lapins', nom: 'Pattes de lapin', rarete: 'epique', emplacement: 'pieds',
+    piece: ['armure', 'bottes', '#f2f2f4', '#f2698c'], stats: { vitesse: 2, cadence: 1 }, desc: 'On rebondit partout. BWAAAH !' },
+  bonus_carotte: { type: 'bonus', monde: 'lapins', nom: 'Carotte dorée', rarete: 'rare', emoji: '🥕', stats: { vitesse: 1 },
+    desc: 'Croquée en courant. +1 Vitesse.' },
+
+  // =========================================================================
+  // LE PROJET ALPHONSE (chapitre 4) : Zaun, le Targon, le labo du poulet frit.
+  // =========================================================================
+  seau_poulet: { type: 'meuble', monde: 'alphonse', nom: 'Seau de poulet frit', rarete: 'commun', taille: [34, 40], desc: 'Le carburant du labo. Il reste deux pilons.' },
+  tuyaux_zaun: { type: 'meuble', monde: 'alphonse', nom: 'Cuve de Zaun', rarete: 'rare', taille: [56, 66], desc: 'Du chemtech qui fait glouglou. Ne pas boire.' },
+  cage_alphonse: { type: 'meuble', monde: 'alphonse', nom: 'Cage du Projet Alphonse', rarete: 'epique', taille: [66, 58], desc: 'Un hamster court dedans. Il ne s\'arrête jamais.' },
+  astrolabe_targon: { type: 'meuble', monde: 'alphonse', nom: 'Astrolabe du Targon', rarete: 'legendaire', taille: [52, 78], desc: 'Les étoiles du mont Targon tournent dedans.' },
+  masque_zaun: { type: 'armure', monde: 'alphonse', nom: 'Masque à gaz de Zaun', rarete: 'rare', emplacement: 'tete',
+    piece: ['armure', 'casque', '#b07a30', '#5df08a'], stats: { precision: 1, defense: 1 }, desc: 'L\'air d\'en bas pique les yeux.' },
+  plastron_poulet: { type: 'armure', monde: 'alphonse', nom: 'Armure en os de poulet', rarete: 'epique', emplacement: 'torse',
+    piece: ['armure', 'gilet', '#ecd6a8', '#a8642a'], stats: { defense: 2, sante: 1 }, desc: 'Ducoe Bue n\'a rien jeté.' },
+  pauldron_targon: { type: 'armure', monde: 'alphonse', nom: 'Épaulière céleste', rarete: 'legendaire', emplacement: 'epaules',
+    piece: ['armure', 'epaulieres', '#ffd83a', '#3a2a8a'], stats: { attaque: 2, defense: 1, cadence: 1 }, desc: 'Forgée au sommet du Targon. Des étoiles bougent dedans.' },
+  bonus_chemtech: { type: 'bonus', monde: 'alphonse', nom: 'Fiole chemtech', rarete: 'rare', emoji: '🧪', stats: { cadence: 1 },
+    desc: 'Glouglou. Le poignet aussi. +1 Vitesse d\'attaque.' },
 };
+// Les objets d'avant n'ont pas de monde : ils viennent d'Aeropolis
+for (const o of Object.values(OBJETS)) if (!o.monde) o.monde = 'aeropolis';
+
+// ---- LES MONDES (un par chapitre) : leurs couleurs, leurs sons d'ouverture -------
+// sons : des clés de sfx() qui existent (audio.js / sons-match.js)
+export const MONDES = {
+  aeropolis: { nom: 'AEROPOLIS', chapitre: 1, couleur: '#35e0ff', emoji: '🌃', cri: 'BLING !', flash: '#ffd83a',
+    sons: { debut: 'rlJeton', cran: 'coCran', gain: 'coGain', legende: 'special' } },
+  nord: { nom: 'LE CH\'NORD', chapitre: 2, couleur: '#ff7fd0', emoji: '🍺', cri: 'BILOUTE !', flash: '#ff7fd0',
+    sons: { debut: 'bell', cran: 'coCran', gain: 'bjDing', legende: 'susanoo' } },
+  lapins: { nom: 'L\'ÎLE DES LAPINS', chapitre: 3, couleur: '#ffd83a', emoji: '🐰', cri: 'BWAAAH !', flash: '#fff2a0',
+    sons: { debut: 'ctPoof', cran: 'rlTic', gain: 'bounce', legende: 'roar' } },
+  alphonse: { nom: 'LE PROJET ALPHONSE', chapitre: 4, couleur: '#5df08a', emoji: '🧪', cri: 'OUH OUH AH AH !', flash: '#5df08a',
+    sons: { debut: 'hack', cran: 'coCran', gain: 'bjDing', legende: 'trinite' } },
+};
+const PAR_CHAPITRE = { 1: 'aeropolis', 2: 'nord', 3: 'lapins', 4: 'alphonse' };
+export const mondeDuChapitre = n => PAR_CHAPITRE[n] || 'aeropolis';
+
+// Ce que contient chaque caisse. Les trois d'Aeropolis ne donnent qu'une sorte
+// d'objet ; celles des autres mondes mélangent meubles, armures et bonus de leur
+// monde, avec un peu de chance d'un bonus de stats commun (bonusCommun).
+export const CAISSES = {
+  meuble: { nom: 'CAISSE MEUBLE', monde: 'aeropolis', couleur: '#5df08a', embleme: '🛋️', types: ['meuble'], desc: 'Un meuble d\'Aeropolis pour le vaisseau.' },
+  armure: { nom: 'CAISSE ARMURE', monde: 'aeropolis', couleur: '#4a9aff', embleme: '🛡️', types: ['armure'], desc: 'Une armure à bonus de statistiques.' },
+  bonus: { nom: 'CAISSE BONUS', monde: 'aeropolis', couleur: '#ffc83a', embleme: '✚', types: ['bonus'], desc: 'Un bonus de statistiques pour toujours.' },
+  nord: { nom: 'CAISSE DU CH\'NORD', monde: 'nord', couleur: '#5a8ac8', embleme: '🍟', types: ['meuble', 'armure', 'bonus'], bonusCommun: .12,
+    desc: 'Meubles, armures et bonus du Ch\'Nord.' },
+  lapins: { nom: 'CAISSE LAPINE', monde: 'lapins', couleur: '#ff7fbf', embleme: '🪠', types: ['meuble', 'armure', 'bonus'], bonusCommun: .12,
+    desc: 'Meubles, armures et bonus de l\'île des lapins.' },
+  alphonse: { nom: 'CAISSE TOXIQUE', monde: 'alphonse', couleur: '#3fbf5a', embleme: '☣️', types: ['meuble', 'armure', 'bonus'], bonusCommun: .12,
+    desc: 'Meubles, armures et bonus du Projet Alphonse.' },
+};
+// une vieille sauvegarde peut garder une caisse qui n'existe plus : elle devient une caisse meuble
+export const caisseConnue = t => (CAISSES[t] ? t : 'meuble');
+// « 2 × CAISSE DU CH'NORD · 1 × CAISSE ARMURE »
+export function texteCaisses(liste) {
+  const n = {};
+  for (const t of liste) n[caisseConnue(t)] = (n[caisseConnue(t)] || 0) + 1;
+  return Object.entries(n).map(([t, k]) => `${k} × ${CAISSES[t].nom}`).join(' · ');
+}
+
+// Le contenu d'une caisse : [{ id, p }] (p = la chance de tomber dessus, 0..1).
+// Le tirage et l'écran « VOIR LE CONTENU » s'en servent tous les deux.
+const CONTENUS = new Map();
+export function contenu(typeCaisse) {
+  const t = caisseConnue(typeCaisse);
+  let l = CONTENUS.get(t);
+  if (l) return l;
+  const c = CAISSES[t];
+  const somme = lot => lot.reduce((s, [, o]) => s + RARETES[o.rarete].poids, 0);
+  const lot = Object.entries(OBJETS).filter(([, o]) => o.monde === c.monde && c.types.includes(o.type));
+  const pb = c.bonusCommun || 0, W = somme(lot);
+  l = lot.map(([id, o]) => ({ id, p: (1 - pb) * RARETES[o.rarete].poids / W }));
+  if (pb) {
+    const lb = Object.entries(OBJETS).filter(([, o]) => o.type === 'bonus' && o.monde === 'aeropolis'), Wb = somme(lb);
+    for (const [id, o] of lb) l.push({ id, p: pb * RARETES[o.rarete].poids / Wb, commun: true });
+  }
+  CONTENUS.set(t, l);
+  return l;
+}
 
 // Tirage d'un objet d'une caisse, pondéré par la rareté
 export function tirer(typeCaisse, alea = Math.random) {
-  const types = CAISSES[typeCaisse].types;
-  const lot = Object.entries(OBJETS).filter(([, o]) => types.includes(o.type));
-  const total = lot.reduce((s, [, o]) => s + RARETES[o.rarete].poids, 0);
-  let r = alea() * total;
+  const l = contenu(typeCaisse);
+  let r = alea();
+  for (const { id, p } of l) { r -= p; if (r <= 0) return id; }
+  return l[l.length - 1].id;
+}
+
+// Ce que les ennemis lâchent (en plus des crédits) : rarement un objet. Hors
+// d'Aeropolis, une fois sur deux, c'est une armure du monde où l'on se bat.
+function armureDuMonde(monde, alea) {
+  const lot = Object.entries(OBJETS).filter(([, o]) => o.type === 'armure' && o.monde === monde);
+  if (!lot.length) return tirer('armure', alea);
+  const W = lot.reduce((s, [, o]) => s + RARETES[o.rarete].poids, 0);
+  let r = alea() * W;
   for (const [id, o] of lot) { r -= RARETES[o.rarete].poids; if (r <= 0) return id; }
   return lot[lot.length - 1][0];
 }
-
-// Ce que les ennemis lâchent (en plus des crédits) : rarement un objet
-export function butin(type, alea = Math.random) {
+export function butin(type, alea = Math.random, monde = 'aeropolis') {
   const r = alea();
-  if (type === 'robot' && r < .12) return tirer(alea() < .7 ? 'armure' : 'bonus', alea);
-  if (r < .04) return tirer('armure', alea);
+  const armure = () => (monde !== 'aeropolis' && alea() < .5 ? armureDuMonde(monde, alea) : tirer('armure', alea));
+  if (type === 'robot' && r < .12) return alea() < .7 ? armure() : tirer('bonus', alea);
+  if (r < .04) return armure();
   return null;
 }

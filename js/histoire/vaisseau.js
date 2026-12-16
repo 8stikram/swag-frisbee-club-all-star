@@ -978,8 +978,8 @@ function bande() {
     c.style.borderBottomColor = RARETES[d.rarete].couleur;
   }
   if (!groupes.size) box.appendChild(el('div', 'hDecoVide', p.meubles.length
-    ? 'Tous tes meubles sont posés.<br>Ouvre des <b>CAISSES MEUBLE</b> pour en avoir d\'autres !'
-    : 'Pas encore de meuble.<br>Ouvre des <b>CAISSES MEUBLE</b> à la machine à caisses !'));
+    ? 'Tous tes meubles sont posés.<br>Ouvre des <b>caisses</b> (chaque monde a les siennes) pour en avoir d\'autres !'
+    : 'Pas encore de meuble.<br>Ouvre des <b>caisses</b> à la machine à caisses !'));
   box.scrollLeft = sx;
 }
 

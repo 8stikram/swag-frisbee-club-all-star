@@ -282,6 +282,15 @@ function mourir(e, j = M.joueur) {
   // éjecté : il glisse loin du coup (le recul du dernier coup, gonflé)
   if (!e.boss && !e.lourd) { const r = e.recul || { x: 0, y: 0 }, n = Math.hypot(r.x, r.y) || 1; e.ejecte = { x: r.x / n * 520, y: r.y / n * 260 }; }
   texteFlottant(e.x, e.y - 100, 'K.O.', '#ffffff', 16, { vx: 0, pop: 1.6, vie: .7 });
+  // le coup final, au ralenti : sur un boss (la caméra plonge sur lui), ou sur le
+  // dernier ennemi debout d'une salle
+  if (e.boss) {
+    M.ralenti = { k: .18, fin: performance.now() + 1400 }; M.flash = .7; M.flashCouleur = '#ffffff';
+    const plan = { p: e, z: 1.6, v: 2.2 }; if (!M.cam.plan) { M.cam.plan = plan; setTimeout(() => { if (M.cam.plan === plan) M.cam.plan = null; }, 1500); }
+    texteFlottant(e.x, e.y - 140, 'K.O. !!', '#ffd83a', 34, { vx: 0, pop: 2.2, vie: 1.6 });
+  } else if (M.salleEnnemis >= 2 && M.ennemis.every(x => x.mort || x === e)) {
+    M.ralenti = { k: .3, fin: performance.now() + 550 };
+  }
   M.salleEnnemis++;
   if (!e.boss && M.salleEnnemis >= 3 && M.ennemis.every(x => x.mort) && M.joueur) rangSalle();
   if (j && j.distant) statsNet(j).en++; else if (M.stats) M.stats.ennemis++;
