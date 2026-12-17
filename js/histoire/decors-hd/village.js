@@ -23,7 +23,8 @@
 // droite 640-930), sapin x 480 (pointe y 30, pied 250), lampadaires x 340
 // et 620, panneau « USINE » à droite (sortie), sol 250-600.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, NEIGE, BOIS, ROUGE, OR, SAPIN, GLACE, texte, halo, forme, cielNuit, solNeige, preparerFlocons, neigeQuiTombe, vignette, ombreSol, brancheSapin, congereAvant, fumee, yeuxCaches, Toile, fbm, hacher, lisse } from './pole.js';
+import { W, H, PAL, C, NEIGE, BOIS, ROUGE, OR, SAPIN, GLACE, texte, halo, forme, cielNuit, solNeige, preparerFlocons, neigeQuiTombe, vignette, ombreSol, brancheSapin, congereAvant, fumee, yeuxCaches, Toile, fbm, hacher, lisse,
+  preparerEtoiles, scintiller, etoileFilante, preparerNeigeCouches, neigeCouches, flamme, lutin } from './pole.js';
 
 export const BORNES = [50, 262, 910, 588];
 export const SORTIE = [870, 300, 960, 520];
@@ -182,7 +183,13 @@ function peindrePanneau(t) {
   for (let x = px - 54; x < px + 31; x++) t.pt(x, 155, C.w);
 }
 function peindreSol(t) {
-  solNeige(t, SOL, 44, (x, y) => lumFen(x, y) * .25);
+  solNeige(t, SOL, 44, (x, y) => {
+    // la nuit sur la neige, sauf là où tombe la lumière (fenêtres, lampadaires, sapin)
+    let k = lumFen(x, y) * .25 - .5 + (y - SOL) / (H - SOL) * .2;
+    for (const lx of LAMPES) k += Math.exp(-(((x - lx) / 80) ** 2 + ((y - SOL - 8) / 26) ** 2)) * .6;
+    k += Math.exp(-(((x - SAP.x) / 120) ** 2 + ((y - SOL - 10) / 34) ** 2)) * .4;
+    return k;
+  });
   // la lumière des fenêtres posée sur la neige
   for (let y = SOL; y < H; y++) for (let x = 0; x < W; x++) { const k = lumFen(x, y); if (k > .1) t.teinte(x, y, PAL, C.l4, k * .22); }
   // un bonhomme de neige décoratif, à gauche, sans visage (pas un ennemi : il dort)
@@ -259,7 +266,63 @@ function ampoules(t, temps) {
   for (let y = 0; y < 14; y++) { const w = 3 + Math.round(y * .45); for (let x = -w; x <= w; x++) t.pt(cx + x, cy - 6 + y, x < -w + 2 ? C.o5 : x > w - 2 ? C.o2 : C.o4); }
   t.hl(cx - 8, cx + 8, cy + 8, C.o3); t.rect(cx - 1, cy + 9, 3, 3, C.o5); t.rect(cx - 1, cy - 9, 3, 3, C.o3);
 }
-const FLOCONS = preparerFlocons(260, 46);
+const FLOCONS = preparerNeigeCouches(240, 46);
+const ETOILES = preparerEtoiles(70, 150, 12);
+// Les lanternes des lampadaires : une flamme qui vacille, un halo qui respire
+function lampes(t, temps) {
+  for (const lx of LAMPES) {
+    const k = .25 + .08 * Math.sin(temps * 7 + lx) + .05 * Math.sin(temps * 17 + lx);
+    halo(t, lx, 99, 34, C.l4, k, 1);
+    t.rect(lx - 4, 94, 9, 10, C.l2);
+    flamme(t, temps, lx, 103, 8, 2, lx);
+  }
+}
+// Les fenêtres allumées : le feu de la cheminée fait danser la lumière ;
+// un deuxième lutin passe la tête, regarde, et se recache
+function fenetres(t, temps) {
+  FENETRES.forEach((F, i) => {
+    const fl = .5 + .5 * Math.sin(temps * 9 + i * 2) * Math.sin(temps * 3.7 + i);
+    for (let y = F.y; y < F.y + F.h; y++) for (let x = F.x; x < F.x + F.l; x++) if (((x + y) & 1) && t.px[y * W + x] !== C.b1 && t.px[y * W + x] !== C.b0) t.teinte(x, y, PAL, fl > .5 ? C.l4 : C.l2, Math.abs(fl - .5) * .9);
+    halo(t, F.x + F.l / 2, SOL + 14, 36, C.l3, .12 + fl * .14, 2.4);
+    const u = ((temps + i * 2.3) % 5) / 5, h = u < .15 ? u / .15 : u < .45 ? 1 : u < .55 ? (.55 - u) / .1 : 0;
+    if (h > 0) { const x = F.x + 17, y = F.y + F.h - 1 - Math.round(h * 10); for (let yy = y; yy < F.y + F.h; yy++) t.hl(x, x + 4, yy, C.b0); t.pt(x + 2, y - 1, C.b0); t.pt(x + 3, y - 2, C.b0); if (h > .9 && (temps * 2 % 1) > .1) { t.pt(x + 1, y + 2, C.l4); t.pt(x + 3, y + 2, C.l4); } }
+  });
+}
+// L'étang gelé : un reflet qui glisse sur la glace, et la lanterne qui s'y mire
+function etang(t, temps) {
+  const ex = 700, ey = 470, pos = ((temps * 90) % 560) - 280;
+  for (let y = ey - 44; y < ey + 44; y++) {
+    const dy = (y - ey) / 46, w = 150 * Math.sqrt(Math.max(0, 1 - dy * dy)) - 6;
+    for (let x = Math.round(ex - w); x < ex + w; x++) {
+      const b = Math.abs((x - ex) + (y - ey) * 1.6 - pos);
+      if (b < 10) t.teinte(x, y, PAL, C.w, .4 * (1 - b / 10));
+      else if (b > 18 && b < 22) t.teinte(x, y, PAL, C.g4, .2);
+    }
+  }
+  for (let i = 0; i < 10; i++) { const x = ex - 120 + Math.floor(hacher(i, 0, 49) * 240), y = ey - 30 + Math.floor(hacher(i, 1, 49) * 60); if (Math.sin(temps * 4 + i * 2.1) > .8) { t.pt(x, y, C.w); t.pt(x - 1, y, C.g4); t.pt(x + 1, y, C.g4); t.pt(x, y - 1, C.g4); t.pt(x, y + 1, C.g4); } }
+}
+// L'écharpe rouge du bonhomme de neige, qui claque au vent
+function echarpe(t, temps) {
+  const bx = 60, y = 286;
+  for (let x = bx - 10; x <= bx + 10; x++) { t.pt(x, y, C.r3); t.pt(x, y + 1, C.r3); t.pt(x, y + 2, C.r1); }
+  for (let k = 0; k < 16; k++) {
+    const x = bx + 10 + k, yy = y + 1 + Math.round(Math.sin(temps * 8 - k * .5) * k * .22 + k * .15);
+    t.pt(x, yy, k % 5 === 4 ? C.w : C.r3); t.pt(x, yy + 1, C.r2); t.pt(x, yy + 2, k % 5 === 4 ? C.w : C.r1);
+  }
+  for (let k = 0; k < 3; k++) t.pt(bx + 26 + Math.round(Math.sin(temps * 9 + k) * 1), y + 4 + k + Math.round(Math.sin(temps * 8 - 8) * 3), C.r4);
+}
+// Un lutin caché derrière le tronc du sapin : il se penche, regarde, se recache
+let TRONC = null;
+function lutinSapin(t, temps) {
+  const u = temps % 6, s = u < .4 ? u / .4 : u < 2.6 ? 1 : u < 3 ? (3 - u) / .4 : 0;
+  if (s <= 0) return;
+  const x = 480 + Math.round(s * 9), bal = Math.round(Math.sin(temps * 3) * 1);
+  lutin(t, x, 236, C.v2, C.r3, bal + 2, 1);
+  if (u > 1.2 && u < 1.35) { t.pt(x + 3, 244, C.r5); t.pt(x + 5, 244, C.r5); }
+  // le tronc repasse devant
+  if (!TRONC) TRONC = FOND.px;
+  for (let y = 232; y < 254; y++) for (let xx = 472; xx < 488; xx++) t.px[y * W + xx] = TRONC[y * W + xx];
+}
 
 // Le premier plan du bas, fixe, peint une fois dans son propre calque
 let AVANT = null;
@@ -268,8 +331,12 @@ function avant(t) {
     AVANT = new Toile(W, H);
     congereAvant(AVANT, -40, 220, 46, 8);
     congereAvant(AVANT, 760, 1000, 54, 9);
+    brancheSapin(AVANT, -4, 8, 190, 1, .28, 3);
+    brancheSapin(AVANT, -4, 70, 110, 1, .18, 4);
+    brancheSapin(AVANT, W + 3, 20, 170, -1, .3, 5);
   }
   const a = AVANT.px, d = t.px;
+  for (let i = 0; i < 150 * W; i++) if (a[i]) d[i] = a[i];
   for (let i = (H - 70) * W; i < a.length; i++) if (a[i]) d[i] = a[i];
 }
 let FOND = null;
@@ -284,6 +351,11 @@ function peindreFond() {
   peindreSapin(t);
   peindreSol(t);
   peindrePanneau(t);
+  // la lumière posée sur la neige : flaques chaudes sous les lampadaires,
+  // lueur colorée des guirlandes au pied du sapin, ombre portée du sapin
+  for (const lx of LAMPES) { halo(t, lx, SOL + 8, 100, C.l3, .4, 3); halo(t, lx, SOL + 6, 40, C.l4, .35, 3); halo(t, lx, 98, 46, C.l3, .3, 1); }
+  halo(t, SAP.x, SOL + 10, 130, C.o4, .35, 3); halo(t, SAP.x - 50, SOL + 8, 60, C.r3, .3, 3); halo(t, SAP.x + 50, SOL + 8, 60, C.g3, .3, 3);
+  for (let y = SOL + 2; y < SOL + 40; y++) for (let x = SAP.x - 60; x < SAP.x + 60; x++) { const d = Math.hypot((x - SAP.x - (y - SOL) * .8) / 60, (y - SOL - 14) / 22); if (d < 1 ) t.teinte(x, y, PAL, C.n1, .45 * (1 - d)); }
   vignette(t, C.n0, .5);
   FOND = t;
 }
@@ -300,11 +372,15 @@ export function creer() {
     yeuxCaches(t, temps, 650, 312, 0);
     yeuxCaches(t, temps, 230, 318, 1.3);
     yeuxCaches(t, temps, 846, 206, 2.2);
-    neigeQuiTombe(t, temps, FLOCONS, 20);
+    scintiller(t, temps, ETOILES);
+    etoileFilante(t, temps, 4.5, 10, 90, 11);
+    lampes(t, temps);
+    fenetres(t, temps);
+    etang(t, temps);
+    echarpe(t, temps);
+    lutinSapin(t, temps);
+    neigeCouches(t, temps, FLOCONS, 20);
     // le premier plan : branches de sapin en haut, congères en bas
-    brancheSapin(t, -4, 8, 190, 1, .28, 3);
-    brancheSapin(t, -4, 70, 110, 1, .18, 4);
-    brancheSapin(t, W + 3, 20, 170, -1, .3, 5);
     avant(t);
     return t;
   }

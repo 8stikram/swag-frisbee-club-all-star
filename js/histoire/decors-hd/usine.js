@@ -24,7 +24,7 @@
 // suspensions x 240, 480, 720, banderole sur la porte de sortie (droite),
 // sol de béton 250-600, brasero (380, 330) décoratif.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, BOIS, ROUGE, OR, SAPIN, ACIER, BRIQUE, texte, halo, forme, vignette, ombreSol, fumee, yeuxCaches, Toile, fbm, hacher, lisse } from './pole.js';
+import { W, H, PAL, C, BOIS, ROUGE, OR, SAPIN, ACIER, BRIQUE, texte, halo, forme, vignette, ombreSol, fumee, yeuxCaches, Toile, fbm, hacher, lisse, flamme, lutin } from './pole.js';
 
 export const BORNES = [50, 262, 910, 588];
 export const SORTIE = [870, 300, 960, 520];
@@ -49,9 +49,9 @@ function peindreMur(t) {
   for (let x = 0; x < W; x++) for (let y = 0; y < 16; y++) t.pt(x, y, y === 15 ? C.m4 : y > 12 ? C.m1 : ((x + y) % 24 < 2 ? C.m3 : C.m2));
   for (let x = 0; x < W; x += 80) for (let y = 16; y < 60; y++) { t.pt(x + Math.round((y - 16) * .5), y, C.m2); t.pt(x + 40 - Math.round((y - 16) * .5), y, C.m2); }
 }
-function peindreEngrenage(t, cx, cy, R, dents, coul) {
+function peindreEngrenage(t, cx, cy, R, dents, coul, rot = 0) {
   forme(t, cx - R - 6, cy - R - 6, cx + R + 6, cy + R + 6, (x, y) => {
-    const d = Math.hypot(x - cx, y - cy), a = Math.atan2(y - cy, x - cx);
+    const d = Math.hypot(x - cx, y - cy), a = Math.atan2(y - cy, x - cx) - rot;
     const dent = Math.cos(a * dents) > .3 ? 6 : 0;
     if (d > R + dent || d < R * .28) return 0;
     if (d < R * .7 && d > R * .45 && Math.cos(a * 5) > .6) return 0;   // les trous
@@ -158,10 +158,67 @@ function cadeaux(t, temps) {
   // les rouleaux qui tournent
   for (const y0 of [146, 196]) for (let x = 0; x < W; x += 8) t.pt(x + (Math.floor(temps * 12) & 7), y0 + 4, C.m3);
 }
+// Les engrenages : 40 positions peintes d'avance, on pose celle de l'instant
+const ENGR = [[150, 110, 40, 12, 'acier', .5], [820, 120, 30, 9, 'or', -.67], [206, 70, 18, 8, 'acier', -1.1]];
+const IMG_ENGR = ENGR.map(([cx, cy, R, dents, c]) => {
+  const N = 40, b = R + 8, l = 2 * b + 1, frames = [];
+  for (let k = 0; k < N; k++) {
+    const T = new Toile(W, H);
+    peindreEngrenage(T, cx, cy, R, dents, c === 'or' ? OR : ACIER, k / N * Math.PI * 2);
+    const f = new Uint32Array(l * l);
+    for (let y = 0; y < l; y++) for (let x = 0; x < l; x++) { const X = cx - b + x, Y = cy - b + y; if (X >= 0 && Y >= 0) f[y * l + x] = T.px[Y * W + X]; }
+    frames.push(f);
+  }
+  return { frames, b, l, cx, cy };
+});
 function engrenages(t, temps) {
-  for (const [cx, cy, R, s] of [[150, 110, 40, 1], [820, 120, 30, -1.4]]) {
-    const a = temps * s * .8;
-    for (let k = 0; k < 3; k++) { const an = a + k * 2.094; t.rect(Math.round(cx + Math.cos(an) * R * .58) - 1, Math.round(cy + Math.sin(an) * R * .58) - 1, 3, 3, C.m5); }
+  IMG_ENGR.forEach((G, i) => {
+    const v = ENGR[i][5], N = G.frames.length, k = ((Math.floor(temps * v / (Math.PI * 2) * N) % N) + N) % N, f = G.frames[k];
+    for (let y = 0; y < G.l; y++) { const o = (G.cy - G.b + y) * W + G.cx - G.b; for (let x = 0; x < G.l; x++) if (f[y * G.l + x]) t.px[o + x] = f[y * G.l + x]; }
+  });
+}
+// La presse à paquets au-dessus du premier tapis : elle tape, souffle de la vapeur
+function presse(t, temps) {
+  const px = 300, u = (temps % 1.6) / 1.6, d = u < .5 ? u / .5 : u < .6 ? 1 : 1 - (u - .6) / .4, bas = 70 + Math.round(d * d * 52);
+  t.rect(px - 22, 56, 44, 12, C.m2); t.hl(px - 22, px + 21, 56, C.m4); t.hl(px - 22, px + 21, 67, C.k);
+  texte(t, 'PAF', px - 6, 60, C.o4);
+  t.rect(px - 3, 68, 7, bas - 68, C.m4); t.vl(px - 3, 68, bas, C.m5); t.vl(px + 3, 68, bas, C.m2);
+  t.rect(px - 14, bas, 29, 8, C.m3); t.hl(px - 14, px + 14, bas, C.m5); t.hl(px - 14, px + 14, bas + 7, C.k);
+  for (let x = px - 12; x < px + 13; x += 4) t.pt(x, bas + 7, C.o4);
+  if (u > .48 && u < .8) {
+    const q = (u - .48) / .32;
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const x = px + s * (16 + q * 26 + i * 3), y = 140 - q * 10 - i * 2, r = 2 + q * 5; for (let yy = Math.floor(y - r); yy <= y + r; yy++) for (let xx = Math.floor(x - r); xx <= x + r; xx++) if (((xx + yy) & 1) && (xx - x) ** 2 + (yy - y) ** 2 < r * r) t.teinte(xx, yy, PAL, C.i6, .5 * (1 - q)); }
+  }
+  if (u > .48 && u < .56) halo(t, px, 140, 22, C.l4, .5, 2);
+}
+// Le gyrophare orange au-dessus de la porte : un pinceau qui balaie le mur
+function gyrophare(t, temps) {
+  const gx = 900, gy = 64, a = temps * 4;
+  t.rect(gx - 5, gy - 6, 11, 7, C.r1); t.rect(gx - 4, gy - 5, 9, 5, Math.cos(a) > 0 ? C.l4 : C.l2); t.hl(gx - 6, gx + 6, gy + 1, C.m2);
+  halo(t, gx, gy - 3, 16, C.l3, .4 + .3 * Math.cos(a), 1);
+  const c = Math.cos(a), s = Math.sin(a);
+  if (s > 0) for (let r = 10; r < 260; r += 2) {
+    const x = gx + c * r * 1.3, y = gy + s * r * .35, w = 3 + r * .12;
+    for (let yy = Math.floor(y - w); yy < y + w; yy++) if (((Math.round(x) + yy) & 1)) t.teinte(x, yy, PAL, C.l3, .35 * (1 - r / 260) * s);
+  }
+}
+// Les grévistes du fond : ils lèvent et baissent leurs pancartes en scandant
+function grevistes(t, temps) {
+  [[468, 0, C.v2, C.r3], [492, 1.6, C.r2, C.v3], [520, .8, C.g2, C.r3], [544, 2.4, C.v3, C.o3]].forEach(([x, ph, corps, bonnet], i) => {
+    const h = Math.sin(temps * 5 + ph) > 0 ? 1 : 0, y = 233 - h;
+    lutin(t, x, y, corps, bonnet, Math.round(Math.sin(temps * 5 + ph) * 2), 1);
+    const py = y - 14 - h * 4;
+    t.vl(x + 8, py + 8, y + 12, C.b3);
+    t.rect(x + 2, py, 14, 9, C.i7); t.hl(x + 2, x + 15, py + 8, C.i4);
+    texte(t, ['NON', '35H', 'NON', 'GRR'][i], x + 3, py + 2, C.r2);
+  });
+}
+// La poussière qui flotte dans les cônes des suspensions
+const POUSS = []; for (let i = 0; i < 70; i++) POUSS.push({ l: i % 3, y: hacher(i, 0, 68), x: hacher(i, 1, 68) - .5, ph: hacher(i, 2, 68) * 7 });
+function poussiere(t, temps) {
+  for (const P of POUSS) {
+    const y = 70 + ((P.y * 230 + temps * 6) % 230), w = 20 + (y - 60) * .32, x = LAMPES[P.l] + (P.x * 1.6 + Math.sin(temps * .5 + P.ph) * .2) * w;
+    if (Math.sin(temps * 2 + P.ph) > -.3) t.pt(Math.round(x), Math.round(y), C.l4);
   }
 }
 function vapeur(t, temps) {
@@ -192,10 +249,11 @@ function brasero(t, temps) {
   const bx = 380, by = 330;
   halo(t, bx, by - 10, 120, C.l3, .2 + .05 * Math.sin(temps * 13), 1.4);
   forme(t, bx - 14, by - 24, bx + 14, by + 10, (x, y) => { const v = 110 - (x - bx) * 2 + ((y - by) % 8 === 0 ? -30 : 0); return ACIER.proche(v, v * .9, v * .8); });
-  for (let i = 0; i < 14; i++) {
-    const q = (temps * 1.6 + i / 14) % 1, x = bx + Math.sin(i * 2.3 + temps * 5) * (10 - q * 8), y = by - 26 - q * 40;
-    const c = q < .3 ? C.l4 : q < .6 ? C.l3 : q < .85 ? C.r3 : C.m2;
-    t.rect(Math.round(x), Math.round(y), q < .5 ? 3 : 2, q < .5 ? 3 : 2, c);
+  halo(t, bx, by + 40, 90, C.l2, .25 + .1 * Math.sin(temps * 11) * Math.sin(temps * 4), 3.5);
+  flamme(t, temps, bx, by - 25, 22, 10, 0);
+  for (let i = 0; i < 12; i++) {
+    const q = (temps * .9 + i / 12) % 1, x = bx + Math.sin(i * 2.3 + temps * 3) * (6 + q * 14), y = by - 40 - q * 90;
+    t.pt(Math.round(x), Math.round(y), q < .4 ? C.l4 : q < .75 ? C.l3 : C.r2);
   }
 }
 // Les chaînes de levage qui pendent, crochet et cadeau, qui balancent
@@ -250,8 +308,8 @@ let FOND = null;
 function peindreFond() {
   const t = new Toile(W, H);
   peindreMur(t);
-  peindreEngrenage(t, 150, 110, 40, 12, ACIER);
-  peindreEngrenage(t, 820, 120, 30, 9, OR);
+  // l'ombre des engrenages sur la brique (ils tournent : on les pose à chaque image)
+  for (const [cx, cy, R] of ENGR) ombreSol(t, cx + 6, cy + 6, R + 6, R + 6, .45, C.k);
   peindreTapis(t);
   peindrePorte(t);
   peindreSol(t);
@@ -265,7 +323,11 @@ export function creer() {
     t.copier(FOND);
     cadeaux(t, temps);
     engrenages(t, temps);
+    presse(t, temps);
+    grevistes(t, temps);
     vapeur(t, temps);
+    gyrophare(t, temps);
+    poussiere(t, temps);
     neon(t, temps);
     lampes(t, temps);
     fumeeSalle(t, temps);

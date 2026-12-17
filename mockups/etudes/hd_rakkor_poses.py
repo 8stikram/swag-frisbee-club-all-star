@@ -14,11 +14,34 @@ import hd_anim_alphonse as A
 
 def poses(bras, cheffe):
     P = C.pose
+    # l'attente : ils respirent large, le menton se lève, puis la lance se
+    # soulève et TAPE le sol (tout le corps tasse d'un pixel), et ça rebondit
     ATTENTE = [
         (0, P({'dos_corps': 0})),
-        (.25, P({'tete': -2, 'dos_corps': 3}, decal={'torse': (0, -1)})),
-        (.5, P({'tete': -5, 'dos_corps': 5}, bras('p', 104, 108), decal={'torse': (0, -1)}, y=-1)),
-        (.75, P({'tete': -2, 'dos_corps': 2}, bras('p', 100, 102))),
+        (.22, P({'tete': -3, 'dos_corps': 3}, decal={'torse': (0, -1)})),
+        (.4, P({'tete': -6, 'dos_corps': 5}, bras('p', 100, 104), decal={'torse': (0, -1), 'bras_p_haut': (0, -4)},
+               y=-1, sy=1.02)),
+        (.5, P({'tete': 2, 'dos_corps': -3}, bras('p', 104, 108), decal={'bras_p_haut': (0, 1)}, sx=1.04, sy=.95)),
+        (.62, P({'tete': -2, 'dos_corps': 2}, sy=1.02)),
+        (.8, P({'tete': -1, 'dos_corps': 1})),
+    ]
+    # le lancer : le JAVELOT. Le bras du disque armé haut derrière la tête, la
+    # lance pointée devant pour viser, puis tout le corps se déroule et lance.
+    LANCER = [
+        (0, P({'torse': -10, 'tete': -4, 'cuisse_p': -20, 'tibia_p': 10, 'cuisse_l': 16, 'tibia_l': 14, 'dos_corps': -8},
+              bras('l', -160, -120, -10), bras('p', 70, 160, -10), rot=-4, x=-2, sy=1.03)),
+        (.3, P({'torse': 16, 'tete': 6, 'cuisse_p': -26, 'tibia_p': 14, 'cuisse_l': 22, 'tibia_l': 18, 'dos_corps': 16},
+               bras('l', 10, 20, 18), bras('p', 130, 150, 18), rot=8, x=4, sx=1.05, sy=.95)),
+        (.6, P({'torse': 12, 'tete': 4, 'cuisse_p': -22, 'tibia_p': 12, 'cuisse_l': 18, 'tibia_l': 14, 'dos_corps': 8},
+               bras('l', 50, 70, 14), bras('p', 120, 130, 14), rot=6, x=3, sy=1.02)),
+        (1, P({})),
+    ]
+    # la charge : l'APPEL DU ZÉNITH. La lance levée au ciel, le regard en
+    # l'air, le disque bas derrière, campé large.
+    CHARGE = [
+        (0, P({})),
+        (1, P({'torse': -6, 'tete': -10, 'cuisse_p': -14, 'tibia_p': 10, 'cuisse_l': 14, 'tibia_l': 8, 'dos_corps': -6},
+              bras('p', -80, 100, -6), bras('l', 140, 150, -6), y=1, sy=1.03)),
     ]
     # la lance sous le bras, pointe devant : l'avant-bras vers l'arrière
     def fente(x, y, rot, jambes):
@@ -40,7 +63,6 @@ def poses(bras, cheffe):
                                              'dos_corps': 16 + 5 * math.sin(4 * math.pi * t)}
         if nom == 'etourdi': return {'dos_tete': 8 * math.sin(2 * math.pi * t), 'dos_corps': 6 * math.sin(2 * math.pi * t)}
         if nom in ('plongeon', 'a_terre'): return {'dos_corps': 10, 'dos_tete': 10}
-        if nom == 'lancer': return {'dos_corps': 10 if t < .3 else -4}
         return {}
 
     # en courant : la lance reste droite (l'avant-bras vertical), l'autre bras balance
@@ -48,6 +70,7 @@ def poses(bras, cheffe):
         return bras('p', 104 + 10 * s, 96 - corps * 0), bras('l', 92 - 36 * s, 62 - 44 * s, corps)
 
     ANIMS, TENIR = C.standard(bras, tenir=bras('l', 55, 5), jambes=1.0, dash=DASH, attente=ATTENTE, vivant=vivant,
+                              lancer=LANCER, charge=CHARGE,
                               course_rot=6, bras_course=bras_course)
     for n in ('attente', 'attente_tenir'):
         ANIMS[n]['duree'] = 2.8

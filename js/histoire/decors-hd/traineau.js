@@ -21,7 +21,8 @@
 // 520-600, pont 250-520 (planches en perspective), rambarde du fond y 236,
 // rambarde de devant y 520, l'attelage vers le wagon suivant à droite.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, NEIGE, BOIS, ROUGE, OR, ACIER, texte, halo, forme, cielNuit, vignette, ombreSol, Toile, fbm, hacher, lisse } from './pole.js';
+import { W, H, PAL, C, NEIGE, BOIS, ROUGE, OR, ACIER, texte, halo, forme, cielNuit, vignette, ombreSol, Toile, fbm, hacher, lisse,
+  preparerEtoiles, scintiller, etoileFilante, flamme, lutin } from './pole.js';
 
 export const BORNES = [50, 268, 910, 560];
 export const SORTIE = [870, 300, 960, 500];
@@ -115,23 +116,33 @@ function peindreAttelage(t) {
 }
 // Ce qui bouge : nuages qui filent, étoiles filantes, lanternes qui
 // balancent, paillettes
+const ETOILES = preparerEtoiles(90, 240, 14);
 const NUAGES = [];
 for (let i = 0; i < 22; i++) NUAGES.push({ x: hacher(i, 0, 75), y: 150 + hacher(i, 1, 75) * 110, r: 18 + hacher(i, 2, 75) * 36, v: 160 + hacher(i, 3, 75) * 220, bas: i > 15 });
+// Chaque nuage est peint une fois dans son petit sprite ; on le pose à sa place
+for (const N of NUAGES) {
+  const r = N.r, cy = N.bas ? 560 + (N.y - 150) * .3 : N.y, x0 = Math.floor(-1.9 * r) - 1, x1 = Math.ceil(1.9 * r) + 1;
+  const y0 = Math.max(0, Math.floor(cy - 1.35 * r)), y1 = Math.min(N.bas ? H : PONT0 + 4, Math.ceil(cy + .7 * r));
+  const l = x1 - x0, h = Math.max(0, y1 - y0), px = new Uint32Array(l * h);
+  for (let k = 0; k < 3; k++) {
+    const bx = (k - 1) * r * .9, by = cy - (k === 1 ? r * .35 : 0), rr = r * (k === 1 ? 1 : .75);
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const d = Math.hypot(x - bx, (y - by) * 1.3) / rr;
+      if (d >= 1 || y >= by + rr * .7) continue;
+      const haut = (y - (by - rr)) / (rr * 1.7);
+      if (d > .85 && ((x + y) & 1)) continue;
+      px[(y - y0) * l + x - x0] = haut < .25 ? C.i7 : haut < .55 ? C.i5 : C.i3;
+    }
+  }
+  N.sp = { px, l, h, x0, y0 };
+}
 function nuages(t, temps) {
   for (const N of NUAGES) {
-    const per = W + N.r * 6;
-    const cx = ((N.x * per - temps * N.v * (N.bas ? 2.2 : 1)) % per + per) % per - N.r * 3;
-    const cy = N.bas ? 560 + (N.y - 150) * .3 : N.y;
-    for (let k = 0; k < 3; k++) {
-      const bx = cx + (k - 1) * N.r * .9, by = cy - (k === 1 ? N.r * .35 : 0), r = N.r * (k === 1 ? 1 : .75);
-      for (let y = Math.max(0, Math.floor(by - r)); y < Math.min(N.bas ? H : PONT0 + 4, by + r * .7); y++) for (let x = Math.max(0, Math.floor(bx - r)); x < Math.min(W, bx + r); x++) {
-        const d = Math.hypot(x - bx, (y - by) * 1.3) / r;
-        if (d >= 1) continue;
-        const haut = (y - (by - r)) / (r * 1.7);
-        const c = haut < .25 ? C.i7 : haut < .55 ? C.i5 : C.i3;
-        if (d > .85 && ((x + y) & 1)) continue;
-        t.pt(x, y, c);
-      }
+    const per = W + N.r * 6, S = N.sp;
+    const cx = Math.round(((N.x * per - temps * N.v * (N.bas ? 2.2 : 1)) % per + per) % per - N.r * 3);
+    for (let y = 0; y < S.h; y++) {
+      const o = (S.y0 + y) * W;
+      for (let x = Math.max(0, -(cx + S.x0)); x < S.l; x++) { const X = cx + S.x0 + x; if (X >= W) break; const c = S.px[y * S.l + x]; if (c) t.px[o + X] = c; }
     }
   }
 }
@@ -139,6 +150,15 @@ function nuages(t, temps) {
 function convoi(t, temps) {
   for (let i = 0; i < 3; i++) {
     const per = W + 300, x = ((i * 380 - temps * (30 + i * 12)) % per + per) % per - 150, y = 60 + i * 34 + Math.sin(temps + i) * 4, s = .5 + i * .2;
+    // l'attelage de rennes, devant (à droite), au galop
+    for (let r = 0; r < 3; r++) {
+      const rx = Math.round(x + 4 * 46 * s + 8 + r * 26 * s), ry = Math.round(y + Math.sin(temps * 9 + r) * 1.5), g = Math.sin(temps * 14 + r * 1.3);
+      t.hl(rx, rx + Math.round(14 * s), ry, C.b2); t.hl(rx, rx + Math.round(14 * s), ry + 1, C.b1); t.hl(rx + 1, rx + Math.round(13 * s), ry + 2, C.b1);
+      const tx = rx + Math.round(14 * s); t.vl(tx, ry - 4, ry, C.b2); t.hl(tx, tx + 2, ry - 4, C.b2); t.pt(tx - 1, ry - 6, C.b3); t.pt(tx + 1, ry - 6, C.b3); t.pt(tx - 2, ry - 7, C.b3); t.pt(tx + 2, ry - 7, C.b3);
+      if (r === 2) t.pt(tx + 3, ry - 4, C.r4);
+      for (const [lx, ph] of [[rx + 1, 0], [rx + 3, 1], [rx + Math.round(12 * s), 2], [rx + Math.round(10 * s), 3]]) t.ligne(lx, ry + 2, lx + Math.round((ph & 1 ? g : -g) * 3), ry + 5, C.b1);
+      t.ligne(rx - 1, ry + 1, rx - Math.round(26 * s) + 1, ry + 1, C.o2);
+    }
     for (let k = 0; k < 4; k++) {
       const wx = Math.round(x + k * 46 * s), wy = Math.round(y);
       const l = Math.round(38 * s), h = Math.round(10 * s);
@@ -162,7 +182,10 @@ function lanternes(t, temps) {
     const bal = Math.sin(temps * 6 + lx) * 3;
     halo(t, lx + bal, 222, 40, C.l3, .45, 1);
     t.vl(lx, 216, 222, C.o2);
-    forme(t, lx - 5 + bal, 222, lx + 5 + bal, 236, (x, y) => (y < 224 || y > 233 ? C.o2 : ((x + y) & 3) ? C.l4 : C.l3));
+    forme(t, lx - 5 + bal, 222, lx + 5 + bal, 236, (x, y) => (y < 224 || y > 233 ? C.o2 : C.l2));
+    flamme(t, temps, Math.round(lx + bal), 233, 8, 2, lx);
+    // la flaque chaude sur le pont suit le balancement
+    halo(t, lx + bal * 4, 268, 60, C.l3, .3 + .06 * Math.sin(temps * 13 + lx), 2.6);
   }
 }
 // Le fanion du mât, qui claque au vent de la course
@@ -185,6 +208,44 @@ function devant(t, temps) {
     const q = (temps * 2 + hacher(i, 0, 79)) % 1, x = Math.round(W - 60 - q * 500 * hacher(i, 1, 79)), yy = Math.round(PONT1 + 30 - Math.sin(q * Math.PI) * 30 * hacher(i, 2, 79));
     t.pt(x, yy, q < .5 ? C.w : C.i5);
   }
+}
+// La poudrerie : la neige soulevée par la vitesse file au ras du pont
+const POUDRE = []; for (let i = 0; i < 26; i++) POUDRE.push({ y: PONT0 + 6 + hacher(i, 0, 90) * (PONT1 - PONT0 - 20), x: hacher(i, 1, 90), v: 500 + hacher(i, 2, 90) * 500, L: 30 + hacher(i, 3, 90) * 60 });
+function poudrerie(t, temps) {
+  for (const P of POUDRE) {
+    const x = ((P.x * (W + 200) - temps * P.v) % (W + 200) + W + 200) % (W + 200) - 100;
+    for (let k = 0; k < P.L; k++) { const xx = Math.round(x + k), yy = Math.round(P.y + Math.sin((x + k) * .05) * 3); if ((k & 1) === 0) t.teinte(xx, yy, PAL, C.i7, .5 * (1 - k / P.L)); }
+  }
+  // des flocons qui filent à l'horizontale dans le ciel, en trois couches
+  for (let i = 0; i < 90; i++) {
+    const c = i % 3, v = [700, 1100, 1700][c], y = Math.floor(hacher(i, 0, 91) * H);
+    if (y > PONT0 && y < PONT1 + 20 && c < 2) continue;
+    const x = Math.round(((hacher(i, 1, 91) * (W + 100) - temps * v) % (W + 100) + W + 100) % (W + 100) - 50), L = 3 + c * 5;
+    for (let k = 0; k < L; k++) t.teinte(x + k, y + (k >> 3), PAL, C.w, (c === 2 ? .9 : .6) * (1 - k / L));
+  }
+}
+// Le poêle du wagon suivant : sa fumée rabattue par la vitesse ; son hublot
+// allumé, où un lutin vient coller son nez
+function wagon(t, temps) {
+  const cx = 940, cy = 170;
+  t.rect(cx - 4, cy, 9, 12, C.m2); t.rect(cx - 6, cy - 3, 13, 4, C.m3); t.hl(cx - 6, cx + 6, cy - 3, C.m5);
+  for (let i = 0; i < 12; i++) {
+    const q = (temps * 1.4 + i / 12) % 1, x = cx - q * 220, y = cy - 6 - Math.sqrt(q) * 26 + Math.sin(temps * 5 + i) * 2, r = 3 + q * 10;
+    for (let yy = Math.floor(y - r); yy <= y + r; yy++) for (let xx = Math.floor(x - r * 1.6); xx <= x + r * 1.6; xx++) if (((xx + yy) & 1) && ((xx - x) / 1.6) ** 2 + (yy - y) ** 2 < r * r) t.teinte(xx, yy, PAL, C.i4, .45 * (1 - q));
+  }
+  if (Math.sin(temps * 9) > .3) { t.pt(cx + 1, cy - 6, C.l4); t.pt(cx - 2, cy - 9, C.l3); }
+  const hx = 944, hy = 250, fl = .5 + .5 * Math.sin(temps * 8) * Math.sin(temps * 3);
+  for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) { const d = x * x + y * y; if (d < 81) t.pt(hx + x, hy + y, d > 60 ? C.o3 : fl > .5 ? C.l4 : C.l3); }
+  if ((temps % 5) > 2.5) { lutin(t, hx - 4, hy - 6 + ((temps % 5) < 2.8 ? 6 : 0), C.v2, C.r3, 0, 1); for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) { const d = x * x + y * y; if (d >= 81 && d < 110) t.pt(hx + x, hy + y, C.o2); } }
+  halo(t, hx, hy, 30, C.l3, .3 * fl + .1, 1);
+}
+// La clochette du mât, qui balance et tinte
+function clochette(t, temps) {
+  const a = Math.sin(temps * 7) * .5, x = 480 + Math.round(Math.sin(a) * 10), y = 150 + Math.round(Math.cos(a) * 10);
+  t.ligne(480, 150, x, y, C.o2);
+  for (let k = 0; k < 7; k++) t.hl(x - 1 - (k >> 1), x + 1 + (k >> 1), y + k, k < 2 ? C.o5 : C.o4);
+  t.pt(x + Math.round(Math.sin(-a) * 2), y + 7, C.o2);
+  if (Math.abs(Math.sin(temps * 7)) > .97) halo(t, x, y + 4, 12, C.o5, .6, 1);
 }
 function paillettes(t, temps) {
   for (let i = 0; i < 70; i++) {
@@ -210,6 +271,8 @@ export function creer() {
   const pont = new Toile(W, H);
   function image(temps) {
     t.copier(FOND);
+    scintiller(t, temps, ETOILES);
+    etoileFilante(t, temps, 3.5, 10, 120, 13);
     convoi(t, temps);
     lignesVitesse(t, temps);
     nuages(t, temps);
@@ -218,6 +281,9 @@ export function creer() {
     rambarde(t, PONT0, 18);
     lanternes(t, temps);
     fanion(t, temps);
+    clochette(t, temps);
+    wagon(t, temps);
+    poudrerie(t, temps);
     paillettes(t, temps);
     devant(t, temps);
     void pont;

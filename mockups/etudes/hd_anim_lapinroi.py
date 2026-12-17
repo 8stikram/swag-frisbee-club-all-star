@@ -112,12 +112,42 @@ DASH = [
           bras('p', REPOS_BRAS['p'][0] + 50, corps=66), bras('l', 20, corps=66), rot=66, x=6)),
 ]
 
-# L'attente : il bombe le torse, se penche en arrière, savoure.
+# L'attente : le COUP DE SCEPTRE. Il lève le sceptre en gonflant le torse, le
+# menton en l'air… et le plante au sol d'un coup sec (tout le ventre
+# s'écrase), puis rebondit et savoure.
+RP0, RL0 = REPOS_BRAS['p'][0], REPOS_BRAS['l'][0]
 ATTENTE = [
     (0, P({})),
-    (.25, P({'torse': -2, 'tete': -2})),
-    (.5, P({'torse': -4, 'tete': -4}, sx=1.03, decal={'torse': (0, -1)})),
-    (.75, P({'torse': -2, 'tete': -1})),
+    (.16, P({'torse': -2, 'tete': -3, 'oreille_p': -4}, bras('p', RP0 + 6), decal={'bras_p_haut': (0, -2)},
+            sy=1.02)),
+    (.34, P({'torse': -5, 'tete': -8, 'oreille_p': -10, 'oreille_l': 8}, bras('p', RP0 + 10),
+            decal={'bras_p_haut': (0, -5), 'torse': (0, -1)}, sx=.98, sy=1.04)),
+    (.46, P({'torse': 2, 'tete': 3, 'oreille_p': 14, 'oreille_l': -14}, bras('p', RP0 - 2),
+            decal={'bras_p_haut': (0, 1)}, sx=1.07, sy=.92)),
+    (.58, P({'torse': -1, 'tete': -2, 'oreille_p': -6, 'oreille_l': 6}, sx=.98, sy=1.03)),
+    (.74, P({'torse': -3, 'tete': -4}, decal={'torse': (0, -1)})),
+    (.9, P({'torse': -1, 'tete': -1})),
+]
+
+# Le lancer : le revers MÉPRISANT. Il se penche en arrière, le disque armé
+# derrière la cape, puis le renvoie d'un revers en pointant le sceptre vers
+# l'adversaire, nez en l'air ; le ventre s'écrase au moment du coup.
+LANCER = [
+    (0, P({'torse': -10, 'tete': -8, 'cuisse_p': 6, 'cuisse_l': -4, 'oreille_p': -8, 'oreille_l': -6, 'cape': 10},
+          bras('l', 165), bras('p', RP0 - 16), rot=-3, x=-2, sx=.97, sy=1.04)),
+    (.3, P({'torse': 12, 'tete': -6, 'cuisse_p': -10, 'cuisse_l': 12, 'oreille_p': 10, 'oreille_l': 8, 'cape': 22},
+           bras('l', -20), bras('p', RP0 + 14), rot=6, x=3, sx=1.07, sy=.93)),
+    (.6, P({'torse': 6, 'tete': -10, 'cuisse_p': -6, 'cuisse_l': 8, 'oreille_p': 6, 'oreille_l': 4, 'cape': 6},
+           bras('l', 20), bras('p', RP0 + 8), rot=3, x=2, sy=1.03)),
+    (1, P({})),
+]
+
+# La charge : il BRANDIT le sceptre, haut et penché vers l'arrière, se ramasse
+# sur ses petites jambes, le disque caché derrière lui.
+CHARGE = [
+    (0, P({})),
+    (1, P({'torse': -8, 'tete': -10, 'cuisse_p': 10, 'cuisse_l': -8, 'oreille_p': -8, 'oreille_l': -6, 'cape': 14},
+          bras('p', RP0 - 20), bras('l', 150), decal={'bras_p_haut': (0, -6)}, rot=-3, y=2, sx=1.06, sy=.94)),
 ]
 
 
@@ -127,6 +157,7 @@ def bras_course(s, corps):
 
 
 ANIMS, TENIR = C.standard(bras, tenir=bras('l', 25), jambes=.7, vivant=vivant, dash=DASH, attente=ATTENTE,
+                          lancer=LANCER, charge=CHARGE,
                           tete_course=2, bras_course=bras_course)
 
 

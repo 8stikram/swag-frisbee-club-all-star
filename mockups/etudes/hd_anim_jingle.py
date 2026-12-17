@@ -115,10 +115,23 @@ def course(phi, tenir=False):
 # Le disque tenu : le gantelet remonte un peu devant la hanche.
 TENIR = {'bras_d_haut': -14, 'bras_d_avant': -38}
 
+# L'attente : il FAIT SONNER SA CLOCHE. Deux pichenettes du gantelet vers le
+# haut, à chaque « ding » il se tasse puis rebondit sur la pointe des pieds.
+def _ding(k, bras, **c):
+    ang = dict(pan_vole(k, 1.6)); ang.update(bras)
+    q = {'angles': ang}; q.update(c)
+    return q
+
+
 ATTENTE = [
     (0, {'angles': pan_vole(0, 0)}),
-    (.5, {'decal': {'torse': (0, 1)},
-          'angles': dict(pan_vole(.04, 1.6), bras_g_haut=4, bras_g_avant=-8, bras_d_haut=-3)}),
+    (.14, _ding(.04, {'bras_g_haut': -40, 'bras_g_avant': -50, 'torse': -2}, y=-1, sy=1.03)),
+    (.24, _ding(.06, {'bras_g_haut': -52, 'bras_g_avant': -80, 'torse': 2}, sx=1.05, sy=.95, decal={'torse': (0, 1)})),
+    (.36, _ding(.04, {'bras_g_haut': -20, 'bras_g_avant': -30}, y=-1, sy=1.02)),
+    (.48, _ding(.04, {'bras_g_haut': -40, 'bras_g_avant': -50, 'torse': -2}, y=-1, sy=1.03)),
+    (.58, _ding(.06, {'bras_g_haut': -52, 'bras_g_avant': -80, 'torse': 2}, sx=1.05, sy=.95, decal={'torse': (0, 1)})),
+    (.72, _ding(.02, {'bras_g_haut': -10, 'bras_g_avant': -14}, y=-1)),
+    (.86, {'angles': pan_vole(0, 0)}),
 ]
 
 

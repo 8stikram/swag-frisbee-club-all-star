@@ -213,11 +213,20 @@ def course(phi, tenir=False):
 
 
 # L'attente : il rebondit sur ses appuis, la queue remue, une oreille frémit.
+# L'attente : il ABOIE deux fois (museau levé, puis jeté en avant, tout le
+# corps qui suit), puis SE SECOUE comme un chien mouillé, oreilles au vent.
+def _secoue(k):
+    return pose({'torse': 6 * k, 'tete': -10 * k, 'queue': 14 * k, 'oreille_p': -24 * k}, rot=3 * k, x=k)
+
+
 ATTENTE = [
     (0, pose({'queue': -7})),
-    (.4, pose({'queue': 6, 'tete': 2}, decal={'torse': (0, 1)})),
-    (.65, pose({'queue': 3, 'tete': 1, 'oreille_p': -16}, decal={'torse': (0, 1)})),
-    (.8, pose({'queue': -2})),
+    (.1, pose({'tete': -8, 'queue': 8}, y=-1, sy=1.03)),
+    (.18, pose({'tete': 6, 'torse': 3, 'queue': 12, 'oreille_p': -14}, x=1, sx=1.05, sy=.95)),
+    (.27, pose({'tete': -8, 'queue': 6}, y=-1, sy=1.03)),
+    (.35, pose({'tete': 6, 'torse': 3, 'queue': 12, 'oreille_p': -14}, x=1, sx=1.05, sy=.95)),
+    (.5, _secoue(1)), (.58, _secoue(-1)), (.66, _secoue(1)), (.74, _secoue(-.6)),
+    (.86, pose({'queue': -2}, decal={'torse': (0, 1)})),
 ]
 
 

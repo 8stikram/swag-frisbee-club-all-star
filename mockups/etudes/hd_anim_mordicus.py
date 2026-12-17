@@ -101,14 +101,22 @@ def griffe_levee(corps):
     return bras('l', -112, -150, corps)
 
 
-# L'attente : il souffle. Le dos se soulève, la tête pique, les bras balancent.
+# L'attente : il GRATTE LE SOL comme un taureau. La patte proche racle deux
+# fois vers l'arrière, la tête basse, puis il relève le museau et souffle.
+def gratte(k, cuisse, tibia, tete, **c):
+    return P({'torse': 4 + k, 'tete': tete, 'cuisse_p': cuisse, 'tibia_p': tibia},
+             bras('p', RP[0] + 4, RP[1] + 6, 4 + k), bras('l', RL[0] + 3, RL[1] + 4, 4 + k), **c)
+
+
 ATTENTE = [
     (0, P({'tete': 0}, bras('p', RP[0], RP[1]), bras('l', RL[0], RL[1]))),
-    (.25, P({'torse': -2, 'tete': -3}, bras('p', RP[0] - 3, RP[1] - 4, -2), bras('l', RL[0] - 2, RL[1] - 5, -2),
-            sy=1.03, decal={'torse': (0, -1)})),
-    (.5, P({'torse': -3, 'tete': -4}, bras('p', RP[0] - 4, RP[1] - 6, -3), bras('l', RL[0] - 3, RL[1] - 6, -3),
-           sy=1.04, decal={'torse': (0, -1)})),
-    (.75, P({'torse': 1, 'tete': 3}, bras('p', RP[0] + 2, RP[1] + 3, 1), bras('l', RL[0] + 2, RL[1] + 3, 1), y=1)),
+    (.12, gratte(0, -28, 30, 5, y=-1)),
+    (.24, gratte(2, 26, 4, 7, sx=1.04, sy=.96, y=1)),
+    (.36, gratte(0, -26, 28, 5, y=-1)),
+    (.48, gratte(2, 24, 4, 7, sx=1.04, sy=.96, y=1)),
+    (.62, P({'torse': -3, 'tete': -6}, bras('p', RP[0] - 4, RP[1] - 6, -3), bras('l', RL[0] - 3, RL[1] - 6, -3),
+            sy=1.04, decal={'torse': (0, -1)})),
+    (.8, P({'torse': -1, 'tete': -2}, bras('p', RP[0] - 1, RP[1] - 2, -1), bras('l', RL[0] - 1, RL[1] - 2, -1))),
 ]
 
 
@@ -128,29 +136,30 @@ LANCER = [
     (1, P({})),
 ]
 
-# La charge : il se dresse, bras levés, et rugit.
+# La charge : TÊTE BAISSÉE. Il rentre la tête dans les épaules, se ramasse
+# très bas, les bras rejetés en arrière, prêt à foncer.
 CHARGE = [
     (0, P({})),
-    (1, P({'torse': -12, 'tete': -10, 'cuisse_p': -10, 'tibia_p': 10, 'cuisse_l': 8, 'tibia_l': 6},
-          bras('p', -60, -96, -14), bras('l', -40, -84, -14), rot=-4, y=-1, sy=1.04)),
+    (1, P({'torse': 16, 'tete': 18, 'cuisse_p': -30, 'tibia_p': 40, 'cuisse_l': -14, 'tibia_l': 34},
+          bras('p', 150, 120, 20), bras('l', 140, 110, 20), rot=6, x=-2, y=1, sx=1.08, sy=.92)),
 ]
 
 
-# Le dash : le bond, griffes devant.
-def bond(y, rot, ecart):
-    return P({'torse': 6, 'tete': -10, 'cuisse_p': 40, 'tibia_p': 30, 'cuisse_l': 58, 'tibia_l': 20},
-             bras('p', -14 + ecart, 10 + ecart, rot + 6), bras('l', -2 - ecart, 22 - ecart, rot + 6), rot=rot, x=6, y=y)
+# Le dash : le COUP DE BOUTOIR, tête la première : ramassé, il se jette en
+# avant, la tête en bélier, les bras rejetés derrière ; il percute et s'écrase.
+def boutoir(rot, x, y, cp, tp, cl, tl, **c):
+    return P({'torse': 22, 'tete': 20, 'cuisse_p': cp, 'tibia_p': tp, 'cuisse_l': cl, 'tibia_l': tl},
+             bras('p', 160, 140, rot + 22), bras('l', 150, 130, rot + 22), rot=rot, x=x, y=y, **c)
 
 
 DASH = [
-    (0, P({'torse': 10, 'tete': 4, 'cuisse_p': -30, 'tibia_p': 46, 'cuisse_l': -20, 'tibia_l': 40},
-          bras('p', 120, 80, 10), bras('l', 100, 70, 10), y=4, sx=1.08, sy=.9)),
-    (.2, bond(-10, 24, 0)),
-    (.45, bond(-12, 30, 10)),
-    (.7, P({'torse': 18, 'tete': 6, 'cuisse_p': -30, 'tibia_p': 30, 'cuisse_l': 20, 'tibia_l': 20},
-           bras('p', 70, 100, 22), bras('l', 60, 96, 22), rot=12, x=5, y=2)),
-    (1, P({'torse': 12, 'tete': 4, 'cuisse_p': -24, 'tibia_p': 24, 'cuisse_l': 16, 'tibia_l': 16},
-          bras('p', 100, 90, 14), bras('l', 80, 90, 14), rot=8, x=4, y=1)),
+    (0, P({'torse': 10, 'tete': 12, 'cuisse_p': -30, 'tibia_p': 46, 'cuisse_l': -20, 'tibia_l': 40},
+          bras('p', 140, 110, 10), bras('l', 130, 100, 10), y=4, sx=1.1, sy=.9)),
+    (.2, boutoir(16, 6, -2, -40, 20, 40, 30, sx=1.06, sy=.95)),
+    (.45, boutoir(18, 8, -1, 30, 40, -30, 20)),
+    (.7, boutoir(12, 7, 1, -20, 30, 20, 20, sx=1.1, sy=.92)),
+    (1, P({'torse': 12, 'tete': 8, 'cuisse_p': -24, 'tibia_p': 24, 'cuisse_l': 16, 'tibia_l': 16},
+          bras('p', 110, 90, 14), bras('l', 90, 90, 14), rot=8, x=4, y=1)),
 ]
 
 ANIMS, TENIR = C.standard(bras, tenir=bras('l', 20, 0), jambes=.8, dash=DASH, attente=ATTENTE, course_rot=12,

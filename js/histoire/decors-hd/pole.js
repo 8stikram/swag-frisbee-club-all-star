@@ -175,3 +175,65 @@ export function yeuxCaches(t, temps, x, y, ph = 0, c = C.l4) {
   if (cligne) { t.hl(x, x + 1, y + 1, C.k); t.hl(x + 5, x + 6, y + 1, C.k); return; }
   t.rect(x, y, 2, 2, c); t.rect(x + 5, y, 2, 2, c);
 }
+
+// ---- Ce qui bouge, partagé par les salles --------------------------------
+// Des étoiles qui scintillent (n étoiles tirées dans le ciel, y < yMax)
+export function preparerEtoiles(n, yMax, graine, x0 = 0, x1 = W) {
+  const L = [];
+  for (let i = 0; i < n; i++) L.push({ x: Math.floor(x0 + hacher(i, 0, graine) * (x1 - x0)), y: Math.floor(4 + hacher(i, 1, graine) * yMax), ph: hacher(i, 2, graine) * 9, f: 1.5 + hacher(i, 3, graine) * 3 });
+  return L;
+}
+export function scintiller(t, temps, L) {
+  for (const E of L) {
+    const s = Math.sin(temps * E.f + E.ph);
+    if (s < .55) continue;
+    t.pt(E.x, E.y, C.w);
+    if (s > .85) { t.pt(E.x - 1, E.y, C.i6); t.pt(E.x + 1, E.y, C.i6); t.pt(E.x, E.y - 1, C.i6); t.pt(E.x, E.y + 1, C.i6); if (s > .97) { t.pt(E.x - 2, E.y, C.i4); t.pt(E.x + 2, E.y, C.i4); } }
+  }
+}
+// Une étoile filante toutes les `per` secondes, dans la bande y0-y1
+export function etoileFilante(t, temps, per = 5, y0 = 10, y1 = 120, graine = 7) {
+  const n = Math.floor(temps / per), u = (temps - n * per) / .7;
+  if (u > 1) return;
+  const x = 120 + hacher(n, 0, graine) * (t.l - 240), y = y0 + hacher(n, 1, graine) * (y1 - y0);
+  const hx = x - u * 160, hy = y + u * 60;
+  for (let k = 0; k < 26; k++) t.teinte(Math.round(hx + k * 2.6), Math.round(hy - k), PAL, C.w, (1 - k / 26) * (1 - u * .6));
+  t.pt(Math.round(hx), Math.round(hy), C.w);
+}
+// La neige en trois couches : loin (fine, lente), milieu, près (gros flocons rapides, traînés)
+export function preparerNeigeCouches(n, graine) {
+  return [preparerFlocons(n, graine), preparerFlocons(n >> 1, graine + 1), preparerFlocons(n >> 3, graine + 2)];
+}
+export function neigeCouches(t, temps, C3, vent = 20) {
+  const [loin, mil, pres] = C3;
+  for (const F of loin) {
+    const y = ((F.y * H + temps * F.v * .35) % H + H) % H, x = ((F.x * t.l - temps * vent * .5 + Math.sin(temps + F.ph) * 4) % t.l + t.l) % t.l;
+    t.teinte(x, y, PAL, C.i6, .5);
+  }
+  neigeQuiTombe(t, temps, mil, vent);
+  for (const F of pres) {
+    const y = ((F.y * H + temps * F.v * 2.2) % H + H) % H, x = ((F.x * (t.l + 100) - temps * vent * 2.5 + Math.sin(temps * 1.1 + F.ph) * 14) % (t.l + 100) + t.l + 100) % (t.l + 100) - 50;
+    const xi = Math.round(x), yi = Math.round(y);
+    t.rect(xi, yi, 3, 3, C.w); t.pt(xi - 1, yi + 1, C.i7); t.pt(xi + 3, yi + 1, C.i7); t.pt(xi + 1, yi - 1, C.i7); t.pt(xi + 1, yi + 3, C.i7);
+    t.teinte(xi + 1, yi - 3, PAL, C.w, .5); t.teinte(xi + 1, yi - 5, PAL, C.w, .25);
+  }
+}
+// Une flamme qui danse (base cx, by ; hauteur h ; largeur demi-l)
+export function flamme(t, temps, cx, by, h, l, ph = 0) {
+  for (let i = -l; i <= l; i++) {
+    const hm = h * (1 - Math.abs(i) / (l + 1)) * (.65 + .35 * Math.sin(temps * 11 + i * 1.7 + ph)) + 2 * Math.sin(temps * 23 + i * 3 + ph);
+    for (let j = 0; j < hm; j++) {
+      const f = j / hm, x = cx + i + Math.round(Math.sin(temps * 9 + j * .5 + ph) * (j / 8));
+      t.pt(x, by - j, f < .3 ? C.l4 : f < .6 ? C.l3 : f < .85 ? C.l2 : C.r3);
+    }
+  }
+}
+// Un lutin (silhouette 9×16) : bonnet pointu, visage, corps. dx : décalage du bout du bonnet
+export function lutin(t, x, y, corps = C.v2, bonnet = C.r3, dx = 0, face = 1) {
+  for (let k = 0; k < 6; k++) t.hl(x + 4 - (k >> 1) + Math.round(dx * (1 - k / 6)), x + 4 + (k >> 1) + Math.round(dx * (1 - k / 6)), y + k, bonnet);
+  t.pt(x + 4 + dx, y - 1, C.w);
+  t.hl(x + 1, x + 7, y + 6, C.w);
+  t.rect(x + 2, y + 7, 5, 4, face ? C.r5 : C.b0); if (face) { t.pt(x + 3, y + 8, C.k); t.pt(x + 5, y + 8, C.k); t.pt(x + 6, y + 9, C.r4); }
+  t.rect(x + 1, y + 11, 7, 4, corps); t.hl(x + 1, x + 7, y + 13, C.k); t.pt(x + 4, y + 13, C.o4);
+  t.rect(x + 2, y + 15, 2, 1, C.b1); t.rect(x + 5, y + 15, 2, 1, C.b1);
+}

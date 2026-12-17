@@ -22,7 +22,7 @@
 // hors d'atteinte), cierges x 60 et 900, sol de glace 250-600 avec le sceau
 // (480, 420). Pas de sortie : SORTIE à null.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, GLACE, OR, ACIER, ROUGE, texte, halo, forme, vignette, ombreSol, Toile, fbm, hacher, lisse } from './pole.js';
+import { W, H, PAL, C, GLACE, OR, ACIER, ROUGE, texte, halo, forme, vignette, ombreSol, Toile, fbm, hacher, lisse, flamme } from './pole.js';
 
 export const BORNES = [50, 262, 910, 588];
 export const SORTIE = null;
@@ -180,6 +180,15 @@ function cloches(t, temps) {
     }
     peindreCloche(t, Math.round(bx), Math.round(by), K.s, 1, -Math.sin(temps * .9 + i * 1.3 - .6));
     halo(t, bx - 10 * K.s, by + 30 * K.s, 30 * K.s, C.o5, .25 + .15 * Math.sin(temps * 2 + i), 1);
+    // un éclat qui glisse sur l'or quand la cloche passe dans la lumière
+    const gl = Math.round(bx + Math.sin(temps * .9 + i * 1.3) * 26 * K.s);
+    for (let y = Math.round(by + 14 * K.s); y < by + 70 * K.s; y++) { t.teinte(gl, y, PAL, C.w, .55); t.teinte(gl + 1, y, PAL, C.o5, .4); }
+    // son reflet dans la glace polie du sol : une tache d'or qui oscille
+    const ry = SOL + 6, LR = 46 * K.s;
+    for (let y = 0; y < LR; y += 2) {
+      const f = 1 - y / LR, w = 22 * K.s * (.6 + .4 * f), dx = Math.sin(temps * 3 + y * .4) * 1.5 * (1 - f) + (bx - K.x) * .7;
+      for (let x = Math.round(K.x + dx - w); x < K.x + dx + w; x++) if ((x + y) & 1) t.teinte(x, ry + y, PAL, C.o4, .55 * f * (1 - Math.abs(x - K.x - dx) / w));
+    }
   }
 }
 function rayons(t, temps) {
@@ -193,19 +202,48 @@ function rayons(t, temps) {
   }
 }
 const GIVRE = [];
-for (let i = 0; i < 90; i++) GIVRE.push({ x: hacher(i, 0, 86), y: hacher(i, 1, 86), v: 6 + hacher(i, 2, 86) * 14, ph: hacher(i, 3, 86) * 6 });
+for (let i = 0; i < 160; i++) GIVRE.push({ x: hacher(i, 0, 86), y: hacher(i, 1, 86), v: 6 + hacher(i, 2, 86) * 14, ph: hacher(i, 3, 86) * 6 });
 function givre(t, temps) {
   for (const G of GIVRE) {
     const y = ((G.y * H - temps * G.v) % H + H) % H, x = G.x * W + Math.sin(temps * .7 + G.ph) * 10;
-    if (Math.sin(temps * 3 + G.ph) > .2) t.pt(Math.round(x), Math.round(y), C.i7);
+    if (Math.sin(temps * 3 + G.ph) > .2) {
+      const dans = lumRose(x, y) > .45;
+      t.pt(Math.round(x), Math.round(y), dans ? C.w : C.i5);
+      if (dans && Math.sin(temps * 3 + G.ph) > .85) { t.pt(Math.round(x) - 1, Math.round(y), C.g4); t.pt(Math.round(x) + 1, Math.round(y), C.g4); t.pt(Math.round(x), Math.round(y) - 1, C.g4); t.pt(Math.round(x), Math.round(y) + 1, C.g4); }
+    }
   }
+}
+// La rosace : les verres scintillent, la cloche du milieu respire
+function rosace(t, temps) {
+  const { x: cx, y: cy, r: R } = ROSE;
+  halo(t, cx, cy, R * .5, C.o5, .2 + .15 * Math.sin(temps * 1.5), 1);
+  for (let i = 0; i < 14; i++) {
+    const a = hacher(i, 0, 92) * 6.28, d = R * (.6 + hacher(i, 1, 92) * .3), s = Math.sin(temps * 2.5 + i * 1.9);
+    if (s > .6) { const x = Math.round(cx + Math.cos(a) * d), y = Math.round(cy + Math.sin(a) * d); t.teinte(x, y, PAL, C.w, .8); t.teinte(x - 1, y, PAL, C.w, .4); t.teinte(x + 1, y, PAL, C.w, .4); t.teinte(x, y - 1, PAL, C.w, .4); t.teinte(x, y + 1, PAL, C.w, .4); }
+  }
+}
+// Le sceau du Croupier : une lueur qui court le long des maillons
+function sceau(t, temps) {
+  for (let k = 0; k < 3; k++) {
+    const a0 = temps * .8 + k * 2.094;
+    for (let j = 0; j < 40; j++) {
+      const an = a0 - j * .02, x = Math.round(480 + Math.cos(an) * 150), y = Math.round(420 + Math.sin(an) * 52);
+      t.teinte(x, y, PAL, C.g4, .7 * (1 - j / 40)); t.teinte(x, y - 1, PAL, C.g4, .4 * (1 - j / 40));
+    }
+  }
+  // et les rayures de la glace qui accrochent un éclat ici et là
+  for (let i = 0; i < 12; i++) { const x = Math.floor(hacher(i, 0, 93) * W), y = SOL + 10 + Math.floor(hacher(i, 1, 93) * 330); if (Math.sin(temps * 3 + i * 2.7) > .9) { t.pt(x, y, C.w); t.pt(x - 1, y, C.g4); t.pt(x + 1, y, C.g4); t.pt(x, y - 1, C.g4); t.pt(x, y + 1, C.g4); } }
 }
 function flammes(t, temps) {
   for (const cx of [60, 900]) for (let k = 0; k < 5; k++) {
     const x = cx + (k - 2) * 10, h = 18 + ((k * 7) % 5) * 6, y = SOL + 28 - h;
-    const f = Math.sin(temps * 14 + k * 3) > 0 ? 1 : 0;
-    t.pt(x, y - 1, C.k); t.rect(x - 1, y - 5 - f, 3, 3, C.l3); t.pt(x, y - 6 - f, C.l4); t.pt(x, y - 3, C.w);
-    halo(t, x, y - 4, 14, C.l3, .3, 1);
+    t.pt(x, y - 1, C.k);
+    flamme(t, temps, x, y - 2, 10, 1, k * 2 + cx);
+    halo(t, x, y - 4, 16, C.l3, .3 + .1 * Math.sin(temps * 13 + k), 1);
+    // le reflet tremblant de la flamme dans la glace
+    for (let j = 0; j < 14; j += 2) t.teinte(x + Math.round(Math.sin(temps * 6 + j + k) * 1), SOL + 40 + j, PAL, C.l3, .5 * (1 - j / 14));
+    // un fil de fumée
+    for (let j = 0; j < 18; j++) t.teinte(x + Math.round(Math.sin(temps * 2 + j * .3 + k) * j * .2), y - 10 - j, PAL, C.i5, .25 * (1 - j / 18));
   }
 }
 
@@ -226,6 +264,8 @@ export function creer() {
   function image(temps) {
     t.copier(FOND);
     rayons(t, temps);
+    rosace(t, temps);
+    sceau(t, temps);
     cloches(t, temps);
     flammes(t, temps);
     givre(t, temps);
