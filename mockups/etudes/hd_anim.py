@@ -29,6 +29,17 @@ L, H = 64, 80
 BL, BH, OX, OY = 128, 104, 24, 16
 
 
+def gabarit(base=(64, 80)):
+    """La taille de base du dessin. 64x80 pour tous ; un grand (Kyubi, le
+    lion, le hibou) peut être DESSINÉ plus grand (BASE = (96, 120) dans sa
+    fiche) : plus de pixels, chacun de la même taille à l'écran. La boîte de
+    sortie et ses marges grandissent d'autant."""
+    global L, H, BL, BH, OX, OY
+    L, H = base
+    f = L / 64
+    BL, BH, OX, OY = round(128 * f), round(104 * f), round(24 * f), round(16 * f)
+
+
 # Le perso en cours : sa fiche (module hd_anim_<nom>), choisie par utiliser().
 P = None
 RIGS = {}
@@ -39,6 +50,7 @@ def utiliser(nom):
     sys.path.insert(0, ICI)
     P = importlib.import_module('hd_anim_' + nom)
     RIGS = {}
+    gabarit(getattr(P, 'BASE', (64, 80)))
     if getattr(P, 'AU_SOL', None) and not getattr(P, '_au_sol_fait', False):
         caler_au_sol()
         P._au_sol_fait = True
@@ -72,8 +84,8 @@ def caler_au_sol():
             for _ in range(8):
                 img = poser(pieces, en_radians(q))
                 bas = max(y for y, r in enumerate(img) if r.strip('.'))
-                if bas == OY + 79 or (lever and bas < OY + 79): break
-                q['y'] = q.get('y', 0) + (OY + 79 - bas)
+                if bas == OY + H - 1 or (lever and bas < OY + H - 1): break
+                q['y'] = q.get('y', 0) + (OY + H - 1 - bas)
 
 
 def sans_accent(s):
@@ -464,6 +476,8 @@ def exporter():
         variantes[v] = {'boite': t['boite'], 'g': t['g']}
     donnees = {
         'boite': {'l': BL, 'h': BH, 'ox': OX, 'oy': OY},
+        # un grand dessiné plus grand que 64x80 (absent : 64x80)
+        **({'base': {'l': L, 'h': H}} if (L, H) != (64, 80) else {}),
         'racine': {'nom': P.RACINE[0], 'pivot': P.RACINE[1]},
         'redresser': P.REDRESSER,
         'variante': P.VARIANTE_PIECE,

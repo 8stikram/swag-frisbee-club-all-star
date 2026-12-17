@@ -459,7 +459,7 @@ async function accueil($) {
   await $(tousVaincus());
   // LE LION MÉCANIQUE défonce le sas
   cine(true); calmer(); figer(bande);
-  const li = ajouterEnnemi({ type: 'boss', boss: true, x: 980, y: 330, ...dessin('lion_meca'), face: -1, vie: vieBoss(640), entree: false, rayon: 38, nom: 'LE LION MÉCANIQUE', invuln: true, taille: 1.45, lourd: true });
+  const li = ajouterEnnemi({ type: 'boss', boss: true, x: 980, y: 330, ...dessin('lion_meca'), face: -1, vie: vieBoss(640), entree: false, rayon: 38, nom: 'LE LION MÉCANIQUE', invuln: true, taille: .97, lourd: true });
   li.ia = () => { };
   M.secousse = 20; son('sixpaths');
   cadrePerso(li, 1.6, 1);
@@ -554,7 +554,7 @@ async function arene($) {
     D('noe', 'Il était très bien, ce ventriloque. KUCHIYOSE… NO… TRUC !'),
   ]));
   M.flash = 1; M.flashCouleur = '#ff7a1a'; M.secousse = 24; son('sixpaths');
-  const ky = ajouterEnnemi({ type: 'boss', boss: true, x: 480, y: 300, ...dessin('kyubi_smasher'), face: 1, vie: vieBoss(1100), entree: false, rayon: 40, nom: 'KYUBI-SMASHER', invuln: true, taille: 1.5, lourd: true });
+  const ky = ajouterEnnemi({ type: 'boss', boss: true, x: 480, y: 300, ...dessin('kyubi_smasher'), face: 1, vie: vieBoss(1100), entree: false, rayon: 40, nom: 'KYUBI-SMASHER', invuln: true, taille: 1, lourd: true });
   ky.ia = () => { };
   cadrePerso(ky, 1.7, 1);
   ralenti(.3, 1100);
@@ -820,7 +820,7 @@ async function ciel($) {
   const j = entrerSalle(S); objectif('');
   for (const q of M.joueurs) if (q.rollers && !q.rollersOn) { q.vitesse = Math.round(q.vitesse * 1.2); q.rollersOn = true; }
   const bande = appelerBande(j);
-  const du = ajouterEnnemi({ type: 'boss', boss: true, x: 480, y: 250, ...dessin('duolinguo'), face: 1, vie: vieBoss(1300), entree: false, rayon: 42, nom: 'DUOLINGUO', invuln: true, taille: 1.6 });
+  const du = ajouterEnnemi({ type: 'boss', boss: true, x: 480, y: 250, ...dessin('duolinguo'), face: 1, vie: vieBoss(1300), entree: false, rayon: 42, nom: 'DUOLINGUO', invuln: true, taille: 1.07 });
   du.ia = () => { };
   const CLOS = [[190, 450], [770, 450], [480, 530]];
   const props = CLOS.map(([x, y]) => propDessine('cloNotif', [x, y], { x, y: 0, sol: true }));

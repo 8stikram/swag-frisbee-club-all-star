@@ -67,6 +67,17 @@ import { LUTIN_HD } from './donnees/lutin.js';
 import { SOLDAT_PLOMB_HD } from './donnees/soldat_plomb.js';
 import { CASSE_NOISETTE_HD } from './donnees/casse_noisette.js';
 import { PERE_NOEL_HD } from './donnees/pere_noel.js';
+// chapitre 6 « Laser Game » : les alliés, les ennemis, les boss
+import { FLO_HD } from './donnees/flo.js';
+import { NOE_HD } from './donnees/noe.js';
+import { MATA_HD } from './donnees/mata.js';
+import { MASSINE_HD } from './donnees/massine.js';
+import { KYUBI_SMASHER_HD } from './donnees/kyubi_smasher.js';
+import { DUOLINGUO_HD } from './donnees/duolinguo.js';
+import { HERISSON_VIRUS_HD } from './donnees/herisson_virus.js';
+import { JOUEUR_LASER_HD } from './donnees/joueur_laser.js';
+import { LION_MECA_HD } from './donnees/lion_meca.js';
+import { KAD_PANE_HD } from './donnees/kad_pane.js';
 
 // Les trois autres Gardiens du Ch'Nord : le dessin HD de la Fricadelle,
 // repeint. Armure (W S T U V et q r s t u), plaques (c d e f g A) et lueur des
@@ -93,7 +104,8 @@ export const DONNEES = {
   rakkor: RAKKOR_HD, cheffe_rakkor: CHEFFE_RAKKOR_HD, taureau76: TAUREAU76_HD,
   mrfeast: MRFEAST_HD, batisseur: BATISSEUR_HD, hurleur: HURLEUR_HD, pompeur: POMPEUR_HD,
   marco_targon: MARCO_TARGON_HD, marco_soude: MARCO_SOUDE_HD, marco_final: MARCO_FINAL_HD, alberto_targon: ALBERTO_TARGON_HD, alberto_beau: ALBERTO_BEAU_HD, edouard_bave: EDOUARD_BAVE_HD, edouard_os: EDOUARD_OS_HD,
-  bonhomme: BONHOMME_HD, lutin: LUTIN_HD, soldat_plomb: SOLDAT_PLOMB_HD, casse_noisette: CASSE_NOISETTE_HD, pere_noel: PERE_NOEL_HD
+  bonhomme: BONHOMME_HD, lutin: LUTIN_HD, soldat_plomb: SOLDAT_PLOMB_HD, casse_noisette: CASSE_NOISETTE_HD, pere_noel: PERE_NOEL_HD,
+  flo: FLO_HD, noe: NOE_HD, mata: MATA_HD, massine: MASSINE_HD, kyubi_smasher: KYUBI_SMASHER_HD, duolinguo: DUOLINGUO_HD, herisson_virus: HERISSON_VIRUS_HD, joueur_laser: JOUEUR_LASER_HD, lion_meca: LION_MECA_HD, kad_pane: KAD_PANE_HD
 };
 
 const SCALE = 1.6;                 // celui de render.js
@@ -311,8 +323,12 @@ export function creerPerso(D, pal = D.pal) {
   }
 
   // K propre au perso : sa fiche peut le grandir un peu (Mamie, Isaac), depuis les pieds.
-  const KP = K * (D.echelle || 1);
-  return { D, BL, BH, OX, OY, K: KP, PIECES, FLOTTE, image, poser, peindre, disqueDe, point, toile: () => toile(BL, BH) };
+  // Un grand (Kyubi, le lion, le hibou) est DESSINÉ plus grand (base 96×120
+  // au lieu de 64×80) : plus de pixels, chacun de la taille de ceux des autres.
+  const BW = (D.base && D.base.l) || 64, BHd = (D.base && D.base.h) || 80;
+  const KP = K * (D.echelle || 1);   // même taille de pixel pour tous : le grand fait 1,5× l’écran
+  // MX, MY : le point entre ses pieds (bas du milieu de son dessin), dans la boîte
+  return { D, BL, BH, OX, OY, BW, BHd, MX: OX + BW / 2, MY: OY + BHd, K: KP, PIECES, FLOTTE, image, poser, peindre, disqueDe, point, toile: () => toile(BL, BH) };
 }
 
 // ---- Les chromas : une tenue qui ne change que les couleurs -----------------
@@ -545,7 +561,7 @@ function dessinerFlotte(g, p, G, H, st, Kd, sansRetard) {
   }
   const [fx, fy] = st.flotte;
   const x = Math.round(fx) + dx - F.px, y = Math.round(fy) + dy - F.py;
-  g.drawImage(F.c, (x - H.OX - 32) * Kd, (y - H.OY - 80) * Kd, F.w * Kd, F.h * Kd);
+  g.drawImage(F.c, (x - H.MX) * Kd, (y - H.MY) * Kd, F.w * Kd, F.h * Kd);
 }
 
 // La silhouette recolorée (traînée, Six Paths) : la couleur posée sur l'image
@@ -589,7 +605,7 @@ export function dessinerHD(g, p, fr, G) {
   const Kd = st.K = kNet(g, H);
   g.imageSmoothingEnabled = false;
   if (p.alphaHD !== undefined) g.globalAlpha *= p.alphaHD;
-  g.drawImage(img, -(H.OX + 32) * Kd, -(H.OY + 80) * Kd, H.BL * Kd, H.BH * Kd);
+  g.drawImage(img, -H.MX * Kd, -H.MY * Kd, H.BL * Kd, H.BH * Kd);
   dessinerFlotte(g, p, G, H, st, Kd, false);
   g.restore();
   return true;
@@ -604,7 +620,7 @@ export function mainHD(p, G) {
   const st = etat(p, H);
   if (!st.main) return null;
   const [bx, by] = st.main;
-  return { x: p.x + p.face * (bx - H.OX - 32) * st.K, y: p.y + 30 * SCALE + (by - H.OY - 80) * st.K };
+  return { x: p.x + p.face * (bx - H.MX) * st.K, y: p.y + 30 * SCALE + (by - H.MY) * st.K };
 }
 
 // Les fantômes du dash reprennent l'image du moment, teintée si le perso a
@@ -624,7 +640,7 @@ export function fantomeHD(g, p, gh, G) {
   if (gh.face < 0) g.scale(-1, 1);
   const Kd = kNet(g, H);
   g.imageSmoothingEnabled = false;
-  g.drawImage(img, -(H.OX + 32) * Kd, -(H.OY + 80) * Kd, H.BL * Kd, H.BH * Kd);
+  g.drawImage(img, -H.MX * Kd, -H.MY * Kd, H.BL * Kd, H.BH * Kd);
   dessinerFlotte(g, p, G, H, st, Kd, true);
   g.restore();
   return true;
@@ -646,9 +662,9 @@ export function imageHD(ck, nom = 'attente', t = 0, skin = null) {
     g.drawImage(c, 0, 0);
     g.drawImage(H.FLOTTE.c, Math.round(c.flotte[0]) - H.FLOTTE.px, Math.round(c.flotte[1]) - H.FLOTTE.py - 2);
     d.main = c.main; d.avecFlotte = true;
-    return { c: d, ox: H.OX + 32, oy: H.OY + 80, K: H.K, H };
+    return { c: d, ox: H.MX, oy: H.MY, K: H.K, H };
   }
-  return { c, ox: H.OX + 32, oy: H.OY + 80, K: H.K, H };
+  return { c, ox: H.MX, oy: H.MY, K: H.K, H };
 }
 // Le nombre d'images d'une animation (pour les jouer en boucle dans un menu).
 export function nbImages(ck, nom) {
@@ -665,8 +681,9 @@ export function portraitHD(ck, skin = null) {
   const im = imageHD(ck, 'attente', 0, skin);
   let c = null;
   if (im) {
-    c = document.createElement('canvas'); c.width = 64; c.height = 80;
-    c.getContext('2d').drawImage(im.c, im.ox - 32, im.oy - 80, 64, 80, 0, 0, 64, 80);
+    const w = im.H.BW, h = im.H.BHd;          // 64×80, ou 96×120 pour un grand
+    c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(im.c, im.ox - w / 2, im.oy - h, w, h, 0, 0, w, h);
   }
   PORTRAITS.set(cle, c);
   return c;
