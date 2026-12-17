@@ -318,7 +318,7 @@ async function usine($) {
   propCaisse(860, 520);
   // les pancartes du piquet : rangées avec les persos (on passe derrière)
   for (const [px, py, txt] of DU.PANCARTES) {
-    const l = Math.max(30, txt.length * 4 + 8);
+    const l = txt.length * 12 + 8;          // une lettre pixel = 6 × 2 px
     ajouterProp({ x: px, y: py + 40 - 48, brut: true, dessiner(g, p, tps) {
       const bal = Math.round(Math.sin(tps * 2 + px) * 1);
       g.fillStyle = '#5a3a22'; g.fillRect(px, py + bal, 3, 40 - bal);
