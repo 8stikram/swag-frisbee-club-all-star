@@ -1133,6 +1133,7 @@ async function bureau($) {
     if (!e.bouclier) return false;
     p.retour = true; p.vx *= -1; p.vy *= -1; son('bounce'); eclat(p.x, p.y, '#ffd83a', 8); return true;
   };
+  neegy.plancher = neegy.vieMax * .5;
   await $(quand(() => { majBarre(); return neegy.vie <= neegy.vieMax * .5; }));
   // PHASE 2 : la statue dorée, invulnérable, et ses robots
   neegy.vie = neegy.vieMax * .5; neegy.invuln = true; neegy.bouclier = 0;
@@ -1150,6 +1151,7 @@ async function bureau($) {
   texteFlottant(neegy.x, neegy.y - 100, 'LA STATUE SE FISSURE !', '#fff', 18);
   objectif('Bats Neegy');
   neegy.ia = (e, dt) => iaNeegy1(e, dt, 1.25);
+  neegy.plancher = neegy.vieMax * .25;
   await $(quand(() => { majBarre(); return neegy.vie <= neegy.vieMax * .25; }));
   // PHASE 3 : Kirkito arrive en douce… la fusion
   neegy.invuln = true; neegy.ia = () => { }; neegy.bouclier = 0; neegy.charging = false; neegy.forceFr = null;
@@ -1170,6 +1172,7 @@ async function bureau($) {
   objectif('Bats la fusion — ton ultime est prêt quand la jauge brille');
   for (const q of M.joueurs) q.ulti = Math.max(q.ulti, 70);
   neegy.ia = (e, dt) => iaFusion(e, dt);
+  neegy.plancher = null;
   await $(quand(() => { majBarre('NEEGITO'); return neegy.mort; }));
   barreBoss(null);
   objectif('');

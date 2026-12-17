@@ -466,6 +466,7 @@ async function estaminet($) {
   e.ia = (e, dt) => iaGardien(e, dt, cfg);
   // la tournée générale : des buveurs arrivent du comptoir
   let tournee = false;
+  e.plancher = e.vieMax * .5;
   await $(quand(() => {
     barreBoss('GARDIEN DE LA BIÈRE', e.vie / e.vieMax);
     if (!tournee && e.vie <= e.vieMax * .75) { tournee = true; toast('« TOURNÉE GÉNÉRALE, BILOUTE ! »', '#ffb02e'); lacher($, { b: 2 }, bords).catch(() => { }); }
@@ -474,6 +475,7 @@ async function estaminet($) {
   await $(reveil($, e, 'biere', 'Ti m\'as énervé, biloute… Cha fait mille ans qu\'elle fermente. SUSANO D\'LA MOUSSE !', '#ffb02e'));
   objectif('Esquive la bouteille du Susano (la zone au sol), puis frappe');
   lacher($, { b: 2 }, bords).catch(() => { });
+  e.plancher = null;
   await $(quand(() => { barreBoss('GARDIEN DE LA BIÈRE', e.vie / e.vieMax); return e.mort; }));
   barreBoss(null); annulerCoup(e);
   for (const p of M.projectiles) if (p.camp === 'ennemi') p.mort = true;
@@ -536,6 +538,7 @@ async function stade($) {
   };
   e.ia = (e, dt) => iaGardien(e, dt, cfg);
   let tribune = false;
+  e.plancher = e.vieMax * .5;
   await $(quand(() => {
     barreBoss('GARDIEN DU VAFC', e.vie / e.vieMax);
     if (!tribune && e.vie <= e.vieMax * .75) { tribune = true; toast('« LA TRIBUNE DESCEND, BILOUTE ! »', '#ff3a4a'); lacher($, { r: 3 }, haut).catch(() => { }); }
@@ -547,6 +550,7 @@ async function stade($) {
   e.olaT = 4;
   const olaIa = e.ia;
   e.ia = (e, dt) => { olaIa(e, dt); if (!M.controle || e.mort) return; e.olaT -= dt; if (e.olaT <= 0) { e.olaT = 4.5; couronne(e, 12, 230, { degats: 9, r: 9, couleur: '#f4f4f6', forme: 'ballon', vie: 4 }, M.temps); toast('LA OLA !', '#ff3a4a'); } };
+  e.plancher = null;
   await $(quand(() => { barreBoss('GARDIEN DU VAFC', e.vie / e.vieMax); return e.mort; }));
   barreBoss(null); annulerCoup(e);
   for (const p of M.projectiles) if (p.camp === 'ennemi') p.mort = true;
@@ -611,12 +615,14 @@ async function cave($) {
     cadenceCoup: 2.4, coup: { long: 480, larg: 90, degats: 22, delai: 1, coul: '#9ae04a' },
   };
   e.ia = (e, dt) => iaGardien(e, dt, cfg);
+  e.plancher = e.vieMax * .5;
   await $(quand(() => { barreBoss('GARDIEN DU MAROILLES', e.vie / e.vieMax); return e.vie <= e.vieMax * .5; }));
   await $(reveil($, e, 'maroilles', 'Ti m\'oblige à l\'sortir, biloute… SUSANO DU MAROILLES. Bouche-te l\'nez… si t\'peux, hein.', '#9ae04a'));
   objectif('Le Susano frappe au couteau : esquive la zone au sol');
   e.spirT = 3;
   const base = e.ia;
   e.ia = (e, dt) => { base(e, dt); if (!M.controle || e.mort) return; e.spirT -= dt; if (e.spirT <= 0) { e.spirT = 5; for (let i = 0; i < 6; i++) { const a = M.temps + i / 6 * Math.PI * 2; bouffee(e.x, e.y - 20, Math.cos(a) * 70, Math.sin(a) * 50); } } };
+  e.plancher = null;
   await $(quand(() => { barreBoss('GARDIEN DU MAROILLES', e.vie / e.vieMax); return e.mort; }));
   barreBoss(null); annulerCoup(e);
   for (const p of M.projectiles) if (p.camp === 'ennemi') p.mort = true;
@@ -665,6 +671,7 @@ async function beffroi($) {
     cadenceCoup: 1.7, coup: { long: 560, larg: 74, degats: 22, delai: .75, coul: '#ff7fd0' },
   };
   e.ia = (e, dt) => iaGardien(e, dt, cfg);
+  e.plancher = e.vieMax * .66;
   await $(quand(() => { majBarre(); return e.vie <= e.vieMax * .66; }));
   // PHASE 2 : les âmes des trois frères, invoquées — il faut les briser
   e.invuln = true; e.ia = (e, dt) => majCoup(e, dt); e.charging = false; e.forceFr = null; annulerCoup(e);
@@ -698,6 +705,7 @@ async function beffroi($) {
   texteFlottant(e.x, e.y - 110, 'LES ÂMES S\'ENVOLENT !', '#fff', 18);
   e.ia = (e, dt) => iaGardien(e, dt, { ...cfg, cadence: .8 });
   objectif('Bats le Gardien Éternel de la Fricadelle');
+  e.plancher = e.vieMax * .33;
   await $(quand(() => { majBarre(); return e.vie <= e.vieMax * .33; }));
   // PHASE 3 : le SUSANO SSJ ROSE
   await $(reveil($, e, 'fricadelle', 'T\'es fort, biloute. Alors j\'vais t\'montrer l\'vrai. SUSANO… SSJ… ROSE !!!', '#ff7fd0'));
@@ -707,6 +715,7 @@ async function beffroi($) {
   e.spirT = 2.5;
   const base = e.ia;
   e.ia = (e, dt) => { base(e, dt); if (!M.controle || e.mort) return; e.spirT -= dt; if (e.spirT <= 0) { e.spirT = 3.2; couronne(e, 14, 240, { degats: 10, r: 9, couleur: '#ff7fd0', forme: 'fricadelle', vie: 4 }, M.temps * 1.7); } };
+  e.plancher = null;
   await $(quand(() => { majBarre(); return e.mort; }));
   barreBoss(null); annulerCoup(e);
   objectif('');

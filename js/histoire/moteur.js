@@ -255,6 +255,8 @@ export function blesserEnnemi(e, d, depuis) {
   if (e.mort || e.invuln) return false;
   const reel = Math.max(0, Math.min(d, e.vie));
   e.vie -= d;
+  // un boss à phases ne peut pas sauter sa phase (ni mourir) d'un seul gros coup
+  if (e.plancher != null && e.vie < e.plancher) e.vie = e.plancher;
   e.touchT = .14; e.bloqueT = Math.max(e.bloqueT || 0, e.lourd ? .05 : .22);
   if (depuis) { const n = norm(e.x - depuis.x, e.y - depuis.y); e.recul = { x: n.x * (e.lourd ? 120 : 380), y: n.y * (e.lourd ? 120 : 380) }; }
   const crit = depuis && depuis.plein;

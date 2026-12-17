@@ -81,7 +81,11 @@ export const STATIONS = {
 };
 export const NOM = [1440, 150];
 export const DEPART = [792, 410];
-export const PNJ = { leon: [305, 404], neegy: [2604, 388], fricadelle: [1744, 356], maia: [1440, 390], sora: [112, 352] };
+export const PNJ = { leon: [305, 404], neegy: [2604, 388], fricadelle: [1744, 356], maia: [1440, 390], sora: [112, 352],
+  // l'équipage qui s'agrandit : la Triade (après Targon) et la bande du Laser Game
+  alberto: [2262, 404], edouard: [2760, 420], flo: [520, 470], noe: [1860, 414], mata: [1000, 440], massine: [1600, 470] };
+// Marco s'endort ailleurs à chaque retour (narcolepsie)
+export const LITS_MARCO = [[1388, 372], [2300, 480], [640, 520], [1180, 470], [2560, 470]];
 
 const W = LARGEUR, H = 600;
 const PLAF = 40;          // bas de la tranche du plafond

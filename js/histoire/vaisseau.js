@@ -197,6 +197,7 @@ export function entrerVaisseau(fx) {
       },
       async action() { cine(true); await parler(dialogueNeegy(p)); cine(false); } });
   }
+  equipage(p);
   cine(false);
   objectif(p.caisses.length ? `📦 ${p.caisses.length} caisse${p.caisses.length > 1 ? 's' : ''} à ouvrir` : '');
   return j;
@@ -205,6 +206,63 @@ export function entrerVaisseau(fx) {
 // Les dialogues évolutifs
 const QUI_MAIA = () => ({ qui: 'LUMINAE', face: faceDe(APPARENCES.femme), couleur: '#f2698c', droite: true });
 const QUI_SORA = () => ({ qui: 'SORA', face: portraitHD('sora'), couleur: '#d8262c', droite: true });
+// ---- L'équipage qui vit à bord : la Triade (après le chapitre 4), la bande du Laser Game (après le 6)
+const qui = (ck, nom, couleur) => () => ({ qui: nom, face: portraitHD(ck), couleur, droite: true });
+const EQUIPAGE = {
+  marco: { nom: 'MARCO', couleur: '#35e0ff', qui: qui('marco', 'MARCO', '#35e0ff'), apres: 4, lignes: () => [
+    [L(null, 'Marco dort. Profondément. Un filet de bave brille au coin de sa bouche.'), L('heros', 'Marco ?'), L(null, '…'), L(null, 'Il ronfle en faisant le bruit d\'un poste à souder.')],
+    [L(null, 'Marco dort debout, appuyé contre la cloison.'), L(EQUIPAGE.marco.qui(), '(en dormant) …le Taureau… soudez le Taureau…')],
+    [L(EQUIPAGE.marco.qui(), '(sursaut) J\'DORMAIS PAS. J\'surveillais. Avec les yeux fermés. C\'est une technique.'), L(null, 'Il se rendort avant la fin de sa phrase.')],
+  ] },
+  alberto: { nom: 'ALBERTO', couleur: '#ffb347', qui: qui('alberto', 'ALBERTO', '#ffb347'), apres: 4, lignes: () => [
+    [L(EQUIPAGE.alberto.qui(), '(face au miroir) Toi. Oui, toi. T\'es magnifique.'), L(EQUIPAGE.alberto.qui(), 'Bulldozer est d\'accord. Hein, Bulldozer ?'), L(null, 'Le hamster, dans sa poche, cligne d\'un œil.')],
+    [L(EQUIPAGE.alberto.qui(), 'Le bâton de Targon, j\'le tiens mieux maintenant. Regarde.'), L(null, 'Il le fait tourner. Il se le prend dans le front.'), L(EQUIPAGE.alberto.qui(), '…Le miroir a rien vu.')],
+    [L(EQUIPAGE.alberto.qui(), 'La cheffe Rakkor m\'a écrit. Enfin, elle a écrit « NON » sur une pierre et l\'a lancée sur le vaisseau.'), L('heros', 'Romantique.')],
+  ] },
+  edouard: { nom: 'EDOUARD', couleur: '#5df08a', qui: qui('edouard', 'EDOUARD', '#5df08a'), apres: 4, lignes: () => [
+    [L(EQUIPAGE.edouard.qui(), 'J\'fabrique une armure. En os de poulet. Il m\'en manque que… trois cents.'), L('heros', 'Tu en as combien ?'), L(EQUIPAGE.edouard.qui(), 'Deux.')],
+    [L(EQUIPAGE.edouard.qui(), 'Le réacteur, il fait le même bruit qu\'une friteuse. J\'trouve ça apaisant.')],
+    [L(EQUIPAGE.edouard.qui(), 'Winston m\'a appris un truc : le poulet, c\'est pas un repas. C\'est une philosophie.')],
+  ] },
+  flo: { nom: 'FLO', couleur: '#2a8aff', qui: qui('flo', 'FLO', '#2a8aff'), apres: 6, lignes: () => [
+    [L(EQUIPAGE.flo.qui(), 'J\'ai monté un bureau de poste. Ici. Dans le vaisseau. Tu as une lettre.'), L('heros', 'De qui ?'), L(EQUIPAGE.flo.qui(), 'De moi. C\'est pour dire que le bureau est ouvert.')],
+    [L(EQUIPAGE.flo.qui(), 'Le prospectus du Laser Game, Mata l\'a tracé jusqu\'au casino. Quelqu\'un là-bas aime beaucoup les notifications.')],
+    [L(EQUIPAGE.flo.qui(), 'Si un jour tu croises une chouette verte, tu claques des doigts. CLAC. Elle comprend.')],
+  ] },
+  noe: { nom: 'NOÉ', couleur: '#ff7a3a', qui: qui('noe', 'NOÉ', '#ff7a3a'), apres: 6, lignes: () => [
+    [L(EQUIPAGE.noe.qui(), 'La friteuse du vaisseau, elle chauffe mieux que celle de Bergues. Mais chut, le dis pas au Gardien.')],
+    [L(EQUIPAGE.noe.qui(), 'Le Susano de la Fricadelle… c\'était moi. Enfin, ce sera moi. Le temps, c\'est compliqué, biloute.')],
+    [L(EQUIPAGE.noe.qui(), 'Kyubi m\'envoie des messages. Que des emojis de renard qui pleurent. On est en froid.')],
+  ] },
+  mata: { nom: 'MATA', couleur: '#5df08a', qui: qui('mata', 'MATA', '#5df08a'), apres: 6, lignes: () => [
+    [L(EQUIPAGE.mata.qui(), '(un téléphone dans chaque main) Un pour la météo. Un pour les notifs. Les deux sont en silencieux. Pour toujours.')],
+    [L(EQUIPAGE.mata.qui(), 'J\'ai capté un signal bizarre depuis le casino. Ça ressemble à… un chant. En boucle. Avec des chaînes.'), L('heros', 'Jingle…')],
+    [L(EQUIPAGE.mata.qui(), 'MÉTÉO DU VAISSEAU : grand soleil dans le salon, risque d\'orage près de Marco. Il bave.')],
+  ] },
+  massine: { nom: 'MASSINE', couleur: '#b76cff', qui: qui('massine', 'MASSINE', '#b76cff'), apres: 6, lignes: () => [
+    [L(EQUIPAGE.massine.qui(), '(platines) 150 BPM. Le vaisseau tient la cadence. Toi aussi ?'), L(null, 'Il fait un tour complet en rollers sans lâcher le son.')],
+    [L(EQUIPAGE.massine.qui(), 'Le Roi du Slalom m\'a fait faire du « fait le mort » pendant trois ans. Maintenant je fais le vivant. C\'est mieux.')],
+    [L(EQUIPAGE.massine.qui(), 'Les rollers que je t\'ai donnés, tu les entretiens ? Une roue qui couine, c\'est un DJ qui pleure.')],
+  ] },
+};
+function equipage(p) {
+  const fini = n => p.progression.finis.includes(n);
+  const dire = k => async () => {
+    const E = EQUIPAGE[k], n = (p.progression.vus[k] = (p.progression.vus[k] || 0) + 1);
+    sauver(p);
+    const tout = E.lignes(), l = tout[(n - 1) % tout.length];
+    cine(true); await parler(l); cine(false);
+  };
+  for (const k of Object.keys(EQUIPAGE)) {
+    const E = EQUIPAGE[k];
+    if (!fini(E.apres)) continue;
+    let pos = V.PNJ[k];
+    if (k === 'marco') pos = V.LITS_MARCO[(p.progression.finis.length + (p.progression.vus.marco || 0)) % V.LITS_MARCO.length];
+    const [x, y] = cen(pos);
+    const pnj = ajouterPnj({ ck: k, x, y, face: x > 1440 ? -1 : 1, nom: E.nom, couleurNom: E.couleur, invite: 'PARLER', parler: dire(k) });
+    if (k === 'marco') pnj.dort = true;
+  }
+}
 function dialogueMaia(p) {
   const n = (p.progression.vus.maia = (p.progression.vus.maia || 0) + 1);
   sauver(p);

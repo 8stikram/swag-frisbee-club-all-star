@@ -1124,6 +1124,7 @@ async function trone($) {
   };
   roi.ia = iaBase;
   groupe($, { g: 2, l: 1 }, bords).catch(() => { });
+  roi.plancher = roi.vieMax * .66;
   await $(quand(() => { barre(); return roi.vie <= roi.vieMax * .66; }));
   // PHASE 2 : LES PISTONS — il remonte sur son trône, des ventouses géantes tombent du plafond
   roi.invuln = true; roi.phase = 2;
@@ -1165,6 +1166,7 @@ async function trone($) {
   };
   for (const q of M.joueurs) q.ulti = Math.max(q.ulti || 0, 60);
   objectif('Finis-en avec le Lapin-Roi');
+  roi.plancher = null;
   await $(quand(() => { barre(); return roi.mort || roi.vie <= roi.vieMax * .03; }));
   barreBoss(null); M.boss = null;
   // il ne meurt pas : il s'assoit, vexé (on remplace le boss par un pnj qui boude)

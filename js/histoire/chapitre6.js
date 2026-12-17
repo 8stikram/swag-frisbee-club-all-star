@@ -204,7 +204,32 @@ const ennemi = (type, ck, o) => ajouterEnnemi({ type, ...dessin(ck), entree: tru
 const joueur = (x, y, o = {}) => ennemi('lanceur', 'joueur_laser', { x, y, couleur: '#2a8aff', projForme: 'laserTir', projCouleur: '#2a8aff', vie: 26, ...o });
 const joueurRouge = (x, y, o = {}) => ennemi('lanceur', 'joueur_laser', { x, y, couleur: '#ff2a4a', projForme: 'laserTir', projCouleur: '#ff2a4a', vie: 26, ...o });
 const brute = (x, y, o = {}) => ennemi('gangster', 'joueur_laser', { x, y, couleur: '#2a8aff', taille: 1.1, ...o });
-const herisson = (x, y, o = {}) => ennemi('rapide', 'herisson_virus', { x, y, couleur: '#2a5adf', taille: .8, vie: 16, ...o });
+const herisson = (x, y, o = {}) => muer(ennemi('rapide', 'herisson_virus', { x, y, couleur: '#2a5adf', taille: .8, vie: 16, ...o }));
+// Touché à mi-vie, le hérisson « bugue » : le virus prend le dessus et il mue
+// en sa forme glitchée (gris-violet, piquants cassés), plus rapide et plus méchante.
+function muer(e) {
+  if (!e) return e;
+  let vie = e.vie; const moitie = vie / 2;
+  Object.defineProperty(e, 'vie', {
+    configurable: true, enumerable: true, get: () => vie,
+    set: v => {
+      vie = v;
+      if (e.mue || v <= 0 || v > moitie || e.mort) return;
+      e.mue = true; e.stun = Math.max(e.stun || 0, .55);
+      for (const c of ['#00f0ff', '#ff2ad4', '#7a4aff']) eclat(e.x, e.y - 30, c, 10, 300);
+      onde(e.x, e.y - 30, '#ff2ad4', 54, .3);
+      texteFlottant(e.x, e.y - 92, 'ERREUR VIRUS', '#ff2ad4', 15, { pop: 1.6 });
+      son('catch');
+      setTimeout(() => {
+        if (e.mort) return;
+        if (hdPerso('herisson_glitch')) { e.ck = 'herisson_glitch'; e.hd = null; }
+        e.couleur = '#7a4aff'; e.vitesse = (e.vitesse || 245) * 1.3; e.degats = (e.degats || 7) + 3;
+        eclat(e.x, e.y - 30, '#00f0ff', 16, 360);
+      }, 180);
+    },
+  });
+  return e;
+}
 const videur = (x, y, o = {}) => ennemi('costaud', 'joueur_laser', { x, y, couleur: '#ff3fa8', taille: 1.35, vie: 130, ...o });
 const FABRIQUE = { j: joueur, r: joueurRouge, b: brute, h: herisson, V: videur };
 const MAX_DEBOUT = 8;
@@ -494,9 +519,11 @@ async function accueil($) {
     }
   };
   groupe($, { j: 2, h: 2 }, bords).catch(() => { });
+  li.plancher = li.vieMax * .5;
   await $(quand(() => { barre(); return li.vie <= li.vieMax * .5; }));
   toast('Le lion enrage !', '#ff2a4a');
   groupe($, { r: 2, b: 1 }, bords).catch(() => { });
+  li.plancher = li.vieMax * .05;
   await $(quand(() => { barre(); return li.vie <= li.vieMax * .05; }));
   // Flo lui dessine une moustache : le lion devient surfeur
   li.invuln = true; li.ia = () => { }; li.dep = { x: 0, y: 0 }; li.ruee = null; li.charging = false; li.forceFr = null;
@@ -591,10 +618,12 @@ async function arene($) {
     }
   };
   groupe($, { r: 2, h: 2 }, bords).catch(() => { });
+  ky.plancher = ky.vieMax * .5;
   await $(quand(() => { barre(); return ky.vie <= ky.vieMax * .5; }));
   M.flash = .6; M.flashCouleur = '#ff7a1a'; M.secousse = 16;
   toast('KYUBI-SMASHER : « SURCHAUFFE ! » La moitié de l\'arène s\'effondre !', '#ff7a1a');
   groupe($, { r: 2, b: 2, h: 2 }, bords).catch(() => { });
+  ky.plancher = ky.vieMax * .05;
   await $(quand(() => { barre(); return ky.vie <= ky.vieMax * .05; }));
   // la demande en mariage
   ky.invuln = true; ky.ia = () => { }; ky.dep = { x: 0, y: 0 }; ky.ruee = null; ky.charging = false; ky.forceFr = null;
@@ -898,6 +927,7 @@ async function ciel($) {
   lacher(bande);
   du.invuln = false;
   objectif('Bats Duolinguo !');
+  du.plancher = du.vieMax * .05;
   await $(quand(() => { barreBoss('DUOLINGUO', Math.max(0, du.vie / du.vieMax)); return du.vie <= du.vieMax * .05; }));
   // Noé : le Susano de fricadelles
   du.invuln = true; du.ia = () => { }; du.dep = { x: 0, y: 0 };

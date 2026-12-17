@@ -390,9 +390,11 @@ async function usine($) {
     }
   };
   groupe($, { s: 2, c: 1 }, bords).catch(() => { });
+  pn.plancher = pn.vieMax * .5;
   await $(quand(() => { barre(); return pn.vie <= pn.vieMax * .5; }));
   toast('Les lutins reprennent courage !', '#5af08a');
   groupe($, { v: 2, c: 1 }, bords).catch(() => { });
+  pn.plancher = pn.vieMax * .05;
   await $(quand(() => { barre(); return pn.vie <= pn.vieMax * .05; }));
   // il est battu : les lutins le virent
   pn.invuln = true; pn.ia = () => { }; pn.dep = { x: 0, y: 0 };
@@ -492,6 +494,7 @@ async function traineau($) {
       else { texteFlottant(e.x, e.y - 90, 'AOUUUUH !', '#c8d4ff', 18); for (const p of M.joueurs) if (!p.mort) danger($, p.x + (Math.random() - .5) * 80, p.y + 40, 54, 1, 11, '#9fe8ff', 'BLIZZARD !'); }
     }
   };
+  yk.plancher = yk.vieMax * .05;
   await $(quand(() => { barre(); return yk.vie <= yk.vieMax * .05; }));
   yk.invuln = true; yk.ia = () => { }; yk.dep = { x: 0, y: 0 }; yk.ruee = null;
   nettoyer();

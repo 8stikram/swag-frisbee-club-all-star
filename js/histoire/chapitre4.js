@@ -301,7 +301,7 @@ for (const k of Object.keys(NOMS)) COULS[k] ??= COULS[k.split('_')[0]];
 function appelerTriade(j, quiAlberto = 'alberto', quiEdouard = 'edouard', quiMarco = 'marco') {
   const l = [];
   const mk = (ck, dx, dy, ia, rang, coteV) => {
-    const p = ajouterPnj({ ck, x: j.x + dx, y: Math.max(M.salle.bornes[1], Math.min(M.salle.bornes[3], j.y + dy)), face: 1, nom: NOMS[ck], couleurNom: COULS[ck] });
+    const b = M.salle.bornes, p = ajouterPnj({ ck, x: Math.max(b[0] + 30, Math.min(b[2] - 30, j.x + dx)), y: Math.max(b[1], Math.min(b[3], j.y + dy)), face: 1, nom: NOMS[ck], couleurNom: COULS[ck] });
     p.allie = true; p.rang = rang; p.cote = coteV; ia(p); l.push(p); return p;
   };
   mk(quiMarco, -70, -30, marcoAllie, -1, -1);
@@ -417,6 +417,7 @@ async function zaun($) {
     }
   };
   mo.ia = ia1;
+  mo.plancher = mo.vieMax * .6;
   await $(quand(() => { barre(); return mo.vie <= mo.vieMax * .6; }));
   // CINÉ : LE GRAPPIN DE L'EXTRÊME
   mo.invuln = true; for (const p of M.projectiles) if (p.camp === 'ennemi') p.mort = true;
@@ -453,6 +454,7 @@ async function zaun($) {
     if (Math.random() < dt * .8) texteFlottant(e.x, e.y - 150, ['*gratte*', 'GRRRR', '*GRATTE*'][Math.floor(Math.random() * 3)], '#5df08a', 13);
     if (e.galeTic === undefined || (e.galeTic -= dt) <= 0) { e.galeTic = .6; blesserEnnemi(e, 2, { x: e.x, y: e.y, owner: M.joueur }); }
   };
+  mo.plancher = mo.vieMax * .25;
   await $(quand(() => { barre(); return mo.vie <= mo.vieMax * .25; }));
   // CINÉ : BULLDOZER ET LES BALLES DE 9 MM
   mo.invuln = true; for (const p of M.projectiles) if (p.camp === 'ennemi') p.mort = true;
@@ -660,7 +662,7 @@ async function ecopoint($) {
   M.flash = 1; M.flashCouleur = '#ff5340'; son('sixpaths'); onde(alberto.x, alberto.y, '#ff5340', 200, .6);
   cheffe.cache = true;
   // Alberto devient TAUREAU NOIR 76 (il garde son cerveau, c'est-à-dire pas grand-chose)
-  const t76 = ajouterPnj({ ck: 'taureau76', x: alberto.x, y: alberto.y, face: 1, nom: NOMS.taureau76, couleurNom: COULS.taureau76 });
+  const t76 = ajouterPnj({ ck: 'taureau76', x: Math.max(M.salle.bornes[0] + 30, alberto.x), y: alberto.y, face: 1, nom: NOMS.taureau76, couleurNom: COULS.taureau76 });
   t76.allie = true; t76.rang = 1; t76.cote = -1; albertoAllie(t76); figer([t76]);
   alberto.cache = true; alberto.maj = null; alberto._maj = null;
   await $(impact('TAUREAU NOIR 76 !', '#ff5340'));
@@ -836,6 +838,7 @@ async function sommet($) {
   };
   bue.ia = iaBue;
   groupe($, { p: 2, v: 1 }, bords).catch(() => { });
+  bue.plancher = bue.vieMax * .66;
   await $(quand(() => { barre(); return bue.vie <= bue.vieMax * .66; }));
   // LA NUIT ÉTERNELLE
   bue.invuln = true; for (const p of M.projectiles) if (p.camp === 'ennemi') p.mort = true;
@@ -871,6 +874,7 @@ async function sommet($) {
   bue.invuln = false; bue.phase = 2;
   objectif('Reste dans la lumière ! Bats Ducoe Bue');
   groupe($, { p: 3, v: 2 }, bords).catch(() => { });
+  bue.plancher = bue.vieMax * .33;
   await $(quand(() => { barre(); return bue.vie <= bue.vieMax * .33; }));
   // LE COUP DU DESTIN ET LA BOÎTE ROUGE
   bue.invuln = true; for (const p of M.projectiles) if (p.camp === 'ennemi') p.mort = true;
@@ -937,6 +941,7 @@ async function sommet($) {
   objectif('Finis-le ! Il est presque à terre');
   for (const q of M.joueurs) q.ulti = Math.max(q.ulti || 0, 60);
   groupe($, { p: 2, g: 1 }, bords).catch(() => { });
+  bue.plancher = bue.vieMax * .06;
   await $(quand(() => { barre(); return bue.vie <= bue.vieMax * .06; }));
   // JINX
   bue.invuln = true; bue.ia = () => { }; bue.dep = { x: 0, y: 0 };
