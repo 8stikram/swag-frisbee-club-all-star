@@ -325,13 +325,24 @@ def P(*morceaux, **champs):
 REPOS = (bras('l', RL[0], RL[1]), bras('p', RP[0], RP[1]))
 
 # L'attente : il gronde, le canon bourdonne, les queues ondulent.
+# L'attente : accroupi en prédateur, il ARME son canon (le bras qui se lève,
+# vise, encaisse le recul à vide), les neuf queues qui fouettent.
+TAPI = {'cuisse_p': -14, 'tibia_p': 18, 'cuisse_l': 10, 'tibia_l': 12, 'torse': 6, 'tete': -4}
+
+
+def _t(**k):
+    d = dict(TAPI); d.update(k); return d
+
+
 ATTENTE = [
-    (0, P({}, *REPOS)),
-    (.25, P({'torse': 2, 'tete': 4}, bras('l', RL[0], RL[1] - 10, 2), bras('p', RP[0] - 4, RP[1], 2),
-            decal={'torse': (0, 1)})),
-    (.5, P({'tete': -2}, *REPOS, sx=1.02)),
-    (.75, P({'torse': 2, 'tete': 4}, bras('l', RL[0], RL[1] - 10, 2), bras('p', RP[0] + 4, RP[1], 2),
-            decal={'torse': (0, 1)})),
+    (0, P(_t(), *REPOS, y=1)),
+    (.2, P(_t(torse=8, tete=-2), bras('l', RL[0], RL[1] - 10, 8), bras('p', RP[0] - 4, RP[1], 8), y=2,
+           decal={'torse': (0, 1)})),
+    (.4, P(_t(torse=2, tete=-8), bras('l', RL[0] + 6, RL[1], 2), bras('p', RP[0] - 40, RP[1] - 50, 2), y=1)),
+    (.5, P(_t(torse=2, tete=-8), bras('l', RL[0] + 6, RL[1], 2), bras('p', RP[0] - 44, RP[1] - 54, 2), y=1)),
+    (.56, P(_t(torse=-2, tete=-12), bras('l', RL[0] + 6, RL[1], -2), bras('p', RP[0] - 56, RP[1] - 70, -2), y=1,
+            x=-1)),
+    (.75, P(_t(torse=4, tete=-2), bras('l', RL[0], RL[1] - 6, 4), bras('p', RP[0] - 10, RP[1] - 10, 4), y=1)),
 ]
 
 # Le lancer : le tir de canon, le recul.
@@ -381,7 +392,7 @@ ANIMS['lancer']['images'] = [0, .12, .3, .7]
 ANIMS['lancer']['tete'] = [(0, 'rugit')]
 ANIMS['charge']['tete'] = [(0, 'normale'), (.4, 'rugit')]
 ANIMS['dash']['tete'] = [(0, 'rugit')]
-ANIMS['attente']['tete'] = [(0, 'normale'), (.2, 'rugit'), (.32, 'normale')]
+ANIMS['attente']['tete'] = [(0, 'normale'), (.4, 'rugit'), (.62, 'normale')]
 
 
 def disque_dans(nom):

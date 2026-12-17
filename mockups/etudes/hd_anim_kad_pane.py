@@ -49,6 +49,7 @@ MAT = {
     'dent': ton('#ffffff', '#fffcf0', '#e6e0cc', '#c0b8a4', '#6a6050', separe=False),
     'brasA': ton(*CROUTE, seuils=(.28, .58, .86), groupe='brasA'),
     'cornet': ton(*PAPIER, seuils=(.3, .6, .86), groupe='cornet'),
+    'sauce': ton('#fff0d0', '#ffc070', '#f09a40', '#c06a20', '#502806', separe=False),
     'frite': ton('#fff6b0', '#ffd84a', '#e8b22a', '#b07e14', '#4a3204', separe=False),
     'moule': ton('#6a6a8a', '#22223a', '#1a1a2c', '#12121e', '#06060c', separe=False),
     'chair': ton('#ffd0a0', '#f09a4a', '#d07a2a', '#a0561a', '#402008', separe=False),
@@ -56,30 +57,44 @@ MAT = {
 
 POSES = {'normale': dict(visage='normale'), 'croque': dict(visage='croque')}
 
-BRAS = {'B': [(31.0, 24.6), (34.0, 31.0), (33.8, 37.0)],
-        'A': [(18.6, 24.8), (16.6, 31.6), (21.8, 33.6)]}       # le cornet tenu devant le ventre
-JAMBE = {'B': [(27.6, 40.4), (28.0, 48.6), (27.8, 56.4)],
-         'A': [(21.6, 40.4), (22.0, 48.6), (21.4, 56.6)]}
+# Les proportions (refonte du 17/12) : tête plus grosse, épaules larges,
+# bedonnant, membres épais ; la croûte en grumeaux (bords bosselés,
+# éclats clairs et creux sombres), les miettes qui tombent.
+BRAS = {'B': [(33.0, 24.8), (36.0, 31.6), (35.6, 38.2)],
+        'A': [(17.2, 25.0), (14.8, 32.2), (21.8, 33.8)]}       # le cornet tenu devant le ventre
+JAMBE = {'B': [(28.8, 41.0), (30.0, 49.0), (30.4, 56.4)],
+         'A': [(21.4, 41.2), (20.6, 49.2), (20.0, 56.6)]}
 
 
-def chapelure(D, x0, y0, x1, y1, pas=2.2):
-    """La chapelure : des grains clairs et foncés en quinconce."""
+def chapelure(D, x0, y0, x1, y1, pas=2.0, dans=None):
+    """La croûte : des grumeaux clairs (éclats) et des creux sombres en
+    quinconce, et quelques grains de mie."""
     j = 0
     y = y0
     while y < y1:
         x = x0 + (pas / 2 if j % 2 else 0)
         while x < x1:
-            k = int(x * 7 + y * 13) % 3
-            if k == 0: D.rect(x, y, x + .6, y + .6, 'mie')
-            elif k == 1: D.rect(x, y, x + .5, y + .5, 'grain')
+            if dans is None or dans(x, y):
+                k = int(x * 7 + y * 13) % 4
+                if k == 0: D.poly(ellipse_pts(x, y, .7, .55), 'corps:hi')
+                elif k == 1: D.rect(x, y, x + .55, y + .55, 'grain')
+                elif k == 2: D.rect(x, y, x + .6, y + .5, 'mie')
             x += pas
         y += pas * .8
         j += 1
 
 
+def bosses(D, pts, m, r=.9):
+    """Les bords bosselés : de petits grumeaux le long d'un contour."""
+    for (x, y) in pts:
+        D.poly(ellipse_pts(x, y, r, r * .9), m)
+
+
 def pied(D, x, y, m):
-    D.poly([(x - 2.4, y - 2.4), (x + 2.0, y - 2.6), (x + 4.8, y - .6), (x + 5.0, y + 1.4), (x - 2.6, y + 1.4)], m)
-    D.rect(x - 2.6, y + .7, x + 5.0, y + 1.4, m + ':deep')
+    D.poly([(x - 3.0, y - 2.8), (x + 1.8, y - 3.0), (x + 4.6, y - 1.6), (x + 5.8, y - .2), (x + 6.0, y + 1.6),
+            (x - 3.2, y + 1.6)], m)
+    D.rect(x - 3.2, y + .8, x + 6.0, y + 1.6, m + ':deep')
+    bosses(D, [(x - 1.6, y - 2.8), (x + 1.2, y - 3.0), (x + 4.0, y - 1.8)], m, .7)
 
 
 def formes(nom='normale'):
@@ -87,53 +102,74 @@ def formes(nom='normale'):
     D = Dessin(MAT)
 
     D.calque('Bras lointain', 'Bras lointain')
-    membre(D, BRAS['B'], (4.2, 3.6), 'brasB')
-    D.poly(ellipse_pts(33.8, 37.4, 2.0, 2.0), 'brasB')
+    membre(D, BRAS['B'], (4.8, 4.2), 'brasB')
+    D.poly(ellipse_pts(35.6, 38.8, 2.4, 2.3), 'brasB')
+    bosses(D, [(37.6, 28.0), (38.4, 32.4), (37.8, 36.0)], 'brasB', .7)
 
     D.calque('Jambe lointaine', 'Jambe lointaine')
-    membre(D, JAMBE['B'], (4.4, 4.0), 'jambeB')
-    pied(D, 28.0, 58.4, 'jambeB')
+    membre(D, JAMBE['B'], (5.6, 4.8), 'jambeB')
+    pied(D, 30.6, 58.0, 'jambeB')
     D.calque('Jambe proche', 'Jambe proche')
-    membre(D, JAMBE['A'], (4.8, 4.2), 'jambeA')
-    pied(D, 21.6, 58.6, 'jambeA')
-    chapelure(D, 19.6, 41.0, 24.0, 55.0)
+    membre(D, JAMBE['A'], (6.0, 5.2), 'jambeA')
+    bosses(D, [(17.6, 44.0), (17.4, 48.6), (17.6, 53.0)], 'jambeA', .8)
+    pied(D, 20.0, 58.2, 'jambeA')
+    chapelure(D, 18.6, 42.0, 23.4, 56.0)
 
     D.calque('Corps', 'Corps')
-    D.poly([(17.6, 23.4), (31.8, 23.2), (34.0, 31.0), (33.4, 41.0), (18.0, 41.2), (16.4, 31.0)], 'corps')
-    D.poly(ellipse_pts(27.4, 35.0, 6.4, 6.0), 'corps')                                 # la bedaine panée
-    D.poly(ellipse_pts(29.2, 33.6, 2.4, 2.6), 'corps:hi')
-    chapelure(D, 18.0, 24.0, 33.4, 41.0)
+    D.poly([(17.0, 22.8), (33.6, 22.6), (35.8, 25.0), (36.4, 31.0), (35.4, 41.6), (18.0, 41.8), (16.0, 31.0),
+            (15.0, 25.2)], 'corps')
+    D.poly(ellipse_pts(28.0, 35.0, 7.6, 6.8), 'corps')                                 # la bedaine panée
+    bosses(D, [(15.4, 27.0), (15.2, 31.0), (16.0, 35.0), (35.6, 29.0), (36.2, 33.4), (35.4, 38.4),
+               (22.0, 42.0), (26.4, 42.2), (31.0, 41.8)], 'corps')
+    D.poly(ellipse_pts(30.0, 32.6, 2.6, 2.8), 'corps:hi')                               # le reflet du gras
+    D.rect(30.6, 31.0, 31.4, 31.8, 'gras')
+    D.trait([(22.0, 38.6), (25.6, 40.6), (31.4, 40.4)], .5, 'corps:deep')              # le pli du ventre
+    chapelure(D, 17.0, 24.0, 35.6, 41.4)
+    # le nœud papillon noir de la cérémonie, sous la croûte
+    D.poly([(23.6, 22.4), (26.0, 23.6), (28.4, 22.4), (28.4, 25.0), (26.0, 24.0), (23.6, 25.0)], 'moule')
 
     D.calque('Tête', 'Tête')
-    D.poly(ellipse_pts(26.0, 15.6, 6.6, 6.8), 'visage')
-    chapelure(D, 20.0, 10.0, 32.0, 21.0, 2.4)
-    # la toque de friteur, tachée de gras
-    D.poly([(19.4, 11.4), (20.6, 2.6), (24.6, .8), (29.6, 1.6), (32.4, 4.0), (32.0, 11.0)], 'toque')
-    D.rect(19.2, 9.6, 32.4, 11.8, 'toque:shade')
-    D.poly(ellipse_pts(23.0, 5.4, 1.1, .8), 'gras')
-    D.poly(ellipse_pts(28.6, 7.4, .9, .7), 'gras')
-    D.poly(ellipse_pts(20.8, 16.4, 1.4, 1.9), 'visage:shade')
-    cles = {'W': 'blanc', 'p': 'pupille', 'k': 'trait', 'b': 'bouche', 'd': 'dent'}
-    D.motif(64, 33, 17, [" kk   kk", "k  k k  k"], cles)                               # les sourcils en accent
-    D.motif(64, 34, 19, ["WWp  Wp", "WWp  Wp"], cles)
+    D.poly(ellipse_pts(26.4, 14.4, 7.4, 7.4), 'visage')
+    D.poly(ellipse_pts(27.8, 18.2, 5.8, 4.4), 'visage')
+    bosses(D, [(19.4, 12.6), (19.0, 16.6), (20.4, 20.0), (23.8, 22.2), (33.6, 20.2), (34.2, 16.6)], 'visage', .8)
+    chapelure(D, 20.0, 11.6, 33.6, 22.4, 2.2)
+    # la TOQUE de chef, haute et bouffante, tachée de gras
+    D.poly([(19.6, 12.2), (20.0, 7.6), (32.4, 7.2), (33.0, 11.8)], 'toque')            # le bandeau
+    for (x, y, r) in ((21.0, 4.8, 3.2), (25.0, 2.6, 3.6), (29.6, 3.2, 3.4), (32.2, 5.6, 2.6)):
+        D.poly(ellipse_pts(x, y, r, r * .9), 'toque')                                    # les bouffants
+    D.trait([(23.2, 3.4), (23.0, 7.4)], .45, 'toque:shade')
+    D.trait([(27.6, 2.4), (27.4, 7.2)], .45, 'toque:shade')
+    D.trait([(31.0, 4.4), (31.2, 7.2)], .45, 'toque:shade')
+    D.rect(19.8, 10.4, 33.0, 12.0, 'toque:shade')
+    D.trait([(20.4, 8.4), (32.4, 8.0)], .45, 'toque:hi')
+    D.poly(ellipse_pts(24.4, 9.6, 1.1, .8), 'gras')
+    D.poly(ellipse_pts(30.2, 4.0, .9, .7), 'gras')
+    D.poly(ellipse_pts(21.6, 16.4, 1.6, 2.2), 'visage:shade')
+    cles = {'W': 'blanc', 'p': 'pupille', 'k': 'trait', 'b': 'bouche', 'd': 'dent', 'h': 'visage:hi'}
+    D.motif(64, 35, 18, [" kk    kk", "k  k  k  k"], cles)                                # les sourcils en accent
+    D.motif(64, 35, 20, ["WWWp  WWp", "WWpp  Wpp", " WW    W"], cles)
     if P['visage'] == 'croque':
-        D.motif(64, 34, 24, [" kbbbbk", " bdbdbb", "  bbbb", "   bb"], cles)
+        D.motif(64, 37, 25, [" kbbbbk", " bdbdbb", "  bbbb", "   bb"], cles)
     else:
-        D.motif(64, 33, 24, ["k      k", " kddddk", "  bbbb"], cles)                    # le sourire d'acteur
+        D.motif(64, 36, 25, ["k       k", " kdddddk", "  bbbbb", "   bbb"], cles)              # le sourire d'acteur
+    D.motif(64, 44, 23, [" h", "hh"], cles)
 
     D.calque('Bras proche', 'Bras proche')
-    membre(D, BRAS['A'], (4.4, 3.8), 'brasA')
+    membre(D, BRAS['A'], (5.2, 4.6), 'brasA')
+    bosses(D, [(14.2, 27.6), (13.2, 31.6)], 'brasA', .7)
     # le cornet de moules-frites
-    for (x0, y0, x1, y1) in ((22.0, 22.0, 22.8, 28.0), (23.6, 21.0, 24.4, 27.6), (25.2, 22.4, 26.0, 28.0),
-                             (26.6, 21.6, 27.4, 27.6)):
+    for (x0, y0, x1, y1) in ((21.6, 21.6, 22.6, 28.0), (23.4, 20.4, 24.4, 27.6), (25.2, 22.0, 26.2, 28.0),
+                             (27.0, 21.0, 28.0, 27.6)):
         D.rect(x0, y0, x1, y1, 'frite')
-    for (x, y) in ((22.4, 27.6), (26.6, 27.4)):
-        D.poly(ellipse_pts(x, y, 1.6, 1.0), 'moule')
-        D.poly(ellipse_pts(x + .3, y - .2, .8, .5), 'chair')
-    D.poly([(20.6, 27.6), (28.6, 27.2), (25.4, 36.6), (24.2, 36.8)], 'cornet')
-    D.trait([(21.6, 29.4), (27.6, 29.0)], .5, 'cornet:deep')
-    D.poly(ellipse_pts(22.4, 33.4, 2.2, 2.0), 'brasA')
-    chapelure(D, 15.0, 26.0, 19.0, 32.0)
+        D.rect(x0, y0, x0 + .4, y1, 'frite:hi')
+    for (x, y) in ((22.2, 27.6), (27.0, 27.4)):
+        D.poly(ellipse_pts(x, y, 1.8, 1.1), 'moule')
+        D.poly(ellipse_pts(x + .3, y - .2, .9, .5), 'chair')
+    D.poly([(20.0, 27.6), (29.4, 27.2), (25.6, 37.4), (24.2, 37.6)], 'cornet')
+    D.trait([(21.0, 29.4), (28.4, 29.0)], .5, 'cornet:deep')
+    D.trait([(22.4, 31.4), (27.2, 31.0)], .4, 'sauce')                                  # la sauce qui coule
+    D.poly(ellipse_pts(22.0, 33.8, 2.4, 2.2), 'brasA')
+    chapelure(D, 13.0, 26.0, 18.0, 33.0)
     return D
 
 
@@ -178,8 +214,8 @@ EP_L, CO_L, MA_L = U(BRAS['B'][0]), U(BRAS['B'][1]), U(BRAS['B'][2])
 EP_P, CO_P, MA_P = U(BRAS['A'][0]), U(BRAS['A'][1]), U(BRAS['A'][2])
 avant_l = B.plus_pres((CO_L, MA_L), (EP_L, CO_L))
 # le cornet suit l'avant-bras
-avant_p = lambda x, y: x >= 26 or B.plus_pres((CO_P, MA_P), (EP_P, CO_P))(x, y)
-GENOU = 65
+avant_p = lambda x, y: x >= 26.5 or B.plus_pres((CO_P, MA_P), (EP_P, CO_P))(x, y)
+GENOU = 66
 
 PIECES = [
     ('bras_l_haut',   'torse',        EP_L,          'Bras lointain',   lambda x, y: not avant_l(x, y)),
@@ -188,12 +224,12 @@ PIECES = [
     ('tibia_l',       'cuisse_l',     U(JAMBE['B'][1]), 'Jambe lointaine', lambda x, y: y > GENOU),
     ('cuisse_p',      'bassin',       U(JAMBE['A'][0]), 'Jambe proche',    lambda x, y: y <= GENOU),
     ('tibia_p',       'cuisse_p',     U(JAMBE['A'][1]), 'Jambe proche',    lambda x, y: y > GENOU),
-    ('torse',         'bassin',       (32.0, 54.0),  'Corps',           lambda x, y: True),
-    ('tete',          'torse',        (34.0, 29.4),  'Tete',            lambda x, y: True),
+    ('torse',         'bassin',       U((25.0, 41.2)), 'Corps',           lambda x, y: True),
+    ('tete',          'torse',        U((26.4, 22.4)), 'Tete',            lambda x, y: True),
     ('bras_p_haut',   'torse',        EP_P,          'Bras proche',     lambda x, y: not avant_p(x, y)),
     ('bras_p_avant',  'bras_p_haut',  CO_P,          'Bras proche',     avant_p),
 ]
-RACINE = ('bassin', (32.0, 54.0))
+RACINE = ('bassin', U((25.0, 41.2)))
 # sa traînée : le doré de la friture
 FANTOME = {'couleur': '#ffc84a', 'force': .7, 'opacite': .36}
 
@@ -202,9 +238,18 @@ bras = C.outil_bras(REPOS_BRAS)
 RP, RL = REPOS_BRAS['p'], REPOS_BRAS['l']
 
 
+_SANS_CORPS = []
+
+
 def completer(pieces, devant):
     B.peindre_dessous(pieces, devant, dessin(), sans_devant('normale'), (('Corps', 'torse'),),
                       lambda n: n.startswith('bras_p'))
+    # le bras lointain, caché par la bedaine au repos : sa vraie croûte
+    if not _SANS_CORPS:
+        _SANS_CORPS.append(rendre_sans(formes('normale'), PARTIES, ('Corps', 'Tête', 'Bras proche')))
+    B.peindre_dessous(pieces, devant, dessin(), _SANS_CORPS[0],
+                      (('Bras lointain', 'bras_l_haut'), ('Bras lointain', 'bras_l_avant')),
+                      lambda n: n in ('torse', 'tete') or n.startswith('bras_p'))
 
 
 def cache_permis(nom, devant):
@@ -220,13 +265,16 @@ MANGE = bras('p', 25, -15)                         # le cornet porté à la bouc
 MANGE2 = bras('p', 32, -6)
 
 # L'attente : il croque dans son cornet de frites, satisfait.
+# en appui sur une jambe, la bedaine en avant, l'acteur qui prend la pose
+POSE_ACT = {'torse': -4, 'tete': -3, 'cuisse_p': -8, 'tibia_p': 6, 'cuisse_l': 4}
 ATTENTE = [
-    (0, P({}, *REPOS)),
+    (0, P(POSE_ACT, *REPOS)),
     (.2, P({'tete': 6}, bras('l', RL[0], RL[1]), MANGE)),
     (.32, P({'tete': 10}, bras('l', RL[0], RL[1]), MANGE, decal={'tete': (0, 1)})),
     (.42, P({'tete': 4}, bras('l', RL[0], RL[1]), MANGE2)),
     (.52, P({'tete': 10}, bras('l', RL[0], RL[1]), MANGE, decal={'tete': (0, 1)})),
-    (.75, P({'tete': -4}, *REPOS)),
+    (.75, P(dict(POSE_ACT, tete=-6), *REPOS)),
+    (.9, P(dict(POSE_ACT, torse=-5), *REPOS, decal={'torse': (0, 1)})),
 ]
 
 # Le lancer : le grand geste de théâtre.

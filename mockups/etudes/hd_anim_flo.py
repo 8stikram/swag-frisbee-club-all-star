@@ -55,7 +55,7 @@ MAT = {
     'rabat': ton(*TOILE, seuils=(.3, .62, .9), groupe='rabat'),
     'boucle': ton('#fff6b4', '#ffd23a', '#e0a010', '#a86c06', '#4a2c02', separe=False),
     'visage': ton(*PEAU, seuils=(.24, .6, .88), groupe='visage'),
-    'barbe': ton('#c89070', '#a06c50', '#86563e', '#6a402c', '#3a2014', separe=False),
+    'barbe': ton('#d8a07e', '#b88262', '#a87454', '#86563e', '#3a2014', separe=False),
     'cheveux': ton(*CHEVEUX, seuils=(.26, .56, .84), groupe='cheveux'),
     'monture': ton('#5a5a6e', '#22222c', '#22222c', '#22222c', '#101016', separe=False),
     'blanc': ton('#ffffff', '#ffffff', '#e4e6f0', '#c0c4d4', '#6a6e80', separe=False),
@@ -67,15 +67,20 @@ MAT = {
 
 POSES = {'normale': dict(visage='normale'), 'claque': dict(visage='claque')}
 
-BRAS = {'B': [(30.6, 24.4), (33.2, 31.0), (33.0, 37.2)],
-        'A': [(19.0, 24.6), (16.8, 31.4), (17.8, 37.6)]}
-JAMBE = {'B': [(27.4, 39.6), (27.8, 48.4), (27.6, 56.6)],
-         'A': [(21.8, 39.6), (22.2, 48.4), (21.6, 56.8)]}
+# Les proportions (refonte du 17/12) : tête plus grosse (un quart de la
+# hauteur), épaules larges, membres épais, grosses baskets — comme Leon.
+BRAS = {'B': [(33.0, 24.8), (35.6, 31.8), (35.2, 38.4)],
+        'A': [(17.4, 25.0), (15.0, 32.0), (16.0, 38.8)]}
+JAMBE = {'B': [(28.8, 40.4), (30.2, 48.6), (30.8, 56.2)],
+         'A': [(21.4, 40.6), (20.4, 48.8), (19.6, 56.4)]}
 
 
 def basket(D, x, y, m):
-    D.poly([(x - 2.4, y - 2.2), (x + 1.8, y - 2.4), (x + 4.6, y - .6), (x + 4.8, y + 1.4), (x - 2.6, y + 1.4)], m)
-    D.rect(x - 2.6, y + .7, x + 4.8, y + 1.4, 'semelle')
+    D.poly([(x - 3.0, y - 2.6), (x + 1.6, y - 2.8), (x + 3.8, y - 1.6), (x + 5.8, y - .6), (x + 6.0, y + 1.6),
+            (x - 3.2, y + 1.6)], m)
+    D.rect(x - 3.2, y + .8, x + 6.0, y + 1.6, 'semelle')
+    D.trait([(x - .4, y - 2.2), (x + 2.6, y - 1.0)], .5, m + ':shade')                  # les lacets
+    D.rect(x + 3.6, y - .4, x + 5.6, y + .3, m + ':hi')
 
 
 def formes(nom='normale'):
@@ -83,65 +88,101 @@ def formes(nom='normale'):
     D = Dessin(MAT)
 
     D.calque('Bras lointain', 'Bras lointain')
-    membre(D, BRAS['B'], (3.8, 3.4), 'brasB')
-    D.poly(ellipse_pts(33.0, 37.6, 1.8, 1.8), 'mainB')
+    membre(D, BRAS['B'], (4.6, 4.0), 'brasB')
+    D.rect(33.4, 36.0, 37.0, 37.2, 'brasB:deep')                                        # le poignet de manche
+    D.poly(ellipse_pts(35.2, 39.0, 2.2, 2.2), 'mainB')
 
     D.calque('Jambe lointaine', 'Jambe lointaine')
-    membre(D, JAMBE['B'], (4.0, 3.6), 'jambeB')
-    basket(D, 27.8, 58.4, 'piedB')
+    membre(D, JAMBE['B'], (5.4, 4.6), 'jambeB')
+    basket(D, 30.6, 57.8, 'piedB')
     D.calque('Jambe proche', 'Jambe proche')
-    membre(D, JAMBE['A'], (4.4, 3.8), 'jambeA')
-    basket(D, 21.8, 58.6, 'piedA')
+    membre(D, JAMBE['A'], (5.8, 5.0), 'jambeA')
+    D.trait([(19.8, 43.0), (20.8, 47.6)], .45, 'jambeA:shade')                         # le pli du pantalon
+    D.trait([(19.0, 50.4), (19.8, 54.0)], .45, 'jambeA:shade')
+    basket(D, 19.6, 58.0, 'piedA')
 
     # ---- le corps : chemise de facteur, gilet à capteurs, la sangle
     D.calque('Corps', 'Corps')
-    D.poly(ellipse_pts(25.2, 22.0, 2.4, 1.8), 'cou')
-    D.poly([(18.0, 23.0), (31.8, 22.8), (32.4, 30.0), (31.0, 40.6), (19.0, 40.8), (17.6, 30.0)], 'chemise')
-    D.poly([(23.2, 23.0), (27.0, 23.0), (25.2, 26.0)], 'cou')                           # le col ouvert
-    # le gilet de laser game, ouvert devant
-    D.poly([(18.2, 23.6), (23.2, 23.4), (23.8, 38.6), (18.8, 38.8), (17.8, 30.0)], 'gilet')
-    D.poly([(27.4, 23.4), (31.6, 23.4), (32.2, 30.0), (31.0, 38.4), (27.0, 38.6)], 'gilet')
-    for (x, y) in ((20.6, 27.4), (29.4, 27.2), (21.0, 34.2), (29.0, 34.0)):           # les capteurs
+    D.rect(23.8, 19.0, 28.6, 23.4, 'cou')
+    D.poly([(17.0, 22.6), (33.6, 22.4), (35.8, 24.8), (35.0, 31.0), (33.6, 41.2), (18.0, 41.4), (16.4, 31.0),
+            (15.0, 25.0)], 'chemise')
+    D.poly([(22.8, 22.4), (26.2, 26.4), (29.6, 22.4), (28.6, 21.6), (26.2, 24.0), (23.8, 21.6)], 'chemise:hi')  # le col
+    # le gilet de laser game, ouvert devant, ses bords épais
+    D.poly([(16.4, 23.2), (23.4, 23.0), (24.4, 39.8), (17.8, 40.0), (16.2, 31.0)], 'gilet')
+    D.poly([(28.8, 23.0), (34.4, 23.4), (34.6, 31.0), (33.4, 39.8), (28.2, 40.0)], 'gilet')
+    D.trait([(23.2, 23.4), (24.0, 39.4)], .5, 'gilet:hi')
+    D.trait([(29.0, 23.4), (28.6, 39.4)], .5, 'gilet:hi')
+    for (x, y) in ((20.0, 27.2), (31.4, 27.0), (20.4, 34.6), (31.0, 34.4)):           # les capteurs allumés
+        D.poly(ellipse_pts(x, y, 1.4, 1.4), 'capteur:deep')
         D.poly(ellipse_pts(x, y, .9, .9), 'capteur')
-    D.rect(18.4, 30.6, 23.6, 31.2, 'capteur:shade')                                     # la bande lumineuse
-    D.rect(27.2, 30.6, 31.8, 31.2, 'capteur:shade')
-    # la sangle de la sacoche, de l'épaule lointaine à la hanche proche
-    D.trait([(30.4, 23.4), (19.0, 36.8)], 1.3, 'sangle')
-    D.rect(23.6, 39.0, 29.0, 40.6, 'gilet:deep')                                        # la ceinture
+        D.rect(x - .5, y - .5, x, y, 'capteur:hi')
+    D.rect(16.6, 30.8, 24.0, 31.4, 'capteur:shade')                                     # la bande lumineuse
+    D.rect(28.4, 30.8, 34.4, 31.4, 'capteur:shade')
+    # la sangle de la sacoche, de l'épaule lointaine à la hanche proche, piquée
+    D.trait([(32.6, 22.8), (18.6, 38.0)], 1.7, 'sangle')
+    D.trait([(32.2, 23.2), (18.4, 37.6)], .35, 'sangle:shade')
+    D.rect(25.0, 30.0, 26.6, 31.4, 'boucle')
+    D.poly([(18.0, 39.8), (33.6, 39.6), (33.6, 41.6), (18.0, 41.8)], 'gilet:deep')     # la ceinture
+    D.rect(25.0, 40.0, 26.6, 41.4, 'boucle')
+    D.trait([(19.0, 31.6), (17.6, 38.4)], .45, 'chemise:shade')                         # les plis
 
-    # ---- la sacoche sur la hanche
+    # ---- la sacoche sur la hanche : cuir de facteur, rabat, boucle, coutures
     D.calque('Sacoche', 'Sacoche')
-    D.poly([(13.4, 35.4), (20.2, 35.0), (20.6, 41.8), (13.8, 42.2)], 'sacoche')
-    D.poly([(13.2, 35.2), (20.4, 34.8), (20.4, 38.0), (16.8, 38.8), (13.4, 37.8)], 'rabat')
-    D.rect(16.4, 37.4, 17.4, 38.6, 'boucle')
+    D.poly([(11.6, 35.2), (20.4, 34.8), (20.8, 43.0), (12.0, 43.4)], 'sacoche')
+    D.poly([(11.4, 34.8), (20.6, 34.4), (20.6, 38.8), (16.0, 40.0), (11.6, 38.6)], 'rabat')
+    D.trait([(12.2, 38.4), (16.0, 39.4), (19.8, 38.4)], .4, 'rabat:deep')               # la couture du rabat
+    D.trait([(12.6, 42.2), (19.8, 42.0)], .4, 'sacoche:deep')
+    D.rect(15.4, 38.4, 16.8, 40.6, 'boucle')
+    D.rect(12.4, 35.4, 19.6, 35.9, 'rabat:hi')
+    D.poly([(13.0, 40.6), (15.0, 40.4), (15.0, 41.6), (13.0, 41.8)], 'capteur')        # l'étiquette « PTT »
 
     # ---- la tête : mèches façon KH, lunettes, barbe légère
     D.calque('Tête', 'Tête')
-    D.poly(ellipse_pts(25.6, 14.8, 6.0, 6.6), 'visage')
-    D.poly([(20.0, 16.6), (23.4, 20.4), (27.4, 21.4), (30.8, 19.6), (31.2, 17.4), (30.2, 19.0), (27.0, 20.0),
-            (23.6, 19.0), (20.6, 15.0)], 'barbe')
-    D.poly([(19.0, 16.4), (17.2, 13.0), (14.6, 12.6), (17.0, 10.8), (15.8, 7.4), (19.6, 8.4), (20.4, 4.4),
-            (23.8, 6.6), (26.4, 2.6), (28.2, 6.4), (32.0, 4.8), (31.2, 8.4), (33.6, 9.6), (31.6, 11.4),
-            (29.6, 10.6), (27.4, 12.6), (26.6, 10.6), (24.2, 12.8), (23.8, 10.8), (21.4, 13.4), (21.0, 16.6)],
-           'cheveux')
-    D.poly(ellipse_pts(20.6, 15.6, 1.4, 1.9), 'visage:shade')                          # l'oreille
-    D.trait([(22.6, 8.6), (25.4, 7.2)], .6, 'cheveux:hi')
-    # les yeux derrière les lunettes rondes (au pixel)
-    cles = {'M': 'monture', 'W': 'blanc', 'i': 'iris', 'k': 'cheveux:deep', 's': 'visage:shade'}
+    D.poly(ellipse_pts(26.4, 13.4, 7.4, 7.6), 'visage')
+    D.poly(ellipse_pts(27.8, 17.4, 5.6, 4.6), 'visage')                               # la mâchoire, le menton               # la mâchoire
+    D.poly([(22.0, 17.6), (24.2, 20.4), (27.4, 21.8), (30.8, 21.0), (33.2, 18.4), (33.0, 20.2), (30.6, 22.4),
+            (26.6, 22.9), (23.0, 21.0)], 'barbe')                                        # la barbe de trois jours
+    D.poly([(20.6, 15.6), (17.8, 12.4), (14.4, 12.8), (17.0, 10.2), (15.0, 6.6), (19.6, 7.4), (19.8, 3.0),
+            (24.0, 5.4), (26.6, 1.2), (28.6, 5.0), (33.0, 2.8), (32.4, 6.8), (35.6, 7.6), (33.6, 10.2),
+            (34.4, 12.0), (31.4, 10.8), (29.6, 12.6), (28.2, 10.4), (25.8, 12.6), (24.8, 10.2), (22.2, 13.0),
+            (22.4, 16.2)], 'cheveux')
+    D.trait([(19.4, 7.8), (23.6, 6.0)], .7, 'cheveux:hi')                               # les reflets
+    D.trait([(26.0, 4.0), (28.4, 6.4)], .6, 'cheveux:hi')
+    D.trait([(30.4, 5.0), (32.6, 7.4)], .5, 'cheveux:hi')
+    D.trait([(22.6, 10.6), (24.4, 12.4)], .5, 'cheveux:deep')
+    D.poly(ellipse_pts(21.6, 15.4, 1.6, 2.2), 'visage:shade')                          # l'oreille
+    D.rect(21.2, 15.0, 21.8, 16.2, 'visage:deep')
+    cles = {'M': 'monture', 'W': 'blanc', 'i': 'iris', 'k': 'cheveux:deep', 's': 'visage:shade',
+            'r': 'blanc', 'b': 'bouche', 'h': 'visage:hi', 'd': 'blanc'}
+    # les lunettes rondes, un reflet blanc sur chaque verre
     if P['visage'] == 'claque':
-        yeux = [" MMM  MMM", "M   MM  M", "MkkkM Mkk", "M   M M  M", " MMM   MM"]
+        yeux = [" MMMM  MMMM",
+                "MrkkkMMrkkkM",
+                "M    MM    M",
+                "M ii M M ii M",
+                " MMMM   MMM"]
+        sourcils = ["kkkk    kkkk", " k        kk"]
+        bouche = ["    b", "bbbb"]
     else:
-        yeux = [" MMM  MMM", "MkkkMMkkkM", "MWiWM MiW", "MWiiM Mii", " MMM   MM"]
-    D.motif(64, 33, 18, yeux, cles)
-    D.motif(64, 31, 18, ["MM"], cles)                                                   # la branche
-    D.motif(64, 33, 16, ["kkk  kkk"], cles)                                              # les sourcils
-    D.motif(64, 40, 23, ["s"], cles)                                                     # le nez
-    D.motif(64, 37, 26, ["bb" if P['visage'] == 'normale' else " bb"], {'b': 'bouche'})
+        yeux = [" MMMM  MMMM",
+                "MrWWWMMrWWWM",
+                "M WiiMMWWiiM",
+                "M Wii M Wii M",
+                " MMMM   MMM"]
+        sourcils = ["kkkk   kkkkk", "    k  k"]
+        bouche = ["     b", " bbbb"]
+    D.motif(64, 32, 19, yeux, cles)
+    D.motif(64, 29, 19, ["MMM"], cles)                                                  # la branche
+    D.motif(64, 32, 16, sourcils, cles)
+    D.motif(64, 44, 22, [" s", "ss"], cles)                                             # le nez
+    D.motif(64, 38, 26, bouche, cles)
 
     # ---- le bras proche
     D.calque('Bras proche', 'Bras proche')
-    membre(D, BRAS['A'], (4.0, 3.6), 'brasA')
-    D.poly(ellipse_pts(17.8, 38.0, 1.9, 1.9), 'mainA')
+    membre(D, BRAS['A'], (5.0, 4.4), 'brasA')
+    D.trait([(16.4, 27.0), (15.4, 30.6)], .45, 'brasA:shade')
+    D.rect(13.8, 36.2, 18.2, 37.4, 'brasA:deep')
+    D.poly(ellipse_pts(16.0, 39.4, 2.3, 2.3), 'mainA')
     return D
 
 
@@ -198,13 +239,13 @@ PIECES = [
     ('tibia_l',       'cuisse_l',     U(JAMBE['B'][1]), 'Jambe lointaine', lambda x, y: y > GENOU),
     ('cuisse_p',      'bassin',       U(JAMBE['A'][0]), 'Jambe proche',    lambda x, y: y <= GENOU),
     ('tibia_p',       'cuisse_p',     U(JAMBE['A'][1]), 'Jambe proche',    lambda x, y: y > GENOU),
-    ('torse',         'bassin',       (32.0, 53.0),  'Corps',           lambda x, y: True),
-    ('sacoche',       'torse',        U((16.8, 35.2)), 'Sacoche',       lambda x, y: True),
-    ('tete',          'torse',        (33.6, 29.0),  'Tete',            lambda x, y: True),
+    ('torse',         'bassin',       U((25.0, 40.6)), 'Corps',           lambda x, y: True),
+    ('sacoche',       'torse',        U((16.0, 35.0)), 'Sacoche',       lambda x, y: True),
+    ('tete',          'torse',        U((26.2, 21.6)), 'Tete',            lambda x, y: True),
     ('bras_p_haut',   'torse',        EP_P,          'Bras proche',     lambda x, y: not avant_p(x, y)),
     ('bras_p_avant',  'bras_p_haut',  CO_P,          'Bras proche',     avant_p),
 ]
-RACINE = ('bassin', (32.0, 53.0))
+RACINE = ('bassin', U((25.0, 40.6)))
 # sa traînée : le cyan des capteurs
 FANTOME = {'couleur': '#6af2ff', 'force': .7, 'opacite': .36}
 
@@ -238,14 +279,24 @@ REPOS = (bras('l', RL[0], RL[1]), bras('p', RP[0], RP[1]))
 PRET = bras('l', 50, -70, 0)                     # la main levée à l'épaule, doigts prêts
 CLAC = bras('l', 44, -84, 0)                     # le claquement : le poignet qui tombe
 
-# L'attente : il lève la main et claque des doigts, le temps se fige.
+# L'attente : déhanché sur une jambe, la main proche à la sangle de sa
+# sacoche (le facteur), l'autre se lève et CLAQUE DES DOIGTS : le temps se fige.
+SANGLE = bras('p', 116, 24)
+CAMPE = {'cuisse_p': -6, 'tibia_p': 4, 'cuisse_l': 5, 'tibia_l': -2, 'torse': -2, 'tete': 3}
+
+
+def _c(**k):
+    d = dict(CAMPE); d.update(k); return d
+
+
 ATTENTE = [
-    (0, P({}, *REPOS)),
-    (.3, P({'tete': -2}, PRET, bras('p', RP[0], RP[1]))),
-    (.42, P({'tete': -2}, PRET, bras('p', RP[0], RP[1]))),
-    (.46, P({'tete': 3, 'torse': 1}, CLAC, bras('p', RP[0], RP[1]), decal={'tete': (0, 1)})),
-    (.64, P({'tete': 3, 'torse': 1}, CLAC, bras('p', RP[0], RP[1]))),
-    (.85, P({}, *REPOS, decal={'torse': (0, 1)})),
+    (0, P(_c(), bras('l', RL[0], RL[1]), SANGLE)),
+    (.22, P(_c(torse=-3), bras('l', RL[0] - 10, RL[1] - 6), SANGLE, decal={'torse': (0, 1)})),
+    (.3, P(_c(tete=-2), PRET, SANGLE)),
+    (.42, P(_c(tete=-2), PRET, SANGLE)),
+    (.46, P(_c(tete=6, torse=0), CLAC, SANGLE, decal={'tete': (0, 1)})),
+    (.64, P(_c(tete=5, torse=0), CLAC, SANGLE)),
+    (.85, P(_c(), bras('l', RL[0], RL[1]), SANGLE, decal={'torse': (0, 1)})),
 ]
 
 # Le lancer : le claquement de doigts jeté droit devant.

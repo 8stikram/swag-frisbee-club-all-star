@@ -26,7 +26,7 @@ from hd_bestiaire import rendre_sans
 
 MOI = sys.modules[__name__]
 
-PEAU = ('#eef0e4', '#c4c8b6', '#a2a690', '#767a66', '#30322a')
+PEAU = ('#e4ead8', '#b6bea6', '#94a088', '#6a7660', '#2a3024')
 CHEVEUX = ('#c8a870', '#8a6a3a', '#6e5028', '#4c3618', '#1e1408')
 TSHIRT = ('#d0d4e0', '#8a90a4', '#6c7286', '#4c5062', '#1c1e28')
 TSHIRT_LOIN = ('#c0c4d0', '#7e8498', '#62687a', '#444858', '#181a24')
@@ -52,6 +52,10 @@ MAT = {
     'cheveux': ton(*CHEVEUX, seuils=(.26, .56, .84), groupe='cheveux'),
     'bandeau': ton(*GILET, separe=False),
     'blanc': ton('#ffffff', '#ffffff', '#f0f2f8', '#c8ccd8', '#6a6e80', separe=False),
+    'oeil': ton('#ffffff', '#ff3a2a', '#d01010', '#8a0606', '#3a0202', separe=False),
+    'lueur': ton('#ff9a9a', '#ff7a7a', '#ff6a6a', '#e05050', '#6a1010', separe=False),
+    'veine': ton('#a08ab8', '#7a6a9a', '#6a5a8a', '#4a3c6a', '#20182e', separe=False),
+    'dents': ton('#ffffff', '#e8e4cc', '#c8c2a4', '#a09878', '#4a4430', separe=False),
     'cerne': ton('#b48ac8', '#7a4a8e', '#5e3870', '#42264e', '#1c0a24', separe=False),
     'bouche': ton('#7a6a6a', '#4a3a3a', '#3a2c2c', '#2a1e1e', '#120a0a', separe=False),
     'brasA': ton(*TSHIRT, seuils=(.28, .6, .86), groupe='brasA'),
@@ -62,15 +66,29 @@ MAT = {
 
 POSES = {'normale': dict(visage='normale'), 'clignote': dict(visage='clignote')}
 
-BRAS = {'B': [(30.6, 24.4), (33.2, 31.0), (33.0, 37.2)],
-        'A': [(19.0, 24.6), (17.2, 31.4), (18.4, 37.8)]}
-JAMBE = {'B': [(27.4, 39.6), (27.8, 48.4), (27.6, 56.6)],
-         'A': [(21.8, 39.6), (22.2, 48.4), (21.6, 56.8)]}
+# Les proportions (refonte du 17/12) : tête plus grosse, épaules larges et
+# tombantes, membres épais ; POSSÉDÉ : les yeux rouges qui brillent, les
+# capteurs du gilet qui irradient.
+BRAS = {'B': [(33.0, 25.4), (35.4, 32.4), (35.2, 39.0)],
+        'A': [(17.4, 25.6), (15.4, 32.6), (16.6, 39.2)]}
+JAMBE = {'B': [(28.8, 40.4), (30.2, 48.6), (30.6, 56.2)],
+         'A': [(21.4, 40.6), (20.6, 48.8), (19.8, 56.4)]}
 
 
 def basket(D, x, y, m):
-    D.poly([(x - 2.4, y - 2.2), (x + 1.8, y - 2.4), (x + 4.6, y - .6), (x + 4.8, y + 1.4), (x - 2.6, y + 1.4)], m)
-    D.rect(x - 2.6, y + .7, x + 4.8, y + 1.4, m + ':deep')
+    D.poly([(x - 3.0, y - 2.6), (x + 1.6, y - 2.8), (x + 3.8, y - 1.6), (x + 5.8, y - .6), (x + 6.0, y + 1.6),
+            (x - 3.2, y + 1.6)], m)
+    D.rect(x - 3.2, y + .8, x + 6.0, y + 1.6, m + ':deep')
+    D.trait([(x - .4, y - 2.2), (x + 2.6, y - 1.0)], .5, m + ':shade')
+    D.trait([(x + 1.0, y - 2.6), (x + 2.0, y - .4)], .4, 'cerne')                         # le lacet défait
+
+
+def capteur(D, x, y, r=1.4):
+    """Un capteur qui irradie : le halo, la lentille, le point blanc."""
+    D.poly(ellipse_pts(x, y, r + .9, r + .9), 'lueur')
+    D.poly(ellipse_pts(x, y, r, r), 'capteur:deep')
+    D.poly(ellipse_pts(x, y, r - .5, r - .5), 'capteur')
+    D.rect(x - .5, y - .5, x, y, 'capteur:hi')
 
 
 def formes(nom='normale'):
@@ -78,48 +96,69 @@ def formes(nom='normale'):
     D = Dessin(MAT)
 
     D.calque('Bras lointain', 'Bras lointain')
-    membre(D, BRAS['B'][:2], (3.8,), 'brasB')
-    membre(D, BRAS['B'][1:], (2.8,), 'peauB')
-    D.poly(ellipse_pts(33.0, 37.6, 1.8, 1.8), 'peauB')
+    membre(D, BRAS['B'][:2], (4.6,), 'brasB')
+    membre(D, BRAS['B'][1:], (3.6,), 'peauB')
+    D.poly(ellipse_pts(35.2, 39.4, 2.2, 2.2), 'peauB')
 
     D.calque('Jambe lointaine', 'Jambe lointaine')
-    membre(D, JAMBE['B'], (4.0, 3.6), 'jambeB')
-    basket(D, 27.8, 58.4, 'piedB')
+    membre(D, JAMBE['B'], (5.4, 4.6), 'jambeB')
+    basket(D, 30.6, 57.8, 'piedB')
     D.calque('Jambe proche', 'Jambe proche')
-    membre(D, JAMBE['A'], (4.4, 3.8), 'jambeA')
-    basket(D, 21.8, 58.6, 'piedA')
+    membre(D, JAMBE['A'], (5.8, 5.0), 'jambeA')
+    D.poly([(18.2, 47.0), (21.6, 46.4), (22.2, 49.0), (19.4, 50.4)], 'jambeA:hi')     # le genou râpé
+    D.trait([(19.0, 51.4), (19.6, 54.6)], .45, 'jambeA:shade')
+    basket(D, 19.8, 58.0, 'piedA')
 
     D.calque('Corps', 'Corps')
-    D.poly(ellipse_pts(25.2, 22.0, 2.4, 1.8), 'cou')
-    D.poly([(17.8, 23.0), (31.6, 22.8), (32.2, 30.0), (31.0, 40.4), (19.0, 40.6), (17.6, 30.0)], 'tshirt')
-    D.poly([(17.6, 23.6), (32.0, 23.4), (32.6, 30.0), (31.4, 37.4), (18.4, 37.6), (17.4, 30.0)], 'gilet')
-    D.poly([(22.4, 23.4), (28.2, 23.4), (26.2, 27.6), (24.4, 27.6)], 'tshirt')          # l'encolure
-    for (x, y) in ((20.6, 27.4), (29.8, 27.2), (25.2, 32.6)):
-        D.poly(ellipse_pts(x, y, 1.3, 1.3), 'capteur:deep')
-        D.poly(ellipse_pts(x, y, .8, .8), 'capteur')
-    D.trait([(18.0, 35.0), (32.0, 34.8)], .5, 'gilet:hi')                               # la sangle
+    D.rect(23.8, 19.0, 28.6, 23.6, 'cou')
+    D.trait([(25.0, 20.0), (26.4, 23.0)], .4, 'veine')                                   # les veines
+    D.poly([(17.0, 23.2), (33.6, 23.0), (35.8, 25.4), (35.0, 31.0), (33.6, 41.2), (18.0, 41.4), (16.4, 31.0),
+            (15.0, 25.6)], 'tshirt')
+    D.poly([(16.4, 23.8), (34.4, 23.6), (35.0, 31.0), (34.0, 38.0), (17.6, 38.2), (16.2, 31.0)], 'gilet')
+    D.poly([(22.4, 23.4), (29.4, 23.4), (27.0, 28.0), (24.8, 28.0)], 'tshirt')          # l'encolure
+    D.trait([(17.0, 31.6), (34.6, 31.4)], .7, 'gilet:hi')                               # la sangle
+    D.trait([(17.4, 36.6), (33.8, 36.4)], .5, 'gilet:hi')
+    D.trait([(20.0, 38.2), (21.0, 41.0)], .45, 'tshirt:shade')                          # le t-shirt froissé
+    D.trait([(30.0, 38.4), (29.2, 41.0)], .45, 'tshirt:shade')
+    for (x, y) in ((20.2, 27.4), (31.0, 27.2)):
+        capteur(D, x, y)
+    capteur(D, 25.8, 33.8, 1.7)                                                          # le gros capteur du cœur
 
     D.calque('Tête', 'Tête')
-    D.poly(ellipse_pts(25.6, 15.0, 6.0, 6.4), 'visage')
-    D.poly([(19.2, 17.0), (17.2, 12.6), (18.0, 8.4), (20.6, 6.0), (23.0, 4.0), (25.0, 6.2), (27.4, 3.6),
-            (29.4, 6.0), (32.6, 5.6), (33.0, 9.0), (31.0, 9.8), (28.0, 9.0), (24.4, 10.4), (22.2, 13.4),
-            (21.2, 17.2)], 'cheveux')
-    D.poly([(19.0, 10.0), (32.6, 9.4), (32.8, 11.2), (19.2, 11.8)], 'bandeau')          # le bandeau
-    D.poly(ellipse_pts(30.6, 10.4, 1.4, 1.2), 'eteint' if P['visage'] == 'clignote' else 'capteur')
-    D.poly(ellipse_pts(20.6, 15.8, 1.4, 1.9), 'visage:shade')
-    cles = {'W': 'blanc', 'c': 'cerne', 's': 'visage:shade', 'b': 'bouche'}
-    D.motif(64, 33, 17, ["cccc ccc", "cWWW cWW", "cWWW cWW", " ccc  cc"], cles)       # les yeux vides
-    D.motif(64, 35, 26, ["bbbb", " bb"], cles)                                          # la bouche bée
-    D.motif(64, 40, 23, ["s"], cles)
+    D.poly(ellipse_pts(26.4, 13.8, 7.4, 7.6), 'visage')
+    D.poly(ellipse_pts(27.8, 17.8, 5.6, 4.6), 'visage')
+    # les cheveux en bataille, ternes
+    D.poly([(20.6, 17.6), (18.0, 13.6), (15.6, 12.4), (18.2, 10.4), (16.4, 6.6), (20.6, 7.0), (21.0, 3.4),
+            (24.8, 5.6), (26.8, 2.0), (28.8, 5.2), (32.6, 3.6), (32.2, 7.0), (35.4, 8.2), (32.6, 9.6),
+            (28.0, 9.0), (24.4, 10.4), (22.4, 13.6), (22.0, 17.6)], 'cheveux')
+    D.trait([(19.4, 8.0), (23.0, 6.2)], .6, 'cheveux:hi')
+    D.trait([(27.0, 3.6), (28.2, 6.4)], .5, 'cheveux:hi')
+    D.poly([(18.6, 9.8), (34.4, 9.2), (34.6, 11.4), (18.8, 12.0)], 'bandeau')          # le bandeau
+    D.rect(19.0, 9.9, 34.2, 10.3, 'bandeau:hi')
+    if P['visage'] == 'clignote':
+        D.poly(ellipse_pts(31.8, 10.6, 1.4, 1.2), 'eteint')
+    else:
+        capteur(D, 31.8, 10.6, 1.3)
+    D.poly(ellipse_pts(21.6, 15.8, 1.6, 2.2), 'visage:shade')
+    D.trait([(30.6, 18.4), (31.6, 21.2)], .4, 'veine')
+    cles = {'W': 'blanc', 'c': 'cerne', 's': 'visage:shade', 'b': 'bouche', 'R': 'oeil', 'r': 'oeil:deep',
+            'H': 'oeil:hi', 'v': 'veine', 'd': 'dents'}
+    # les sourcils absents, les cernes violettes, les YEUX ROUGES qui brillent
+    D.motif(64, 35, 17, ["cccc  cccc", "cRHRr cRHR", "crRRr crRR", " ccc   cc"], cles)
+    D.motif(64, 38, 25, ["bbbbb", "bdbdb", " bbb"], cles)                                 # la bouche béante
+    D.motif(64, 44, 22, [" s", "ss"], cles)
 
     D.calque('Bras proche', 'Bras proche')
-    membre(D, BRAS['A'][:2], (4.0,), 'brasA')
-    membre(D, BRAS['A'][1:], (3.0,), 'peauA')
-    # le pistolet laser, tenu mollement, canon vers le bas-avant
-    D.poly([(17.0, 37.0), (21.4, 39.6), (24.0, 44.4), (22.0, 45.4), (19.6, 41.6), (16.6, 40.2)], 'pisto')
-    D.poly([(22.2, 43.4), (24.4, 44.0), (24.6, 45.6), (22.4, 45.6)], 'pistoF')
-    D.poly(ellipse_pts(23.8, 45.6, .9, .8), 'capteur')
-    D.poly(ellipse_pts(18.4, 38.2, 2.0, 2.0), 'peauA')
+    membre(D, BRAS['A'][:2], (5.0,), 'brasA')
+    membre(D, BRAS['A'][1:], (3.8,), 'peauA')
+    D.trait([(15.6, 34.0), (16.2, 37.6)], .4, 'veine')
+    # le pistolet laser, tenu mollement, canon vers le bas-avant, l'émetteur allumé
+    D.poly([(15.4, 38.2), (20.6, 40.6), (23.8, 45.6), (21.6, 46.8), (18.6, 42.6), (15.0, 41.4)], 'pisto')
+    D.trait([(16.4, 38.8), (20.6, 41.0)], .5, 'pisto:hi')
+    D.poly([(21.8, 44.4), (24.4, 45.0), (24.6, 46.8), (22.0, 47.0)], 'pistoF')
+    D.poly(ellipse_pts(24.0, 47.2, 1.4, 1.2), 'lueur')
+    D.poly(ellipse_pts(24.0, 47.0, .9, .8), 'capteur')
+    D.poly(ellipse_pts(16.6, 39.6, 2.2, 2.2), 'peauA')
     return D
 
 
@@ -164,7 +203,7 @@ EP_L, CO_L, MA_L = U(BRAS['B'][0]), U(BRAS['B'][1]), U(BRAS['B'][2])
 EP_P, CO_P, MA_P = U(BRAS['A'][0]), U(BRAS['A'][1]), U(BRAS['A'][2])
 avant_l = B.plus_pres((CO_L, MA_L), (EP_L, CO_L))
 # le pistolet suit l'avant-bras
-avant_p = lambda x, y: y >= 48 or B.plus_pres((CO_P, MA_P), (EP_P, CO_P))(x, y)
+avant_p = lambda x, y: y >= 50 or B.plus_pres((CO_P, MA_P), (EP_P, CO_P))(x, y)
 GENOU = 65
 
 PIECES = [
@@ -174,12 +213,12 @@ PIECES = [
     ('tibia_l',       'cuisse_l',     U(JAMBE['B'][1]), 'Jambe lointaine', lambda x, y: y > GENOU),
     ('cuisse_p',      'bassin',       U(JAMBE['A'][0]), 'Jambe proche',    lambda x, y: y <= GENOU),
     ('tibia_p',       'cuisse_p',     U(JAMBE['A'][1]), 'Jambe proche',    lambda x, y: y > GENOU),
-    ('torse',         'bassin',       (32.0, 53.0),  'Corps',           lambda x, y: True),
-    ('tete',          'torse',        (33.6, 29.0),  'Tete',            lambda x, y: True),
+    ('torse',         'bassin',       U((25.0, 40.6)), 'Corps',           lambda x, y: True),
+    ('tete',          'torse',        U((26.2, 22.0)), 'Tete',            lambda x, y: True),
     ('bras_p_haut',   'torse',        EP_P,          'Bras proche',     lambda x, y: not avant_p(x, y)),
     ('bras_p_avant',  'bras_p_haut',  CO_P,          'Bras proche',     avant_p),
 ]
-RACINE = ('bassin', (32.0, 53.0))
+RACINE = ('bassin', U((25.0, 40.6)))
 # sa traînée : le rouge des capteurs
 FANTOME = {'couleur': '#ff3a3a', 'force': .7, 'opacite': .36}
 
@@ -204,11 +243,14 @@ PEND = (bras('l', RL[0] + 4, RL[1] + 4), bras('p', RP[0] + 6, RP[1] + 6))
 VISE = bras('p', 4, 0, 0)
 
 # L'attente : il titube comme un zombie, la tête qui roule.
+# voûté, une jambe traînante, la tête qui roule et se redresse d'un coup sec
 ATTENTE = [
-    (0, P({'torse': 4, 'tete': 16}, *PEND, rot=-2)),
-    (.25, P({'torse': 6, 'tete': 6, 'cuisse_l': 6}, *PEND, rot=1, x=1, decal={'tete': (0, 1)})),
-    (.5, P({'torse': 4, 'tete': -10}, *PEND, rot=3)),
-    (.75, P({'torse': 6, 'tete': 6, 'cuisse_p': -6}, *PEND, rot=1, x=-1, decal={'tete': (0, 1)})),
+    (0, P({'torse': 8, 'tete': 18, 'cuisse_p': 6, 'tibia_p': 4}, *PEND, rot=-2, decal={'tete': (1, 1)})),
+    (.25, P({'torse': 10, 'tete': 8, 'cuisse_l': 8, 'tibia_l': 4}, *PEND, rot=1, x=1, decal={'tete': (1, 2)})),
+    (.5, P({'torse': 6, 'tete': -14, 'cuisse_p': 4}, bras('l', RL[0] - 6, RL[1] - 10), bras('p', RP[0] + 2, RP[1] - 6),
+           rot=3)),
+    (.56, P({'torse': 6, 'tete': -8, 'cuisse_p': 4}, *PEND, rot=3)),
+    (.75, P({'torse': 10, 'tete': 8, 'cuisse_p': -6}, *PEND, rot=1, x=-1, decal={'tete': (1, 2)})),
 ]
 
 # Le lancer : il vise raide, bras tendu, et tire deux coups.
