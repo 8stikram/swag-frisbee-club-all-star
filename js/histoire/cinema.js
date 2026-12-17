@@ -74,6 +74,7 @@ export const CHAPITRES = {
   3: ['L\'ÎLE DES LAPINS', 'BWAAAAAAAAH'],
   4: ['LE PROJET ALPHONSE', 'Une légende absurde de Runeterra'],
   5: ['JINGLE BELLS', 'La maison gagne toujours'],
+  6: ['LASER GAME', 'Le patron vous souhaite une bonne partie'],
 };
 export async function carteChapitre(n) {
   const [titre, sous] = CHAPITRES[n] || ['', ''];

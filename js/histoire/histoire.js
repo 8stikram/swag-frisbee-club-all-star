@@ -23,6 +23,7 @@ import * as CH2 from './chapitre2.js';
 import * as CH3 from './chapitre3.js';
 import * as CH4 from './chapitre4.js';
 import * as CH5 from './chapitre5.js';
+import * as CH6 from './chapitre6.js';
 import { carteChapitre } from './cinema.js';
 // Les chapitres : salles, ordre, scripts, salle du boss final, vêtements gagnés
 const CHAPS = {
@@ -31,8 +32,9 @@ const CHAPS = {
   3: { SALLES: CH3.SALLES, ORDRE: CH3.ORDRE, SCRIPTS: CH3.SCRIPTS, BOSS: CH3.BOSS_FINAL },
   4: { SALLES: CH4.SALLES, ORDRE: CH4.ORDRE, SCRIPTS: CH4.SCRIPTS, BOSS: CH4.BOSS_FINAL },
   5: { SALLES: CH5.SALLES, ORDRE: CH5.ORDRE, SCRIPTS: CH5.SCRIPTS, BOSS: CH5.BOSS_FINAL },
+  6: { SALLES: CH6.SALLES, ORDRE: CH6.ORDRE, SCRIPTS: CH6.SCRIPTS, BOSS: CH6.BOSS_FINAL },
 };
-const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH5.SALLES[p.progression.salle] ? 5 : CH4.SALLES[p.progression.salle] ? 4 : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
+const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH6.SALLES[p.progression.salle] ? 6 : CH5.SALLES[p.progression.salle] ? 5 : CH4.SALLES[p.progression.salle] ? 4 : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
 import { entrerVaisseau, sourisDeco, majDeco, toucheDeco, DECO, sortirMusiqueVaisseau } from './vaisseau.js';
 import { phaseFPS } from './fps.js';
 import { apparenceComplete, recevoir } from './machines.js';
@@ -490,6 +492,7 @@ const DEBLOCAGES = {
   ...CH3.DEBLOCAGES,
   ...CH4.DEBLOCAGES,
   ...CH5.DEBLOCAGES,
+  ...CH6.DEBLOCAGES,
 };
 function debloquer(id, discret) {
   for (const [cat, x] of DEBLOCAGES[id] || []) {
@@ -553,7 +556,21 @@ async function finVaisseau($, n = 1) {
   j.x = 640; j.y = 300; j.face = 1;
   cine(true);
   await $(fondu(false));
-  if (n === 5) {
+  if (n === 6) {
+    const { portraitHD } = await import('../render/hd/persos-hd.js');
+    const fc = k => { try { return portraitHD(k); } catch (e) { return null; } };
+    const MT = { qui: 'MATA', face: fc('mata'), couleur: '#5df08a', droite: true };
+    const FL = { qui: 'FLO', face: fc('flo'), couleur: '#2a8aff', droite: true };
+    await $(parler([
+      L(null, 'Plus tard. À bord du vaisseau. Il y a maintenant un bureau de poste dans le couloir, une friteuse dans la cuisine, des platines dans la soute et un mur entier de téléphones qui chargent.'),
+      L(FL, 'Courrier ! Une lettre pour Léon. Une pour Neegy. Et une pour… « le héros ». Pas de timbre. Elle est arrivée toute seule.'),
+      L('leon', 'Comme le flyer du laser game.'),
+      L(MT, '(il fixe ses deux téléphones) Le signal qui a envoyé le flyer. Je l\'ai remonté. Il vient de très haut. D\'un casino, au-dessus des nuages.'),
+      L('neegy', 'Le casino. Celui de Jingle.'),
+      L('heros', 'Alors on y va. On a une dette à annuler, et un patron à rencontrer.'),
+      L(null, 'Sur la carte du monde, au-dessus des nuages, le jeton de casino tourne plus vite.'),
+    ]));
+  } else if (n === 5) {
     const { portraitHD } = await import('../render/hd/persos-hd.js');
     const YU = { qui: 'YUKI', face: portraitHD('yuki'), couleur: '#c8d4ff', droite: true };
     await $(parler([
@@ -628,6 +645,9 @@ const FINS = {
   5: { nom: 'JINGLE BELLS', coul: '#ffd83a', boss: 'Jingle', caisses: () => ['bonus', 'armure', 'meuble'],
     trophee: 'cloche_jingle',
     gains: [['🔔', 'TROPHÉE', 'la petite cloche de Jingle'], ['📜', 'DETTE ANNULÉE', 'Marco ne doit plus rien au Pôle']] },
+  6: { nom: 'LASER GAME', coul: '#ff3fa8', boss: 'Duolinguo', caisses: () => ['bonus', 'meuble', Math.random() < .5 ? 'armure' : 'bonus'],
+    trophee: 'sifflet_or',
+    gains: [['🛼', 'LES ROLLERS DE MASSINE', 'tu cours plus vite'], ['📮', 'NOUVEL ÉQUIPAGE', 'Flo, Noé, Mata et Massine montent à bord'], ['🎺', 'TROPHÉE', 'le Sifflet d\'Or']] },
 };
 const COUL_RANG_FIN = { S: '#f5e63d', A: '#5df08a', B: '#35e0ff', C: '#c9ccd4' };
 function rangChapitre(p, n) {

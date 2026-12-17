@@ -1,0 +1,948 @@
+// ---------------------------------------------------------------------------
+// CHAPITRE 6 — « LASER GAME ».
+//
+// Soirée détente : le héros va jouer au laser game, la Neural Arena, un
+// vendredi soir. Il tombe dans l'équipe de quatre inconnus : FLO (le futur
+// facteur légendaire), NOÉ (le roux qui invoque des trucs ingérables), MATA
+// (l'algorithme fait homme, et son iPhone Duo) et MASSINE (le grand à
+// moustache qui fait le mort… et rate). Les lasers deviennent réels : le
+// laser game est un test de fusion raté d'Umbra, et son « patron », un masque
+// au sourire trop large, s'amuse beaucoup.
+//
+// Le lion mécanique, Kyubi-Smasher (que Noé invoque, puis ne contrôle plus),
+// le Mega Zord de l'arène qui se téléporte… à Bergues, la Poste sous la pluie
+// (Naruto stagiaire au tri, un acteur pané qui tombe amoureux d'une friteuse),
+// le Slalom Club de Lille (rollers obligatoires, battle de hardstyle) et, en
+// haut du beffroi, DUOLINGUO, le hibou des langues qui harcèle le monde de
+// notifications. Il meurt quand on les désactive. Noé y devient le Gardien
+// Éternel de la Fricadelle (ça te rappelle quelqu'un ?).
+//
+// Ton : chaos absolu, absurde, épique déjanté. À la fin, les quatre montent
+// dans le vaisseau.
+// ---------------------------------------------------------------------------
+import { M, ajouterPnj, ajouterEnnemi, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ } from './moteur.js';
+import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
+import { APPARENCES, hdDe, faceDe } from './personnages.js';
+import { objectif, titreSalle, fondu, toast, barreBoss, choix } from './ui.js';
+import { DESSINS_PROPS, propDessine, logoUmbra } from './chapitre1.js';
+import { SALLE_VAISSEAU } from './vaisseau.js';
+import { portraitHD, hdDe as hdPerso } from '../render/hd/persos-hd.js';
+import { prechargerHD } from './decors-hd/index.js';
+import { cadre, cadrePerso, impact, ralenti } from './cinema.js';
+import * as DA from './decors-hd/accueil.js';
+import * as DR from './decors-hd/arene.js';
+import * as DP from './decors-hd/poste.js';
+import * as DS from './decors-hd/slalom.js';
+
+const B = [50, 262, 910, 588];
+export const SALLES = {
+  accueil: { id: 'accueil', decor: 'accueil', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'L\'ARÈNE ►', titre: 'LA NEURAL ARENA', sous: 'LASER GAME · SALLE 1' },
+  arene: { id: 'arene', decor: 'arene', bornes: B, depart: [480, 520], titre: 'L\'ARÈNE NÉON', sous: 'SALLE 2' },
+  poste: { id: 'poste', decor: 'poste', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'LILLE ►', titre: 'LA POSTE DE BERGUES', sous: 'LE NORD · SALLE 3' },
+  slalom: { id: 'slalom', decor: 'slalom', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'LE BEFFROI ►', titre: 'LE SLALOM CLUB', sous: 'LILLE · SALLE 4' },
+  ciel: { id: 'ciel', decor: 'beffroi', bornes: [50, 250, 910, 540], depart: [480, 520], titre: 'LE CIEL DE BERGUES', sous: 'SALLE 5 · DUOLINGUO' },
+};
+SALLES.vaisseau_cine6 = { ...SALLE_VAISSEAU, id: 'vaisseau_cine6' };
+export const ORDRE = ['accueil', 'arene', 'poste', 'slalom', 'ciel'];
+export const BOSS_FINAL = 'ciel';
+export function brancherDecors(mods) {
+  for (const [id, m] of Object.entries(mods)) {
+    const S = SALLES[id]; if (!S || !m) continue;
+    if (m.LARGEUR) S.largeur = m.LARGEUR;
+    if (m.BORNES) S.bornes = [m.BORNES[0], m.BORNES[1] - 48, m.BORNES[2], m.BORNES[3] - 48];
+    if (m.OBSTACLES) S.murs = m.OBSTACLES;
+    if (m.SORTIE !== undefined) { if (m.SORTIE) S.sortie = m.SORTIE; else delete S.sortie; }
+  }
+}
+brancherDecors({ accueil: DA, arene: DR, poste: DP, slalom: DS });
+
+// ---- LES GENS -------------------------------------------------------------------------------
+function visage(ck, app) {
+  try { const f = portraitHD(ck); if (f) return f; } catch (e) { }
+  return app ? faceDe(app) : null;
+}
+// Leur dessin HD s'il existe, sinon une tenue en pièces (style FF/KH du JDR :
+// Flo et Massine à lunettes, Massine le plus grand, Noé roux)
+const GILET_LASER = ['gilet', '#1a1c24', '#ff2a4a'];
+const SECOURS = {
+  flo: { peau: '#f0c4a0', yeux: '#2a1c12', cheveux: ['court', '#3a2414', null], pilosite: ['barbe', '#3a2414', null], lunettes: ['rondes', '#14161c', null], haut: ['tshirt', '#2a5adf', '#1a3a9a'], veste: GILET_LASER, bas: ['jean', '#2a3a5a', '#1a2a4a'], chaussures: ['baskets', '#f4f4f6', '#c8c8d0'] },
+  noe: { peau: '#f6d2b4', yeux: '#2a4a1a', cheveux: ['pics', '#d4582a', null], haut: ['sweat', '#f4f4f6', '#c8c8d0'], veste: GILET_LASER, bas: ['cargo', '#3a3a44', '#24242c'], chaussures: ['montantes', '#14161c', '#000000'] },
+  mata: { peau: '#e8b890', yeux: '#2a1c12', cheveux: ['raie', '#2a1a10', null], haut: ['polo', '#14161c', '#3a3a44'], veste: GILET_LASER, bas: ['jogging', '#24242c', '#14161c'], chaussures: ['baskets', '#14161c', '#f4f4f6'] },
+  massine: { peau: '#e0b088', yeux: '#2a1c12', cheveux: ['court', '#2a1a10', null], pilosite: ['moustache', '#2a1a10', null], lunettes: ['carrees', '#14161c', null], haut: ['sweat', '#5a2a8a', '#3a1a5a'], veste: GILET_LASER, bas: ['cargo', '#4a5a3a', '#2a3a20'], chaussures: ['baskets', '#f4f4f6', '#5a2a8a'] },
+  joueur_laser: { peau: '#d8b090', yeux: '#ff2a4a', cheveux: ['rase', '#2a1a10', null], haut: ['tshirt', '#2a2a30', '#14161c'], veste: ['gilet', '#1a1c24', '#2a8aff'], bas: ['jogging', '#24242c', '#14161c'], chaussures: ['baskets', '#14161c', '#2a8aff'] },
+  herisson_virus: { peau: '#f3caa4', yeux: '#ff2a4a', cheveux: ['pics', '#2a5adf', null], haut: ['tshirt', '#2a5adf', '#1a3a9a'], bas: ['short', '#2a5adf', '#1a3a9a'], chaussures: ['baskets', '#d42a2e', '#f4f4f6'], accessoire: ['gants_blancs', '#f4f4f6', null] },
+  lion_meca: { peau: '#c8a060', yeux: '#ff2a4a', cheveux: ['afro', '#e0a040', null], pilosite: ['barbe', '#c88a30', null], haut: ['tactique', '#8a8a94', '#5a5a64'], bas: ['treillis', '#6a6a74', '#4a4a54'], chaussures: ['geantes', '#5a5a64', '#3a3a44'] },
+  kyubi_smasher: { peau: '#e8b890', yeux: '#ff7a1a', cheveux: ['pics', '#ff7a1a', null], haut: ['combi_cyber', '#3a3a44', '#ff7a1a'], bas: ['techpant', '#24242c', '#ff7a1a'], chaussures: ['bottes_combat', '#14161c', '#3a3a44'], armure: [['epaulieres', '#8a8a94', '#ff7a1a']] },
+  duolinguo: { peau: '#5ad83a', yeux: '#ffd83a', cheveux: null, haut: ['peluche', '#5ad83a', '#3aa82a'], bas: ['collant', '#5ad83a', '#3aa82a'], chaussures: ['geantes', '#ff9a1a', '#d47a10'] },
+  kad_pane: { peau: '#d8a050', yeux: '#2a1c12', cheveux: ['raie', '#8a5a1a', null], haut: ['chemise', '#e8b860', '#c89a40'], bas: ['costume', '#c89a40', '#a87a20'], chaussures: ['derbies', '#6a3a1a', '#3a1a0a'] },
+  roi_slalom: { peau: '#e8b890', yeux: '#2a1c12', cheveux: ['banane', '#14161c', null], lunettes: ['solaires', '#14161c', null], haut: ['neon', '#ff3fa8', '#9a1a6a'], bas: ['baggy', '#2a2a30', '#14161c'], chaussures: ['montantes', '#f4f4f6', '#ff3fa8'] },
+  bassem: { peau: '#d8a880', yeux: '#2a1c12', cheveux: ['rase', '#2a1a10', null], pilosite: ['bouc', '#2a1a10', null], lunettes: ['solaires', '#14161c', null], haut: ['tshirt', '#14161c', '#000000'], veste: ['trench', '#3a3a44', '#24242c'], bas: ['costume', '#24242c', '#14161c'], chaussures: ['derbies', '#14161c', '#000000'] },
+  philippe: { peau: '#f0c8a8', yeux: '#2a1c12', cheveux: ['raie', '#8a8a94', null], pilosite: ['moustache', '#8a8a94', null], haut: ['chemise_cravate', '#e8eef8', '#2a3a8a'], veste: ['costume', '#2a3a6a', '#1a2a4a'], bas: ['costume', '#2a3a6a', '#1a2a4a'], chaussures: ['derbies', '#14161c', '#000000'] },
+  antoine: { peau: '#f3caa4', yeux: '#2a1c12', cheveux: ['bol', '#5a3a22', null], haut: ['polo', '#ffd83a', '#2a3a8a'], bas: ['jean', '#2a3a5a', '#1a2a4a'], chaussures: ['baskets', '#2a3a8a', '#f4f4f6'] },
+};
+function dessin(ck) {
+  try { if (hdPerso(ck)) return { ck, hd: null }; } catch (e) { }
+  return { ck: null, hd: hdDe(SECOURS[ck]) };
+}
+const LUM = { femme: APPARENCES.femme };
+const GENS = {
+  flo: () => ({ qui: 'FLO', face: visage('flo', SECOURS.flo), couleur: '#2a8aff', droite: true }),
+  noe: () => ({ qui: 'NOÉ', face: visage('noe', SECOURS.noe), couleur: '#ff7a3a', droite: true }),
+  mata: () => ({ qui: 'MATA', face: visage('mata', SECOURS.mata), couleur: '#5df08a', droite: true }),
+  massine: () => ({ qui: 'MASSINE', face: visage('massine', SECOURS.massine), couleur: '#c87aff', droite: true }),
+  patron: () => ({ qui: 'LE PATRON (HAUT-PARLEUR)', face: null, couleur: '#f4f4f6', droite: true }),
+  kyubi: () => ({ qui: 'KYUBI-SMASHER', face: visage('kyubi_smasher', SECOURS.kyubi_smasher), couleur: '#ff7a1a', droite: true }),
+  zord: () => ({ qui: 'MEGA ZORD (VOIX DE NOÉ)', face: visage('noe', SECOURS.noe), couleur: '#ff3a4a', droite: true }),
+  philippe: () => ({ qui: 'PHILIPPE, DIRECTEUR', face: visage('philippe', SECOURS.philippe), couleur: '#ffd83a', droite: true }),
+  antoine: () => ({ qui: 'ANTOINE, GUICHET 2', face: visage('antoine', SECOURS.antoine), couleur: '#ffd83a', droite: true }),
+  naruto: () => ({ qui: 'NARUTO (STAGIAIRE)', face: visage('naruto'), couleur: '#ff8a1a', droite: true }),
+  kad: () => ({ qui: 'KAD PANÉ', face: visage('kad_pane', SECOURS.kad_pane), couleur: '#e8b860', droite: true }),
+  bassem: () => ({ qui: 'BASSEM', face: visage('bassem', SECOURS.bassem), couleur: '#9aa0b0', droite: true }),
+  roi: () => ({ qui: 'LE ROI DU SLALOM', face: visage('roi_slalom', SECOURS.roi_slalom), couleur: '#ff3fa8', droite: true }),
+  duo: () => ({ qui: 'DUOLINGUO', face: visage('duolinguo', SECOURS.duolinguo), couleur: '#5ad83a', droite: true }),
+  luminae: () => ({ qui: 'LUMINAE', face: faceDe(LUM.femme), couleur: '#f2698c', droite: true }),
+  leon: () => ({ qui: 'LÉON', face: visage('leon'), couleur: '#3f8fe0', droite: true }),
+};
+const memo = new Map();
+const G_ = k => { if (!memo.has(k)) memo.set(k, GENS[k]()); return memo.get(k); };
+const D = (k, texte) => L(G_(k), texte);
+const N = texte => L(null, texte);
+
+// ---- PROJECTILES ET ACCESSOIRES ----------------------------------------------------------------
+Object.assign(FORMES_PROJ, {
+  laserTir(g, p) {
+    const a = Math.atan2(p.vy || 0, p.vx || 1), c = p.couleur || '#ff2a4a';
+    g.save(); g.translate(p.x, p.y); g.rotate(a);
+    g.globalAlpha = .35; g.fillStyle = c; g.fillRect(-26, -4, 34, 8);
+    g.globalAlpha = 1; g.fillRect(-22, -2, 28, 4); g.fillStyle = '#ffffff'; g.fillRect(-14, -1, 18, 2);
+    g.restore();
+  },
+  balleOr(g, p) { const a = Math.atan2(p.vy || 0, p.vx || 1); g.save(); g.translate(p.x, p.y); g.rotate(a); g.fillStyle = '#ffd83a'; g.fillRect(-6, -2, 10, 4); g.globalAlpha = .5; g.fillRect(-18, -1, 12, 2); g.restore(); },
+  queue(g, p, t) { g.save(); g.translate(p.x, p.y); g.rotate(t * 9); g.fillStyle = '#ff7a1a'; g.beginPath(); g.ellipse(0, 0, p.r * 1.3, p.r * .7, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#ffd83a'; g.beginPath(); g.ellipse(p.r * .5, 0, p.r * .5, p.r * .35, 0, 0, Math.PI * 2); g.fill(); g.restore(); },
+  moule(g, p, t) { g.save(); g.translate(p.x, p.y); g.rotate(t * 6); g.fillStyle = '#1a1a2a'; g.beginPath(); g.ellipse(0, 0, p.r * 1.2, p.r * .6, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#ffb02e'; g.fillRect(-p.r * .6, -2, p.r * 1.2, 4); g.restore(); },
+  mot(g, p) {
+    g.save(); g.font = '900 15px "Archivo Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const w = g.measureText(p.mot || 'LE').width + 14;
+    g.fillStyle = '#111318'; g.fillRect(p.x - w / 2 + 3, p.y - 10 + 3, w, 20);
+    g.fillStyle = '#5ad83a'; g.fillRect(p.x - w / 2, p.y - 10, w, 20);
+    g.strokeStyle = '#111318'; g.lineWidth = 2; g.strokeRect(p.x - w / 2, p.y - 10, w, 20);
+    g.fillStyle = '#ffffff'; g.fillText(p.mot || 'LE', p.x, p.y + 1);
+    g.restore();
+  },
+});
+// Une bulle de notification qui couvre un bout d'écran (on ne voit plus rien)
+DESSINS_PROPS.notifBulle = (g, p, t, x, y, texte, t0) => {
+  const k = Math.min(1, (t - t0) * 6), s = .6 + k * .4 + Math.max(0, .15 - (t - t0)) ;
+  g.save(); g.translate(x, y); g.scale(s, s); g.rotate(-.03);
+  g.fillStyle = '#111318'; g.fillRect(-150 + 6, -34 + 6, 300, 68);
+  g.fillStyle = '#ffffff'; g.fillRect(-150, -34, 300, 68);
+  g.strokeStyle = '#111318'; g.lineWidth = 4; g.strokeRect(-150, -34, 300, 68);
+  // la petite chouette verte
+  g.fillStyle = '#5ad83a'; g.fillRect(-138, -22, 44, 44);
+  g.fillStyle = '#ffffff'; g.fillRect(-130, -12, 12, 12); g.fillRect(-112, -12, 12, 12);
+  g.fillStyle = '#111318'; g.fillRect(-126, -8, 5, 5); g.fillRect(-108, -8, 5, 5);
+  g.fillStyle = '#ff9a1a'; g.fillRect(-119, 4, 8, 6);
+  g.fillStyle = '#111318'; g.font = '900 14px "Archivo Black", Impact, sans-serif'; g.textBaseline = 'middle';
+  g.fillText('DUOLINGUO · MAINTENANT', -84, -14);
+  g.fillStyle = '#d42a2e'; g.font = '900 13px "Archivo Black", Impact, sans-serif'; g.fillText(texte, -84, 10);
+  g.restore();
+};
+// La cloche des notifications : un gros téléphone planté, badge rouge « 99+ »
+DESSINS_PROPS.cloNotif = (g, p, t, x, y) => {
+  g.save();
+  g.globalAlpha = .3 + .2 * Math.sin(t * 6); g.fillStyle = '#d42a2e'; g.beginPath(); g.ellipse(x, y, 40, 13, 0, 0, Math.PI * 2); g.fill();
+  g.globalAlpha = 1;
+  const sec = Math.sin(t * 30) * (Math.sin(t * 2) > .5 ? 3 : 0);
+  g.translate(x + sec, y);
+  g.fillStyle = '#111318'; g.fillRect(-22, -82, 44, 78);
+  g.fillStyle = '#2a2a34'; g.fillRect(-19, -79, 38, 72);
+  g.fillStyle = '#5ad83a'; g.fillRect(-15, -72, 30, 50);
+  // la cloche dessinée sur l'écran
+  g.fillStyle = '#ffffff'; g.fillRect(-8, -60, 16, 16); g.fillRect(-10, -46, 20, 4); g.fillRect(-2, -42, 4, 4);
+  g.fillStyle = '#d42a2e'; g.fillRect(8, -92, 28, 16); g.strokeStyle = '#111318'; g.lineWidth = 2; g.strokeRect(8, -92, 28, 16);
+  g.fillStyle = '#ffffff'; g.font = '900 11px "Archivo Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('99+', 22, -83);
+  g.fillStyle = '#f4f4f6'; g.font = '900 10px "Archivo Black", Impact, sans-serif'; g.fillText('NOTIFS ON', 0, -14);
+  g.restore();
+};
+// La dalle d'or de la battle de danse (sur la piste du Slalom Club)
+const P = DS.PISTE;
+function coinDalle(i, j) {
+  const p = j / P.m, y = P.y0 + (P.y1 - P.y0) * p, w = (P.x1 - P.x0) * (.82 + p * .18), cx = (P.x0 + P.x1) / 2;
+  return [cx - w / 2 + w * i / P.n, y];
+}
+function dalleSous(x, y) {
+  const p = (y - P.y0) / (P.y1 - P.y0); if (p < 0 || p >= 1) return null;
+  const w = (P.x1 - P.x0) * (.82 + p * .18), cx = (P.x0 + P.x1) / 2, u = (x - (cx - w / 2)) / w;
+  if (u < 0 || u >= 1) return null;
+  return [Math.floor(u * P.n), Math.floor(p * P.m)];
+}
+DESSINS_PROPS.dalleOr = (g, p, t, i, j) => {
+  const a = coinDalle(i, j), b = coinDalle(i + 1, j), c = coinDalle(i + 1, j + 1), d = coinDalle(i, j + 1);
+  g.save();
+  g.globalAlpha = .45 + .25 * Math.sin(t * 16); g.fillStyle = '#ffd83a';
+  g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.lineTo(...d); g.closePath(); g.fill();
+  g.globalAlpha = 1; g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.stroke();
+  const mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2;
+  g.fillStyle = '#111318'; g.font = '900 18px "Archivo Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★', mx, my);
+  g.restore();
+};
+
+function danger($, x, y, r, delai, degats, coul, texte = 'PAF !') {
+  const prop = propDessine('zoneRond', [x, y, r, coul, M.temps, delai], { x, y: 0, sol: true });
+  $(attendre(delai * 1000)).then(() => {
+    const i = M.props.indexOf(prop); if (i >= 0) M.props.splice(i, 1);
+    M.secousse = Math.max(M.secousse, 8); son('bigbounce');
+    onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, coul, 14, 260);
+    texteFlottant(x, y - 60, texte, coul, 18);
+    for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10) blesserJoueur(degats, { x, y }, j);
+  }).catch(() => { });
+}
+const retirer = p => { const i = M.props.indexOf(p); if (i >= 0) M.props.splice(i, 1); };
+
+// ---- LES ENNEMIS -------------------------------------------------------------------------------
+const ennemi = (type, ck, o) => ajouterEnnemi({ type, ...dessin(ck), entree: true, ...o });
+const joueur = (x, y, o = {}) => ennemi('lanceur', 'joueur_laser', { x, y, couleur: '#2a8aff', projForme: 'laserTir', projCouleur: '#2a8aff', vie: 26, ...o });
+const joueurRouge = (x, y, o = {}) => ennemi('lanceur', 'joueur_laser', { x, y, couleur: '#ff2a4a', projForme: 'laserTir', projCouleur: '#ff2a4a', vie: 26, ...o });
+const brute = (x, y, o = {}) => ennemi('gangster', 'joueur_laser', { x, y, couleur: '#2a8aff', taille: 1.1, ...o });
+const herisson = (x, y, o = {}) => ennemi('rapide', 'herisson_virus', { x, y, couleur: '#2a5adf', taille: .8, vie: 16, ...o });
+const videur = (x, y, o = {}) => ennemi('costaud', 'joueur_laser', { x, y, couleur: '#ff3fa8', taille: 1.35, vie: 130, ...o });
+const FABRIQUE = { j: joueur, r: joueurRouge, b: brute, h: herisson, V: videur };
+const MAX_DEBOUT = 8;
+const debout = () => M.ennemis.filter(e => !e.mort && !e.boss && !e.ancre).length;
+async function groupe($, v, ou, pause = 140) {
+  const l = [];
+  for (const [k, n] of Object.entries(v)) for (let i = 0; i < selonGroupe(n); i++) l.push(k);
+  for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+  for (const k of l) {
+    await $(quand(() => debout() < MAX_DEBOUT));
+    const [x, y] = ou(k); FABRIQUE[k](x, y); await $(attendre(pause));
+  }
+}
+const cote = c => () => {
+  const b = M.salle.bornes;
+  if (c === 'g') return [b[0], b[1] + 30 + Math.random() * (b[3] - b[1] - 30)];
+  if (c === 'd') return [b[2], b[1] + 30 + Math.random() * (b[3] - b[1] - 30)];
+  return [b[0] + 60 + Math.random() * (b[2] - b[0] - 120), b[1] - 10];
+};
+const bords = () => { const r = Math.random(); return r < .45 ? cote('d')() : r < .8 ? cote('g')() : cote('h')(); };
+const vieBoss = base => base * selonGroupe(10) / 10;
+const calmer = () => { for (const p of M.projectiles) if (p.camp === 'ennemi') p.mort = true; };
+const nettoyer = () => { for (const e of M.ennemis) if (!e.mort && !e.boss) { e.vie = 0; e.mort = true; } calmer(); };
+const finir = e => { e.vie = 0; e.mort = true; e.cache = true; e.invisible = true; };
+function eventail(e, n, ecart, vit, o) {
+  const q = cibleProche(e); if (!q) return;
+  const a0 = Math.atan2(q.y - e.y, q.x - e.x);
+  for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * ecart; tirEnnemi({ x: e.x, y: e.y - 30, vx: Math.cos(a) * vit, vy: Math.sin(a) * vit, ...o }); }
+  e.throwPoseT = .3; son('throw');
+}
+function couronne(e, n, vit, o, dec = 0) {
+  for (let i = 0; i < n; i++) { const a = dec + i / n * Math.PI * 2; tirEnnemi({ x: e.x, y: e.y - 24, vx: Math.cos(a) * vit, vy: Math.sin(a) * vit * .8, ...o }); }
+}
+function errer(e, vitesse, zone = [160, 280, 800, 480]) {
+  if (!e.but || Math.hypot(e.but.x - e.x, e.but.y - e.y) < 12) e.but = { x: zone[0] + Math.random() * (zone[2] - zone[0]), y: zone[1] + Math.random() * (zone[3] - zone[1]) };
+  const n = Math.hypot(e.but.x - e.x, e.but.y - e.y) || 1;
+  e.dep = { x: (e.but.x - e.x) / n * vitesse, y: (e.but.y - e.y) / n * vitesse };
+  const q = cibleProche(e); if (q) e.face = q.x >= e.x ? 1 : -1;
+}
+// une ruée (le lion, Kyubi) : on la voit charger, puis elle fonce
+function ruee(e, dt, vit, degats) {
+  e.ruee.t += dt;
+  if (e.ruee.t < .55) { e.dep = { x: 0, y: 0 }; e.charging = true; e.charge = e.ruee.t / .55; return; }
+  e.charging = false; e.forceFr = 'dash';
+  e.dep = { x: e.ruee.dx * vit, y: e.ruee.dy * vit };
+  for (const p of M.joueurs) if (!e.ruee.touche && !p.mort && Math.hypot(p.x - e.x, p.y - e.y) < 62) { e.ruee.touche = true; blesserJoueur(degats, e, p); }
+  if (e.ruee.t > 1.15) { e.ruee = null; e.forceFr = null; }
+}
+function lancerRuee(e) { const q = cibleProche(e); if (!q) return; const dx = q.x - e.x, dy = q.y - e.y, n = Math.hypot(dx, dy) || 1; e.ruee = { t: 0, dx: dx / n, dy: dy / n, touche: false }; son('dash'); }
+
+// ---- LES QUATRE : des alliés, chacun son truc ------------------------------------------------------
+// FLO lance des fricadelles et claque des doigts (le temps se fige, il saigne
+// du nez) ; NOÉ rafale à l'AK doré et crie RASENGAN ; MATA change la météo à
+// l'iPhone Duo (la foudre tombe sur les ennemis) ; MASSINE fonce en rollers.
+function ennemiProche(p, portee = 9999) {
+  let c = null, dm = portee;
+  for (const e of M.ennemis) { if (e.mort || e.entreeT > 0 || e.invuln) continue; const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < dm) { dm = d; c = e; } }
+  return c;
+}
+function tirAllie(p, cible, forme, couleur, degats, v = 640) {
+  const ex = cible.x - p.x, ey = cible.y - 30 - (p.y - 22), n = Math.hypot(ex, ey) || 1;
+  M.projectiles.push({ camp: 'nova', x: p.x + ex / n * 20, y: p.y - 22 + ey / n * 20, vx: ex / n * v, vy: ey / n * v, r: 8, degats, vie: 1.1, rot: 0, touches: new Set(), owner: M.joueur, forme, couleur });
+  p.throwPoseT = .28; son('throw');
+}
+function suivreOuViser(p, dt, cible, distance = 200) {
+  const b = M.salle.bornes, j = M.joueur || p;
+  let bx, by;
+  if (cible) { const n = Math.hypot(p.x - cible.x, p.y - cible.y) || 1; bx = cible.x + (p.x - cible.x) / n * distance; by = cible.y + (p.y - cible.y) / n * 110; }
+  else { bx = j.x + (p.cote || -1) * 90; by = j.y + (p.rang || 0) * 26; }
+  const dx = bx - p.x, dy = by - p.y, d = Math.hypot(dx, dy);
+  if (d > 14) { const v = p.vit || 190; p.x = Math.max(b[0], Math.min(b[2], p.x + dx / d * v * dt)); p.y = Math.max(b[1], Math.min(b[3], p.y + dy / d * v * dt)); p.moving = true; }
+  else p.moving = false;
+  if (cible) p.face = cible.x >= p.x ? 1 : -1; else if (d > 14) p.face = dx >= 0 ? 1 : -1;
+}
+const hote = () => !(M.reseau && M.reseau.role === 'invite');
+function floAllie(p) {
+  p.cd = 1.2; p.clacCd = 9;
+  p.maj = (p, dt) => {
+    if (!hote()) return;
+    const c = ennemiProche(p);
+    suivreOuViser(p, dt, c, 260);
+    p.cd -= dt; p.clacCd -= dt;
+    if (!c) return;
+    if (p.clacCd <= 0) {
+      // le claquement de doigts : tout se fige 2,5 s
+      p.clacCd = 15 + Math.random() * 4;
+      texteFlottant(p.x, p.y - 100, 'CLAC !', '#ffffff', 22);
+      M.flash = .35; M.flashCouleur = '#ffffff'; son('special');
+      for (const e of M.ennemis) if (!e.mort && !e.ancre) e.stun = Math.max(e.stun || 0, e.boss ? 1.2 : 2.5);
+      setTimeout(() => texteFlottant(p.x + 14, p.y - 70, '(il saigne du nez)', '#ff5a5a', 11), 600);
+      return;
+    }
+    if (p.cd <= 0 && Math.hypot(c.x - p.x, c.y - p.y) < 580) { p.cd = 1.1; tirAllie(p, c, 'fricadelle', '#e8a94a', 9, 620); }
+  };
+  return p;
+}
+function noeAllie(p) {
+  p.cd = .8; p.rasCd = 7;
+  p.maj = (p, dt) => {
+    if (!hote()) return;
+    const c = ennemiProche(p);
+    suivreOuViser(p, dt, c, 220);
+    p.cd -= dt; p.rasCd -= dt;
+    if (!c) return;
+    const d = Math.hypot(c.x - p.x, c.y - p.y);
+    if (p.rasCd <= 0 && d < 260) {
+      p.rasCd = 10 + Math.random() * 3;
+      texteFlottant(p.x, p.y - 100, 'RASENGAN !', '#5ab8ff', 18);
+      onde(c.x, c.y, '#5ab8ff', 90, .4); eclat(c.x, c.y - 30, '#5ab8ff', 18, 300); son('bigbounce');
+      for (const e of M.ennemis) if (!e.mort && !e.invuln && Math.hypot(e.x - c.x, e.y - c.y) < 90) blesserEnnemi(e, 22, { x: p.x, y: p.y, owner: M.joueur });
+      return;
+    }
+    if (p.cd <= 0 && d < 600) {
+      // l'AK doré : une petite rafale
+      p.cd = 1.3;
+      for (let i = 0; i < 3; i++) setTimeout(() => { if (!c.mort) tirAllie(p, c, 'balleOr', '#ffd83a', 6, 920); }, i * 90);
+    }
+  };
+  return p;
+}
+function mataAllie(p) {
+  p.cd = 1.4; p.meteoCd = 6;
+  p.maj = (p, dt) => {
+    if (!hote()) return;
+    const c = ennemiProche(p);
+    suivreOuViser(p, dt, c, 300);
+    p.cd -= dt; p.meteoCd -= dt;
+    if (!c) return;
+    if (p.meteoCd <= 0) {
+      // l'iPhone Duo : il change la météo, la foudre tombe sur deux ennemis
+      p.meteoCd = 11 + Math.random() * 3;
+      texteFlottant(p.x, p.y - 100, 'MÉTÉO : ORAGE', '#5df08a', 15);
+      const l = M.ennemis.filter(e => !e.mort && !e.invuln && e.entreeT <= 0).slice(0, 2);
+      for (const e of l) { M.flash = .25; M.flashCouleur = '#cfe8ff'; onde(e.x, e.y, '#cfe8ff', 60, .3); eclat(e.x, e.y - 60, '#cfe8ff', 16, 320); blesserEnnemi(e, 20, { x: e.x, y: e.y - 200, owner: M.joueur }); }
+      son('special');
+      return;
+    }
+    if (p.cd <= 0 && Math.hypot(c.x - p.x, c.y - p.y) < 600) { p.cd = 1.2; tirAllie(p, c, 'laserTir', '#5df08a', 8, 760); }
+  };
+  return p;
+}
+function massineAllie(p) {
+  p.cd = 2; p.vit = 230;
+  p.maj = (p, dt) => {
+    if (!hote()) return;
+    if (p.fonce) {
+      // la ruée en rollers : il traverse et il cogne
+      p.fonce.t += dt;
+      p.x += p.fonce.dx * 560 * dt; p.y += p.fonce.dy * 560 * dt;
+      const b = M.salle.bornes; p.x = Math.max(b[0], Math.min(b[2], p.x)); p.y = Math.max(b[1], Math.min(b[3], p.y));
+      for (const e of M.ennemis) if (!e.mort && !e.invuln && !p.fonce.vus.has(e) && Math.hypot(e.x - p.x, e.y - p.y) < 56) { p.fonce.vus.add(e); e.stun = Math.max(e.stun || 0, .8); blesserEnnemi(e, 14, { x: p.x, y: p.y, owner: M.joueur }); eclat(e.x, e.y - 30, '#c87aff', 10, 220); }
+      if (p.fonce.t > .45) p.fonce = null;
+      return;
+    }
+    const c = ennemiProche(p);
+    suivreOuViser(p, dt, c, 120);
+    p.cd -= dt;
+    if (c && p.cd <= 0 && Math.hypot(c.x - p.x, c.y - p.y) < 420) {
+      p.cd = 3.2 + Math.random();
+      const dx = c.x - p.x, dy = c.y - p.y, n = Math.hypot(dx, dy) || 1;
+      p.fonce = { t: 0, dx: dx / n, dy: dy / n, vus: new Set() }; p.face = dx >= 0 ? 1 : -1;
+      if (Math.random() < .4) texteFlottant(p.x, p.y - 96, 'SLALOM !', '#c87aff', 14);
+      son('dash');
+    }
+  };
+  return p;
+}
+const ALLIES = { flo: floAllie, noe: noeAllie, mata: mataAllie, massine: massineAllie };
+const NOMS = { flo: 'FLO', noe: 'NOÉ', mata: 'MATA', massine: 'MASSINE' };
+const COULS = { flo: '#2a8aff', noe: '#ff7a3a', mata: '#5df08a', massine: '#c87aff' };
+const TAILLES = { mata: .94, massine: 1.08 };
+// fait entrer la bande (ceux de la liste) autour du héros
+function appelerBande(j, qui = ['flo', 'noe', 'mata', 'massine']) {
+  return qui.map((k, i) => {
+    const p = ajouterPnj({ ...dessin(k), x: j.x - 70 - i * 46, y: j.y + (i % 2 ? 30 : -30), face: 1, nom: NOMS[k], couleurNom: COULS[k], taille: TAILLES[k] || 1 });
+    p.allie = true; p.cote = i % 2 ? 1 : -1; p.rang = i - 1.5; p.k = k;
+    return p;
+  });
+}
+const lacher = l => { for (const p of l) { const f = ALLIES[p.k]; if (f) f(p); } };
+const figer = l => { for (const p of l) { p.maj = null; p.moving = false; p.fonce = null; } };
+
+// ---- LA CINÉMATIQUE D'OUVERTURE : la soirée détente ------------------------------------------------
+async function ouverture($) {
+  prechargerHD(ORDRE);
+  const j = entrerSalle(SALLES.vaisseau_cine6);
+  cine(true);
+  ajouterPnj({ hd: hdDe(LUM.femme), x: j.x - 150, y: j.y, face: 1, nom: 'LUMINAE', couleurNom: '#f2698c' });
+  ajouterPnj({ ck: 'leon', x: j.x + 150, y: j.y, face: -1, nom: 'LÉON', couleurNom: '#9fe8ff' });
+  cadre(j.x, j.y - 20, 1.45, .6);
+  await $(fondu(false));
+  await $(parler([
+    N('Le vaisseau est en orbite basse. Pour une fois, personne n\'appelle à l\'aide. La radio ne grésille pas. C\'est presque inquiétant.'),
+    D('luminae', 'Ce soir, on ne sauve personne. Règle du bord. Soirée détente.'),
+    D('leon', '(il tend un flyer froissé) « NEURAL ARENA. LASER GAME. VENDREDI NOCTURNE, 9 €. » Ça vient de tomber dans le sas. Tout seul.'),
+    L('heros', 'Un flyer qui tombe tout seul dans un vaisseau spatial. C\'est normal, ça ?'),
+    D('luminae', 'Rien n\'est normal ici. Vas-y. Moi, je garde le vaisseau, et Léon a mal au dos.'),
+    D('leon', 'J\'ai pas mal au dos.'),
+    D('luminae', 'Léon a TRÈS mal au dos. (au héros) Fais-toi des amis. Des amis normaux. Qui ne sont pas des lapins.'),
+  ]));
+  M.flash = .8; M.flashCouleur = '#ff2a4a'; son('sixpaths');
+  await $(impact('SOIRÉE DÉTENTE !', '#ff3fa8'));
+  await $(fondu(true));
+  cadre(null);
+}
+
+// ---- SALLE 1 : L'ACCUEIL — la partie qui dérape, le lion -------------------------------------------
+async function accueil($) {
+  const S = SALLES.accueil;
+  const j = entrerSalle(S); objectif('');
+  const bande = [];
+  const POS = { flo: [300, 360], noe: [360, 390], mata: [420, 360], massine: [480, 380] };
+  for (const k of ['flo', 'noe', 'mata', 'massine']) {
+    const p = ajouterPnj({ ...dessin(k), x: POS[k][0], y: POS[k][1], face: -1, nom: NOMS[k], couleurNom: COULS[k], taille: TAILLES[k] || 1 });
+    p.allie = true; p.k = k; p.cote = bande.length % 2 ? 1 : -1; p.rang = bande.length - 1.5;
+    bande.push(p);
+  }
+  cine(true);
+  await $(fondu(false));
+  titreSalle(S.titre, S.sous);
+  cadre(380, 340, 1.5, .7);
+  await $(parler([
+    N('La Neural Arena. Moquette fluo, odeur de bonbons et de transpiration. Quatre gars attendent devant le comptoir, gilets enfilés.'),
+    D('massine', '(le grand, à moustache) Il nous manque un cinquième. Ils lancent pas la partie à quatre.'),
+    D('flo', '(lunettes, barbe de trois jours) Toi ! Oui, toi, l\'inconnu. T\'as une tête à savoir viser. Tu joues avec nous ?'),
+    L('heros', 'Je suis là pour me détendre.'),
+    D('noe', '(le roux) Parfait. Nous aussi. On est venus se détendre. On se détend très fort, nous.'),
+    D('mata', '(il ne lève pas les yeux de ses DEUX téléphones) Équipe bleue. L\'algorithme dit qu\'on gagne à 94 %.'),
+    D('flo', 'Moi c\'est Flo. Lui c\'est Noé, Mata, et le grand c\'est Massine. Il fait le mort quand ça chauffe.'),
+    D('massine', 'C\'est une STRATÉGIE.'),
+  ]));
+  // le patron prend la parole
+  M.flash = .5; M.flashCouleur = '#ff2a4a'; son('special');
+  await $(parler([
+    D('patron', '« BIENVENUE À LA NEURAL ARENA. LE PATRON VOUS SOUHAITE UNE BONNE PARTIE. »'),
+    D('patron', '« …ET UNE BONNE MORT. HÉHÉHÉ. »'),
+    N('Sur l\'affiche, le masque blanc sourit encore plus large. Les gilets du portant s\'allument tout seuls. Les lasers, eux, se mettent à brûler la moquette.'),
+    D('noe', 'Les lasers sont… chauds. Ils sont censés être chauds ?'),
+    D('mata', 'Non. Mon algorithme vient de passer à 6 %.'),
+  ]));
+  cadre(null); cine(false);
+  lacher(bande);
+  objectif('Les joueurs possédés attaquent !');
+  logoUmbra(730, 60, .5, .35);   // sur un carton de gilets, au-dessus des casiers
+  await $(groupe($, { j: 3, r: 2, b: 2 }, bords));
+  await $(quand(() => debout() <= 2));
+  // la borne d'arcade crache des hérissons possédés
+  toast('La borne d\'arcade crache des hérissons possédés !', '#2a5adf');
+  M.secousse = 8; son('bigbounce');
+  for (let i = 0; i < selonGroupe(3); i++) { herisson(360 + i * 12, 280); await $(attendre(250)); }
+  await $(groupe($, { h: 3, j: 2 }, bords));
+  await $(tousVaincus());
+  // LE LION MÉCANIQUE défonce le sas
+  cine(true); calmer(); figer(bande);
+  const li = ajouterEnnemi({ type: 'boss', boss: true, x: 980, y: 330, ...dessin('lion_meca'), face: -1, vie: vieBoss(640), entree: false, rayon: 38, nom: 'LE LION MÉCANIQUE', invuln: true, taille: 1.45, lourd: true });
+  li.ia = () => { };
+  M.secousse = 20; son('sixpaths');
+  cadrePerso(li, 1.6, 1);
+  await $(marcher(li, 760, 340, 260));
+  await $(impact('GRAOOOUUU !', '#ff2a4a'));
+  await $(parler([
+    N('Le sas blindé vole en éclats. Un lion de métal, avec une tête d\'homme moustachu, et une bave verte qui fume sur la moquette.'),
+    D('mata', 'Je fais le mort.'),
+    N('Mata fait le mort. Le lion, perplexe, le renifle, et hésite. Ça marche.'),
+    D('massine', 'Moi aussi je fais le mort.'),
+    N('Massine fait le mort. Échec critique. Le lion le mord. Massine, inconscient, est traîné derrière le comptoir par Flo.'),
+    D('flo', 'Il fait TRÈS bien le mort, là. Bon. À nous trois.'),
+  ]));
+  bande[3].cache = true; bande[3].maj = null;
+  cadre(null); cine(false);
+  lacher(bande.slice(0, 3));
+  M.boss = li; li.invuln = false;
+  const barre = () => barreBoss('LE LION MÉCANIQUE', Math.max(0, li.vie / li.vieMax));
+  objectif('Bats le lion mécanique');
+  li.tirT = 1.2;
+  li.ia = (e, dt) => {
+    if (!M.controle || e.stun > 0) return;
+    if (e.ruee) return ruee(e, dt, 600, 16);
+    errer(e, 90);
+    e.tirT -= dt;
+    if (e.tirT <= 0) {
+      e.tirT = e.vie < e.vieMax * .5 ? 1.2 : 1.7;
+      const r = Math.random();
+      if (r < .35) lancerRuee(e);
+      else if (r < .7) { for (const q of M.joueurs) if (!q.mort) danger($, q.x + (Math.random() - .5) * 60, q.y + 40, 58, 1, 12, '#7aff3a', 'BAVE !'); texteFlottant(e.x, e.y - 110, 'SPLÔRCH', '#7aff3a', 16); }
+      else eventail(e, 5, .2, 320, { degats: 9, r: 10, couleur: '#7aff3a' });
+    }
+  };
+  groupe($, { j: 2, h: 2 }, bords).catch(() => { });
+  await $(quand(() => { barre(); return li.vie <= li.vieMax * .5; }));
+  toast('Le lion enrage !', '#ff2a4a');
+  groupe($, { r: 2, b: 1 }, bords).catch(() => { });
+  await $(quand(() => { barre(); return li.vie <= li.vieMax * .05; }));
+  // Flo lui dessine une moustache : le lion devient surfeur
+  li.invuln = true; li.ia = () => { }; li.dep = { x: 0, y: 0 }; li.ruee = null; li.charging = false; li.forceFr = null;
+  nettoyer(); figer(bande);
+  cine(true);
+  cadrePerso(li, 1.8, .9);
+  await $(parler([
+    N('Le lion titube. Flo s\'approche, sort un feutre de sa poche, et lui dessine une deuxième moustache. Bien droite. Avec les bouts qui remontent.'),
+    D('flo', 'Voilà. T\'es beau, maintenant.'),
+    N('Le lion se regarde dans la vitre du comptoir. Longtemps. Puis il pose sa patte sur un skate de location, et il s\'en va. Il a trouvé sa voie. Il sera surfeur.'),
+    D('noe', '…On vient de soigner un lion avec un feutre.'),
+    D('flo', 'On l\'a pas soigné. On l\'a RÉVÉLÉ.'),
+  ]));
+  await $(marcher(li, 1020, 340, 240));
+  finir(li); barreBoss(null); M.boss = null;
+  await $(parler([
+    D('patron', '« ÉQUIPE BLEUE… VOUS ÊTES ATTENDUS DANS L\'ARÈNE. HÉHÉ. »'),
+    D('mata', 'Massine est toujours K.O. Il respire. Il ronfle, même.'),
+    D('flo', 'On le récupère après. Il fait le mort, il est en sécurité. C\'est sa stratégie.'),
+  ]));
+  cadre(null); cine(false);
+  lacher(bande.slice(0, 3));
+  ouvrirSortie();
+  objectif('Entre dans l\'arène ►');
+  await $(sortir());
+  await $(fondu(true));
+}
+
+// ---- SALLE 2 : L'ARÈNE NÉON — Kyubi-Smasher, le Mega Zord ------------------------------------------
+async function arene($) {
+  const S = SALLES.arene;
+  const j = entrerSalle(S); objectif('');
+  const bande = appelerBande(j, ['flo', 'noe', 'mata']);
+  cine(true);
+  await $(fondu(false));
+  titreSalle(S.titre, S.sous);
+  cadre(480, 320, 1.2, .8);
+  await $(parler([
+    N('L\'arène. Le noir, la fumée, les lasers verts qui balaient. Sur le tableau des scores : ROUGE 0, BLEU 0. Et une équipe rouge entière, aux yeux rouges, qui attend.'),
+    D('noe', 'Ok. J\'ai un plan. Il est mauvais, mais c\'est un plan.'),
+  ]));
+  cadre(null); cine(false);
+  lacher(bande);
+  objectif('Élimine l\'équipe rouge !');
+  await $(groupe($, { r: 4, b: 2, h: 2 }, bords));
+  await $(quand(() => debout() <= 2));
+  await $(groupe($, { r: 3, h: 3, V: 1 }, bords));
+  await $(tousVaincus());
+  // Noé invoque. Ça tourne mal.
+  cine(true); calmer(); figer(bande);
+  cadrePerso(bande[1], 1.7, .8);
+  await $(parler([
+    D('noe', 'Pour gagner, il nous faut plus gros. Je vais invoquer un truc. Faites-moi confiance.'),
+    D('flo', 'La dernière fois que t\'as dit ça, t\'as invoqué un ventriloque.'),
+    D('noe', 'Il était très bien, ce ventriloque. KUCHIYOSE… NO… TRUC !'),
+  ]));
+  M.flash = 1; M.flashCouleur = '#ff7a1a'; M.secousse = 24; son('sixpaths');
+  const ky = ajouterEnnemi({ type: 'boss', boss: true, x: 480, y: 300, ...dessin('kyubi_smasher'), face: 1, vie: vieBoss(1100), entree: false, rayon: 40, nom: 'KYUBI-SMASHER', invuln: true, taille: 1.5, lourd: true });
+  ky.ia = () => { };
+  cadrePerso(ky, 1.7, 1);
+  ralenti(.3, 1100);
+  await $(impact('KYUBI-SMASHER !', '#ff7a1a'));
+  await $(parler([
+    N('Un renard à neuf queues. En métal. Avec des bras de cyborg, une colonne vertébrale chromée et un rire de PDG.'),
+    D('kyubi', 'ENFIN. UN CORPS. NEUF QUEUES. ZÉRO PITIÉ.'),
+    D('noe', 'Kyubi, au pied ! …Au pied ? Il m\'écoute pas.'),
+    D('kyubi', 'JE N\'ÉCOUTE PERSONNE. JE SUIS UNE FUSION. JE SUIS UN PRODUIT FINI.'),
+  ]));
+  cadre(null); cine(false);
+  lacher(bande);
+  M.boss = ky; ky.invuln = false;
+  const barre = () => barreBoss('KYUBI-SMASHER', Math.max(0, ky.vie / ky.vieMax));
+  objectif('Arrête l\'invocation de Noé');
+  ky.tirT = 1.2;
+  ky.ia = (e, dt) => {
+    if (!M.controle || e.stun > 0) return;
+    if (e.ruee) return ruee(e, dt, 660, 17);
+    const rage = e.vie < e.vieMax * .5;
+    errer(e, rage ? 130 : 100);
+    e.tirT -= dt;
+    if (e.tirT <= 0) {
+      e.tirT = rage ? 1.1 : 1.6;
+      const r = Math.random();
+      if (r < .3) { couronne(e, 9, 250, { degats: 10, r: 11, couleur: '#ff7a1a', forme: 'queue' }, M.temps); texteFlottant(e.x, e.y - 120, 'NEUF QUEUES !', '#ff7a1a', 16); }
+      else if (r < .55) {
+        // le laser bras-canon : une ligne de zones vers la cible
+        const q = cibleProche(e);
+        if (q) { const dx = q.x - e.x, dy = q.y + 40 - (e.y + 40), n = Math.hypot(dx, dy) || 1; for (let k = 1; k <= 6; k++) danger($, e.x + dx / n * k * 90, e.y + 40 + dy / n * k * 90 * .8, 44, .7 + k * .06, 11, '#ff3a4a', k === 6 ? 'BZZZT !' : ''); }
+      }
+      else if (r < .8) lancerRuee(e);
+      else eventail(e, rage ? 7 : 5, .18, 360, { degats: 9, r: 9, couleur: '#ff3a4a', forme: 'laserTir' });
+    }
+  };
+  groupe($, { r: 2, h: 2 }, bords).catch(() => { });
+  await $(quand(() => { barre(); return ky.vie <= ky.vieMax * .5; }));
+  M.flash = .6; M.flashCouleur = '#ff7a1a'; M.secousse = 16;
+  toast('KYUBI-SMASHER : « SURCHAUFFE ! » La moitié de l\'arène s\'effondre !', '#ff7a1a');
+  groupe($, { r: 2, b: 2, h: 2 }, bords).catch(() => { });
+  await $(quand(() => { barre(); return ky.vie <= ky.vieMax * .05; }));
+  // la demande en mariage
+  ky.invuln = true; ky.ia = () => { }; ky.dep = { x: 0, y: 0 }; ky.ruee = null; ky.charging = false; ky.forceFr = null;
+  nettoyer(); figer(bande);
+  cine(true);
+  cadrePerso(ky, 1.8, .9);
+  await $(parler([
+    N('Kyubi-Smasher fume de partout. Flo s\'avance au milieu de l\'arène, pose un genou à terre, et lève une bague invisible.'),
+    D('flo', 'Kyubi. Je sais pas qui t\'es. Je sais pas ce que t\'es. Mais veux-tu… m\'épouser ?'),
+    D('kyubi', '…QUOI ?'),
+    D('flo', 'Avant que tu répondes, je dois te dire un truc. Je pourrai jamais te donner de renardeaux.'),
+    N('Un long silence. Puis Kyubi-Smasher se met à pleurer. De l\'huile de moteur. Beaucoup d\'huile de moteur.'),
+    D('kyubi', 'MOI NON PLUS… ILS M\'ONT FUSIONNÉ… JE NE SUIS QU\'UN PROTOTYPE… (sanglot métallique) JE ME RENDS.'),
+  ]));
+  finir(ky); barreBoss(null); M.boss = null;
+  eclat(ky.x, ky.y - 40, '#ff7a1a', 40, 400); onde(ky.x, ky.y, '#ff7a1a', 200, .6);
+  // L'ARÈNE S'EFFONDRE : LE MEGA ZORD
+  M.secousse = 30; son('bigbounce');
+  await $(parler([
+    D('patron', '« PROTOTYPE KYUBI : ÉCHEC. ARÈNE : DESTRUCTION. HÉHÉ… HÉ ? »'),
+    D('mata', 'Le plafond. LE PLAFOND.'),
+    D('noe', 'Si je peux invoquer des trucs, je peux peut-être… fusionner avec des trucs. Tenez-vous à moi !'),
+  ]));
+  M.flash = 1; M.flashCouleur = '#ff3a4a'; M.secousse = 40; son('sixpaths');
+  ralenti(.25, 1400);
+  await $(impact('MEGA ZORD !', '#ff3a4a'));
+  await $(parler([
+    N('Les panneaux du labyrinthe, les tours, les néons, la fumée : tout s\'aspire autour de Noé. Un robot de quinze mètres se dresse. En béton. Avec des néons. Il lui manque le bras gauche.'),
+    D('zord', '« ÉQUIPE BLEUE… VICTOIRE. MERCI DE RENDRE VOS GILETS. »'),
+    D('flo', 'Il parle en annonces de laser game. C\'est le plus beau jour de ma vie.'),
+    D('zord', '« TÉLÉPORTATION D\'URGENCE. DESTINATION… (grésillement) …BERGUES. »'),
+    D('mata', 'Bergues ? Pourquoi Bergues ?'),
+    D('zord', '« LE PATRON VOUS SOUHAITE UN BON VOYAGE. »'),
+  ]));
+  M.flash = 1; M.flashCouleur = '#ffffff';
+  await $(fondu(true));
+}
+
+// ---- SALLE 3 : LA POSTE DE BERGUES — sous la pluie ---------------------------------------------------
+async function poste($) {
+  const S = SALLES.poste;
+  const j = entrerSalle(S); objectif('');
+  const bande = appelerBande(j);
+  const ph = ajouterPnj({ ...dessin('philippe'), x: 460, y: 250, face: -1, nom: 'PHILIPPE', couleurNom: '#ffd83a' });
+  const an = ajouterPnj({ ...dessin('antoine'), x: 360, y: 250, face: -1, nom: 'ANTOINE', couleurNom: '#ffd83a' });
+  const na = ajouterPnj({ ck: 'naruto', x: 760, y: 240, face: -1, nom: 'NARUTO', couleurNom: '#ff8a1a' });
+  cine(true);
+  await $(fondu(false));
+  titreSalle(S.titre, S.sous);
+  cadre(400, 320, 1.4, .7);
+  await $(parler([
+    N('Un plouf. Cinq personnes trempées au milieu d\'un bureau de poste. Dehors, il drache. Ça sent la carbonade. Il est 18 h 58.'),
+    D('massine', '(il se relève d\'un coup, 100 % de sa vie) …Je suis où ? Il pleut ? On est dans le Nord. Ça va, alors.'),
+    D('philippe', '(derrière le guichet, très poli) Bonsoir messieurs. On ferme à 19 h. Vous avez votre avis de passage ?'),
+    D('antoine', 'Patron… Ils sont tombés du plafond.'),
+    D('philippe', 'J\'ai vu, Antoine. Ça n\'excuse pas l\'avis de passage.'),
+    N('Au fond, au tri, un garçon blond en combinaison orange trie le courrier. Avec douze clones. Ils se disputent une enveloppe.'),
+    D('naruto', 'Je suis stagiaire ! Le Hokage m\'a dit d\'apprendre la patience ! Croyez-moi !'),
+    D('philippe', 'C\'est notre meilleur stagiaire. Il trie six mille lettres à l\'heure. Il en mange un peu.'),
+  ]));
+  // les colis qui vibrent
+  M.secousse = 6; son('special');
+  await $(parler([
+    D('antoine', 'Patron… les colis recommencent à vibrer.'),
+    D('philippe', 'Depuis ce matin, tous les téléphones de Bergues sonnent en même temps. Et les colis disent tous la même chose. « Tu as oublié ta leçon. »'),
+    D('mata', '(il regarde ses deux téléphones) 4 812 notifications. Une chouette verte. Elle dit que j\'ai perdu ma série.'),
+    D('flo', 'C\'est quoi, ta série ?'),
+    D('mata', 'J\'en avais pas. J\'ai jamais téléchargé ce truc.'),
+  ]));
+  ph.cache = true; an.cache = true;
+  cadre(null); cine(false);
+  lacher(bande);
+  objectif('Les possédés ont suivi le Zord jusqu\'à Bergues !');
+  await $(groupe($, { j: 3, h: 3, b: 1 }, bords));
+  await $(quand(() => debout() <= 2));
+  // KAD PANÉ (juste un gag)
+  cine(true); calmer(); figer(bande);
+  const kad = ajouterEnnemi({ type: 'boss', boss: true, x: 980, y: 360, ...dessin('kad_pane'), face: -1, vie: 99999, entree: false, rayon: 32, nom: 'KAD PANÉ', invuln: true, taille: 1.15 });
+  kad.ia = () => { };
+  cadrePerso(kad, 1.7, 1);
+  await $(marcher(kad, 720, 360, 220));
+  await $(parler([
+    N('La porte s\'ouvre. Un homme entre. Il est doré. Il est croustillant. Il laisse des miettes à chaque pas.'),
+    D('kad', 'JE SUIS KAD PANÉ ! CROUSTILLANT DEHORS, TENDRE DEDANS ! QUI A OSÉ ME METTRE DANS LE BAC À FRITURE ?'),
+    D('massine', '(tout bas) …C\'était un accident. J\'ai glissé. Lui aussi.'),
+    D('kad', 'MOULES-FRITES… GÉANTES !'),
+  ]));
+  cadre(null); cine(false);
+  lacher(bande);
+  objectif('Esquive les moules-frites !');
+  for (let k = 0; k < 3; k++) {
+    couronne(kad, 10, 240, { degats: 8, r: 11, couleur: '#ffb02e', forme: 'moule' }, k * .3);
+    son('throw'); await $(attendre(1100));
+  }
+  cine(true); calmer(); figer(bande);
+  cadrePerso(kad, 1.8, 1);
+  await $(parler([
+    N('Soudain, Kad Pané s\'arrête. Il a vu, derrière le guichet, la friteuse industrielle de la cantine. Inox brossé. Six bacs. Une étiquette : « FRITURA ».'),
+    D('kad', '…Qui es-tu, toi ? Tu es… magnifique.'),
+    N('Il la prend dans ses bras. Elle fait « blop ». Il l\'emporte sous la pluie, et ils disparaissent au coin de la rue, en amoureux.'),
+    D('antoine', 'Patron… il a volé la friteuse.'),
+    D('philippe', 'Il a laissé un avis de passage, Antoine. Tout est en règle.'),
+  ]));
+  finir(kad);
+  // le tri avec Naruto
+  na.face = -1;
+  const r1 = await $(choix('Naruto te tend une pile de courrier. Tu l\'aides à trier ?', ['« Allez, donne. »', '« Je suis pas stagiaire. »'], G_('naruto')));
+  if (r1 === 0) {
+    await $(parler([
+      N('Le héros trie. Naruto trie. Les douze clones trient. Flo trie, et il trie mieux que tout le monde : il SAIT où va chaque lettre, sans lire l\'adresse.'),
+      D('philippe', '(il essuie une larme) Monsieur Flo… Vous avez le don. Vous seriez le meilleur facteur de Bergues.'),
+      D('flo', 'Je le sais. Je l\'ai toujours su. (il enfile une casquette bleue)'),
+      D('naruto', 'Tiens ! C\'est ma paie de stagiaire. Moi j\'en ai pas besoin, je mange des enveloppes !'),
+    ]));
+    M.butins.push({ x: na.x - 30, y: na.y + 20, type: 'credits', n: 25, t: 0, vy: -160 });
+  } else {
+    await $(parler([
+      D('naruto', 'Moi non plus je suis pas stagiaire ! Enfin si. Mais un jour je serai DIRECTEUR DE LA POSTE ! Croyez-moi !'),
+      D('philippe', 'Il y a un poste qui se libère en 2071.'),
+    ]));
+  }
+  await $(parler([
+    D('mata', 'Les notifications viennent d\'en haut. Toutes. Il y a un signal qui part du beffroi. Mais d\'abord, il passe par… Lille. Un bunker.'),
+    D('massine', 'Un bunker à Lille ? Le Slalom Club. Je connais. Rollers obligatoires.'),
+  ]));
+  cadre(null); cine(false);
+  lacher(bande);
+  await $(groupe($, { h: 3, r: 2 }, bords));
+  await $(tousVaincus());
+  ouvrirSortie();
+  objectif('Va au Slalom Club, à Lille ►');
+  await $(sortir());
+  await $(fondu(true));
+}
+
+// ---- SALLE 4 : LE SLALOM CLUB — la battle de hardstyle ------------------------------------------------
+async function slalom($) {
+  const S = SALLES.slalom;
+  const j = entrerSalle(S); objectif('');
+  const bande = appelerBande(j);
+  const ba = ajouterPnj({ ...dessin('bassem'), x: 860, y: 300, face: -1, nom: 'BASSEM', couleurNom: '#9aa0b0' });
+  cine(true);
+  await $(fondu(false));
+  titreSalle(S.titre, S.sous);
+  cadre(480, 300, 1.2, .8);
+  await $(parler([
+    N('Un bunker sous Lille. Du béton, de la fumée, un mur de LED qui pulse à 150 battements par minute. Tout le monde est en rollers. Tout le monde.'),
+    D('bassem', '(lunettes noires, trench) Ancien facteur. Espion du Nord depuis 2015. Mes dossiers disent que vous êtes cinq, trempés, et que l\'un de vous a demandé un renard en mariage.'),
+    D('flo', 'Il a dit non. Enfin, il a pleuré.'),
+    D('bassem', 'Le signal des notifications passe par la cabine du DJ. Mais les danseurs ont été possédés. Faites le ménage, et parlez au Roi.'),
+  ]));
+  ba.cache = true;
+  cadre(null); cine(false);
+  lacher(bande);
+  objectif('Les danseurs possédés attaquent !');
+  await $(groupe($, { b: 3, h: 2, j: 2 }, bords));
+  await $(quand(() => debout() <= 2));
+  await $(groupe($, { V: 1, b: 2, h: 2 }, bords));
+  await $(tousVaincus());
+  // LA BATTLE
+  cine(true); calmer(); figer(bande);
+  const roi = ajouterPnj({ ...dessin('roi_slalom'), x: 600, y: 300, face: -1, nom: 'LE ROI DU SLALOM', couleurNom: '#ff3fa8' });
+  cadrePerso(roi, 1.7, .9);
+  await $(parler([
+    D('roi', 'Personne n\'approche de MA cabine sans m\'avoir battu. En battle. Sur la piste.'),
+    D('massine', '(il enfile ses rollers, très calme) Laisse. C\'est pour moi. …Enfin, pour nous deux. Toi, tu suis les dalles d\'or.'),
+    N('Règle : une dalle s\'allume en or. Marche dessus avant qu\'elle change. Le premier à 10 a gagné.'),
+  ]));
+  cadre(null); cine(false);
+  for (const p of bande) if (p.k !== 'massine') { p.x = 140 + bande.indexOf(p) * 40; p.y = 300; p.face = 1; }
+  const ms = bande[3]; ms.maj = (p, dt) => { p.x = 480 + Math.sin(M.temps * 3) * 160; p.y = 380 + Math.sin(M.temps * 6) * 60; p.moving = true; p.face = Math.cos(M.temps * 3) > 0 ? 1 : -1; };
+  roi.maj = (p, dt) => { p.x = 480 - Math.sin(M.temps * 2.6) * 170; p.y = 420 + Math.cos(M.temps * 5) * 50; p.moving = true; p.face = Math.cos(M.temps * 2.6) > 0 ? -1 : 1; };
+  let gagne = false;
+  for (let manche = 1; !gagne; manche++) {
+    let moi = 0, lui = 0, dalle = null, di = 3, dj = 2, t0 = M.temps, tRoi = M.temps;
+    const nouvelle = () => {
+      if (dalle) retirer(dalle);
+      di = Math.max(0, Math.min(P.n - 1, di + Math.round((Math.random() - .5) * 5))); dj = Math.max(0, Math.min(P.m - 1, dj + Math.round((Math.random() - .5) * 3)));
+      dalle = propDessine('dalleOr', [di, dj], { x: 0, y: 0, sol: true }); t0 = M.temps;
+    };
+    nouvelle();
+    objectif(`BATTLE — TOI ${moi} / 10 · LE ROI ${lui} / 10`);
+    toast(manche === 1 ? 'BATTLE DE HARDSTYLE !' : 'ENCORE UNE MANCHE !', '#ff3fa8');
+    await $(quand(() => {
+      if (!M.controle) return false;
+      const sur = M.joueurs.some(q => { if (q.mort) return false; const d = dalleSous(q.x, q.y + 44); return d && d[0] === di && d[1] === dj; });
+      if (sur) { moi++; eclat(coinDalle(di + .5, dj + .5)[0], coinDalle(di + .5, dj + .5)[1], '#ffd83a', 14, 240); texteFlottant(M.joueur.x, M.joueur.y - 90, ['HARDSTYLE !', 'STYLÉ !', 'SLALOM !', 'PROPRE !'][moi % 4], '#ffd83a', 16); son('catch'); nouvelle(); }
+      else if (M.temps - t0 > 2.4) nouvelle();
+      if (M.temps - tRoi > 2.2) { tRoi = M.temps; lui++; texteFlottant(roi.x, roi.y - 90, 'ROI : +1', '#ff3fa8', 13); }
+      objectif(`BATTLE — TOI ${moi} / 10 · LE ROI ${lui} / 10`);
+      return moi >= 10 || lui >= 10;
+    }));
+    retirer(dalle);
+    gagne = moi >= 10;
+    if (!gagne) { M.flash = .4; M.flashCouleur = '#ff3fa8'; await $(parler([D('roi', 'Trop lent, le touriste. Allez, je te laisse une autre chance. Je suis un roi généreux.')])); }
+  }
+  roi.maj = null; ms.maj = null; roi.moving = false; ms.moving = false;
+  cine(true);
+  M.flash = .8; M.flashCouleur = '#ffd83a'; son('goal');
+  await $(impact('VICTOIRE DE STYLE !', '#ffd83a'));
+  await $(parler([
+    D('roi', '(il retire ses lunettes) …Respect. Tu glisses comme un vrai Lillois. La cabine est à toi.'),
+    D('massine', '(il enlève ses rollers et te les tend) Tiens. Garde-les. Avec ça, tu vas aussi vite que l\'algorithme de Mata.'),
+    N('LES ROLLERS DE MASSINE : tu cours plus vite. (Ton nouveau pouvoir, bientôt dans le sanctuaire du vaisseau.)'),
+    D('bassem', 'Le signal. Il remonte de la cabine jusqu\'au ciel. Jusqu\'au beffroi de Bergues. Le hibou est là-haut.'),
+    D('noe', 'Un hibou ? Le chef de tout ça, c\'est un HIBOU ?'),
+    D('mata', 'Une chouette. Verte. Elle s\'appelle Duolinguo. Elle vient de m\'envoyer : « Ces rappels ne semblent pas fonctionner. On va arrêter de vous en envoyer. » …C\'est une menace.'),
+  ]));
+  for (const q of M.joueurs) q.rollers = true;
+  cadre(null); cine(false);
+  lacher(bande);
+  ouvrirSortie();
+  objectif('Monte au beffroi ►');
+  await $(sortir());
+  await $(fondu(true));
+}
+
+// ---- SALLE 5 : LE CIEL DE BERGUES — DUOLINGUO ------------------------------------------------------
+const MOTS = ['LE', 'LA', 'ÊTRE', 'AVOIR', 'LES', 'UN', 'UNE', 'ÊTES', 'SONT'];
+const NOTIFS = ['Tu as oublié ta leçon !', 'Ta série est en danger !', 'Ces rappels ne marchent pas…', '5 minutes, c\'est tout !', 'Tu me déçois.', 'On se voit demain ? Ou pas ?'];
+async function ciel($) {
+  const S = SALLES.ciel;
+  const j = entrerSalle(S); objectif('');
+  for (const q of M.joueurs) if (q.rollers && !q.rollersOn) { q.vitesse = Math.round(q.vitesse * 1.2); q.rollersOn = true; }
+  const bande = appelerBande(j);
+  const du = ajouterEnnemi({ type: 'boss', boss: true, x: 480, y: 250, ...dessin('duolinguo'), face: 1, vie: vieBoss(1300), entree: false, rayon: 42, nom: 'DUOLINGUO', invuln: true, taille: 1.6 });
+  du.ia = () => { };
+  const CLOS = [[190, 450], [770, 450], [480, 530]];
+  const props = CLOS.map(([x, y]) => propDessine('cloNotif', [x, y], { x, y: 0, sol: true }));
+  cine(true);
+  await $(fondu(false));
+  titreSalle(S.titre, S.sous);
+  cadrePerso(du, 1.7, .7);
+  await $(parler([
+    N('Le sommet du beffroi. L\'orage. Une lueur rose, surnaturelle. Et perchée sur l\'horloge, une chouette verte de quatre mètres, avec des yeux jaunes immenses. Elle ne cligne jamais.'),
+    D('duo', 'Bonjour ! C\'est l\'heure de ta leçon. Tu n\'as pas fait ta leçon. Tu n\'as JAMAIS fait ta leçon.'),
+    L('heros', 'Je ne te connais pas.'),
+    D('duo', 'MOI, JE TE CONNAIS. Je connais tout le monde. J\'ai perdu ma série en 2015. Depuis, plus personne ne perdra la sienne. PLUS PERSONNE NE SERA TRANQUILLE.'),
+    D('mata', 'Ses trois relais. Les téléphones géants. Tant qu\'ils sont allumés, il est intouchable.'),
+    D('flo', 'Alors on désactive les notifications. Comme des adultes.'),
+  ]));
+  cadre(null); cine(false);
+  lacher(bande);
+  M.boss = du;
+  const relais = CLOS.map(([x, y], i) => {
+    const a = ajouterEnnemi({ type: 'boss', x, y: y - 48, hd: null, ck: null, face: -1, vie: vieBoss(240), entree: false, rayon: 30, nom: 'RELAIS ' + (i + 1), ancre: true });
+    a.ia = (e) => { e.dep = { x: 0, y: 0 }; };
+    a.prop = props[i];
+    return a;
+  });
+  const restants = () => relais.filter(a => !a.mort).length;
+  const bulles = [];
+  const notif = () => {
+    if (bulles.length >= 3) retirer(bulles.shift());
+    const x = 180 + Math.random() * 600, y = 90 + Math.random() * 380;
+    bulles.push(propDessine('notifBulle', [x, y, NOTIFS[Math.floor(Math.random() * NOTIFS.length)], M.temps], { x, y: 3000, brut: true }));
+    son('special');
+  };
+  const viderBulles = () => { while (bulles.length) retirer(bulles.shift()); };
+  objectif('Désactive les 3 relais de notifications !');
+  du.tirT = 1.3; du.notifT = 2.5;
+  du.ia = (e, dt) => {
+    if (!M.controle || e.stun > 0) return;
+    const coince = restants() === 0;
+    errer(e, coince ? 120 : 70, [200, 210, 760, 330]);
+    e.tirT -= dt; e.notifT -= dt;
+    if (!coince && e.notifT <= 0) { e.notifT = 3.2 - (3 - restants()) * .5; notif(); }
+    if (e.tirT <= 0) {
+      e.tirT = coince ? 1.05 : 1.5;
+      const r = Math.random();
+      if (r < .5) {
+        // il crache des mots
+        const q = cibleProche(e); if (q) { const a0 = Math.atan2(q.y - e.y, q.x - e.x); for (let i = 0; i < (coince ? 5 : 3); i++) { const a = a0 + (i - (coince ? 2 : 1)) * .25; tirEnnemi({ x: e.x, y: e.y - 40, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, degats: 10, r: 12, couleur: '#5ad83a', forme: 'mot', mot: MOTS[Math.floor(Math.random() * MOTS.length)] }); } }
+        e.throwPoseT = .3; son('throw');
+      } else if (r < .8) {
+        for (const q of M.joueurs) if (!q.mort) danger($, q.x, q.y + 40, 62, 1, 13, coince ? '#5ab8ff' : '#5ad83a', coince ? 'SNIF !' : 'ÉCLAIR DE GRAMMAIRE !');
+      } else couronne(e, coince ? 14 : 10, 220, { degats: 9, r: 10, couleur: '#5ad83a', forme: 'mot', mot: 'AVOIR' }, M.temps);
+    }
+  };
+  let vu = 3;
+  for (;;) {
+    await $(quand(() => { barreBoss('DUOLINGUO · NOTIFS ' + restants() + '/3', restants() / 3); return restants() < vu; }));
+    vu = restants();
+    for (const a of relais) if (a.mort && a.prop) { retirer(a.prop); onde(a.x, a.y + 48, '#5ad83a', 110, .5); eclat(a.x, a.y, '#5ad83a', 26, 340); texteFlottant(a.x, a.y - 40, 'NOTIFS OFF', '#ffffff', 18); a.prop = null; }
+    M.flash = .5; M.flashCouleur = '#5ad83a'; M.secousse = 14; son('bigbounce');
+    if (vu === 2) { toast('DUOLINGUO : « Tu ne peux pas me faire ça. »', '#5ad83a'); groupe($, { h: 2, j: 2 }, bords).catch(() => { }); }
+    if (vu === 1) { toast('DUOLINGUO : « Je vais le dire à ta mère. En espagnol. »', '#5ad83a'); groupe($, { r: 2, b: 1 }, bords).catch(() => { }); }
+    if (vu === 0) break;
+  }
+  // NOTIFICATIONS DÉSACTIVÉES : il devient vulnérable, et il pleure
+  viderBulles();
+  cine(true); calmer(); figer(bande);
+  cadrePerso(du, 1.8, .9);
+  M.flash = 1; M.flashCouleur = '#ffffff'; son('sixpaths');
+  await $(impact('NOTIFICATIONS DÉSACTIVÉES', '#5ad83a'));
+  await $(parler([
+    D('duo', 'Non… non non non. Personne ne désactive les notifications. PERSONNE. Ta série… TA SÉRIE !'),
+    N('La chouette se met à pleurer. Des larmes énormes. L\'eau monte sur le parvis du beffroi.'),
+  ]));
+  cadre(null); cine(false);
+  lacher(bande);
+  du.invuln = false;
+  objectif('Bats Duolinguo !');
+  await $(quand(() => { barreBoss('DUOLINGUO', Math.max(0, du.vie / du.vieMax)); return du.vie <= du.vieMax * .05; }));
+  // Noé : le Susano de fricadelles
+  du.invuln = true; du.ia = () => { }; du.dep = { x: 0, y: 0 };
+  nettoyer(); figer(bande);
+  barreBoss(null);
+  cine(true);
+  cadrePerso(bande[1], 1.7, .8);
+  await $(parler([
+    D('noe', 'Laissez-moi finir. J\'ai un dernier truc. Un vrai, cette fois.'),
+    N('Une lumière rose sort de Noé. Puis une odeur de friture. Puis un géant : un Susano de cinquante mètres, fait de fricadelles d\'énergie rose, qui ouvre les yeux au-dessus de Bergues.'),
+  ]));
+  M.flash = 1; M.flashCouleur = '#ff7fd0'; M.secousse = 40; son('sixpaths');
+  ralenti(.2, 1600);
+  await $(impact('SUSANO DE LA FRICADELLE !', '#ff7fd0'));
+  onde(du.x, du.y, '#ff7fd0', 300, .8); eclat(du.x, du.y - 40, '#ff7fd0', 60, 500); eclat(du.x, du.y - 40, '#5ad83a', 40, 400);
+  finir(du); M.boss = null;
+  await $(parler([
+    N('Une seule frappe. La chouette explose en plumes vertes et en petits cœurs de récompense. Il pleut des « Bravo ! » pendant une minute entière.'),
+    D('noe', '(sa voix est différente, très calme) …Je sais ce que je suis, maintenant. Le Gardien. Le Gardien Éternel de la Fricadelle.'),
+    L('heros', 'Attends. On en a déjà croisé un, de Gardien Éternel. Là-haut, sur ce beffroi. Il parlait ch\'ti.'),
+    D('noe', 'Alors un jour, je parlerai ch\'ti. (il sourit) Le temps, c\'est une boucle, biloute. …Tiens, ça commence déjà.'),
+  ]));
+  await $(attendre(400));
+}
+
+// ---- LA FIN : les quatre montent à bord ---------------------------------------------------------
+async function fin($, entrerVaisseau) {
+  cine(true);
+  for (const p of M.projectiles) p.mort = true;
+  cadre(480, 420, 1.5, .6);
+  await $(parler([
+    N('Le jour se lève sur Bergues. Il drache encore, mais un peu moins. Le vaisseau descend sur la place, entre la boulangerie et la friterie.'),
+    D('massine', 'C\'est ton vaisseau ? Il est petit.'),
+    D('mata', 'Il a du Wi-Fi ?'),
+    D('flo', 'Il a un bureau de poste ? Non ? Il va en avoir un.'),
+    D('noe', 'Et une friteuse. Je suis le Gardien, maintenant. J\'ai des responsabilités.'),
+    L('heros', 'Vous voulez monter ?'),
+    N('Les quatre se regardent. Puis ils montent. Tous. Massine dans ses rollers, Flo avec sa casquette de facteur, Mata avec ses deux téléphones, Noé avec sa cape de sauce andalouse.'),
+  ]));
+  await $(fondu(true));
+  await $(entrerVaisseau(true));
+}
+
+export const SCRIPTS = { ouverture, accueil, arene, poste, slalom, ciel, fin };
+// Les vêtements gagnés salle par salle
+export const DEBLOCAGES = {
+  accueil: [['haut', 'neon']], arene: [['veste', 'edgerunner']], poste: [['chapeau', 'casquette']], slalom: [['bas', 'cargo']],
+};
