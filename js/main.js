@@ -11,6 +11,7 @@ import { dosHTML } from './ui/inventaire-visuels.js';
 import { brancherChromas } from './render/hd/persos-hd.js';
 import { CHARS } from './data/characters.js';
 import { SKINS } from './data/skins-perso.js';
+import './core/fond-ambiant.js';
 import './game/input.js';
 import './ui/keybind-ui.js';
 import './ui/admin.js';

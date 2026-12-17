@@ -110,10 +110,10 @@ function mirrorButtonIcons() {
   if (!b) return;
   b.addEventListener('click', e => {
     e.stopPropagation();
-    // On met le cadre du jeu en plein écran, pas la page entière : c'est le
-    // carré de jeu qu'on veut voir occuper tout l'écran.
+    // Toute la page passe en plein écran : le jeu garde sa forme 16/10 et le
+    // fond ambiant flou remplit le reste de l'écran (pas de dessin étiré).
     if (document.fullscreenElement) document.exitFullscreen();
-    else $('stage').requestFullscreen().catch(() => { });
+    else document.documentElement.requestFullscreen().catch(() => { });
   });
 })();
 
