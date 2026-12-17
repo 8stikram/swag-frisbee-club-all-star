@@ -77,7 +77,9 @@ export const OBSTACLES = [
 ];
 export const STATIONS = {
   carte: [680, 456], deco: [860, 354], caisses: [1120, 358], sous: [1222, 358],
-  garderobe: [2020, 356], inventaire: [2134, 356], lit: [2490, 384]
+  garderobe: [2020, 356], inventaire: [2134, 356], lit: [2490, 384],
+  // la cabine 2 est devenue le SANCTUAIRE DES POUVOIRS
+  sanctuaire: [2322, 350]
 };
 export const NOM = [1440, 150];
 export const DEPART = [792, 410];
@@ -1292,12 +1294,17 @@ function peindrePorte(t, P) {
     if (y > SOL - 14) return ((x + y) >> 2) & 1 ? C.a3 : C.k;
     return ecl(VIOLET, val * .7, val * .55, val * 1.1, x, y);
   });
-  // hublot : la cabine, lumière tamisée, une couchette
+  // hublot : la cabine, lumière tamisée, une couchette (au sanctuaire : le cosmos)
+  const sanct = P.n === 2;
   for (let y = 162; y <= 202; y++) for (let x = cx - 20; x <= cx + 20; x++) {
     const d = Math.hypot(x - cx, y - 182);
     if (d > 15.5) continue;
     let c;
-    if (d > 12) c = d > 15 ? C.k : (x + y < cx + 182 ? C.o5 : C.o3);
+    if (d > 12) c = d > 15 ? C.k : (x + y < cx + 182 ? (sanct ? C.v4 : C.o5) : (sanct ? C.v2 : C.o3));
+    else if (sanct) {
+      const v = 30 + Math.max(0, 40 - d * 3);
+      c = VIOLET.tramer(v * .7, v * .4, v * 1.3, x, y, 1.5);
+    }
     else {
       const v = 120 - (y - 170) * 2;
       c = BOIS.tramer(v, v * .6, v * .4, x, y, 1.5);
@@ -1310,16 +1317,26 @@ function peindrePorte(t, P) {
   // clavier et voyant
   t.rect(P.x1 + 4, 206, 9, 16, C.k); t.rect(P.x1 + 5, 207, 7, 14, C.m4);
   for (let k = 0; k < 3; k++) t.hl(P.x1 + 6, P.x1 + 10, 214 + k * 2, C.m7);
-  const s = 'CABINE ' + P.n;
+  const s = sanct ? 'SANCTUAIRE' : 'CABINE ' + P.n;
   t.rect(cx - largeurTexte(s) / 2 - 3, 116, largeurTexte(s) + 6, 11, C.k);
   t.rect(cx - largeurTexte(s) / 2 - 2, 117, largeurTexte(s) + 4, 9, C.m2);
   texte(t, s, cx - largeurTexte(s) / 2, 119, C.v4);
 }
 function portesAnime(t, temps) {
   for (const P of PORTES) {
-    const occupe = P.n === 2;
-    const on = occupe ? true : Math.sin(temps * 2.4 + P.n) > 0;
-    t.rect(P.x1 + 6, 208, 5, 4, occupe ? C.r3 : on ? C.g4 : C.g0);
+    const sanct = P.n === 2;
+    const on = Math.sin(temps * 2.4 + P.n) > 0;
+    t.rect(P.x1 + 6, 208, 5, 4, sanct ? (Math.sin(temps * 3) > 0 ? C.v4 : C.p5) : on ? C.g4 : C.g0);
+    if (!sanct) continue;
+    // le sanctuaire : des étoiles qui tournent dans le hublot, un liseré qui respire
+    const cx = (P.x0 + P.x1) >> 1;
+    for (let k = 0; k < 7; k++) {
+      const a = temps * (.6 + k * .13) + k * 2.1, r = 3 + (k * 5) % 10;
+      const x = Math.round(cx + Math.cos(a) * r), y = Math.round(182 + Math.sin(a) * r * .8);
+      t.pt(x, y, k % 3 ? C.w1 : C.p5);
+    }
+    if (Math.sin(temps * 2) > .2) { t.hl(P.x0 + 2, P.x1 - 2, 133, C.v4); t.hl(P.x0 + 2, P.x1 - 2, SOL - 2, C.v3); }
+    t.pt(cx, 182, Math.sin(temps * 5) > 0 ? C.w1 : C.p5);
   }
   // le casier : témoin de synchronisation qui court sur la bande cyan
   const x = CASIER.x0 + 4 + Math.floor((temps * 30) % (CASIER.x1 - CASIER.x0 - 8));

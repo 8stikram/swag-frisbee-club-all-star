@@ -18,6 +18,7 @@
 // ---------------------------------------------------------------------------
 import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, pantin, blesserJoueur, cibleProche, son, selonGroupe, FORMES_PROJ } from './moteur.js';
 import { cadre, cadrePerso, impact, onomato, ralenti } from './cinema.js';
+import { debloquerPouvoir } from './pouvoirs.js';
 import * as DCV from './decors-hd/centreville.js';
 import * as DME from './decors-hd/metro.js';
 import * as DRU from './decors-hd/rue.js';
@@ -1023,6 +1024,14 @@ async function couloir($) {
     cine(false);
     await $(quand(() => { majObj(); return gardes.every(g => g.mort); }));
     await $(tousVaincus());
+    cine(true);
+    await $(parler([
+      L(null, 'Le dernier robot doré explose. Une poussière d\'or te saute dessus… et reste collée à tes mains.'),
+      L('heros', 'C\'est chaud. Ça brille. Et ça gratte.'),
+      L(null, 'Tu frôles un débris : il se change en or massif. Pareil pour la plante verte. Pareil pour ta chaussure.'),
+    ]));
+    await $(debloquerPouvoir('or'));
+    cine(false);
     point(1, 820);
   } else cine(false);
   // 2. la tourelle de la première alcôve, et la relève

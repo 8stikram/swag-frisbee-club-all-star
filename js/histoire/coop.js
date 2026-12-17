@@ -11,7 +11,8 @@
 // joueur (le duel contre Don Kirkito : la visée puis le match) sont jouées par
 // l'hôte, les autres le regardent faire sur un écran d'attente.
 // ---------------------------------------------------------------------------
-import { M, pantin, creerJoueur, majJoueur, gesteDistant, dasher, eclat, onde, dirClavier, sourisMonde, MAX_COOP } from './moteur.js';
+import { M, pantin, creerJoueur, majJoueur, gesteDistant, dasher, eclat, onde, dirClavier, sourisMonde, MAX_COOP, POUV } from './moteur.js';
+import { pvDe, nettoyerPv, debloquerPouvoir, slotTouche, POUVOIRS, pret } from './pouvoirs.js';
 import { ModeLibre } from '../core/mode-libre.js';
 import { heberger, rejoindre, envoyerA } from '../reseau/groupe.js';
 import { persoHeros, portraitHeros } from './heros-hd.js';
@@ -59,6 +60,8 @@ const CH = {
   mo: 'mort', mT: 'mortT', tT: 'touchT', iT: 'invulT', bo: 'bouclier', fx: 'fx', n: 'nom', cn: 'couleurNom', mn: 'montrerNom',
   ca: 'cache', B: 'boss', ty: 'type', l: 'lourd', u: 'ulti', tp: 'tp', ta: 'taille', et: 'etat',
   sf: 'susForce', sb: 'sabre', tr: 'trace', se: 'susEchelle', rn: 'reanimT', ko: 'koT',
+  // les pouvoirs : statue d'or, glace, lenteur, constellation, rollers, Susano, jauge
+  do: 'doreT', gl: 'gelT', le: 'lentT', lt: 'lienT', lg: 'lienG', ro: 'rollers', su: 'susT', jp: 'jp', sF: 'susFrappe',
 };
 // un zéro qui compte (un perso effacé), et ce que vaut un champ absent chez le coéquipier
 const GARDER_ZERO = { alphaHD: 1 };
@@ -112,6 +115,7 @@ function messageHote(pair, m) {
     const app = m.app;
     const j = creerJoueur(persoHeros(app), m.stats, String(m.nom || 'JOUEUR').slice(0, 16).toUpperCase());
     j.distant = true; j.idNet = pair.id; j.pair = pair; j.ultime = m.ultime === 'meteore' ? 'meteore' : 'nova';
+    j.pv = nettoyerPv(m.pv);
     j.couleurNom = '#5df08a';
     M.distants.push(j);
     if (M.actif && M.salle) {
@@ -131,6 +135,7 @@ function messageHote(pair, m) {
   if (!j) return;
   if (m.t === 'passe') { voterDialogue(pair.id); return; }
   if (m.t === 'choix') { voterChoix(pair.id, m.i | 0); return; }
+  if (m.t === 'pv') { j.pv = nettoyerPv(m.pv); return; }
   if (!ModeLibre.actif) return;          // l'hôte joue son match : on ne touche à rien
   if (m.t === 'in') {
     // la position, la visée, la charge : on garde le dernier état reçu
@@ -143,6 +148,7 @@ function messageHote(pair, m) {
     if ((g.d || 0) > (E.g.d || 0)) { E.g.d = g.d; gesteDistant(j, { a: 'dash', dir: { x: m.ddx || j.face, y: m.ddy || 0 } }); }
     if ((g.u || 0) > (E.g.u || 0)) { E.g.u = g.u; gesteDistant(j, { a: 'ulti' }); }
     if ((g.e || 0) > (E.g.e || 0)) { E.g.e = g.e; gesteDistant(j, { a: 'e' }); }
+    for (let i = 0; i < 5; i++) { const k = 'p' + i; if ((g[k] || 0) > (E.g[k] || 0)) { E.g[k] = g[k]; gesteDistant(j, { a: 'pouvoir', i, vise: E.vise }); } }
   }
 }
 function departCoequipier(pair) {
@@ -251,7 +257,7 @@ export async function rejoindrePartie(code, partie, quand) {
   CHOIX_SPECTATEUR.voter = i => { if (COOP.lien) envoyerA(COOP.lien.pair, { t: 'choix', i }, true); };
   COOP.hote = lien.fiche.hote || 'HÔTE';
   const app = apparenceComplete(partie);
-  envoyerA(lien.pair, { t: 'salut', nom: partie.heros.nom, app, stats: statsEffectives(partie, OBJETS), ultime: partie.ultime || 'nova' }, true);
+  envoyerA(lien.pair, { t: 'salut', nom: partie.heros.nom, app, stats: statsEffectives(partie, OBJETS), ultime: partie.ultime || 'nova', pv: pvDe(partie) }, true);
   return lien.fiche;
 }
 
@@ -278,6 +284,7 @@ function messageInvite(m) {
     case 'phase': phaseInvite(m.p, m.texte); break;
     case 'ko': phaseInvite('ko'); break;
     case 'bilan': bilanEquipe(m.l || []); break;
+    case 'pouvoir': debloquerPouvoir(m.id, { reseau: false }); break;
     case 'fin': if (I.quand) I.quand.fin(m); break;
     case 'quitte': if (I.quand) I.quand.quitte(m.raison || 'L\'hôte a quitté la partie.'); break;
   }
@@ -318,7 +325,7 @@ function phaseInvite(p, texte) {
 export function demarrerInvite(partie) {
   const app = apparenceComplete(partie);
   const moi = creerJoueur(persoHeros(app), statsEffectives(partie, OBJETS), partie.heros.nom);
-  moi.local = true; moi.idNet = COOP.monId; moi.ultime = partie.ultime || 'nova';
+  moi.local = true; moi.idNet = COOP.monId; moi.ultime = partie.ultime || 'nova'; moi.pv = pvDe(partie);
   I.moi = moi;
   M.joueur = moi; M.joueurs = [moi]; M.ennemis = []; M.pnjs = []; M.projectiles = []; M.butins = []; M.textes = []; M.particules = [];
   M.actif = true; M.controle = false; M.salle = null;
@@ -349,6 +356,16 @@ function toucheInvite(e) {
     dasher(j); I.g.d++; I.dd = j.dashDir; return true;
   }
   if (e.code === 'KeyR' && j.ulti >= 100) { I.g.u++; return true; }
+  const i = slotTouche(e);
+  if (i >= 0) {
+    const id = j.pv && j.pv.equipes[i];
+    if (!id || !pret(j, id)) return true;
+    const d = POUVOIRS[id];
+    if (d.type === 'cd') { j.pcd = j.pcd || {}; j.pcd[id] = d.cd; }        // la recharge, estimée ici
+    if (id === 'rollers') j.rollers = !j.rollers;                      // la vitesse se calcule chez moi
+    I.g['p' + i] = (I.g['p' + i] || 0) + 1;
+    return true;
+  }
   return false;
 }
 
@@ -380,6 +397,8 @@ export function majInvite(dt) {
   M.flash = Math.max(0, M.flash - dt);
   M.evts.length = 0;
   majHud({ vie: j.vie, vieMax: j.vieMax, ulti: j.ulti });
+  if (j.pcd) for (const k in j.pcd) j.pcd[k] = Math.max(0, j.pcd[k] - dt);
+  if (POUV.hud) POUV.hud();
   // mes gestes, trente fois par seconde
   I.envoiT -= dt;
   if (I.envoiT <= 0 && COOP.lien) {
@@ -410,7 +429,7 @@ function appliquerPhoto(P) {
     vus.add(o.i);
     if (p !== I.moi && p._A !== o.A) { p._A = o.A; Object.assign(p, persona(o.A)); }
     for (const [k, champ] of Object.entries(CH)) {
-      if (p === I.moi && ['x', 'y', 'f', 'w', 'm', 'c', 'k', 'h', 'sT', 'sG', 'tP'].includes(k)) continue;
+      if (p === I.moi && ['x', 'y', 'f', 'w', 'm', 'c', 'k', 'h', 'sT', 'sG', 'tP', 'ro'].includes(k)) continue;
       const v = o[k] === undefined ? (champ in ABSENT ? ABSENT[champ] : 0) : o[k];
       if (k === 'x') { p.tx = v; if (p.x === undefined) p.x = v; continue; }
       if (k === 'y') { p.ty = v; if (p.y === undefined) p.y = v; continue; }
@@ -459,3 +478,9 @@ export function finInvite() {
   if (ecranPhase) { ecranPhase.remove(); ecranPhase = null; }
   ligneSpectateur(null); choixSpectateur(null);
 }
+
+// ---- Les pouvoirs en coop ------------------------------------------------------------
+// l'hôte débloque un pouvoir en pleine histoire : chaque coéquipier le reçoit dans SA partie ;
+// un coéquipier change ses pouvoirs : l'hôte (qui les joue pour lui) le sait.
+POUV.annoncer = id => { if (COOP.role === 'hote' && COOP.G) COOP.G.diffuser({ t: 'pouvoir', id }, true); };
+POUV.envoyerPv = pv => { if (COOP.role === 'invite' && COOP.lien) envoyerA(COOP.lien.pair, { t: 'pv', pv }, true); };

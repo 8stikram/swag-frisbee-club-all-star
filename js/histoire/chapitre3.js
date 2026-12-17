@@ -25,6 +25,7 @@ import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
 import { cadre, cadrePerso, impact, onomato, ralenti, choc, clignote } from './cinema.js';
+import { debloquerPouvoir } from './pouvoirs.js';
 import * as DEP from './decors-hd/epave.js';
 import * as DFO from './decors-hd/foire.js';
 import * as DGO from './decors-hd/gonflable.js';
@@ -952,7 +953,9 @@ async function wc($) {
     D('lapin', 'BWAH… ROI… FÂCHÉ… (il se mouche dans le papier)'),
     D('fricadelle', 'Ch\'pauv\' biloute. Tiens, prinds une fricadelle, cha consolera.'),
     D('lapin', '(il mange la fricadelle, puis le papier, puis il tend la main pour une autre)'),
+    D('lapin', 'BWAH ! TOI… GENTIL ! FRICADELLE ! LES ENFANTS DE CHŒUR… TE SUIVRE ! TU SIFFLES, NOUS VENIR ! BWAAAAH !'),
   ]));
+  await $(debloquerPouvoir('lapins'));
   cine(false);
   finSalle();
   ouvrirSortie();

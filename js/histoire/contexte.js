@@ -10,6 +10,7 @@ import { persoHeros, portraitHeros, couleurDe } from './heros-hd.js';
 import { apparenceComplete } from './machines.js';
 import { APPARENCES, faceDe, faceLeon } from './personnages.js';
 import { dialogue, modeCine, majHud, hud, attendre } from './ui.js';
+import { pvDe } from './pouvoirs.js';
 
 export const C = { partie: null, joueur: null };
 
@@ -27,6 +28,7 @@ export function nouveauJoueur() {
   const app = apparenceComplete(p);
   const j = creerJoueur(persoHeros(app), statsEffectives(p, OBJETS), p.heros.nom);
   j.ultime = p.ultime || 'nova';
+  j.pv = pvDe(p);
   C.joueur = j;
   majHud({ nom: p.heros.nom, vie: j.vie, vieMax: j.vieMax, ulti: 0, credits: p.monnaie, portrait: portraitHeros(app) });
   return j;

@@ -598,3 +598,88 @@
 #histoire .hBilan .ligne b{font-size:2.3cqh}
 #histoire .hBilan .ligne i{font-style:normal;color:#5a6680;font-size:1.7cqh}
 @keyframes hBilan{0%{transform:translateX(-50%) translateY(-140%) rotate(-6deg)}7%{transform:translateX(-50%) translateY(6%) rotate(1deg)}11%,88%{transform:translateX(-50%) rotate(-1.2deg);opacity:1}100%{transform:translateX(-50%) translateY(-30%) rotate(-1.2deg);opacity:0}}
+
+/* ---- LES POUVOIRS : la barre des touches 1 à 5, en bas au centre ---- */
+#histoire .hPouvoirs{position:absolute;left:50%;bottom:2.2cqh;transform:translateX(-50%);display:flex;gap:.9cqh;pointer-events:none;z-index:2}
+#histoire.cine .hPouvoirs{display:none}
+#histoire .hSlot{--k:1;--pc:#35e0ff;position:relative;width:7.4cqh;height:7.4cqh;border:.45cqh solid var(--encre);border-radius:1.2cqh;background:linear-gradient(160deg,#1e2a48,#0d1222);
+  box-shadow:.45cqh .45cqh 0 var(--encre);overflow:hidden;transform:skewX(-6deg)}
+#histoire .hSlot canvas{position:absolute;inset:.6cqh;width:calc(100% - 1.2cqh);height:calc(100% - 1.2cqh);image-rendering:pixelated;transform:skewX(6deg)}
+#histoire .hSlot > i{position:absolute;inset:0;background:conic-gradient(rgba(5,8,18,.78) calc((1 - var(--k)) * 360deg),transparent 0);transition:background .1s}
+#histoire .hSlot kbd{position:absolute;left:.3cqh;top:.2cqh;font:700 1.35cqh 'Chakra Petch',sans-serif;color:var(--encre);background:#fff;border-radius:.4cqh;padding:0 .45cqh;line-height:1.6cqh;transform:skewX(6deg)}
+#histoire .hSlot b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 2.4cqh 'Archivo Black',sans-serif;color:#fff;text-shadow:0 .25cqh 0 #000,0 0 .8cqh #000;transform:skewX(6deg)}
+#histoire .hSlot.vide{opacity:.35}
+#histoire .hSlot.vide kbd{opacity:.6}
+#histoire .hSlot.pret{border-color:var(--pc);box-shadow:.45cqh .45cqh 0 var(--encre),0 0 1.2cqh var(--pc)}
+#histoire .hSlot.pret::after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.35) 50%,transparent 60%);background-size:300% 100%;animation:pvBrille 2.2s infinite}
+#histoire .hSlot.actif{animation:pvActif .35s infinite alternate}
+@keyframes pvBrille{from{background-position:100% 0}to{background-position:-200% 0}}
+@keyframes pvActif{to{box-shadow:.45cqh .45cqh 0 var(--encre),0 0 2.2cqh var(--pc);transform:skewX(-6deg) translateY(-.4cqh)}}
+
+/* ---- la carte « NOUVEAU POUVOIR » ---- */
+#histoire .pvFond{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,rgba(13,18,34,.55),rgba(5,8,18,.92));animation:pvFond .3s}
+@keyframes pvFond{from{opacity:0}}
+#histoire .pvCarte{--pc:#35e0ff;position:relative;width:44cqw;background:#fff;color:var(--encre);border:.6cqh solid var(--encre);border-radius:2cqh;box-shadow:1.1cqh 1.1cqh 0 var(--encre),0 0 6cqh var(--pc);
+  padding:3cqh 2.4cqw 2.6cqh;display:flex;flex-direction:column;align-items:center;gap:1.2cqh;text-align:center;animation:pvCarte .55s cubic-bezier(.2,1.6,.4,1)}
+#histoire .pvCarte.large{width:76cqw}
+@keyframes pvCarte{0%{transform:scale(.3) rotate(-8deg);opacity:0}100%{transform:none;opacity:1}}
+#histoire .pvSur{font:900 2cqh 'Archivo Black',sans-serif;letter-spacing:.12em;background:var(--encre);color:var(--pc);padding:.5cqh 1.4cqw;border-radius:.6cqh;transform:skewX(-8deg) translateY(-5.4cqh);margin-bottom:-4cqh;box-shadow:.4cqh .4cqh 0 var(--pc)}
+#histoire .pvIcone{image-rendering:pixelated;filter:drop-shadow(0 0 1.2cqh var(--pc));animation:pvFlotte 1.6s ease-in-out infinite alternate}
+@keyframes pvFlotte{to{transform:translateY(-.8cqh) rotate(3deg)}}
+#histoire .pvNom{font:900 4.2cqh 'Archivo Black',sans-serif;letter-spacing:.04em;line-height:1;text-shadow:.35cqh .35cqh 0 var(--pc)}
+#histoire .pvDesc{font:600 2.1cqh 'Barlow',sans-serif;max-width:92%;line-height:1.25}
+#histoire .pvTouche{font:700 1.8cqh 'Chakra Petch',sans-serif;color:#3a4462}
+#histoire .pvTouche kbd{background:var(--encre);color:#fff;border-radius:.4cqh;padding:0 .6cqh}
+#histoire .pvChoix{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2cqw;width:100%}
+#histoire .pvOption{--pc:#ffb02e;display:flex;flex-direction:column;align-items:center;gap:.6cqh;background:#f4f6fb;border:.45cqh solid var(--encre);border-radius:1.4cqh;padding:1.4cqh .8cqw;cursor:pointer;
+  box-shadow:.45cqh .45cqh 0 var(--encre);font-family:'Barlow',sans-serif;color:var(--encre);transition:transform .08s,box-shadow .08s}
+#histoire .pvOption:hover{transform:translate(-3px,-3px);box-shadow:.8cqh .8cqh 0 var(--encre),0 0 2cqh var(--pc);background:#fff}
+#histoire .pvOption b{font:900 1.9cqh 'Archivo Black',sans-serif}
+#histoire .pvOption span{font-size:1.6cqh;line-height:1.2}
+
+/* ---- LE SANCTUAIRE DES POUVOIRS ---- */
+#histoire .snEcran{position:absolute;inset:0}
+#histoire .snFond{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,#3a1a6a 0%,#140a2e 45%,#05030e 100%);display:flex;align-items:center;justify-content:center;overflow:hidden;animation:pvFond .3s}
+#histoire .snEtoiles{position:absolute;inset:-50%;background-image:radial-gradient(1.5px 1.5px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 80px 120px,#ffd0ff,transparent),radial-gradient(2px 2px at 150px 60px,#9fe8ff,transparent),radial-gradient(1px 1px at 200px 170px,#fff,transparent),radial-gradient(1.5px 1.5px at 260px 20px,#fff,transparent);
+  background-size:280px 200px;animation:snTourne 140s linear infinite;opacity:.8}
+@keyframes snTourne{to{transform:rotate(360deg)}}
+#histoire .snCadre{position:relative;width:92cqw;height:90cqh;display:flex;flex-direction:column;align-items:center;gap:1.2cqh}
+#histoire .snTitre{font:900 4.6cqh 'Archivo Black',sans-serif;letter-spacing:.08em;color:#fff;text-shadow:.4cqh .4cqh 0 #b45cff,0 0 3cqh #b45cff;transform:skewX(-6deg)}
+#histoire .snSous{font:600 1.8cqh 'Chakra Petch',sans-serif;color:#d8c8ff}
+#histoire .snSous kbd,#histoire .snSlot kbd{background:#fff;color:var(--encre);border-radius:.4cqh;padding:0 .5cqh;font-weight:700}
+#histoire .snSlots{display:flex;gap:1.4cqw}
+#histoire .snSlot{--pc:#3a4462;position:relative;width:12cqw;height:13cqh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4cqh;background:linear-gradient(160deg,#241640,#0d0820);
+  border:.45cqh solid var(--encre);border-radius:1.4cqh;box-shadow:.5cqh .5cqh 0 var(--encre),0 0 1.6cqh var(--pc);cursor:pointer;color:#fff;font:700 1.5cqh 'Chakra Petch',sans-serif;transition:transform .08s}
+#histoire .snSlot canvas{width:6.5cqh;height:6.5cqh;image-rendering:pixelated}
+#histoire .snSlot kbd{position:absolute;left:.6cqh;top:.5cqh}
+#histoire .snSlot span{text-align:center;padding:0 .4cqw;line-height:1.1}
+#histoire .snSlot.vide{opacity:.55;box-shadow:.5cqh .5cqh 0 var(--encre)}
+#histoire .snSlot:hover{transform:translateY(-.5cqh)}
+#histoire .snSlot.actif{outline:.5cqh dashed #ffd83a;outline-offset:.4cqh;animation:pvActif .4s infinite alternate}
+#histoire .snCorps{flex:1;width:100%;display:grid;grid-template-columns:1fr 1.05fr;gap:1.6cqw;min-height:0}
+#histoire .snGrille{display:grid;grid-template-columns:repeat(4,1fr);gap:1cqw;align-content:start;overflow:auto;padding:.6cqh}
+#histoire .snCase{--pc:#fff;display:flex;flex-direction:column;align-items:center;gap:.3cqh;background:#fff;color:var(--encre);border:.4cqh solid var(--encre);border-radius:1.2cqh;padding:1cqh .4cqw;cursor:pointer;
+  box-shadow:.45cqh .45cqh 0 var(--encre);transition:transform .08s,box-shadow .08s;font-family:'Barlow',sans-serif}
+#histoire .snCase canvas{width:6cqh;height:6cqh;image-rendering:pixelated;animation:pvFlotte 1.8s ease-in-out infinite alternate}
+#histoire .snCase b{font:900 1.45cqh 'Archivo Black',sans-serif;text-align:center;line-height:1.1}
+#histoire .snCase small{font:700 1.3cqh 'Chakra Petch',sans-serif;color:#6a7088}
+#histoire .snCase.equipe small{color:#b45cff}
+#histoire .snCase:hover{transform:translate(-2px,-2px);box-shadow:.7cqh .7cqh 0 var(--encre),0 0 1.6cqh var(--pc)}
+#histoire .snCase.sel{background:#fff6c8;box-shadow:.45cqh .45cqh 0 var(--encre),0 0 2cqh var(--pc)}
+#histoire .snCase.verrou{background:#2a2440;color:#8a80a8;border-style:dashed;cursor:not-allowed}
+#histoire .snCase.verrou i{font:900 4.5cqh 'Archivo Black',sans-serif;color:#4a4068;height:6cqh;display:flex;align-items:center;font-style:normal}
+#histoire .snFiche{background:#fff;color:var(--encre);border:.5cqh solid var(--encre);border-radius:1.6cqh;box-shadow:.8cqh .8cqh 0 var(--encre);padding:1.6cqh 1.4cqw;display:flex;flex-direction:column;gap:.9cqh;overflow:auto}
+#histoire .snNom{font:900 3.2cqh 'Archivo Black',sans-serif;text-shadow:.3cqh .3cqh 0 var(--pc)}
+#histoire .snApercu{width:100%;height:30cqh;flex:none;object-fit:contain;background:radial-gradient(ellipse at 50% 80%,#3a1a6a,#0d0820);border:.35cqh solid var(--encre);border-radius:1cqh;image-rendering:pixelated}
+#histoire .snDesc{font:600 1.8cqh 'Barlow',sans-serif;line-height:1.25}
+#histoire .snType{font:700 1.5cqh 'Chakra Petch',sans-serif;color:#b45cff}
+#histoire .snOpt{display:flex;flex-direction:column;gap:.4cqh}
+#histoire .snOpt > b{font:900 1.4cqh 'Archivo Black',sans-serif;letter-spacing:.08em;color:#3a4462}
+#histoire .snChips{display:flex;flex-wrap:wrap;gap:.5cqw}
+#histoire .snChip{display:flex;align-items:center;gap:.4cqw;font:700 1.4cqh 'Chakra Petch',sans-serif;background:#f0f2f8;border:.3cqh solid var(--encre);border-radius:.8cqh;padding:.35cqh .7cqw;cursor:pointer;box-shadow:.25cqh .25cqh 0 var(--encre)}
+#histoire .snChip i{width:1.4cqh;height:1.4cqh;border-radius:50%;border:.2cqh solid var(--encre)}
+#histoire .snChip:hover{background:#fff}
+#histoire .snChip.sel{background:var(--encre);color:#fff}
+#histoire .snEquiper{align-self:flex-start;margin-top:.6cqh}
+#histoire .snFermer{position:absolute;right:0;top:0}
+#histoire .snVide{font:600 2cqh 'Barlow',sans-serif;color:#6a7088;margin:auto}

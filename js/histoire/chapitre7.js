@@ -33,6 +33,7 @@ import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD, hdDe as hdPerso } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
 import { cadre, cadrePerso, impact, ralenti } from './cinema.js';
+import { debloquerPouvoir } from './pouvoirs.js';
 import { jouerTable, tableAuHasard, NOMS_JEUX } from './casino-jeux.js';
 import * as DL from './decors-hd/lobby.js';
 import * as DJ from './decors-hd/salle_jeux.js';
@@ -437,6 +438,12 @@ async function salle_jeux($) {
   await $(quand(() => pot >= OBJECTIF_POT || tables.every(t => t.fait)));
   await $(quand(() => !M.interaction));
   for (const t of tables) { t.fait = true; }
+  cine(true);
+  await $(parler([
+    N('La grosse machine du fond crache un dernier ticket… puis se replie toute seule, de la taille d\'une boîte à chaussures, et te saute dans les bras.'),
+    D('mata', 'Elle t\'a adopté. Statistiquement, c\'est très rare.'),
+  ]));
+  await $(debloquerPouvoir('machine'));
   // la maison n'aime pas les gagnants
   cine(true);
   cadre(480, 330, 1.3, .7);

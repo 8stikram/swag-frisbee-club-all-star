@@ -24,6 +24,7 @@ import { portraitHD, hdDe as hdPerso } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
 import { textePixel } from './decors.js';
 import { cadre, cadrePerso, impact, onomato, ralenti, choc, clignote } from './cinema.js';
+import { debloquerPouvoir } from './pouvoirs.js';
 import * as DV from './decors-hd/village.js';
 import * as DU from './decors-hd/usine.js';
 import * as DT from './decors-hd/traineau.js';
@@ -541,6 +542,10 @@ async function traineau($) {
     D('miguel', 'Puis il nous a vendus à Jingle, comme compagnon. Et un soir, c\'est lui qui a assis Jingle à la table du Croupier.'),
     D('miguel', 'Jingle ne sait rien de tout ça. Il croit que je suis juste un bon chien.'),
     D('miguel', 'Ne lui dites pas. Il a déjà assez de chaînes. Brisez la sienne. Les ancres sont dans la salle des cloches.'),
+    D('miguel', 'Prends ça. La clochette de mon collier. C\'est Jingle qui l\'a forgée… elle sonne bien plus fort qu\'elle n\'en a l\'air.'),
+  ]));
+  await $(debloquerPouvoir('cloche'));
+  await $(parler([
     N('Yuki pousse un petit gémissement, redevient chien, et se remet aux harnais. Le train vire vers la montagne de glace.'),
   ]));
   yk.vie = 0; yk.mort = true; yk.cache = true; yk.invisible = true;

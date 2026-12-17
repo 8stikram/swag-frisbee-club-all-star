@@ -21,6 +21,7 @@ import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
 import { cadre, cadrePerso, impact, onomato, ralenti, choc, clignote } from './cinema.js';
+import { debloquerPouvoir } from './pouvoirs.js';
 import * as DZ from './decors-hd/zaun.js';
 import * as DT from './decors-hd/targon.js';
 import * as DE from './decors-hd/ecopoint.js';
@@ -637,6 +638,13 @@ async function targon($) {
     D('rakkor', 'Un singe qui vole des corps. Sur MA montagne, il est passé il y a trois lunes. Je viens avec vous.'),
     D('alberto', 'Bébé…'),
     D('rakkor', 'Pas maintenant.'),
+  ]));
+  await $(parler([
+    N('Le vent tombe d\'un coup. Au-dessus du pic, les étoiles descendent une à une et se mettent à tourner autour de toi.'),
+    D('rakkor', 'Le Targon parle à ceux qui grimpent jusqu\'ici. Il t\'offre une étoile. Choisis bien, étranger.'),
+  ]));
+  await $(debloquerPouvoir('targon'));
+  await $(parler([
     D('edouard', 'Avant de partir… petit cadeau d\'adieu à vos dieux muets.'),
     N('Edouard sort de son sac un engin rond, rose, couvert de strass. Il y a écrit dessus : « BOMBE ATOMIQUE À PAILLETTES — NE PAS SECOUER ». Il la secoue.'),
   ]));

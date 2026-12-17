@@ -28,6 +28,7 @@ import { Mouse } from '../game/state.js';
 import { sfx, playTrack } from '../audio/audio.js';
 import { getTrackId } from '../data/music.js';
 import * as V from './decors-hd/vaisseau.js';
+import { ouvrirSanctuaire } from './sanctuaire.js';
 
 // Le vaisseau fait trois écrans de large (decors-hd/vaisseau.js) : cockpit, salon,
 // quartiers et moteurs. La caméra suit le héros ; les meubles du décor sont des murs.
@@ -164,6 +165,7 @@ export function entrerVaisseau(fx) {
   poste('sous', 'MACHINE À SOUS', () => machineASous(p, fx.rafraichir));
   poste('garderobe', 'GARDE-ROBE', () => gardeRobe(p, fx.rafraichir, (stats) => fx.creation(stats)));
   poste('inventaire', 'INVENTAIRE', () => inventaire(p, fx.rafraichir));
+  poste('sanctuaire', 'SANCTUAIRE DES POUVOIRS', () => ouvrirSanctuaire(p, fx.rafraichir));
   const ou = k => { const [x, y] = cen(V.PNJ[k]); return { x, y }; };
   // Léon (fixe), et Neegy blessé après le chapitre 1
   const leon = ajouterPnj({ ck: 'leon', ...ou('leon'), face: 1, nom: 'LÉON', couleurNom: '#9fe8ff', invite: 'PARLER',

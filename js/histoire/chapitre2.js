@@ -15,6 +15,7 @@
 // et monte à bord ; les trois autres deviennent jouables en versus.
 // ---------------------------------------------------------------------------
 import { cadre, cadrePerso, ralenti, onomato, choc } from './cinema.js';
+import { debloquerPouvoir } from './pouvoirs.js';
 import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, cibleProche, son, selonGroupe, SUSANO } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
@@ -513,7 +514,9 @@ async function estaminet($) {
     D('biere', 'Hips… T\'as une sacrée descente, biloute… Personne m\'avait battu d\'puis la guerre des Frites, hein.'),
     D('biere', 'Mais méfie-te… les masques d\'or, ch\'est pas des gins d\'ichi, biloute. I sintent l\'métal froid, pas la bière.'),
     D('biere', 'L\'VAFC i t\'laissera pas passer, hein. File au stade, biloute. Et prinds un k-way.'),
+    D('biere', 'Ah, et… un gars qui m\'bat, i mérite un bout d\'mon Susano. Tiens. Ch\'est d\'la mousse, mais ch\'est costaud, biloute.'),
   ]));
+  await $(debloquerPouvoir('susano'));
   k.cache = true;
   cine(false);
   ouvrirSortie();

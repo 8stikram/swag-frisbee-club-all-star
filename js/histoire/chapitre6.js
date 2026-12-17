@@ -29,6 +29,7 @@ import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD, hdDe as hdPerso } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
 import { cadre, cadrePerso, impact, ralenti } from './cinema.js';
+import { debloquerPouvoir } from './pouvoirs.js';
 import * as DA from './decors-hd/accueil.js';
 import * as DR from './decors-hd/arene.js';
 import * as DP from './decors-hd/poste.js';
@@ -827,12 +828,11 @@ async function slalom($) {
   await $(parler([
     D('roi', '(il retire ses lunettes) …Respect. Tu glisses comme un vrai Lillois. La cabine est à toi.'),
     D('massine', '(il enlève ses rollers et te les tend) Tiens. Garde-les. Avec ça, tu vas aussi vite que l\'algorithme de Mata.'),
-    N('LES ROLLERS DE MASSINE : tu cours plus vite. (Ton nouveau pouvoir, bientôt dans le sanctuaire du vaisseau.)'),
     D('bassem', 'Le signal. Il remonte de la cabine jusqu\'au ciel. Jusqu\'au beffroi de Bergues. Le hibou est là-haut.'),
     D('noe', 'Un hibou ? Le chef de tout ça, c\'est un HIBOU ?'),
     D('mata', 'Une chouette. Verte. Elle s\'appelle Duolinguo. Elle vient de m\'envoyer : « Ces rappels ne semblent pas fonctionner. On va arrêter de vous en envoyer. » …C\'est une menace.'),
   ]));
-  for (const q of M.joueurs) q.rollers = true;
+  await $(debloquerPouvoir('rollers'));
   cadre(null); cine(false);
   lacher(bande);
   ouvrirSortie();
@@ -847,7 +847,6 @@ const NOTIFS = ['Tu as oublié ta leçon !', 'Ta série est en danger !', 'Ces r
 async function ciel($) {
   const S = SALLES.ciel;
   const j = entrerSalle(S); objectif('');
-  for (const q of M.joueurs) if (q.rollers && !q.rollersOn) { q.vitesse = Math.round(q.vitesse * 1.2); q.rollersOn = true; }
   const bande = appelerBande(j);
   const du = ajouterEnnemi({ type: 'boss', boss: true, x: 480, y: 250, ...dessin('duolinguo'), face: 1, vie: vieBoss(1300), entree: false, rayon: 42, nom: 'DUOLINGUO', invuln: true, taille: 1.07 });
   du.ia = () => { };
