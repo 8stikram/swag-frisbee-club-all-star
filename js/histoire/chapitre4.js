@@ -167,12 +167,16 @@ const pouletGras = (x, y, o = {}) => ajouterEnnemi({ type: 'costaud', x, y, ck: 
 const FABRIQUE = { r: rakkor, l: rakkorLance, t: tourelle, p: poulet, v: pouletVif, g: pouletGras };
 const MAX_DEBOUT = 8;
 const debout = () => M.ennemis.filter(e => !e.mort && !e.boss).length;
-async function groupe($, v, ou, pause = 140) {
+// encore : si donné, le groupe s'arrête dès qu'il renvoie faux (un groupe lancé sans
+// attendre pendant un boss ne doit plus faire apparaître personne une fois le boss tombé)
+async function groupe($, v, ou, pause = 140, encore = null) {
   const l = [];
   for (const [k, n] of Object.entries(v)) for (let i = 0; i < selonGroupe(n); i++) l.push(k);
   for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
   for (const k of l) {
-    await $(quand(() => debout() < MAX_DEBOUT));
+    if (encore && !encore()) return;
+    await $(quand(() => debout() < MAX_DEBOUT || (encore && !encore())));
+    if (encore && !encore()) return;
     const [x, y] = ou(k); FABRIQUE[k](x, y); await $(attendre(pause));
   }
 }
@@ -336,7 +340,7 @@ async function ouverture($) {
   await $(parler([
     N('Puis l\'alarme hurle.'),
     D('leon', 'Une Faille vient de s\'ouvrir juste devant nous. Et elle émet un signal. Un vieux code d\'Umbra.'),
-    D('leon', '« PROJET ALPHONSE — Ing. D. Bue ». Même format que le dossier de Flowser. Le Projet TWO.'),
+    D('leon', '« PROJET ALPHONSE — Ing. D. Bue ». Signé d\'un petit parapluie noir. Comme les enveloppes de Kirkito.'),
     L('heros', 'Umbra fabrique encore des monstres ?'),
     D('leon', 'Je sais pas. Mais de l\'autre côté, il y a un entrepôt, trois types qui braquent un coffre… et un truc de quatre mètres qui leur fonce dessus.'),
   ]));
@@ -539,11 +543,14 @@ async function targon($) {
   ]));
   cadre(null); lacher(l); cine(false);
   objectif('Grimpe jusqu\'au sommet ►');
-  await $(quand(() => M.joueur && M.joueur.x > S.bornes[2] - 720));
+  // n'importe quel joueur de l'équipe arrivé en haut déclenche la scène (pas seulement l'hôte)
+  const enTete = () => M.joueurs.filter(q => !q.mort).sort((a, b) => b.x - a.x)[0];
+  await $(quand(() => { const q = enTete(); return q && q.x > S.bornes[2] - 720; }));
   // la cheffe et ses guerriers qui encerclent
   cine(true); figer(l);
-  for (const p of l) { p.x = Math.max(p.x, M.joueur.x - 120); }
-  const jx = M.joueur.x, jy = M.joueur.y;
+  const meneur = enTete() || M.joueur;
+  for (const p of l) { p.x = Math.max(p.x, meneur.x - 120); }
+  const jx = meneur.x, jy = meneur.y;
   const cheffe = ajouterPnj({ ck: 'cheffe_rakkor', x: jx + 380, y: jy - 40, face: -1, nom: 'LA CHEFFE RAKKOR', couleurNom: '#e0b040', taille: 1 });
   const gardes = [];
   for (let i = 0; i < 6; i++) {
@@ -641,7 +648,7 @@ async function targon($) {
   await $(parler([
     N('Un champignon atomique de paillettes s\'élève au-dessus du Targon. Rose, doré, magnifique. Les Rakkors s\'enfuient en hurlant, couverts de strass pour dix ans.'),
     D('rakkor', 'Vous… vous avez paillettisé le pic sacré.'),
-    D('edouard', 'Il brille enfin comme il mérite, ma sœur.'),
+    D('edouard', 'Il brille enfin comme il le mérite, ma sœur.'),
     D('alberto', 'Direction le sud. Tout au sud. Je nous téléporte. Tout le monde se tient. Même toi, bébé.'),
   ]));
   cadre(null);
@@ -696,7 +703,8 @@ async function ecopoint($) {
   jingle.cache = true;
   cadre(null);
   await $(parler([
-    D('edouard', 'Tu viens de t\'endetter auprès d\'un chevalier de Noël pour un dessert.'),
+    L('heros', '…Attends. Jingle Bells ? C\'est lui qu\'on allait chercher au Pôle !'),
+    D('edouard', 'Marco. Tu viens de t\'endetter auprès d\'un chevalier de Noël pour un dessert.'),
     D('marco', 'Il est très bon, en plus. Le tiramisu.'),
   ]));
   lacher([...l, t76]);
@@ -712,7 +720,7 @@ async function ecopoint($) {
       await $(attendre(1900));
     }
   })().catch(() => { });
-  await $(groupe($, { t: 2, r: 0 }, bords));
+  await $(groupe($, { t: 2 }, bords));
   await $(tousVaincus());
   pluie = false;
   // la porte scellée
@@ -810,6 +818,10 @@ async function sommet($) {
   cine(true);
   await $(fondu(false));
   titreSalle(S.titre, S.sous);
+  cadrePerso(alberto, 1.7, .8);
+  await $(parler([
+    N('Dans l\'ascenseur, la fusion a lâché d\'un coup. La cheffe Rakkor est restée en bas, vexée. Alberto, lui, en est ressorti sans un seul piercing. Illégalement beau.'),
+  ]));
   cadrePerso(bue, 1.8, .7);
   await $(parler([
     N('Le sommet du labo. Un dôme ouvert sur un ciel noir, une machine immense, un anneau autour d\'un orbe violet. Et devant, blouse blanche, lunettes rondes, nœud papillon…'),
@@ -845,7 +857,10 @@ async function sommet($) {
     }
   };
   bue.ia = iaBue;
-  groupe($, { p: 2, v: 1 }, bords).catch(() => { });
+  // les renforts lancés pendant le combat s'arrêtent quand Jinx finit le singe
+  let bueFini = false;
+  const renforts = () => !bueFini;
+  groupe($, { p: 2, v: 1 }, bords, 140, renforts).catch(() => { });
   bue.plancher = bue.vieMax * .66;
   await $(quand(() => { barre(); return bue.vie <= bue.vieMax * .66; }));
   // LA NUIT ÉTERNELLE
@@ -858,8 +873,8 @@ async function sommet($) {
   await $(impact('NUIT ÉTERNELLE', '#a050ff'));
   cadrePerso(alberto, 1.7, 1);
   await $(parler([
-    D('taureau', 'On n\'y voit RIEN ! Pas de panique. Il nous faut de la lumière. Et du rythme.'),
-    N('Taureau Noir 76 lève les bras. Une boule à facettes hextech descend du plafond. Une techno hardstyle démarre de nulle part.'),
+    D('alberto', 'On n\'y voit RIEN ! Pas de panique. Il nous faut de la lumière. Et du rythme.'),
+    N('Alberto lève les bras. Une boule à facettes hextech descend du plafond. Une techno hardstyle démarre de nulle part.'),
   ]));
   winston.cache = false; winston.x = 760; winston.y = 360;
   M.flash = .5; M.flashCouleur = '#35e0ff'; son('goal');
@@ -867,8 +882,8 @@ async function sommet($) {
   await $(parler([
     N('Le mur explose. Un gorille cyborg en lunettes, attiré par l\'odeur du poulet frit. Il entend la musique. Il s\'arrête. Il commence… à danser.'),
     D('winston', 'Je… ne contrôle plus mes jambes. C\'est la meilleure soirée de ma vie.'),
-    D('taureau', 'Et maintenant… LES FLÈCHES DE STAND !'),
-    N('Taureau Noir 76 tire des flèches dorées… sur ses propres amis. Ça transperce. Ça brille. Tout le monde se sent soudain BEAUCOUP plus fort.'),
+    D('alberto', 'Et maintenant… LES FLÈCHES DE STAND !'),
+    N('Alberto tire des flèches dorées… sur ses propres amis. Ça transperce. Ça brille. Tout le monde se sent soudain BEAUCOUP plus fort.'),
   ]));
   for (const q of M.joueurs) { q.ulti = Math.max(q.ulti || 0, 100); texteFlottant(q.x, q.y - 100, 'STAND ÉVEILLÉ !', '#ffd83a', 16); onde(q.x, q.y, '#ffd83a', 80, .4); }
   // les lumières : la boule à facettes et ses taches qui tournent, Winston qui brille
@@ -877,11 +892,12 @@ async function sommet($) {
   spots.push({ x: winston.x, y: winston.y, r: 110 });
   M.lumieres = spots;
   const tourne = () => { for (let i = 0; i < 5; i++) { const a = M.temps * .7 + i / 5 * Math.PI * 2; spots[i].x = 480 + Math.cos(a) * 300; spots[i].y = 400 + Math.sin(a) * 110; } spots[5].x = winston.x; spots[5].y = winston.y; };
-  const disco = setInterval(tourne, 30);
+  // (si la salle est relancée, M.lumieres change : l'intervalle s'arrête tout seul)
+  const disco = setInterval(() => { if (M.lumieres !== spots) { clearInterval(disco); return; } tourne(); }, 30);
   cadre(null); lacher(l); cine(false);
   bue.invuln = false; bue.phase = 2;
   objectif('Reste dans la lumière ! Bats Ducoe Bue');
-  groupe($, { p: 3, v: 2 }, bords).catch(() => { });
+  groupe($, { p: 3, v: 2 }, bords, 140, renforts).catch(() => { });
   bue.plancher = bue.vieMax * .33;
   await $(quand(() => { barre(); return bue.vie <= bue.vieMax * .33; }));
   // LE COUP DU DESTIN ET LA BOÎTE ROUGE
@@ -948,10 +964,11 @@ async function sommet($) {
   bue.invuln = false; bue.phase = 3; bue.ia = iaBue;
   objectif('Finis-le ! Il est presque à terre');
   for (const q of M.joueurs) q.ulti = Math.max(q.ulti || 0, 60);
-  groupe($, { p: 2, g: 1 }, bords).catch(() => { });
+  groupe($, { p: 2, g: 1 }, bords, 140, renforts).catch(() => { });
   bue.plancher = bue.vieMax * .06;
   await $(quand(() => { barre(); return bue.vie <= bue.vieMax * .06; }));
   // JINX
+  bueFini = true;
   bue.invuln = true; bue.ia = () => { }; bue.dep = { x: 0, y: 0 };
   for (const e of M.ennemis) if (!e.mort && e !== bue) { e.vie = 0; e.mort = true; }
   for (const p of M.projectiles) p.mort = true;
@@ -1014,7 +1031,7 @@ async function fin($, entrerVaisseau) {
     D('jinx', 'Bon, c\'était super, on se refait ça quand vous voulez faire sauter un truc ! Bisous !'),
     N('Jinx repart sur sa roquette en hurlant de rire. La cheffe Rakkor rentre au Targon, le cœur brisé et pailleté. Le Bâtisseur termine son bunker : personne ne lui a dit que c\'était fini.'),
     D('edouard', 'Alors, le nouveau. Tu es des nôtres, maintenant. La Triade… à quatre.'),
-    D('taureau', 'On t\'appelle quand on braque le prochain coffre, l\'ami.'),
+    D('alberto', 'On t\'appelle quand on braque le prochain coffre, l\'ami.'),
     D('marco', '(il regarde son bras) Euh. Les gars. La cloche sur mon bras. Elle… sonne toute seule.'),
     N('DING. DING. DING. Très loin, au Pôle, quelque chose vient de se réveiller. Et il réclame ce qu\'on lui doit.'),
     N('Dans les ruines du labo, une main gantée ramasse un dossier brûlé : un parapluie noir, « PROJET HORIZON », et à la main « recoller ce qui a été brisé ». Le nouveau Chimbaron sourit.'),

@@ -383,7 +383,7 @@ async function gare($) {
   const m = ajouterPnj({ x: 760, y: 330, hd: hdDe(apparenceMineur(1)), face: -1, nom: 'GUEULE NOIRE', forceFr: 'dive', diveDown: .3 });
   await $(marcher(j, 690, 340, 300)); j.face = 1;
   await $(parler([
-    D('mineur', 'L\'Ordre… i t\'attind, biloute… Les Gardiens… i z\'ont jamais perdu, hein… jamais in mille ans…'),
+    D('mineur', 'Les masques d\'or… i nous ont dit qu\'tu v\'nais, biloute… Les Gardiens… i z\'ont jamais perdu, hein… jamais in mille ans…'),
     L('heros', 'Il y a un début à tout.'),
   ]));
   m.cache = true;
@@ -426,7 +426,7 @@ async function coron($) {
   objectif('Avance dans la rue');
   await $(fondu(false));
   titreSalle(S.titre, S.sous);
-  await $(quand(() => j.x > 260));
+  await $(passe(260));
   objectif('Les Gueules Noires sortent des corons !');
   await $(lacher($, { g: 4, l: 1 }, bords));
   await $(quand(() => debout() <= 2));

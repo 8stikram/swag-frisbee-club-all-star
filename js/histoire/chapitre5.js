@@ -149,12 +149,16 @@ const lutinLance = (x, y, o = {}) => ennemi('lanceur', 'lutin', { x, y, couleur:
 const FABRIQUE = { b: bonhomme, B: bonhommeGros, s: soldat, v: soldatVif, c: casse, l: lutin, L: lutinLance };
 const MAX_DEBOUT = 8;
 const debout = () => M.ennemis.filter(e => !e.mort && !e.boss && !e.ancre).length;
-async function groupe($, v, ou, pause = 140) {
+// encore : si donné, le groupe s'arrête dès qu'il renvoie faux (un groupe lancé sans
+// attendre pendant un boss ne doit plus faire apparaître personne une fois le boss tombé)
+async function groupe($, v, ou, pause = 140, encore = null) {
   const l = [];
   for (const [k, n] of Object.entries(v)) for (let i = 0; i < selonGroupe(n); i++) l.push(k);
   for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
   for (const k of l) {
-    await $(quand(() => debout() < MAX_DEBOUT));
+    if (encore && !encore()) return;
+    await $(quand(() => debout() < MAX_DEBOUT || (encore && !encore())));
+    if (encore && !encore()) return;
     const [x, y] = ou(k); FABRIQUE[k](x, y); await $(attendre(pause));
   }
 }
@@ -239,11 +243,13 @@ async function village($) {
   await $(fondu(false));
   titreSalle(S.titre, S.sous);
   cadre(300, 320, 1.6, .7);
+  const seul = M.joueurs.length <= 1;
   await $(parler([
     N('Le village du Pôle. Pas un bruit. Les volets sont fermés. Le grand sapin clignote tout seul, comme pour rien.'),
-    D('lutin', '(il sort de derrière un tonneau) C\'est vous, les secours ? Vous êtes… un ? UN SEUL ?'),
-    L('heros', 'Je suis venu avec le vaisseau.'),
-    D('lutin', 'Ah. Un seul. Bon. Écoute, petit : Jingle a perdu la tête. Il garde la salle des cloches, et les jouets sont devenus ses soldats. Les bonshommes de neige aussi. Même Bernard.'),
+    D('lutin', seul ? '(il sort de derrière un tonneau) C\'est vous, les secours ? Vous êtes… un ? UN SEUL ?'
+      : '(il sort de derrière un tonneau) C\'est vous, les secours ? Vous êtes… ' + M.joueurs.length + ' ? Contre JINGLE ?'),
+    L('heros', seul ? 'Je suis venu avec le vaisseau.' : 'On a aussi un vaisseau.'),
+    D('lutin', (seul ? 'Ah. Un seul. Bon.' : 'Ah. Bon.') + ' Écoute, petit : Jingle a perdu la tête. Il garde la salle des cloches, et les jouets sont devenus ses soldats. Les bonshommes de neige aussi. Même Bernard.'),
     D('lutin', 'Bernard, c\'était un bonhomme de neige SYMPA.'),
   ]));
   gege.cache = true;
@@ -298,7 +304,8 @@ async function village($) {
   barreBoss(null); M.boss = null;
   await $(fondu(true));
   // au réveil
-  for (const q of M.joueurs) q.vie = q.vieMax;
+  // tout le monde se réveille, même ceux qui étaient K.O. pendant la défaite
+  for (const q of M.joueurs) { q.vie = q.vieMax; q.mort = false; q.koT = 0; q.reanimT = 0; }
   const mamie = ajouterPnj({ ck: 'mamie', x: j.x + 90, y: j.y, face: -1, nom: 'MAMIE TRAYETTE', couleurNom: '#9aaa4a' });
   const gg2 = ajouterPnj({ ...dessin('lutin'), x: j.x + 160, y: j.y + 20, face: -1, nom: 'GÉGÉ', couleurNom: '#5af08a', taille: .8 });
   cadre(j.x + 60, j.y - 20, 1.6, .6);
@@ -370,8 +377,8 @@ async function usine($) {
   }
   if (bagarre) {
     for (const p of lutins) p.cache = true;
-    cine(false);
-    objectif('Les lutins défendent le piquet (ne les tue pas, ils se relèvent !)');
+    cadre(null); cine(false);
+    objectif('Les lutins défendent le piquet ! (pas d\'inquiétude, ils se relèvent)');
     await $(groupe($, { l: 5, L: 3 }, bords));
     await $(tousVaincus());
     cine(true);
@@ -389,7 +396,7 @@ async function usine($) {
   await $(parler([
     N('Un coup de sifflet. Un vrai, de contremaître. Les lutins sursautent tous en même temps.'),
     D('noel', 'HO. HO. HO. Qu\'est-ce que c\'est que cette réunion ? On est en retard de quatre millions de cadeaux.'),
-    D('noel', 'Tu débauches mon personnel ? Mes jouets sont VENDUS. Le Croupier paie bien, et Jingle rembourse sa dette en gardant mes cloches. Tout le monde y gagne.'),
+    D('noel', 'Tu débauches mon personnel ? Mes jouets sont VENDUS. Le Croupier paie bien, et Jingle rembourse sa dette en gardant les cloches. Tout le monde y gagne.'),
     D('lutin', 'Sauf nous !'),
     D('noel', 'Vous ? Vous êtes du COÛT. Soldats ! Casse-noisettes ! Montrez à ce monsieur la sortie.'),
   ]));
@@ -411,14 +418,18 @@ async function usine($) {
       else { texteFlottant(e.x, e.y - 100, 'COUP DE SIFFLET !', '#f4f4f6', 16); son('special'); if (debout() < 5) { soldatVif(cote('d')()[0], cote('d')()[1]); soldat(cote('g')()[0], cote('g')()[1]); } }
     }
   };
-  groupe($, { s: 2, c: 1 }, bords).catch(() => { });
+  // les renforts lancés pendant le combat s'arrêtent quand il est battu
+  let pnFini = false;
+  const renforts = () => !pnFini;
+  groupe($, { s: 2, c: 1 }, bords, 140, renforts).catch(() => { });
   pn.plancher = pn.vieMax * .5;
   await $(quand(() => { barre(); return pn.vie <= pn.vieMax * .5; }));
   toast('Les lutins reprennent courage !', '#5af08a');
-  groupe($, { v: 2, c: 1 }, bords).catch(() => { });
+  groupe($, { v: 2, c: 1 }, bords, 140, renforts).catch(() => { });
   pn.plancher = pn.vieMax * .05;
   await $(quand(() => { barre(); return pn.vie <= pn.vieMax * .05; }));
   // il est battu : les lutins le virent
+  pnFini = true;
   pn.invuln = true; pn.ia = () => { }; pn.dep = { x: 0, y: 0 };
   nettoyer();
   cine(true);
@@ -527,7 +538,8 @@ async function traineau($) {
     D('miguel', '…Merci. Ça fait si longtemps que je n\'avais pas pensé avec ma tête à moi.'),
     L('heros', 'Tu… parles ?'),
     D('miguel', 'Je m\'appelle Miguel. J\'étais un homme. Lui, c\'était mon chien, Yuki. Un homme aux cheveux d\'argent nous a recousus ensemble, pour « voir ce que ça donnait ».'),
-    D('miguel', 'Puis il nous a vendus. À Jingle, comme compagnon. Jingle ne sait pas. Il croit que je suis juste un bon chien.'),
+    D('miguel', 'Puis il nous a vendus à Jingle, comme compagnon. Et un soir, c\'est lui qui a assis Jingle à la table du Croupier.'),
+    D('miguel', 'Jingle ne sait rien de tout ça. Il croit que je suis juste un bon chien.'),
     D('miguel', 'Ne lui dites pas. Il a déjà assez de chaînes. Brisez la sienne. Les ancres sont dans la salle des cloches.'),
     N('Yuki pousse un petit gémissement, redevient chien, et se remet aux harnais. Le train vire vers la montagne de glace.'),
   ]));
@@ -554,7 +566,7 @@ async function cloches($) {
   cadrePerso(jg, 1.8, .7);
   await $(parler([
     N('La salle des cloches. Une cathédrale de glace sous le Pôle, des cloches d\'or qui se balancent sans un bruit. Au milieu, Jingle, enchaîné au sol par trois ancres violettes.'),
-    D('jingle', 'Tu es revenu. Tu as battu le Père Noël. Tu as monté le train de Yuki. Tu es têtu.'),
+    D('jingle', 'Tu es revenu. Tu as battu le Père Noël. Tu as pris le train de Yuki. Tu es têtu.'),
     D('jingle', 'Moi aussi, j\'étais têtu. Un soir, j\'ai joué. J\'ai perdu. Le Croupier a dit : « Tu garderas mes cloches jusqu\'à ce que ta dette soit payée. » Elle ne l\'est jamais.'),
     L('heros', 'Alors on casse la chaîne.'),
     D('jingle', 'Personne ne casse la chaîne. La maison gagne TOUJOURS.'),
@@ -591,6 +603,8 @@ async function cloches($) {
   };
   // chaque ancre brisée : Jingle souffre, la chaîne cède un peu, des jouets accourent
   let vu = 3;
+  // les jouets appelés en renfort s'arrêtent d'arriver dès que la chaîne est brisée
+  const renforts = () => vu > 0;
   const surAncre = async () => {
     for (;;) {
       await $(quand(() => { barre(); return restantes() < vu; }));
@@ -598,8 +612,8 @@ async function cloches($) {
       for (const a of ancres) if (a.mort && a.prop) { retirer(a.prop); onde(a.x, a.y + 48, '#a050ff', 120, .5); eclat(a.x, a.y, '#a050ff', 30, 360); a.prop = null; }
       M.flash = .6; M.flashCouleur = '#a050ff'; M.secousse = 16; son('bigbounce');
       texteFlottant(jg.x, jg.y - 120, vu ? 'LA CHAÎNE CÈDE !' : 'LA CHAÎNE SE BRISE !', '#c8a8ff', 20);
-      if (vu === 2) { toast('Jingle : « Arrête… ARRÊTE ! »', '#ffd83a'); groupe($, { s: 2, v: 2 }, bords).catch(() => { }); }
-      if (vu === 1) { toast('Jingle : « Je… je sens mon cœur… »', '#ffd83a'); groupe($, { c: 1, b: 2 }, bords).catch(() => { }); }
+      if (vu === 2) { toast('Jingle : « Arrête… ARRÊTE ! »', '#ffd83a'); groupe($, { s: 2, v: 2 }, bords, 140, renforts).catch(() => { }); }
+      if (vu === 1) { toast('Jingle : « Je… je sens mon cœur… »', '#ffd83a'); groupe($, { c: 1, b: 2 }, bords, 140, renforts).catch(() => { }); }
       if (vu === 0) return;
     }
   };
@@ -614,8 +628,8 @@ async function cloches($) {
   M.flash = 1; M.flashCouleur = '#ffffff'; son('sixpaths');
   await $(impact('LA CHAÎNE SE BRISE', '#c8a8ff'));
   await $(parler([
-    N('Jingle tombe à genoux. L\'or de son armure se ternit, puis se rallume, doux comme une bougie. Pour la première fois depuis mille ans, toutes les cloches sonnent. Ensemble. Juste.'),
-    D('jingle', '…J\'entends à nouveau la musique. Mille ans que je ne l\'entendais plus.'),
+    N('Jingle tombe à genoux. L\'or de son armure se ternit, puis se rallume, doux comme une bougie. Pour la première fois depuis la chaîne, toutes les cloches sonnent. Ensemble. Juste.'),
+    D('jingle', '…J\'entends à nouveau la musique. Depuis cette chaîne, je ne l\'entendais plus.'),
     D('jingle', 'Merci, étranger. Personne ne m\'avait battu. Retiens bien ce nom : le CROUPIER. Son casino flotte au-dessus des nuages, là où l\'argent n\'a pas de fond.'),
     D('jingle', 'Il ne travaille pas seul. Il y a quelqu\'un au-dessus de lui. Je ne l\'ai jamais vu. Juste une ombre, derrière la vitre de la loge.'),
     D('jingle', 'Et dis à Marco que sa dette… (il sourit) …est annulée. Le tiramisu était bon.'),
@@ -647,7 +661,7 @@ async function fin($, entrerVaisseau) {
     N('Le silence revient. Yuki pose sa tête sur les genoux du héros. Les lutins descendent, un par un, avec des lampes.'),
     D('lutin', 'Il est parti au casino, hein. Bon. On garde le Pôle pour lui. Le chien, lui, vous suit : têtu comme son maître. Il mange quoi, un chien maudit ?'),
     D('miguel', '(tout bas, pour le héros seul) Des croquettes. Et parfois du jambon. Merci.'),
-    N('Au fond de la salle, la plus grande cloche, celle qui n\'avait pas sonné depuis mille ans, donne un seul coup. Pour eux.'),
+    N('Au fond de la salle, la plus grande cloche, celle que plus personne n\'osait sonner, donne un seul coup. Pour eux.'),
   ]));
   void yk; void gg;
   await $(fondu(true));

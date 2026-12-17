@@ -790,13 +790,15 @@ async function rue($) {
   const S = SALLES.rue;
   const j = entrerSalle(S);
   const n0 = reprise('rue');
+  // gardé ici : salleFinie() remet REPRISE à null, et on peut encore lui parler en allant vers la sortie
+  const R = REPRISE;
   const BAR = DRU.BAR || [620, 214];
   const b = S.bornes;
   propCaisse(380, 520); propCaisse(1600, 520); propCaisse(2450, 340);
   ajouterPnj({ x: 1520, y: 222, hd: hdDe(APPARENCES.sansabri), face: -1, nom: 'SANS-ABRI', invite: 'PARLER', forceFr: 'dive', diveDown: .3,
     async parler() {
       cine(true);
-      if (!REPRISE.parle) await $(parler([
+      if (!R.parle) await $(parler([
         L('heros', 'Excusez-moi… vous savez où est Kirkito ?'),
         L('sansabri', 'T\'as pas une pièce ?'),
         L('heros', '…Non.'),
@@ -804,7 +806,7 @@ async function rue($) {
         L('sansabri', 'Et regarde en l\'air, dans cette rue. Les clims tombent toutes seules. Surtout sur les gens que Kirkito aime pas.'),
       ]));
       else await $(parler([L('sansabri', 'En haut du 42. Et regarde en l\'air, petit.')]));
-      REPRISE.parle = true; cine(false);
+      R.parle = true; cine(false);
     } });
   cine(false);
   reprendre();
@@ -903,8 +905,8 @@ async function rue($) {
     await $(tousVaincus());
     point(3, 2450);
   }
-  objectif(REPRISE.parle ? 'Entre au n°42 ▲' : '◄ Parle au sans-abri (devant la pharmacie), puis entre au n°42');
-  await $(quand(() => REPRISE.parle));
+  objectif(R.parle ? 'Entre au n°42 ▲' : '◄ Parle au sans-abri (devant la pharmacie), puis entre au n°42');
+  await $(quand(() => R.parle));
   salleFinie();
   ouvrirSortie();
   objectif('Entre au n°42 ▲');
@@ -931,7 +933,7 @@ async function toit($, fps, matchKirkito) {
     cadre(KX, KY + 60, 1.2, .7);
     await $(parler([
       L(null, 'Le toit du 42. Tout au bout, près de l\'héliport, une silhouette en costard bleu. Un fusil à la main.'),
-      L('kirkito', 'Oh ? Le petit mari est monté tout seul ? Les gars, occupez-vous de lui. Moi, je finis mon expresso.'),
+      L('kirkito', M.joueurs.length > 1 ? 'Oh ? Le petit mari est monté avec ses copains ? Les gars, occupez-vous d\'eux. Moi, je finis mon expresso.' : 'Oh ? Le petit mari est monté tout seul ? Les gars, occupez-vous de lui. Moi, je finis mon expresso.'),
       L(null, 'Il boit son café. Sous la pluie. Le petit doigt levé.'),
     ]));
     cadre(null); cine(false);

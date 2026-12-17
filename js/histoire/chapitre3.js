@@ -74,7 +74,7 @@ const GENS = {
   roi: () => ({ qui: 'LE LAPIN-ROI', face: portraitHD('lapinroi'), couleur: '#d8262c', droite: true }),
   maia: () => ({ qui: 'LUMINAE', face: faceDe(MAIA), couleur: '#f2698c', droite: true }),
   sora: () => ({ qui: 'SORA', face: portraitHD('sora'), couleur: '#d8262c', droite: true }),
-  fricadelle: () => ({ qui: 'GARDIEN DE LA FRICADELLE', face: portraitHD('fricadelle'), couleur: '#c24f9a', droite: true }),
+  fricadelle: () => ({ qui: 'GARDIEN ÉTERNEL DE LA FRICADELLE', face: portraitHD('fricadelle'), couleur: '#c24f9a', droite: true }),
   sansvisage: () => ({ qui: 'SANS-VISAGE', face: faceDe(apparenceSansVisage(0)), couleur: '#a8700e', droite: true }),
   capitaine: () => ({ qui: 'CAPITAINE SANS-VISAGE', face: faceDe(apparenceSansVisage(1)), couleur: '#ffd83a', droite: true }),
 };
