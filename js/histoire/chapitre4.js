@@ -16,7 +16,7 @@ import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirS
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe, apparenceRobot } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, choix } from './ui.js';
-import { DESSINS_PROPS, propDessine, propCaisse } from './chapitre1.js';
+import { DESSINS_PROPS, propDessine, propCaisse, logoUmbra } from './chapitre1.js';
 import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
@@ -495,6 +495,7 @@ async function zaun($) {
   await $(attendre(1300));
   cadre(480, 330, 1.2, 1);
   await $(parler([
+    N('Dans les paillettes, un collier de laboratoire roule aux pieds du héros. Une étiquette : « SUJET 12 — ESSAI DE FUSION ». Et un petit parapluie noir.'),
     D('edouard', 'Bon. On va pas dormir dehors. Donnez-moi dix secondes.'),
   ]));
   propDessine('gite', [520, 300], { x: 520, y: 300, h: 100 });
@@ -727,6 +728,7 @@ async function ecopoint($) {
 async function labopoulet($) {
   const S = SALLES.labopoulet;
   const j = entrerSalle(S); objectif('');
+  logoUmbra(760, 160, 1, .55); // sur une caisse du Projet Horizon
   const l = appelerTriade(j, 'taureau76', 'edouard_os', 'marco_soude'); const { marco, alberto, edouard } = triadeDe();
   figer(l);
   cine(true);
@@ -1002,7 +1004,7 @@ async function fin($, entrerVaisseau) {
     D('taureau', 'On t\'appelle quand on braque le prochain coffre, l\'ami.'),
     D('marco', '(il regarde son bras) Euh. Les gars. La cloche sur mon bras. Elle… sonne toute seule.'),
     N('DING. DING. DING. Très loin, au Pôle, quelque chose vient de se réveiller. Et il réclame ce qu\'on lui doit.'),
-    N('Pendant ce temps, dans les ruines du labo, une main gantée ramasse un dossier à moitié brûlé. Sur la couverture : « PROJET HORIZON ». Le nouveau Chimbaron sourit.'),
+    N('Pendant ce temps, dans les ruines du labo, une main gantée ramasse un dossier à moitié brûlé. Sur la couverture, un parapluie noir et deux mots : « PROJET HORIZON ». Sous le titre, à la main : « recoller ce qui a été brisé ». Le nouveau Chimbaron sourit.'),
   ]));
   await $(fondu(true));
   await $(entrerVaisseau(true));

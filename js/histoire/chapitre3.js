@@ -20,7 +20,7 @@ import { M, ajouterPnj, ajouterEnnemi, tousVaincus, sortir, ouvrirSortie, quand,
 import { L, parler, cine, marcher, attendre, entrerSalle, C as CTX } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss } from './ui.js';
-import { DESSINS_PROPS, propDessine, propCaisse } from './chapitre1.js';
+import { DESSINS_PROPS, propDessine, propCaisse, logoUmbra } from './chapitre1.js';
 import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
@@ -379,6 +379,7 @@ const TONNEAUX = [[1440, 520, true], [1490, 330, false], [1560, 450, true], [162
 async function epave($) {
   const S = SALLES.epave;
   const j = entrerSalle(S);
+  logoUmbra(560, 150, 1.2, .4); // sous l'or écaillé de l'épave
   propCaisse(880, 300);
   propCaisse(2160, 520);
   const R = reprise('epave'), n0 = R ? R.n : 0;
@@ -956,6 +957,7 @@ function tapisRoulant($) {
 async function labo($) {
   const S = SALLES.labo;
   const j = entrerSalle(S);
+  logoUmbra(1300, 150, 1, .6);
   propCaisse(860, 520);
   propCaisse(1900, 300);
   const R = reprise('labo'), n0 = R ? R.n : 0;
@@ -1182,18 +1184,18 @@ async function trone($) {
     L('heros', 'Tu viens de crier comme eux.'),
     D('maia', 'On s\'habitue. Écoute-moi. Tu n\'aurais pas dû me suivre.'),
     L('heros', 'Quoi ?'),
-    D('maia', 'Personne ne m\'a enlevée. Je suis partie. Et ce n\'est pas les Sans-Visage que je fuis.'),
-    D('maia', 'C\'est ce que tu portes. Ton disque.'),
+    D('maia', 'Personne ne m\'a enlevée. Je suis partie. Et ce n\'est pas les Sans-Visage que je fuis : c\'est celui qui les envoie.'),
+    D('maia', 'Et ce qu\'il veut, c\'est toi qui le portes. Ton disque.'),
     L('heros', 'Mon vieux frisbee ? Je l\'ai depuis…'),
     D('maia', '…depuis que je l\'ai glissé dans ton sac. Le jour où on s\'est rencontrés.'),
-    D('maia', 'C\'est le disque de mon monde. Lumen. Un monde qui a perdu, et qui s\'est changé en or. Tant que quelqu\'un le lance, personne ne peut le prendre. Et toi, tu le lances tous les jours.'),
+    D('maia', 'C\'est le disque de mon monde. Lumen. Un monde qui s\'est effondré quand j\'étais petite. Tant que quelqu\'un le lance, personne ne peut le prendre. Et toi, tu le lances tous les jours.'),
     L('neegy', 'Elle dit vrai. Je l\'ai senti dès notre premier combat.'),
   ]));
   // les Sans-Visage attaquent l'île
   M.secousse = 16; M.flash = .8; M.flashCouleur = '#ffd83a'; son('sixpaths');
   await $(parler([
     L(null, 'Un grondement. Par les grandes baies, des dizaines de silhouettes dorées descendent du ciel.'),
-    D('sansvisage', 'Le disque de Lumen. Et la fille. Rendez-les.'),
+    D('sansvisage', 'Le disque de Lumen. Et la fille. Umbra les réclame. Rendez-les.'),
     D('maia', 'Ils m\'ont retrouvée. Je suis désolée.'),
     L('heros', 'Ne t\'excuse pas. Reste derrière moi.'),
     D('roi', '…BWAH ?! (il se lève d\'un bond) REINE… À MOI ! PERSONNE TOUCHE ! BWAAAAAAAAAAAH !!!'),
@@ -1237,8 +1239,8 @@ async function fin($, entrerVaisseau) {
     D('maia', 'Sora.'),
     D('sora', 'Pardon.'),
     L('neegy', 'Les Sans-Visage reviendront. Avec bien plus que ça.'),
-    D('sora', 'Ouais. Il faut remonter à celui qui a forgé les disques. Il est au Pôle. Enfermé dans une cloche.'),
-    D('maia', 'Il s\'appelle Jingle. C\'est le seul qui sait comment tout ça a commencé.'),
+    D('sora', 'Ouais. Ils sont à Umbra. Une boîte qui recoud les mondes… et les gens. Il faut remonter à celui qui a forgé les disques. Il est au Pôle. Enchaîné.'),
+    D('maia', 'Il s\'appelle Jingle. Si quelqu\'un sait ce qu\'Umbra cherche, c\'est lui.'),
     D('roi', 'BWAH… REINE… PART ?'),
     D('maia', 'Oui. Mais je reviendrai, Votre Majesté. Promis. BWAAAH.'),
     D('roi', '…BWAAAAH. (il essuie une larme avec sa cape)'),

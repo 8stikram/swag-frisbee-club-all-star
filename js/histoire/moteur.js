@@ -871,7 +871,7 @@ function majCamera() {
   const c = M.cam, cb = c.cible && M.actif && !M.controle ? c.cible : null;
   // en jeu, la caméra suit le groupe d'un peu près (elle glisse avec le héros)
   const vivants = M.actif && M.controle ? M.joueurs.filter(j => !j.mort) : [];
-  const suit = !cb && vivants.length && !M.salle.fixe;
+  const suit = !cb && vivants.length && M.salle && !M.salle.fixe;
   const gx = suit ? vivants.reduce((s, j) => s + j.x, 0) / vivants.length : 480;
   const gy = suit ? vivants.reduce((s, j) => s + j.y, 0) / vivants.length : 300;
   // à plusieurs, si le groupe s'étale, la caméra recule pour garder tout le monde

@@ -82,6 +82,23 @@ brancherDecors({ centreville: DCV, metro: DME, rue: DRU, toit: DTO, couloir: DCO
 // Chacun est dessiné par un dessin NOMMÉ, avec ses réglages : la coop en ligne
 // envoie ce nom et ces réglages aux coéquipiers, qui le dessinent à l'identique.
 export const DESSINS_PROPS = {
+  // Le logo d'Umbra, caché dans les décors : un parapluie noir et violet dont le
+  // manche est une double hélice d'ADN, un œil au centre de la toile. `a` : son
+  // opacité (un tag à moitié effacé, un autocollant), `s` : sa taille.
+  logoUmbra(g, p, t, x, y, s = 1, a = .8) {
+    g.save(); g.globalAlpha = a;
+    const u = 2 * s, P = (px, py, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x + px * u), Math.round(y + py * u), Math.ceil(w * u), Math.ceil(h * u)); };
+    // la toile : un dôme en marches, bord festonné
+    const R = 11;
+    for (let i = -R; i <= R; i++) { const hh = Math.round(Math.sqrt(R * R - i * i) * .8); P(i, -hh - 2, 1, hh + 1, '#1a0f2a'); P(i, -hh - 1, 1, hh, Math.abs(i) % 4 < 2 ? '#5a2a8a' : '#3a1a5c'); }
+    for (let i = -R; i <= R; i += 4) P(i, -2, 2, 2, '#1a0f2a');
+    // l'œil
+    P(-4, -6, 9, 3, '#1a0f2a'); P(-3, -6, 7, 3, '#efe6ff'); P(-1, -7, 3, 5, '#1a0f2a'); P(0, -6, 1, 3, '#b07aff');
+    // le manche en double hélice, puis la crosse
+    for (let k = 0; k < 14; k++) { const o = Math.round(Math.sin(k * .9) * 2); P(o, k, 1, 1, '#b07aff'); P(-o, k, 1, 1, '#6a3aa8'); if (k % 3 === 0) P(Math.min(o, -o), k, Math.abs(2 * o) + 1, 1, '#3a1a5c'); }
+    P(-3, 14, 4, 1, '#1a0f2a'); P(-3, 12, 1, 2, '#1a0f2a');
+    g.restore();
+  },
   caisseFouille(g, p, t, x, y) {
     caisse(g, x - 24, y - 6, 48, 42, p.fait ? '#4a3420' : '#6a4a2a');
     if (!p.fait) { g.save(); g.globalAlpha = .4 + .3 * Math.sin(t * 4); g.fillStyle = '#ffd83a'; g.fillRect(x - 24, y - 10, 48, 3); g.restore(); }
@@ -188,6 +205,8 @@ Object.assign(FORMES_PROJ, {
 });
 // Les objets qui cassent sous le disque (le moteur les pose à chaque salle)
 M.creerCassable = ([type, x, y]) => propDessine('cassable', [type], { x, y, cassable: true, rayon: type === 'borne' ? 18 : 26, type });
+// Le logo d'Umbra collé au mur (y : sa hauteur à l'écran ; il passe derrière tout le monde)
+export function logoUmbra(x, y, s = 1, a = .8) { return propDessine('logoUmbra', [x, y, s, a], { x, y }); }
 export function propDessine(nom, args, o = {}) {
   return ajouterProp({ ...o, net: [nom, ...args], dessiner(g, p, t) { DESSINS_PROPS[nom](g, p, t, ...args); } });
 }
@@ -924,6 +943,7 @@ async function toit($, fps, matchKirkito) {
   await $(fondu(false));
   await $(parler([
     L('kirkito', 'Bien joué… mais t\'as rien compris. Mon boss… Neegy… il est en haut. Bonne chance.'),
+    L('kirkito', 'Et entre nous… c\'est même pas lui qui paie. L\'argent arrivait dans des enveloppes noires. Avec un petit parapluie dessiné dessus.'),
     L('kirkito', 'Mais avant… un vrai match. Comme au club. Si tu gagnes, la porte est à toi.'),
   ]));
   // LE MATCH DE FRISBEE CLASSIQUE
@@ -945,6 +965,7 @@ async function toit($, fps, matchKirkito) {
 async function couloir($) {
   const S = SALLES.couloir;
   const j = entrerSalle(S);
+  logoUmbra(1620, 150, 1, .35); // un indice, sous la dorure
   const n0 = reprise('couloir');
   const AL = DCO.ALCOVES || [1000, 1820], LX = DCO.LASER_X || 1400;
   const GARDE = { qui: 'GARDE', face: faceDe(apparenceRobot()), couleur: '#8a5a10', droite: true };
@@ -1083,6 +1104,7 @@ async function couloir($) {
 async function bureau($) {
   const S = SALLES.bureau;
   const j = entrerSalle(S);
+  logoUmbra(860, 170, .7, .5);
   const VIE = 900;
   const neegy = ajouterEnnemi({ type: 'boss', boss: true, x: 480, y: 270, hd: hdDe(APPARENCES.neegy), face: -1, vie: VIE, entree: false, lourd: true, rayon: 36, nom: 'NEEGY' });
   neegy.ia = () => { };
@@ -1096,9 +1118,9 @@ async function bureau($) {
   neegy.face = -1;
   await $(parler([
     L(null, 'Il se retourne. Son visage est en or.'),
-    L('neegy', 'Je ne sais pas où elle est, je te jure. Je ne suis qu\'un pion dans cette histoire.'),
+    L('neegy', 'Je ne sais pas où elle est, je te jure. Je ne sais même pas qui je suis.'),
     L('heros', 'Tu mens.'),
-    L('neegy', 'Non. Je suis un agent infiltré. Le vrai responsable est plus haut placé. Mais tu ne me croiras pas, donc… *bats-toi.*'),
+    L('neegy', 'Je me suis réveillé ici, avec ce visage. Une voix m\'a dit de t\'attendre. Une voix sous un parapluie noir. Tu ne me croiras pas, donc… *bats-toi.*'),
   ]));
   cine(false);
   M.boss = neegy;
@@ -1220,7 +1242,7 @@ async function fin($, entrerVaisseau) {
     L('heros', 'Parle. Où est-elle ?'),
     L('neegy', 'T\'as vu, je t\'avais dit… Là, je suis mal en point… Mets-toi à l\'abri, on n\'est pas en sécurité ici…'),
     L('heros', 'Je veux juste la retrouver !'),
-    L('neegy', 'Je t\'expliquerai tout, mais pas maintenant… Ils vont venir, et ils te tueront… Fais-moi confiance… pas à moi, mais… *à la vérité.*'),
+    L('neegy', 'Je ne sais pas tout… Mais ceux qui m\'ont fait ça vont venir, et ils te tueront… Fais-moi confiance… pas à moi, mais… *à la vérité.*'),
     L(null, 'Il hésite. Il regarde Kirkito, puis Neegy. Il prend une décision.'),
   ]));
   await $(fondu(true));

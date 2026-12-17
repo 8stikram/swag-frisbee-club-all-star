@@ -18,7 +18,7 @@ import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirS
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss } from './ui.js';
-import { DESSINS_PROPS, propDessine, propCaisse } from './chapitre1.js';
+import { DESSINS_PROPS, propDessine, propCaisse, logoUmbra } from './chapitre1.js';
 import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD } from '../render/hd/persos-hd.js';
 import { susanooLibre } from '../render/susanoo.js';
@@ -570,6 +570,7 @@ async function stade($) {
 async function cave($) {
   const S = SALLES.cave;
   const j = entrerSalle(S);
+  logoUmbra(1500, 160, .8, .45); // tagué sur la pierre : quelqu'un est passé avant nous
   const VIE = vieBoss(820);
   cine(true);
   await $(fondu(false));
@@ -727,7 +728,8 @@ async function fin($, entrerVaisseau) {
     L('heros', 'Où est-elle ?'),
     D('fricadelle', 'J\'vais t\'dire la vérité, biloute. La Dame, elle était ichi. Dins l\'grande cloche, à l\'abri. Ch\'est mi qui l\'avais cachée.'),
     D('fricadelle', 'Mais pindant qu\'tu cognais mes frères… les masques d\'or sont r\'venus. Par l\'ciel. Avec un vaisseau tout doré, biloute. I l\'ont r\'prise.'),
-    D('fricadelle', 'I z\'m\'ont pris pour un idiot, hein. I z\'ont dit qu\'ti étais l\'méchant, pour qu\'on t\'retienne ichi. Et mi, j\'les ai crus, biloute.'),
+    D('fricadelle', 'Ch\'est une drôle de dame qui nous l\'a dit, qu\'ti étais l\'méchant. Ell\' causait ch\'ti comme un GPS, biloute. « Recalcul de l\'itinéraire, hein. »'),
+    D('fricadelle', 'Ell\' avait un p\'tit parapluie noir brodé sur l\'manche. J\'ai rien vu. J\'l\'ai crue, biloute.'),
     L('heros', 'Alors aide-moi à la retrouver.'),
   ]));
   f.forceFr = null; f.diveDown = 0;
