@@ -697,13 +697,13 @@ async function ecran($) {
 
   // ---- PHASE 1 : PALETS — on renvoie la balle dans son camp ----
   DE.ETAT.phase = 'pong'; DE.ETAT.flash = 1; setTimeout(() => { DE.ETAT.flash = 0; }, 160);
-  toast('PALETS : renvoie la balle avec ton disque jusque derrière lui !', '#f0ede4');
-  objectif('Renvoie la balle derrière Pac-Mickelix !');
+  toast('PALETS : frappe la balle avec ton disque, renvoie-la-lui dans la tête !', '#f0ede4');
+  objectif('Renvoie la balle sur Pac-Mickelix !');
   const b = S.bornes;
   const BL = { x: 820, y: 380, vx: -300, vy: 120, vivante: true, cd: 0 };
   const pb = propBalle(BL);
   let buts = 0;
-  const relancer = () => { const q = cibleProche(pk) || M.joueur; const dx = q.x - pk.x, dy = q.y - pk.y, n = Math.hypot(dx, dy) || 1; const v = 300 + buts * 20; BL.x = pk.x - 50; BL.y = pk.y; BL.vx = dx / n * v; BL.vy = dy / n * v; };
+  const relancer = () => { const q = cibleProche(pk) || M.joueur; const dx = q.x - pk.x, dy = q.y - pk.y, n = Math.hypot(dx, dy) || 1; const v = 300 + buts * 20; BL.x = pk.x - 50; BL.y = pk.y; BL.vx = dx / n * v; BL.vy = dy / n * v; BL.renvoyee = false; };
   relancer();
   pk.x = 860; pk.y = 380; pk.invuln = true;
   pk.ia = (e, dt) => {
@@ -715,15 +715,16 @@ async function ecran($) {
     BL.x += BL.vx * dt; BL.y += BL.vy * dt; BL.cd -= dt;
     if (BL.y < b[1] + 6) { BL.y = b[1] + 6; BL.vy = Math.abs(BL.vy); }
     if (BL.y > b[3]) { BL.y = b[3]; BL.vy = -Math.abs(BL.vy); }
-    if (BL.x < b[0] + 6) { BL.x = b[0] + 6; BL.vx = Math.abs(BL.vx); son('throw'); }
+    if (BL.x < b[0] + 6) { BL.x = b[0] + 6; BL.vx = Math.abs(BL.vx); BL.renvoyee = false; son('throw'); }
     // un disque (ou une lumière de Luminae) touche la balle : elle repart vers lui, plus vite
     for (const p of M.projectiles) {
       if ((p.camp === 'joueur' || p.camp === 'nova') && !p.mort && BL.cd <= 0 && Math.hypot(p.x - BL.x, p.y - (BL.y - 22)) < 40) {
         const sp = Math.min(720, Math.hypot(BL.vx, BL.vy) * 1.12 + 40);
         // elle part vers le côté où il n'est PAS (sinon la raquette la bloque toujours)
-        const vise = e.y > (b[1] + b[3]) / 2 ? b[1] + 20 + Math.random() * 60 : b[3] - 20 - Math.random() * 60;
+        // elle file droit sur lui (un peu de jeu en hauteur)
+        const vise = e.y - 20 + (Math.random() - .5) * 40;
         const a = Math.atan2(vise - BL.y, Math.max(200, e.x - BL.x));
-        BL.vx = Math.cos(a) * sp; BL.vy = Math.sin(a) * sp; BL.cd = .25;
+        BL.vx = Math.cos(a) * sp; BL.vy = Math.sin(a) * sp; BL.cd = .25; BL.renvoyee = true;
         eclat(BL.x, BL.y - 10, '#f0ede4', 10, 220); son('bigbounce');
         texteFlottant(BL.x, BL.y - 50, 'PLIP !', '#f0ede4', 14);
         if (p.camp === 'nova') p.mort = true;
@@ -734,12 +735,21 @@ async function ecran($) {
     // elle arrive de son côté
     if (BL.x > e.x - 46 && BL.vx > 0) {
       if (Math.abs(BL.y - e.y) < 62) {
-        // la raquette la renvoie, visée sur un joueur
+        // renvoyée par un joueur : elle lui rentre dedans, ça fait mal
+        if (BL.renvoyee) {
+          buts++;
+          e.vie -= e.vieMax * .085; e.touchT = .3;
+          M.flash = .3; M.flashCouleur = '#f0ede4'; M.secousse = 12; son('coGain');
+          eclat(BL.x, BL.y - 20, '#f8b800', 22, 360);
+          texteFlottant(e.x, e.y - 130, ['BONK !', 'AÏE !', 'EN PLEINE TÊTE !', 'PAF !'][buts % 4], '#f8b800', 22, { pop: 1.6 });
+        }
+        BL.renvoyee = false;
+        // puis il la relance, visée sur un joueur
         const q = cibleProche(e); const dx = (q ? q.x : 300) - BL.x, dyy = (q ? q.y : 380) - BL.y, n = Math.hypot(dx, dyy) || 1, sp = Math.min(640, Math.hypot(BL.vx, BL.vy) + 15);
         BL.vx = dx / n * sp; BL.vy = dyy / n * sp; BL.x = e.x - 48;
         e.throwPoseT = .25; son('throw'); texteFlottant(e.x, e.y - 120, 'PLOP !', '#f8b800', 14);
       } else if (BL.x > b[2] - 4) {
-        // BUT !
+        // BUT ! (elle est passée derrière lui : ça compte aussi)
         buts++;
         e.vie -= e.vieMax * .085; e.touchT = .3;
         M.flash = .4; M.flashCouleur = '#f0ede4'; M.secousse = 14; son('coGain');

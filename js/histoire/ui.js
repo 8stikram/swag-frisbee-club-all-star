@@ -58,7 +58,7 @@ function cadrer(l) {
   if (l) { if (UI_CAM.surLigne) UI_CAM.surLigne(l); }
   else camFin = setTimeout(() => UI_CAM.surLigne && UI_CAM.surLigne(null), 160);
 }
-export const UI_ETAT = { n: 0, obj: '', boss: null, cine: false, fondu: false, dlg: null, titre: null };
+export const UI_ETAT = { n: 0, obj: '', boss: null, cine: false, fondu: false, dlg: null, titre: null, choix: null };
 const changer = (k, v) => { UI_ETAT[k] = v; UI_ETAT.n++; };
 
 export function afficherHistoire(oui) { racineHistoire().classList.toggle('hidden', !oui); }
@@ -223,6 +223,10 @@ function clonerCanvas(c0) {
 }
 
 // Un choix : renvoie l'indice de l'option prise
+// En coop, chacun VOTE (souris ou touches 1, 2, 3…) : la majorité l'emporte ;
+// tout le monde a voté, ou 15 s passées → on tranche (égalité : le choix de l'hôte).
+let ecouteChoix = null;
+export function voterChoix(qui, i) { if (ecouteChoix) ecouteChoix(qui, i); }
 export function choix(question, options, l = {}) {
   couches();
   return new Promise(resolve => {
@@ -233,18 +237,90 @@ export function choix(question, options, l = {}) {
     if (l.qui) bulle.appendChild(el('div', 'qui', echapper(l.qui)));
     bulle.appendChild(el('div', 'texte', echapper(question)));
     const liste = el('div', 'hChoix');
+    const multi = VOTE.total() > 1, votes = new Map(), boutons = [];
+    const info = el('div', 'suite', '');
     options.forEach((o, i) => {
       const b = el('button', 'hBtn petit', (i + 1) + '. ' + echapper(o));
-      b.onclick = e => { e.stopPropagation(); fin(i); };
-      liste.appendChild(b);
+      b.onclick = e => { e.stopPropagation(); voter('moi', i); };
+      liste.appendChild(b); boutons.push(b);
     });
     bulle.appendChild(liste);
+    if (multi) bulle.appendChild(info);
     d.appendChild(face); d.appendChild(bulle);
     C.dialogues.appendChild(d);
-    const clavier = e => { const n = parseInt(e.key, 10); if (n >= 1 && n <= options.length) { e.preventDefault(); fin(n - 1); } };
+    const t0 = performance.now();
+    const comptes = () => options.map((_, i) => [...votes.values()].filter(v => v === i).length);
+    const afficher = () => {
+      if (!multi) return;
+      const c = comptes();
+      boutons.forEach((b, i) => { b.innerHTML = (i + 1) + '. ' + echapper(options[i]) + (c[i] ? ` <span class="hVotes">${'●'.repeat(c[i])}</span>` : ''); b.classList.toggle('vote', votes.get('moi') === i); });
+      const reste = Math.max(0, Math.ceil(15 - (performance.now() - t0) / 1000));
+      info.textContent = `VOTE · ${votes.size}/${VOTE.total()} · ${reste} s`;
+      changer('choix', { q: question, o: options, v: c, qui: l.qui || null, r: reste });
+    };
+    const trancher = () => {
+      const c = comptes(), m = Math.max(...c);
+      const ex = c.map((v, i) => (v === m ? i : -1)).filter(i => i >= 0);
+      return ex.length === 1 ? ex[0] : (ex.includes(votes.get('moi')) ? votes.get('moi') : ex[0]);
+    };
+    const voter = (qui, i) => {
+      if (!(i >= 0 && i < options.length)) return;
+      if (!multi) { fin(i); return; }
+      votes.set(qui, i); sfx('move'); afficher();
+      if (votes.size >= VOTE.total()) fin(trancher());
+    };
+    ecouteChoix = voter;
+    const tic = multi ? setInterval(() => { afficher(); if (performance.now() - t0 > 15000) fin(votes.size ? trancher() : 0); }, 250) : null;
+    afficher();
+    const clavier = e => { const n = parseInt(e.key, 10); if (n >= 1 && n <= options.length) { e.preventDefault(); voter('moi', n - 1); } };
     window.addEventListener('keydown', clavier, true);
-    function fin(i) { window.removeEventListener('keydown', clavier, true); d.remove(); sfx('select'); resolve(i); }
+    let fini = false;
+    function fin(i) {
+      if (fini) return; fini = true;
+      clearInterval(tic); ecouteChoix = null;
+      window.removeEventListener('keydown', clavier, true); d.remove(); sfx('select');
+      if (multi) { changer('choix', null); toast('L\'équipe a choisi : ' + options[i], '#ffd83a'); }
+      resolve(i);
+    }
   });
+}
+// Chez un coéquipier : le choix de l'hôte, à voter
+let choixVu = null;
+export const CHOIX_SPECTATEUR = { voter: null };
+export function choixSpectateur(c) {
+  couches();
+  if (!c) { if (choixVu) { choixVu.d.remove(); choixVu = null; } return; }
+  if (!choixVu || choixVu.q !== c.q) {
+    if (choixVu) choixVu.d.remove();
+    const d = el('div', 'hDialogue');
+    const bulle = el('div', 'bulle');
+    if (c.qui) bulle.appendChild(el('div', 'qui', echapper(c.qui)));
+    bulle.appendChild(el('div', 'texte', echapper(c.q)));
+    const liste = el('div', 'hChoix'), info = el('div', 'suite', '');
+    const boutons = c.o.map((o, i) => { const b = el('button', 'hBtn petit', ''); b.onclick = e => { e.stopPropagation(); choisir(i); }; liste.appendChild(b); return b; });
+    bulle.appendChild(liste); bulle.appendChild(info);
+    d.appendChild(el('div', 'face')); d.appendChild(bulle);
+    C.dialogues.appendChild(d);
+    const choisir = i => { choixVu.moi = i; if (CHOIX_SPECTATEUR.voter) CHOIX_SPECTATEUR.voter(i); sfx('move'); choixSpectateur(choixVu.c); };
+    const clavier = e => { const n = parseInt(e.key, 10); if (choixVu && n >= 1 && n <= c.o.length) { e.preventDefault(); choisir(n - 1); } };
+    window.addEventListener('keydown', clavier, true);
+    choixVu = { q: c.q, d, boutons, info, moi: -1, c, clavier };
+    const ancien = d.remove.bind(d);
+    d.remove = () => { window.removeEventListener('keydown', clavier, true); ancien(); };
+  }
+  choixVu.c = c;
+  choixVu.boutons.forEach((b, i) => { b.innerHTML = (i + 1) + '. ' + echapper(c.o[i]) + (c.v[i] ? ` <span class="hVotes">${'●'.repeat(c.v[i])}</span>` : ''); b.classList.toggle('vote', choixVu.moi === i); });
+  choixVu.info.textContent = (choixVu.moi < 0 ? 'VOTE ! touches 1, 2, 3… · ' : '✔ TU AS VOTÉ · ') + c.r + ' s';
+}
+
+// ---- Le bilan d'équipe à la fin d'une salle (à plusieurs) ----------------------
+export function bilanEquipe(l) {
+  couches();
+  const b = el('div', 'hBilan', '<div class="titre">BILAN DE LA SALLE</div>' + l.map(([titre, nom, detail]) =>
+    `<div class="ligne"><span class="t">${echapper(titre)}</span><b>${echapper(nom)}</b><i>${echapper(detail)}</i></div>`).join(''));
+  C.toasts.parentNode.appendChild(b);
+  sfx('select');
+  setTimeout(() => b.remove(), 5600);
 }
 
 // ---- Les écrans pleins -------------------------------------------------------

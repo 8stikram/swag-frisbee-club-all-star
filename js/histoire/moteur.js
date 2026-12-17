@@ -19,7 +19,7 @@ import { dessinerHD, fantomeHD, persoDe, mainHD } from '../render/hd/persos-hd.j
 import { drawSkinDisc, getSkinId } from '../data/skins.js';
 import { dessinerDisqueHeros, disqueDuPerso } from './disque-perso.js';
 import { sfx } from '../audio/audio.js';
-import { invite, majHud, toast, UI_CAM } from './ui.js';
+import { invite, majHud, toast, UI_CAM, bilanEquipe } from './ui.js';
 import { dessinerDecor, dessinerDevant, dessinerEnPixels, textePixel } from './decors.js';
 
 const PIEDS = 48;                     // les pieds d'un perso HD : p.y + 30 × 1,6
@@ -82,6 +82,7 @@ function majReleve(dt) {
     const aide = M.joueurs.some(q => q !== d && !q.mort && Math.hypot(q.x - d.x, q.y - d.y) < 72);
     d.reanimT = aide ? (d.reanimT || 0) + dt : Math.max(0, (d.reanimT || 0) - dt * .5);
     if (d.reanimT >= RELEVE_T || d.koT >= KO_AUTO) {
+      if (d.reanimT >= RELEVE_T) { const s = M.joueurs.filter(q => q !== d && !q.mort).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0]; if (s) bilanDe(s).releve++; }
       d.mort = false; d.vie = Math.round(d.vieMax * .4); d.invulT = 2; d.diveDown = 0; d.forceFr = null;
       d.koT = 0; d.reanimT = 0;
       texteFlottant(d.x, d.y - 96, d.nom + ' SE RELÈVE !', '#5df08a', 15);
@@ -128,6 +129,7 @@ export function chargerSalle(def, joueur) {
   M.ondes.length = 0; M.combo.n = 0; M.combo.t = 0; M.rang = null; M.cutin = null; M.cam.plan = null; M.ralenti = null; M.nuit = 0; M.lumieres = null;
   // pour le rang de la salle : quand on y entre, et les dégâts déjà pris
   M.salleT0 = M.temps; M.salleDr = M.stats ? M.stats.degatsRecus : 0; M.salleEnnemis = 0;
+  for (const q of M.joueurs || []) q.bilan = null;
   // les objets qui cassent (seulement chez l'hôte / en solo : les coéquipiers les reçoivent)
   if (M.creerCassable && !(M.reseau && M.reseau.role === 'invite')) for (const c of def.cassables || []) M.creerCassable(c);
   M.sortieOuverte = false;
@@ -175,8 +177,8 @@ export function ajouterProp(o) { M.props.push(o); return o; }
 // 'boss' (un comportement fourni : o.ia)
 export function ajouterEnnemi(o) {
   const base = TYPES[o.type] || {};
-  // à plusieurs, il y a surtout PLUS d'ennemis (selonGroupe) ; ils encaissent un peu plus
-  const groupe = 1 + .15 * Math.max(0, M.joueurs.length - 1);
+  // à plusieurs, les ennemis sont PLUS FORTS (pas plus nombreux) : +50 % de vie par joueur en plus
+  const groupe = 1 + .5 * Math.max(0, M.joueurs.length - 1);
   const vie = (o.vie || base.vie || 30) * M.difficulte.vie * (1 + .045 * Math.max(0, M.niveau - 10)) * groupe;
   const e = pantin({
     side: 2, face: -1, ...base, ...o, vie, vieMax: vie, ennemi: true, etat: 'approche', t: 0, cd: rand(.4, 1.2),
@@ -185,8 +187,8 @@ export function ajouterEnnemi(o) {
   M.ennemis.push(e);
   return e;
 }
-// Le nombre d'ennemis selon la taille du groupe : +50 % par joueur en plus
-export function selonGroupe(n) { return Math.max(1, Math.round(n * (1 + .25 * Math.max(0, M.joueurs.length - 1)))); }
+// Le nombre d'ennemis ne change plus avec la taille du groupe (ils sont plus forts à la place)
+export function selonGroupe(n) { return Math.max(1, Math.round(n)); }
 const TYPES = {
   gangster: { vie: 30, vitesse: 150, degats: 9, portee: 64, credits: [4, 9] },
   rapide: { vie: 18, vitesse: 245, degats: 7, portee: 54, credits: [5, 10], armeT: .22, taille: .9 },
@@ -230,7 +232,8 @@ export { eclat };
 // ---- Dégâts ----------------------------------------------------------------------
 function blesserJoueur(d, depuis, j = M.joueur) {
   if (!j || j.invulT > 0 || j.dashT > 0 || j.mort) return false;
-  const degats = d * M.difficulte.degats * (1 + .02 * Math.max(0, M.niveau - 10)) * (1 - Math.min(.5, .045 * j.defense));
+  const degats = d * M.difficulte.degats * (1 + .02 * Math.max(0, M.niveau - 10)) * (1 - Math.min(.5, .045 * j.defense))
+    * (1 + .08 * Math.max(0, M.joueurs.length - 1));                 // à plusieurs, ils tapent un peu plus fort
   const perdu = Math.min(degats, j.vie);
   j.vie -= degats;
   j.invulT = 1.05;
@@ -242,9 +245,10 @@ function blesserJoueur(d, depuis, j = M.joueur) {
   }
   texteFlottant(j.x, j.y - 70, '-' + Math.round(degats), '#ff5340', 16);
   son('bigbounce');
+  bilanDe(j).coups++;
   if (j.distant) statsNet(j).dr += perdu; else if (M.stats) M.stats.degatsRecus += perdu;
   if (j.vie <= 0) {
-    j.vie = 0; j.mort = true; j.stun = 0; j.charging = false;
+    j.vie = 0; j.mort = true; j.stun = 0; j.charging = false; bilanDe(j).ko++;
     if (j.distant || M.joueurs.length > 1) texteFlottant(j.x, j.y - 96, j.nom + ' EST K.O.', '#ff5340', 14);
     // la salle n'est perdue que quand toute l'équipe est à terre
     if (vivants().length === 0 && M.surMort) M.surMort();
@@ -271,6 +275,7 @@ export function blesserEnnemi(e, d, depuis) {
   if (!j || j.local) { M.combo.n++; M.combo.t = 2.2; M.combo.max = Math.max(M.combo.max, M.combo.n); }
   // les stats de chacun : chez l'hôte pour lui, mises de côté pour les coéquipiers
   if (j && j.distant) statsNet(j).di += reel; else if (M.stats) M.stats.degatsInfliges += reel;
+  if (j && j.joueur) bilanDe(j).deg += reel;
   if (j) j.ulti = Math.min(100, j.ulti + 6);
   if (e.vie <= 0) mourir(e, j);
   else son('catch');
@@ -290,6 +295,7 @@ function mourir(e, j = M.joueur) {
   // le coup final, au ralenti : sur un boss (la caméra plonge sur lui), ou sur le
   // dernier ennemi debout d'une salle
   if (e.boss) {
+    if (!M.ennemis.some(x => x !== e && x.boss && !x.mort)) setTimeout(bilanSalle, 1600);
     M.ralenti = { k: .18, fin: performance.now() + 1400 }; M.flash = .7; M.flashCouleur = '#ffffff';
     const plan = { p: e, z: 1.6, v: 2.2 }; if (!M.cam.plan) { M.cam.plan = plan; setTimeout(() => { if (M.cam.plan === plan) M.cam.plan = null; }, 1500); }
     texteFlottant(e.x, e.y - 140, 'K.O. !!', '#ffd83a', 34, { vx: 0, pop: 2.2, vie: 1.6 });
@@ -803,6 +809,25 @@ function majProjectiles(dt) {
         }
       }
       toucherCassables(p);
+      // COMBO : le disque d'un pote touche le mien en vol → ils fusionnent en un super-disque
+      if (M.joueurs.length > 1 && !p.combo) for (const q of M.projectiles) {
+        if (q === p || q.camp !== 'joueur' || q.mort || q.combo || (q.owner || M.joueur) === j) continue;
+        if (Math.hypot(q.x - p.x, q.y - p.y) > 34) continue;
+        const a = q.owner || M.joueur;
+        p.combo = q.combo = true;
+        p.degats = (p.degats + q.degats) * 1.8; p.r += 7; p.plein = true;
+        const vx = p.vx + q.vx, vy = p.vy + q.vy, n = Math.hypot(vx, vy) || 1;
+        p.vx = vx / n * 860; p.vy = vy / n * 860; p.retour = false; p.parcouru = 0; p.portee = Math.max(p.portee, 420) + 160;
+        p.touches = new Set();
+        q.retour = true; q.degats = 0;
+        for (const o of [j, a]) { bilanDe(o).combo++; o.ulti = Math.min(100, (o.ulti || 0) + 15); }
+        onde(p.x, p.y, '#ffd83a', 110, .45); onde(p.x, p.y, '#ffffff', 60, .3);
+        eclat(p.x, p.y, '#ffd83a', 22, 380); eclat(p.x, p.y, '#ffffff', 10, 300);
+        M.gel = Math.max(M.gel, .09); M.secousse = Math.max(M.secousse, 9);
+        texteFlottant(p.x, p.y - 40, 'COMBO ! ' + (j.nom || '') + ' + ' + (a.nom || ''), '#ffd83a', 20, { pop: 1.9, vie: 1.2 });
+        son('coGain');
+        break;
+      }
       // un disque en pleine charge fait aussi ricocher les projectiles ennemis
       if (p.plein) for (const q of M.projectiles) {
         if (q.camp === 'ennemi' && !q.mort && Math.hypot(q.x - p.x, q.y - p.y) < 22 && !q.indestructible) { q.mort = true; eclat(q.x, q.y, '#ffd83a', 6); }
@@ -1084,7 +1109,25 @@ function dessinerCutin(g) {
   g.restore();
 }
 // Le rang de fin de salle : temps et dégâts pris dans la salle
+// ---- LE BILAN D'ÉQUIPE (à plusieurs) : à la fin d'une salle, qui a tout fait, qui a tout pris
+export function bilanDe(j) { return j.bilan || (j.bilan = { deg: 0, coups: 0, ko: 0, releve: 0, combo: 0 }); }
+function bilanSalle() {
+  if (M.joueurs.length < 2 || (M.reseau && M.reseau.role === 'invite')) return;
+  const J = M.joueurs.map(j => ({ nom: j.nom, ...bilanDe(j) }));
+  if (J.every(b => b.deg < 1)) return;
+  const max = (k) => J.reduce((a, b) => (b[k] > a[k] ? b : a));
+  const l = [];
+  const mvp = max('deg'); l.push(['🏆 MVP', mvp.nom, Math.round(mvp.deg) + ' dégâts']);
+  const co = max('combo'); if (co.combo > 0) l.push(['💥 ROI DU COMBO', co.nom, co.combo + ' combo' + (co.combo > 1 ? 's' : '')]);
+  const re = max('releve'); if (re.releve > 0) l.push(['🤝 SAUVEUR', re.nom, re.releve + ' pote' + (re.releve > 1 ? 's' : '') + ' relevé' + (re.releve > 1 ? 's' : '')]);
+  const bo = max('coups'); if (bo.coups > 0) l.push(['🤡 LE BOULET', bo.nom, bo.coups + ' coup' + (bo.coups > 1 ? 's' : '') + ' pris' + (bo.ko ? ' · ' + bo.ko + ' K.O.' : '')]);
+  bilanEquipe(l);
+  if (M.surBilan) M.surBilan(l);
+  for (const q of M.joueurs) q.bilan = null;
+}
+export { bilanSalle };
 function rangSalle() {
+  bilanSalle();
   const vieMax = M.joueur.vieMax || 100;
   const dr = (M.stats ? M.stats.degatsRecus : 0) - (M.salleDr || 0);
   const temps = M.temps - (M.salleT0 || 0);

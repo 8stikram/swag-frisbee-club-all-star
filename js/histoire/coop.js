@@ -31,6 +31,7 @@ const SALLES = { ...SALLES1, ...SALLES2, ...SALLES3, ...SALLES4, ...SALLES5, ...
 import {
   UI_ETAT, ecran, el, echapper, fermerEcrans, toast, objectif, barreBoss, modeCine, fondu, titreSalle,
   ligneSpectateur, hud, majHud, couches, VOTE, voterDialogue, SPECTATEUR,
+  voterChoix, choixSpectateur, CHOIX_SPECTATEUR, bilanEquipe,
 } from './ui.js';
 import { Mouse } from '../game/state.js';
 import { sfx } from '../audio/audio.js';
@@ -129,6 +130,7 @@ function messageHote(pair, m) {
   const j = M.distants.find(q => q.idNet === pair.id);
   if (!j) return;
   if (m.t === 'passe') { voterDialogue(pair.id); return; }
+  if (m.t === 'choix') { voterChoix(pair.id, m.i | 0); return; }
   if (!ModeLibre.actif) return;          // l'hôte joue son match : on ne touche à rien
   if (m.t === 'in') {
     // la position, la visée, la charge : on garde le dernier état reçu
@@ -163,6 +165,8 @@ export function lancerCoop() {
     role: 'hote',
     donner(j, quoi) { if (j.pair) envoyerA(j.pair, { t: 'don', quoi }, true); },
   };
+  // le bilan d'équipe de fin de salle part aussi chez les coéquipiers
+  M.surBilan = l => { if (COOP.G) COOP.G.diffuser({ t: 'bilan', l }, true); };
   COOP.G.diffuser({ t: 'go' }, true);
 }
 function renvoyerTout(pair) {
@@ -223,7 +227,7 @@ export async function fermerCoop(raison) {
   }
   if (COOP.role === 'invite' && COOP.lien) COOP.lien.fermer();
   COOP.role = null; COOP.G = null; COOP.lien = null; COOP.lance = false; COOP.phase = null; phaseEnCours = null;
-  VOTE.total = () => 1; SPECTATEUR.voter = null; SPECTATEUR.ligne = null;
+  VOTE.total = () => 1; SPECTATEUR.voter = null; SPECTATEUR.ligne = null; CHOIX_SPECTATEUR.voter = null; M.surBilan = null; choixSpectateur(null);
   M.reseau = null; M.distants = []; M.evts.length = 0;
   if (M.joueurs) M.joueurs = M.joueurs.filter(j => !j.distant);
 }
@@ -244,6 +248,7 @@ export async function rejoindrePartie(code, partie, quand) {
   });
   COOP.lien = lien;
   SPECTATEUR.voter = () => { if (COOP.lien) envoyerA(COOP.lien.pair, { t: 'passe' }, true); };
+  CHOIX_SPECTATEUR.voter = i => { if (COOP.lien) envoyerA(COOP.lien.pair, { t: 'choix', i }, true); };
   COOP.hote = lien.fiche.hote || 'HÔTE';
   const app = apparenceComplete(partie);
   envoyerA(lien.pair, { t: 'salut', nom: partie.heros.nom, app, stats: statsEffectives(partie, OBJETS), ultime: partie.ultime || 'nova' }, true);
@@ -272,6 +277,7 @@ function messageInvite(m) {
     case 'don': recevoirDon(m.quoi, null); majHud({ credits: C.partie.monnaie }); break;
     case 'phase': phaseInvite(m.p, m.texte); break;
     case 'ko': phaseInvite('ko'); break;
+    case 'bilan': bilanEquipe(m.l || []); break;
     case 'fin': if (I.quand) I.quand.fin(m); break;
     case 'quitte': if (I.quand) I.quand.quitte(m.raison || 'L\'hôte a quitté la partie.'); break;
   }
@@ -288,6 +294,7 @@ function uiInvite(u) {
   modeCine(u.cine); hud(!u.cine);
   couches().fondu.classList.toggle('noir', !!u.fondu);
   if (u.titre && u.titre[2] !== I.titreN) { I.titreN = u.titre[2]; titreSalle(u.titre[0], u.titre[1]); }
+  choixSpectateur(u.choix || null);
   const d = u.dlg;
   const n = d ? d.n : -1;
   if (n !== I.dlgN) {
@@ -450,5 +457,5 @@ function appliquerPhoto(P) {
 export function finInvite() {
   I.moi = null; I.photo = null;
   if (ecranPhase) { ecranPhase.remove(); ecranPhase = null; }
-  ligneSpectateur(null);
+  ligneSpectateur(null); choixSpectateur(null);
 }

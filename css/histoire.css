@@ -585,3 +585,16 @@
 @keyframes hFcTampon{from{opacity:0;scale:3}}
 @keyframes hFcRang{from{opacity:0;scale:3;rotate:30deg}}
 @keyframes hFcCarte{from{opacity:0;translate:0 6cqh;scale:.7}}
+
+/* ---- la coop : votes des choix, bilan d'équipe de fin de salle ---- */
+#histoire .hChoix .hBtn.vote{background:var(--or);color:var(--encre)}
+#histoire .hVotes{color:#ff5340;letter-spacing:.2em;margin-left:.8cqw}
+#histoire .hBilan{position:absolute;left:50%;top:13cqh;transform:translateX(-50%) rotate(-1.2deg);min-width:46cqh;pointer-events:none;
+  background:#fff;color:var(--encre);border:.6cqh solid var(--encre);border-radius:1.6cqh;box-shadow:1cqh 1cqh 0 var(--or);
+  padding:0 0 1cqh;overflow:hidden;animation:hBilan 5.6s forwards}
+#histoire .hBilan .titre{background:var(--encre);color:#fff;font:900 2.4cqh 'Archivo Black',sans-serif;letter-spacing:.08em;text-align:center;padding:.8cqh 2cqw;margin-bottom:.8cqh}
+#histoire .hBilan .ligne{display:grid;grid-template-columns:auto 1fr auto;gap:1.2cqw;align-items:baseline;padding:.45cqh 2cqw;font:700 2cqh 'Chakra Petch',sans-serif}
+#histoire .hBilan .ligne .t{font:900 1.7cqh 'Archivo Black',sans-serif;color:#7a2a8a;letter-spacing:.04em}
+#histoire .hBilan .ligne b{font-size:2.3cqh}
+#histoire .hBilan .ligne i{font-style:normal;color:#5a6680;font-size:1.7cqh}
+@keyframes hBilan{0%{transform:translateX(-50%) translateY(-140%) rotate(-6deg)}7%{transform:translateX(-50%) translateY(6%) rotate(1deg)}11%,88%{transform:translateX(-50%) rotate(-1.2deg);opacity:1}100%{transform:translateX(-50%) translateY(-30%) rotate(-1.2deg);opacity:0}}
