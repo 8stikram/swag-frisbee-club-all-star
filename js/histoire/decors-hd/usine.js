@@ -29,6 +29,7 @@ import { W, H, PAL, C, BOIS, ROUGE, OR, SAPIN, ACIER, BRIQUE, texte, halo, forme
 export const BORNES = [50, 262, 910, 588];
 export const SORTIE = [870, 300, 960, 520];
 export const OBSTACLES = [];
+export const PANCARTES = [[440, 300, 'NON !'], [560, 290, '35 H'], [640, 470, 'PAYEZ-NOUS']];
 
 const SOL = 250;
 const LAMPES = [240, 480, 720];
@@ -132,14 +133,10 @@ function peindreSol(t) {
   forme(t, 520, 500, 600, 516, (x, y) => (y < 504 ? C.r3 : ACIER.proche(110, 100, 90)));
   t.ligne(522, 500, 506, 450, C.m3); t.ligne(523, 500, 507, 450, C.m4); t.rect(498, 446, 18, 5, C.k);
   for (const rx of [528, 590]) { t.rect(rx, 514, 7, 7, C.k); t.pt(rx + 3, 517, C.m4); }
-  // le piquet de grève : pancartes plantées
-  const P = [[440, 300, 'NON !'], [560, 290, '35 H'], [640, 470, 'PAYEZ-NOUS']];
-  for (const [px, py, s] of P) {
-    t.rect(px, py, 3, 40, C.b3);
-    const l = Math.max(30, s.length * 4 + 8);
-    forme(t, px - l / 2 + 1, py - 22, px + l / 2 + 1, py, (x, y) => PAL.proche(200, 190, 160));
-    texte(t, s, px - l / 2 + 5, py - 15, C.r2);
-  }
+  // le piquet de grève : les pancartes plantées sont des accessoires du jeu
+  // (PANCARTES), rangés par la profondeur : un perso derrière passe dessous.
+  // Ici, seulement leur ombre au sol.
+  for (const [px, py] of PANCARTES) ombreSol(t, px + 1, py + 40, 9, 3, .45, C.k);
 }
 // Ce qui bouge : cadeaux sur les tapis, engrenages (petite rotation simulée
 // par l'éclat qui tourne), vapeur, néon, brasero

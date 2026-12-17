@@ -460,6 +460,7 @@ function interagir(j = M.joueur) {
 
 // ---- La mise à jour ------------------------------------------------------------------
 export function majMonde(dt) {
+  if (!M.salle) return;                 // entre deux salles (ou partie relancée) : rien à mettre à jour
   M.temps += dt; Gfaux.now = M.temps;
   // le cut-in de l'ultime et le rang avancent en temps réel (pas ralentis)
   if (M.cutin) { M.cutin.t += dt; if (M.cutin.t > 1.1) M.cutin = null; }
@@ -523,7 +524,12 @@ function majPantin(p, dt) {
     // un PNJ qui marche vers un point (les cinématiques)
     const dx = p.cible.x - p.x, dy = p.cible.y - p.y, d = Math.hypot(dx, dy);
     const v = p.cible.v || 140;
-    if (d < v * dt + 1) { p.x = p.cible.x; p.y = p.cible.y; const fin = p.cible.fin; p.cible = null; p.mvx = p.mvy = 0; p.moving = false; if (fin) fin(); }
+    // coincé (bord de salle, mur) : il n'avance plus → on n'attend pas pour
+    // toujours, la marche se termine là où il est (sinon la scène se bloque)
+    if (p._mx !== undefined && dt > 0 && Math.hypot(p.x - p._mx, p.y - p._my) < v * dt * .25) p._coince = (p._coince || 0) + dt; else p._coince = 0;
+    p._mx = p.x; p._my = p.y;
+    if (p._coince > .5) { const fin = p.cible.fin; p.cible = null; p._coince = 0; p._mx = undefined; p.mvx = p.mvy = 0; p.moving = false; if (fin) fin(); return; }
+    if (d < v * dt + 1) { p.x = p.cible.x; p.y = p.cible.y; const fin = p.cible.fin; p.cible = null; p._mx = undefined; p.mvx = p.mvy = 0; p.moving = false; if (fin) fin(); }
     else { p.x += dx / d * v * dt; p.y += dy / d * v * dt; p.mvx = dx / d * v; p.mvy = dy / d * v; p.moving = true; p.face = dx >= 0 ? 1 : -1; p.walk += dt * 10; }
   }
 }
@@ -632,6 +638,9 @@ export function gesteDistant(j, g) {
 
 function majEnnemi(e, dt) {
   majPantin(e, dt);
+  // en marche de cinématique : majPantin a déjà déplacé le perso et posé sa
+  // vitesse ; deplacer() plus bas la remettrait à zéro (il glisserait sans bouger les jambes)
+  const scene = e.cible ? [e.mvx, e.mvy] : null;
   e.t += dt;
   e.touchT = Math.max(0, e.touchT - dt);
   if (e.mort) {
@@ -664,7 +673,8 @@ function majEnnemi(e, dt) {
   if (e.dep) { mx += e.dep.x * dt; my += e.dep.y * dt; }
   M.dt = dt;
   deplacer(e, mx, my);
-  e.moving = !!(e.dep && (Math.abs(e.dep.x) + Math.abs(e.dep.y) > 5));
+  if (scene) { e.mvx = scene[0]; e.mvy = scene[1]; }
+  e.moving = !!(e.cible || (e.dep && (Math.abs(e.dep.x) + Math.abs(e.dep.y) > 5)));
   if (e.moving) e.walk += dt * 10;
   e.dep = null;
   for (const g of e.ghosts) g.life -= dt;

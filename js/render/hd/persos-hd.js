@@ -523,7 +523,8 @@ function calculer(p, fr, G, st, H) {
   // la foulée : la phase avance avec la distance VRAIMENT parcourue
   const v = Math.hypot(p.mvx || 0, p.mvy || 0);
   const recule = (p.mvx || 0) * p.face < -.35 * v;
-  st.phase += (recule ? -1 : 1) * v * dt / FOULEE;
+  // un grand perso fait de plus grands pas (sinon il patine), un petit de plus petits
+  st.phase += (recule ? -1 : 1) * v * dt / (FOULEE * (p.taille || 1));
   // la cloche (ou toute pièce qui flotte) prend du retard sur les mouvements
   const vx = (p.vx || 0) + (p.dashV ? p.dashV.x : 0), vy = (p.vy || 0) + (p.dashV ? p.dashV.y : 0);
   st.lag.x += (-vx * .012 - st.lag.x) * .18;

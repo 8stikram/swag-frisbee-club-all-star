@@ -14,7 +14,7 @@
 // Ton : épique et tragique, un peu absurde au début. Mamie Trayette passe en
 // livreuse à la mitraillette. Le Père Noël s'enfuit (on le reverra).
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, cibleProche, son, selonGroupe, FORMES_PROJ } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, cibleProche, son, selonGroupe, FORMES_PROJ } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, choix } from './ui.js';
@@ -22,6 +22,7 @@ import { DESSINS_PROPS, propDessine, propCaisse, logoUmbra } from './chapitre1.j
 import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD, hdDe as hdPerso } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
+import { textePixel } from './decors.js';
 import { cadre, cadrePerso, impact, onomato, ralenti } from './cinema.js';
 import * as DV from './decors-hd/village.js';
 import * as DU from './decors-hd/usine.js';
@@ -315,6 +316,17 @@ async function usine($) {
   const S = SALLES.usine;
   const j = entrerSalle(S); objectif('');
   propCaisse(860, 520);
+  // les pancartes du piquet : rangées avec les persos (on passe derrière)
+  for (const [px, py, txt] of DU.PANCARTES) {
+    const l = Math.max(30, txt.length * 4 + 8);
+    ajouterProp({ x: px, y: py + 40 - 48, brut: true, dessiner(g, p, tps) {
+      const bal = Math.round(Math.sin(tps * 2 + px) * 1);
+      g.fillStyle = '#5a3a22'; g.fillRect(px, py + bal, 3, 40 - bal);
+      g.fillStyle = '#111318'; g.fillRect(px - l / 2, py - 23 + bal, l + 2, 24);
+      g.fillStyle = '#c8bea0'; g.fillRect(px - l / 2 + 1, py - 22 + bal, l, 22);
+      textePixel(g, txt, px + 1, py - 11 + bal, '#a8282a', 7, { ombre: null });
+    } });
+  }
   logoUmbra(700, 120, .7, .5);   // sur une caisse de pièces détachées
   const lutins = [];
   for (let i = 0; i < 5; i++) lutins.push(ajouterPnj({ ...dessin('lutin'), x: 600 + (i % 3) * 50, y: 330 + Math.floor(i / 3) * 70 + (i % 2) * 10, face: -1, nom: i === 0 ? 'GÉGÉ' : '', couleurNom: '#5af08a', taille: .8 }));
