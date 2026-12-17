@@ -14,6 +14,7 @@ import { M, POUV, FORMES_PROJ, FX, blesserEnnemi, texteFlottant, onde, eclat, so
 import { ecran, fermerEcrans, toast } from './ui.js';
 import { sauver } from './sauvegarde.js';
 import { C } from './contexte.js';
+import { susanooPerso, PIECES } from '../render/susanoo-perso.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -50,11 +51,12 @@ export const TARGON = ['soleil', 'lune', 'etoile', 'constellation'];
 // Ce qui se personnalise : [clé, nom affiché, valeur]
 export const PERSO = {
   susano: {
-    couleur: { nom: 'COULEUR', choix: [['rose', 'ROSE', '#ff7fd0'], ['bleu', 'BLEU', '#35b0ff'], ['vert', 'VERT', '#5df08a'], ['violet', 'VIOLET', '#b45cff'], ['or', 'OR', '#ffd83a'], ['rouge', 'ROUGE', '#ff3a4a'], ['blanc', 'BLANC', '#f2f6ff']] },
-    effet: { nom: 'AURA', choix: [['flammes', 'FLAMMES'], ['eclairs', 'ÉCLAIRS'], ['rien', 'CALME']] },
-    arme: { nom: 'ARME', choix: [['epee', 'ÉPÉE'], ['arc', 'ARC'], ['bouclier', 'BOUCLIER'], ['poings', 'POINGS'], ['fricadelle', 'FRICADELLE GÉANTE']] },
-    forme: { nom: 'FORME', choix: [['squelette', 'SQUELETTE'], ['buste', 'BUSTE'], ['armure', 'ARMURE COMPLÈTE']] },
-    masque: { nom: 'VISAGE', choix: [['guerrier', 'GUERRIER'], ['tengu', 'TENGU'], ['crane', 'CRÂNE'], ['heaume', 'HEAUME']] },
+    couleur: { nom: 'COULEUR', choix: [['#ff7fd0', 'ROSE', '#ff7fd0'], ['#35b0ff', 'BLEU', '#35b0ff'], ['#5df08a', 'VERT', '#5df08a'], ['#b45cff', 'VIOLET', '#b45cff'], ['#ffd83a', 'OR', '#ffd83a'], ['#ff3a4a', 'ROUGE', '#ff3a4a'], ['#ff8c1a', 'ORANGE', '#ff8c1a'], ['#35e0ff', 'CYAN', '#35e0ff'], ['#f2f6ff', 'BLANC', '#f2f6ff']] },
+    epee: { nom: 'ARME', def: 'A', choix: PIECES.epee },
+    tete: { nom: 'TÊTE', def: 'D', choix: PIECES.tete },
+    cheveux: { nom: 'CHEVEUX', def: 'C', choix: PIECES.cheveux },
+    epaules: { nom: 'ÉPAULES', def: 'D', choix: PIECES.epaules },
+    corps: { nom: 'CORPS', def: 'C', choix: PIECES.corps },
   },
   lapins: {
     costume: { nom: 'COSTUME', choix: [['nature', 'AU NATUREL'], ['ninja', 'NINJA'], ['pirate', 'PIRATE'], ['cosmo', 'COSMONAUTE'], ['plongeur', 'PLONGEUR']] },
@@ -75,11 +77,11 @@ export const PERSO = {
     style: { nom: 'STYLE', choix: [['neon', 'NÉON', '#ff3a6a'], ['or', 'OR MASSIF', '#ffd83a'], ['retro', 'RÉTRO', '#c24f2a']] },
   },
 };
-const defaut = id => Object.fromEntries(Object.entries(PERSO[id] || {}).map(([k, o]) => [k, o.choix[0][0]]));
+const defaut = id => Object.fromEntries(Object.entries(PERSO[id] || {}).map(([k, o]) => [k, o.def || o.choix[0][0]]));
 export const valeurPerso = (id, pv, k) => {
   const o = PERSO[id] && PERSO[id][k]; if (!o) return null;
-  const v = (pv && pv.perso && pv.perso[id] && pv.perso[id][k]) || o.choix[0][0];
-  return o.choix.find(c => c[0] === v) || o.choix[0];
+  const v = (pv && pv.perso && pv.perso[id] && pv.perso[id][k]) || o.def || o.choix[0][0];
+  return o.choix.find(c => c[0] === v) || o.choix.find(c => c[0] === o.def) || o.choix[0];
 };
 
 // ---- La sauvegarde ---------------------------------------------------------------
@@ -223,7 +225,7 @@ const ACTIONS = {
   // SUSANO : 9 s de géant spectral
   susano(j, v, P) {
     j.susT = 9; j.susCoupT = .4;
-    j.fx = 'sush|' + [P.couleur[0], P.effet[0], P.arme[0], P.forme[0], P.masque[0]].join('|');
+    j.fx = 'sush|' + [P.couleur[0], P.tete[0], P.cheveux[0], P.epaules[0], P.corps[0], P.epee[0]].join('|');
     M.flash = .5; M.flashCouleur = P.couleur[2]; M.secousse = 12; M.gel = .15;
     onde(j.x, j.y - 30, P.couleur[2], 200, .6); eclat(j.x, j.y - 40, P.couleur[2], 30, 360);
     crier(j.x, j.y - 150, 'SUSANO !', P.couleur[2], 26);
@@ -450,7 +452,7 @@ function majPouvoirs(dt) {
   majSlots();
 }
 function coupSusano(j) {
-  const arme = String(j.fx).split('|')[3], coul = couleurSus(j.fx);
+  const arme = 'epee', coul = couleurSus(j.fx);
   const devant = ennemisVivants().filter(e => Math.hypot(e.x - j.x, (e.y - j.y) * 1.3) < (arme === 'arc' ? 520 : 190));
   if (!devant.length) { j.susCoupT = .25; return; }
   const c = devant.sort((a, b) => Math.hypot(a.x - j.x, a.y - j.y) - Math.hypot(b.x - j.x, b.y - j.y))[0];
@@ -485,65 +487,18 @@ function toucheLocale(j, e) {
 // ---- Les dessins -----------------------------------------------------------------
 const S = v => Math.round(v / 2) * 2;
 function P(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(S(x), S(y), S(w), S(h)); }
-function couleurSus(fx) { const c = PERSO.susano.couleur.choix.find(k => k[0] === String(fx).split('|')[1]); return c ? c[2] : '#ff7fd0'; }
+function couleurSus(fx) { const c = String(fx).split('|')[1]; return /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#ff7fd0'; }
 
 // Le Susano du héros, derrière lui (avant = true) et son arme, devant (avant = false)
 FX.sush = function (g, p, t, avant) {
-  const [, coul, effet, arme, forme, masque] = String(p.fx).split('|');
-  const c = couleurSus(p.fx);
+  if (!avant) return;
+  const [, coul, tete, cheveux, epaules, corps, epee] = String(p.fx).split('|');
   const k = Math.min(1, (9 - (p.susT || 0)) * 4, (p.susT || 9) * 2);   // apparaît et s'efface
-  const f = p.face || 1, frappe = p.susFrappe > 0 ? p.susFrappe / .25 : 0;
-  g.save();
-  g.translate(p.x, p.y + PIEDS);
-  g.globalAlpha = .55 * k;
-  g.shadowColor = c; g.shadowBlur = 18;
-  const H = forme === 'buste' ? 150 : 210, souffle = Math.sin(t * 3) * 3;
-  if (avant) {
-    // l'aura
-    if (effet !== 'rien') for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * TAU + t * 1.5, r = 74 + Math.sin(t * 7 + i) * 8;
-      const x = Math.cos(a) * r * .8, y = -H * .55 + Math.sin(a) * H * .45;
-      if (effet === 'flammes') { P(g, x - 4, y - 10 - (t * 60 + i * 13) % 26, 8, 14, c); P(g, x - 2, y - 16 - (t * 60 + i * 13) % 26, 4, 6, '#ffffff'); }
-      else if ((Math.floor(t * 12) + i) % 5 === 0) { g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rand(-14, 14), y + 14); g.lineTo(x + rand(-14, 14), y + 28); g.stroke(); }
-    }
-    g.fillStyle = c;
-    // le corps
-    if (forme === 'squelette') {
-      for (let i = 0; i < 5; i++) { g.fillRect(-46 + i * 2, -H * .62 + i * 18 + souffle, 92 - i * 4, 7); }
-      g.fillRect(-5, -H * .7, 10, H * .5);
-      g.fillRect(-60, -H * .7 + souffle, 120, 10);                       // les épaules
-      g.fillRect(-64, -H * .7, 10, 70); g.fillRect(54, -H * .7, 10, 70); // les bras
-    } else {
-      g.beginPath();
-      g.moveTo(-66, -H * .72 + souffle); g.lineTo(66, -H * .72 + souffle); g.lineTo(46, -H * (forme === 'buste' ? .18 : .34)); g.lineTo(-46, -H * (forme === 'buste' ? .18 : .34)); g.closePath(); g.fill();
-      if (forme === 'armure') {
-        g.fillRect(-40, -H * .34, 30, H * .34); g.fillRect(10, -H * .34, 30, H * .34);       // les jambes
-        g.globalAlpha = .7 * k; g.fillStyle = '#ffffff';
-        for (let i = 0; i < 3; i++) g.fillRect(-44, -H * .62 + i * 22 + souffle, 88, 3);
-        g.fillStyle = c; g.globalAlpha = .55 * k;
-      }
-      g.fillRect(-82, -H * .72 + souffle, 22, 80); g.fillRect(60, -H * .72 + souffle, 22, 80);
-    }
-    // la tête et son visage
-    const hx = 0, hy = -H * .86 + souffle;
-    g.beginPath(); g.ellipse(hx, hy, 34, 38, 0, 0, TAU); g.fill();
-    g.globalAlpha = .9 * k; g.shadowBlur = 0;
-    if (masque === 'crane') { g.fillStyle = '#111'; g.fillRect(hx - 18, hy - 8, 12, 12); g.fillRect(hx + 6, hy - 8, 12, 12); g.fillRect(hx - 2, hy + 8, 4, 6); for (let i = 0; i < 5; i++) g.fillRect(hx - 12 + i * 6, hy + 18, 3, 6); }
-    else if (masque === 'tengu') { g.fillStyle = '#ff3a3a'; g.beginPath(); g.ellipse(hx, hy, 30, 34, 0, 0, TAU); g.fill(); g.fillRect(hx + f * 20, hy - 2, f * 26, 8); g.fillStyle = '#fff'; g.fillRect(hx - 16, hy - 12, 10, 4); g.fillRect(hx + 6, hy - 12, 10, 4); }
-    else if (masque === 'heaume') { g.fillStyle = '#ffffff'; g.globalAlpha = .45 * k; g.fillRect(hx - 30, hy - 26, 60, 50); g.globalAlpha = .95 * k; g.fillStyle = '#111'; g.fillRect(hx - 22, hy - 4, 44, 6); g.fillRect(hx - 2, hy - 4, 4, 22); }
-    else { g.fillStyle = '#ffffff'; g.fillRect(hx - 18, hy - 6, 12, 5); g.fillRect(hx + 6, hy - 6, 12, 5); g.fillStyle = c; g.globalAlpha = .9 * k; g.fillRect(hx - 22, hy - 16, 16, 3); g.fillRect(hx + 6, hy - 16, 16, 3); }
-  } else {
-    // l'arme, au bout du bras, qui frappe
-    g.globalAlpha = .75 * k;
-    g.save(); g.translate(f * 80, -H * .55); g.rotate(f * (-.8 + frappe * 1.8));
-    g.fillStyle = c; g.strokeStyle = '#ffffff'; g.lineWidth = 3;
-    if (arme === 'epee') { g.fillRect(-6, -130, 12, 130); g.fillStyle = '#ffffff'; g.fillRect(-2, -126, 4, 110); g.fillStyle = c; g.fillRect(-20, -4, 40, 8); }
-    else if (arme === 'arc') { g.beginPath(); g.arc(0, -40, 60, -Math.PI / 2 - 1, -Math.PI / 2 + 1); g.stroke(); g.lineWidth = 6; g.strokeStyle = c; g.beginPath(); g.arc(0, -40, 60, -Math.PI / 2 - 1.1, -Math.PI / 2 + 1.1); g.stroke(); }
-    else if (arme === 'bouclier') { g.rotate(-f * .8); g.beginPath(); g.ellipse(10 * f, -30, 40, 56, 0, 0, TAU); g.fill(); g.stroke(); }
-    else if (arme === 'poings') { g.fillRect(-18, -26 - frappe * 30, 36, 30); g.fillStyle = '#ffffff'; g.fillRect(-14, -22 - frappe * 30, 28, 4); }
-    else { g.fillStyle = '#8a4a1a'; g.beginPath(); g.ellipse(0, -70, 20, 70, 0, 0, TAU); g.fill(); g.fillStyle = '#c0703a'; g.beginPath(); g.ellipse(-4, -76, 9, 54, 0, 0, TAU); g.fill(); g.fillStyle = '#ffd83a'; g.fillRect(-14, -110, 28, 4); g.fillRect(-14, -80, 28, 4); }
-    g.restore();
-  }
+  const f = p.face || 1, fr = p.susFrappe > 0 ? p.susFrappe / .25 : 0;
+  // au repos l'arme est levée sur le côté ; au coup elle s'abat et remonte
+  const sabre = fr > 0 ? -1.15 + 2.9 * Math.pow(fr, .6) : -1.15 + Math.sin(t * 1.3) * .1;
+  g.save(); g.translate(p.x - 16 * f, p.y + PIEDS + 4); g.scale(f, 1);
+  susanooPerso(g, 0, 0, .78, t, { tete, cheveux, epaules, corps, epee }, sabre, fr, k, couleurSus(p.fx));
   g.restore();
 };
 

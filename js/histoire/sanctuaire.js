@@ -158,11 +158,11 @@ export function ouvrirSanctuaire(partie, fermer) {
     g.fillStyle = gr; g.fillRect(0, 0, 320, 220);
     g.fillStyle = 'rgba(0,0,20,.35)'; g.beginPath(); g.ellipse(160, 196, 60, 12, 0, 0, TAU); g.fill();
     const pv = { equipes: P.equipes, perso: P.perso };
-    const k = id === 'susano' ? .52 : 1.05;
+    const k = id === 'susano' ? .62 : 1.05;
     g.save(); g.translate(160, 196); g.scale(k, k); g.translate(-160, -196);
     const h = heros ? Object.assign(heros, { x: 160, y: 148, face: 1, pv, rollers: id === 'rollers', walk: t * 8, moving: id === 'rollers' }) : null;
     if (id === 'susano' && h) {
-      const S = ['couleur', 'effet', 'arme', 'forme', 'masque'].map(c => valeurPerso('susano', pv, c)[0]);
+      const S = ['couleur', 'tete', 'cheveux', 'epaules', 'corps', 'epee'].map(c => valeurPerso('susano', pv, c)[0]);
       h.fx = 'sush|' + S.join('|'); h.susT = 5; h.susFrappe = (t % 1.4) < .25 ? .25 - (t % 1.4) : 0;
       FX.sush(g, h, t, true);
     }

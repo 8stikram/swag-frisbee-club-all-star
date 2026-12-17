@@ -9,6 +9,7 @@
 //
 // Repère : pieds en (0, 0), haut vers les y négatifs, tourné vers la droite.
 // ---------------------------------------------------------------------------
+import { armeGardien } from './susanoo.js';
 const TAU = Math.PI * 2;
 const alea = i => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); };
 function lueur(g, x, y, r, coul, alpha) {
@@ -437,6 +438,40 @@ export function susanooPerso(g, ox, oy, s, t, ch, sabre, trace, force = 1, hex) 
   g.restore();
 }
 
+
+// Les armes en plus : celles des trois autres Gardiens, la frite et un vrai katana.
+Object.assign(EPEES, {
+  BIERE: { nom: 'BOUTEILLE DE BIÈRE', long: 170, f(g, t) { armeGardien(g, 'biere', t); } },
+  VAFC: { nom: 'DRAPEAU DU VAFC', long: 170, f(g, t) { armeGardien(g, 'vafc', t); } },
+  MAROILLES: { nom: 'MAROILLES', long: 170, f(g, t) { armeGardien(g, 'maroilles', t); } },
+  FRITE: { nom: 'FRITE GÉANTE', long: 175,
+    f(g, t) {
+      g.save(); g.globalCompositeOperation = 'source-over';
+      const fr = path(p => { p.moveTo(10, -9); p.lineTo(170, -11); p.lineTo(178, 0); p.lineTo(170, 11); p.lineTo(10, 9); p.closePath(); });
+      const lg = g.createLinearGradient(0, -11, 0, 11);
+      lg.addColorStop(0, '#fff0a0'); lg.addColorStop(.5, '#f6c64a'); lg.addColorStop(1, '#b07818');
+      g.fillStyle = lg; g.fill(fr);
+      g.fillStyle = 'rgba(160,100,20,.5)'; for (let i = 0; i < 5; i++) g.fillRect(30 + i * 28, -6, 6, 3);
+      g.fillStyle = '#ffffff'; for (let i = 0; i < 6; i++) g.fillRect(24 + i * 25, -8 + (i % 2) * 12, 2, 2);
+      g.globalCompositeOperation = 'lighter'; g.strokeStyle = Z(140, .9); g.lineWidth = 2.2; g.stroke(fr);
+      g.restore();
+      lueur(g, 95, 0, 40, Z(110, 1), .2);
+    } },
+  KATANA: { nom: 'KATANA', long: 185,
+    f(g, t) {
+      g.save(); g.globalCompositeOperation = 'source-over';
+      g.fillStyle = '#2a2a30'; g.fillRect(4, -4, 34, 8);
+      g.fillStyle = '#c8302a'; for (let i = 0; i < 4; i++) g.fillRect(8 + i * 8, -4, 3, 8);
+      g.fillStyle = '#ffd83a'; g.beginPath(); g.ellipse(40, 0, 3, 10, 0, 0, TAU); g.fill();
+      const lame = path(p => { p.moveTo(42, -4); p.quadraticCurveTo(120, -8, 192, -18); p.quadraticCurveTo(130, 0, 42, 4); p.closePath(); });
+      const lg = g.createLinearGradient(0, -12, 0, 4);
+      lg.addColorStop(0, '#ffffff'); lg.addColorStop(.5, '#c4cbd6'); lg.addColorStop(1, '#6a7088');
+      g.fillStyle = lg; g.fill(lame);
+      g.globalCompositeOperation = 'lighter'; g.strokeStyle = Z(150, .9); g.lineWidth = 2; g.stroke(lame);
+      g.restore();
+      lueur(g, 110, -6, 40, Z(110, 1), .2);
+    } },
+});
 
 // Les choix proposés au sanctuaire : [clé, nom]
 export const PIECES = {

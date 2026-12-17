@@ -497,3 +497,12 @@ export function susanooLibre(g, x, y, dir, t, theme, sabre = -1.2, trace = 0, fo
   peindre(g, t, sabre, trace, force);
   g.restore();
 }
+
+// L'arme d'un Gardien, seule, sur l'axe du bras (mode histoire : le Susano du
+// héros peut porter la bouteille de la Bière, le drapeau du VAFC, le maroilles).
+export function armeGardien(g, theme, t) {
+  CLAIR = false; choisirTheme(theme);
+  g.save(); g.globalCompositeOperation = 'lighter';
+  ARMES[TH.arme](g, 10, 170, 13, t);
+  g.restore();
+}
