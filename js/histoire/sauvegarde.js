@@ -111,8 +111,11 @@ export function debloquerVetement(cat, id) {
   ecrireJSON(CLE_VETEMENTS, [...s]);
 }
 
-// ---- Les statistiques effectives (base + objets équipés + bonus) -----------
-export function statsEffectives(partie, OBJETS) {
+// ---- Les statistiques effectives (base + objets équipés + bonus + repas) ----
+// partie.repas : le sandwich gagnant de la cuisine du vaisseau (sandwich.js),
+// { titre, bonus: { attaque: 2, … } }, valable jusqu'à la fin du chapitre suivant.
+// sansRepas : pour le niveau de la difficulté adaptative, qui ne doit pas l'annuler.
+export function statsEffectives(partie, OBJETS, sansRepas = false) {
   const s = { vitesse: 0, attaque: 0, cadence: 0, portee: 0, sante: 0, defense: 0, precision: 0, recuperation: 0 };
   if (partie.heros) for (const k of Object.keys(STATS)) s[k] += partie.heros.stats[k] || 0;
   for (const uid of Object.values(partie.equipe || {})) {
@@ -121,13 +124,14 @@ export function statsEffectives(partie, OBJETS) {
     if (def && def.stats) for (const [k, v] of Object.entries(def.stats)) s[k] = (s[k] || 0) + v;
   }
   for (const [k, v] of Object.entries(partie.bonus || {})) s[k] = (s[k] || 0) + v;
+  if (!sansRepas && partie.repas && partie.repas.bonus) for (const [k, v] of Object.entries(partie.repas.bonus)) s[k] = (s[k] || 0) + (+v || 0);
   return s;
 }
 
 // Le niveau global (ce que la difficulté adaptative regarde) : la somme des
 // points de statistiques, objets compris.
 export function niveau(partie, OBJETS) {
-  const s = statsEffectives(partie, OBJETS);
+  const s = statsEffectives(partie, OBJETS, true);
   return Math.round(s.vitesse + s.attaque + s.cadence + s.portee + s.sante + s.defense * .7);
 }
 
