@@ -1184,8 +1184,11 @@ function dessinerRang(g) {
 
 function dessinerPerso(g, p) {
   // ombre
-  g.fillStyle = 'rgba(0,0,20,.34)';
-  g.beginPath(); g.ellipse(p.x, p.y + PIEDS - 2, p.lourd ? 30 : 24, 7, 0, 0, TAU); g.fill();
+  const ow = p.lourd ? 30 : 24, oz = p.z ? Math.max(.55, 1 - p.z / 160) : 1;   // en l'air, l'ombre rétrécit
+  g.fillStyle = 'rgba(0,0,20,.32)';
+  g.beginPath(); g.ellipse(p.x, p.y + PIEDS - 2, ow * oz, 7 * oz, 0, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(0,0,20,.26)';
+  g.beginPath(); g.ellipse(p.x, p.y + PIEDS - 2, ow * .55 * oz, 4 * oz, 0, 0, TAU); g.fill();
   // les fantômes du dash
   for (const gh of p.ghosts || []) fantomeHD(g, p, gh, Gfaux);
   if (p.avant) p.avant(g, p, M.temps);

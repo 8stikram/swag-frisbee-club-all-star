@@ -355,38 +355,68 @@ async function ouverture($) {
   cine(true);
   j.x = 60; j.y = 470;
   const pol = ajouterPnj({ x: 760, y: 440, hd: hdDe(APPARENCES.policier), face: -1, nom: 'POLICE' });
-  await $(fondu(false));
-  await $(parler([L(null, 'Aeropolis. Il est 2 h du matin. Les néons ne dorment jamais.')]));
-  await $(marcher(j, 430, 430, 260));
-  j.face = 1;
-  await $(attendre(500));
-  await $(parler([L(null, 'Un ruban jaune barre l\'entrée de son immeuble. Des voitures de police partout.'), L('heros', '…Non. Non, non, non.')]));
-  await $(marcher(j, 480, 380, 260));
-  await $(fondu(true));
+  // les gyrophares : la nuit clignote rouge et bleu tant qu'on est devant l'immeuble
+  let gy = 0;
+  const gyro = setInterval(() => { gy++; M.flash = Math.max(M.flash, .1); M.flashCouleur = gy % 2 ? '#ff2a3a' : '#2a6aff'; }, 420);
+  try {
+    // plan d'ensemble : la caméra part haut sur la ville, puis descend sur la rue
+    cadre(760, 260, 1.45, 9); await $(attendre(60));
+    await $(fondu(false));
+    cadre(520, 380, 1.05, .45);
+    await $(parler([L(null, 'Aeropolis. Il est 2 h du matin. Les néons ne dorment jamais.')]));
+    // travelling : on suit le héros qui arrive
+    cadrePerso(j, 1.25, .8);
+    await $(marcher(j, 430, 430, 260));
+    j.face = 1;
+    // gros plan sur le ruban de police, puis sur lui : le choc
+    cadre(760, 400, 1.7, 1.4); await $(attendre(700));
+    await $(parler([L(null, 'Un ruban jaune barre l\'entrée de son immeuble. Des voitures de police partout.')]));
+    cadrePerso(j, 2.1, 2.2); await $(attendre(350));
+    M.secousse = 10; M.flash = .45; M.flashCouleur = '#ffffff'; son('bigbounce');
+    eclat(j.x, j.y - 60, '#ffffff', 10, 200);
+    await $(parler([L('heros', '…Non. Non, non, non.')]));
+    ralenti(.35, 900);
+    cadrePerso(j, 1.4, 1);
+    await $(marcher(j, 480, 380, 260));
+    await $(fondu(true));
+  } finally { clearInterval(gyro); cadre(null); }
   // Scène 2 : l'appartement retourné
   const j2 = entrerSalle(SALLES.appartement);
   cine(true);
   j2.x = 96; j2.y = 230;
   const policier = ajouterPnj({ x: 760, y: 380, hd: hdDe(APPARENCES.policier), face: -1, nom: 'POLICIER' });
   const leon = ajouterPnj({ hd: null, ck: 'leon', x: 1010, y: 300, face: -1, nom: 'LÉON', couleurNom: '#9fe8ff' });
+  // l'appartement : plan large immobile, puis la caméra glisse lentement sur les dégâts
+  cadre(480, 300, 1.0, 9); await $(attendre(60));
   await $(fondu(false));
+  cadrePerso(j2, 1.2, .6);
   await $(marcher(j2, 300, 380, 140));
+  cadre(520, 420, 1.35, .35);
   await $(parler([L(null, 'Les meubles renversés. Du verre partout. Des traces de lutte.')]));
+  cadrePerso(j2, 1.5, .7);
   await $(marcher(j2, 460, 450, 110));
   j2.forceFr = 'dive'; j2.diveDown = .2;
+  cadrePerso(j2, 2.3, .9);
   await $(attendre(600));
   await $(photo());
   j2.forceFr = null; j2.diveDown = 0;
   await $(parler([L(null, 'Il ramasse la photo de sa femme. Il la serre contre lui.')]));
+  cadre(null);
   // Scène 3 : le policier
   await $(marcher(policier, 560, 430, 110));
   policier.face = -1; j2.face = 1;
   await $(parler([
     L('policier', 'Monsieur… nous avons constaté une effraction. Votre épouse a disparu.'),
+  ]));
+  // le mot tombe : zoom brutal sur le héros, flash, l'image tremble
+  cadrePerso(j2, 2.2, 3); M.secousse = 12; M.flash = .5; M.flashCouleur = '#ffffff'; son('bigbounce');
+  ralenti(.3, 700);
+  await $(parler([
     L('heros', 'Disparu ? Qu\'est-ce que vous voulez dire par « disparu » ?'),
     L('policier', 'Nous ne pouvons pas encore vous dire qui nous soupçonnons. L\'enquête est en cours. Nous faisons tout notre possible.'),
     L(null, 'Il serre la photo plus fort.'),
   ]));
+  cadre(null);
   // Scène 4 : Léon, en privé
   await $(marcher(leon, 700, 330, 170));
   leon.face = -1;
@@ -401,12 +431,19 @@ async function ouverture($) {
     L('leon', 'Les pistes mènent à Don Kirkito, un gangster du coin. Dangereux. Des hommes partout, des jeunes paumés qu\'il recrute… Il se planque en centre-ville.'),
     L('heros', 'Don Kirkito… C\'est lui qui l\'a prise ?'),
     L('leon', 'Je ne sais pas. Mais c\'est la seule piste qu\'on a. Enquête, pose des questions, mais ne cherche pas à te faire justice toi-même.'),
-    L('leon', 'Si tu veux la retrouver, suis les règles. Et surtout… ne fais confiance à personne. *Même pas à moi.*'),
+    L('leon', 'Si tu veux la retrouver, suis les règles. Et surtout…'),
   ]));
+  // la réplique qui reste : gros plan lent sur Léon, le temps ralentit
+  cadrePerso(leon, 2.3, 1.2); ralenti(.4, 1400); await $(attendre(500));
+  await $(parler([L('leon', 'Ne fais confiance à personne. *Même pas à moi.*')]));
+  cadre(null);
   await $(marcher(leon, 760, 400, 110));
   await $(parler([L(null, 'Léon pose une main sur son épaule, puis s\'éloigne. Par la fenêtre, la ville cyberpunk s\'étend à perte de vue.')]));
   j2.face = 1;
-  await $(attendre(900));
+  // dernier plan : de son visage, la caméra recule lentement vers la ville
+  cadrePerso(j2, 2.0, 2); await $(attendre(500));
+  cadre(620, 240, .95, .3); await $(attendre(1800));
+  cadre(null);
   await $(marcher(j2, 96, 236, 220));
   await $(fondu(true));
 }

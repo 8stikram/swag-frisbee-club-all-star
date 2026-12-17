@@ -1633,11 +1633,14 @@ function drawShadow(x, y, r) {
   if (q === 'faible') return;
   const k = (x - CX) / CX;
   if (q === 'elevee') { ctx.shadowColor = 'rgba(0,0,20,.5)'; ctx.shadowBlur = 8; }
-  ctx.fillStyle = 'rgba(0,0,20,.33)';
-  ctx.beginPath();
-  ctx.ellipse(x + k * 13, y + 26, r * (1 + Math.abs(k) * .55), r * .36, 0, 0, TAU);
-  ctx.fill();
+  // comme au mode histoire : une ombre plate et nette, plus un cœur sombre
+  // sous les pieds (le contact au sol), pour bien poser le perso
+  const rx = r * (1 + Math.abs(k) * .35), ox = x + k * 9;
+  ctx.fillStyle = 'rgba(0,0,20,.3)';
+  ctx.beginPath(); ctx.ellipse(ox, y + 26, rx, r * .28, 0, 0, TAU); ctx.fill();
   if (q === 'elevee') ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(0,0,20,.28)';
+  ctx.beginPath(); ctx.ellipse(ox, y + 26, rx * .55, r * .16, 0, 0, TAU); ctx.fill();
 }
 
 function drawGhosts(p) {
