@@ -79,7 +79,9 @@ export const STATIONS = {
   carte: [680, 456], deco: [860, 354], caisses: [1120, 358], sous: [1222, 358],
   garderobe: [2020, 356], inventaire: [2134, 356], lit: [2490, 384],
   // la cabine 2 est devenue le SANCTUAIRE DES POUVOIRS
-  sanctuaire: [2322, 350]
+  sanctuaire: [2322, 350],
+  // le comptoir de la friteuse : la cuisine des sandwichs
+  cuisine: [1890, 352]
 };
 export const NOM = [1440, 150];
 export const DEPART = [792, 410];

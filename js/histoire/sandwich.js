@@ -616,7 +616,6 @@ function jouer(e, { duree = 30, sous = '' }, fin) {
   function basculer(it, s) {
     const dir = it.x < (s.sL + s.sR) / 2 ? -1 : 1;
     it.etat = 'chute'; it.perdu = true; it.vx = dir * 60; it.vy = -40; it.va = dir * 6;
-    it.pourquoi = 'bascule ' + [Math.round(it.x), s.sL, s.sR].join(',');
     if (it.id !== 'painHaut') message(hasard(['OUPS !', 'ÇA GLISSE !', 'NOOON !', 'ADIEU !']), it.x, it.y - 12, 'rouge');
     sfx('deny'); recalc();
   }
@@ -635,7 +634,7 @@ function jouer(e, { duree = 30, sous = '' }, fin) {
       if (it.y < top) return;
       const vy = it.vy; it.y = top;
       const s = appuis(it.x, w, top);
-      if (!s.sur) { it.pourquoi = 'a cote ' + Math.round(it.x) + ' top ' + top; auSol(it); if (it.id !== 'painHaut') message('À CÔTÉ !', it.x, it.y - 14, 'rouge'); return; }
+      if (!s.sur) { auSol(it); if (it.id !== 'painHaut') message('À CÔTÉ !', it.x, it.y - 14, 'rouge'); return; }
       if (d.rebond && vy > 150) { it.vy = -vy * d.rebond; it.vx *= .7; sfx('bigbounce'); return; }
       it.vy = 0; it.ang = 0; it.va = 0; it.ecrase = .16;
       miettes(it.x, top - 2, COUL[it.id], 3); sfx('catch');
@@ -651,11 +650,12 @@ function jouer(e, { duree = 30, sous = '' }, fin) {
       const pente = s.pente, gl = (d.glisse + s.glisse) / 2;
       const a = G * pente * gl * 1.2 + (instab > .3 ? penche * 70 * gl : 0);
       it.ang = Math.max(-.35, Math.min(.35, Math.atan(pente)));
-      it.vx += a * dt; it.vx -= it.vx * Math.min(1, (d.roule ? 1.3 : 2 + 9 * (1 - gl)) * dt);
+      if (it.pousse > 0) it.pousse -= dt;
+      it.vx += a * dt; it.vx -= it.vx * Math.min(1, (it.pousse > 0 ? 1.2 : d.roule ? 1.3 : 2 + 9 * (1 - gl)) * dt);
       const nx = it.x + it.vx * dt, nt = surface(nx, w);
       if (nt < it.y - 2.5) it.vx = 0;
       else { it.x = nx; if (nt <= it.y + .5) it.y = nt; }
-      if (Math.abs(it.vx) < 4 && Math.abs(a) < 30) { if ((it.repos += dt) > .14) { it.etat = 'pose'; it.vx = 0; it.ang = 0; recalc(); } }
+      if (!(it.pousse > 0) && Math.abs(it.vx) < 4 && Math.abs(a) < 30) { if ((it.repos += dt) > .14) { it.etat = 'pose'; it.vx = 0; it.ang = 0; recalc(); } }
       else it.repos = 0;
     }
   }
@@ -666,9 +666,9 @@ function jouer(e, { duree = 30, sous = '' }, fin) {
     const ps = items.filter(i => i.etat === 'pose' && i.sur && !defDe(i).sauce);
     if (!ps.length) return;
     const haut = ps.reduce((a, b) => (b.y - defDe(b).T < a.y - defDe(a).T ? b : a));
-    haut.etat = 'glisse'; haut.vx = Math.sign(penche) * 40; haut.repos = 0; recalc();
+    haut.etat = 'glisse'; haut.vx = Math.sign(penche) * (50 + 120 * (instab - .5)); haut.pousse = .6; haut.repos = 0; recalc();
     message('ÇA PENCHE !', haut.x, haut.y - 18, 'or'); sfx('swish');
-    poussee = .7;
+    poussee = Math.max(.35, .8 - instab * .3);
   }
   function lacher() {
     if (fini || recharge > 0) return;
