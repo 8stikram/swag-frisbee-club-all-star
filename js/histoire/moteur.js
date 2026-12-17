@@ -1297,6 +1297,12 @@ function dessinerPerso(g, p) {
     g.lineWidth = 3; g.strokeStyle = '#111318'; g.strokeText(p.nom, p.x, p.y + 48 - 140 * (p.taille || 1)); g.fillStyle = p.couleurNom || '#eaf2ff'; g.fillText(p.nom, p.x, p.y + 48 - 140 * (p.taille || 1));
   }
 }
+// Un perso HD dessiné hors de la liste (les invocations des pouvoirs : les lapins)
+export function dessinerCorpsHD(g, p) {
+  const k = p.taille || 1;
+  g.save(); g.translate(p.x, p.y + PIEDS); g.scale(k, k); g.translate(-p.x, -(p.y + PIEDS));
+  dessinerHD(g, p, frDe(p), Gfaux); g.restore();
+}
 function frDe(p) {
   if (p.forceFr) return p.forceFr;
   if (p.diveT > 0 || p.diveDown > 0) return 'dive';

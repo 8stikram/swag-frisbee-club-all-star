@@ -10,7 +10,7 @@
 // Tout ce qui touche le monde se joue chez l'hôte (comme l'ultime) ; un
 // coéquipier en ligne envoie juste « pouvoir n° i ».
 // ---------------------------------------------------------------------------
-import { M, POUV, FORMES_PROJ, FX, blesserEnnemi, texteFlottant, onde, eclat, son, sourisMonde, vivants } from './moteur.js';
+import { M, POUV, FORMES_PROJ, FX, dessinerCorpsHD, blesserEnnemi, texteFlottant, onde, eclat, son, sourisMonde, vivants } from './moteur.js';
 import { ecran, fermerEcrans, toast } from './ui.js';
 import { sauver } from './sauvegarde.js';
 import { C } from './contexte.js';
@@ -513,15 +513,18 @@ FORMES_PROJ.lapin = function (g, p, t) {
   else if (monture === 'bouee') { P(g, -18, 0, 36, 10, '#ff5a3a'); P(g, -10, 0, 6, 10, '#fff'); P(g, 6, 0, 6, 10, '#fff'); }
   else if (monture === 'wagon') { P(g, -20, -4, 40, 16, '#6a4a2a'); P(g, -20, -4, 40, 3, '#3a2a1a'); P(g, -16, 10, 6, 6, '#333'); P(g, 10, 10, 6, 6, '#333'); }
   const y0 = monture === 'aucune' ? -saut : -12;
-  // le corps
-  P(g, -8, y0 - 14, 16, 16, '#f2f2f4'); P(g, -10, y0 - 30, 20, 18, '#f2f2f4');
-  P(g, -8, y0 - 46, 5, 18, '#f2f2f4'); P(g, 3, y0 - 46, 5, 18, '#f2f2f4'); P(g, -7, y0 - 42, 3, 12, '#ffb0c0'); P(g, 4, y0 - 42, 3, 12, '#ffb0c0');
-  P(g, -6, y0 - 24, 4, 4, '#ff2a2a'); P(g, 2, y0 - 24, 4, 4, '#ff2a2a');                   // les yeux fous
-  P(g, -4, y0 - 17, 8, 6, '#7a0a1a'); P(g, -2, y0 - 17, 4, 2, '#ffffff');                 // la bouche ouverte
-  if (costume === 'ninja') { P(g, -10, y0 - 28, 20, 5, '#222'); P(g, 8, y0 - 28, 8, 3, '#222'); }
-  else if (costume === 'pirate') { P(g, -10, y0 - 32, 20, 5, '#222'); P(g, -2, y0 - 31, 4, 3, '#fff'); P(g, 2, y0 - 26, 5, 5, '#111'); }
-  else if (costume === 'cosmo') { g.globalAlpha = .4; P(g, -14, y0 - 50, 28, 40, '#9fe8ff'); g.globalAlpha = 1; P(g, -8, y0 - 12, 16, 10, '#f2f2f4'); P(g, -8, y0 - 12, 16, 2, '#35e0ff'); }
-  else if (costume === 'plongeur') { P(g, -10, y0 - 27, 20, 7, '#35b0ff'); P(g, -8, y0 - 26, 6, 5, '#cff6ff'); P(g, 2, y0 - 26, 6, 5, '#cff6ff'); P(g, 9, y0 - 38, 3, 14, '#ffd83a'); }
+  g.restore();
+  // le vrai lapin du jeu, en HD (un corps par lapin : son animation de course le suit)
+  const c = p.corps || (p.corps = { ck: 'lapin', taille: .6, ghosts: [], walk: 0 });
+  c.x = p.x; c.y = p.y + 8 + y0 - 48; c.face = p.vx < -5 ? -1 : 1; c.moving = monture === 'aucune'; c.walk = t * 9;
+  try { dessinerCorpsHD(g, c); } catch (e) { }
+  // le costume, par-dessus la tête
+  g.save(); g.translate(S(p.x), S(p.y + y0)); g.scale(c.face, 1);
+  const h = -58;
+  if (costume === 'ninja') { P(g, -14, h, 28, 6, '#222'); P(g, 12, h - 2, 10, 4, '#222'); P(g, 18, h + 4, 8, 3, '#222'); }
+  else if (costume === 'pirate') { P(g, -16, h - 8, 32, 8, '#222'); P(g, -10, h - 14, 20, 6, '#222'); P(g, -2, h - 6, 4, 4, '#fff'); }
+  else if (costume === 'cosmo') { g.globalAlpha = .35; g.fillStyle = '#9fe8ff'; g.beginPath(); g.arc(0, h + 4, 24, 0, TAU); g.fill(); g.globalAlpha = 1; g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
+  else if (costume === 'plongeur') { P(g, -14, h + 6, 28, 8, '#35b0ff'); P(g, -10, h + 7, 8, 6, '#cff6ff'); P(g, 2, h + 7, 8, 6, '#cff6ff'); P(g, 14, h - 6, 4, 18, '#ffd83a'); }
   g.restore();
 };
 FORMES_PROJ.carotte = function (g, p) {
