@@ -972,15 +972,39 @@ function dessinerProp(g, p) {
 }
 
 // ---- Le style du combat : combo, cut-in d'ultime, rang de la salle -----------------
+// L'habillage du combat reprend la D.A. des menus : plaques blanches penchées,
+// trait d'encre épais, ombre portée franche, étiquette jaune.
+const ENCRE = '#111318', JAUNE = '#f5e63d', POLICE = '"Archivo Black", "Arial Black", sans-serif';
+// une plaque en parallélogramme (penche : décalage du haut vers la droite)
+function plaque(g, x, y, w, h, fond, penche = 10, ombre = 6, trait = 4) {
+  const forme = (dx, dy) => { g.beginPath(); g.moveTo(x + penche + dx, y + dy); g.lineTo(x + w + penche + dx, y + dy); g.lineTo(x + w - penche + dx, y + h + dy); g.lineTo(x - penche + dx, y + h + dy); g.closePath(); };
+  if (ombre) { g.fillStyle = ENCRE; forme(ombre, ombre); g.fill(); }
+  forme(0, 0); g.fillStyle = fond; g.fill(); g.lineWidth = trait; g.strokeStyle = ENCRE; g.lineJoin = 'round'; g.stroke();
+}
+function texteUI(g, txt, x, y, taille, couleur, align = 'center', contour = 0) {
+  g.font = `${taille}px ${POLICE}`; g.textAlign = align; g.textBaseline = 'middle';
+  if (contour) { g.lineWidth = contour; g.strokeStyle = ENCRE; g.lineJoin = 'round'; g.strokeText(txt, x, y); }
+  g.fillStyle = couleur; g.fillText(txt, x, y);
+}
 function dessinerCombo(g) {
   const c = M.combo;
   if (c.n < 3) return;
-  const pop = Math.max(0, 1 - (2.2 - c.t) * 6), x = 850, y = 124;
-  g.save(); g.globalAlpha = Math.min(1, c.t * 2);
-  textePixel(g, c.n + ' HITS', x, y, c.n >= 20 ? '#ff5340' : c.n >= 10 ? '#ffd83a' : '#ffffff', 20 + pop * 10, { align: 'center' });
-  // la barre qui fond
-  g.fillStyle = '#0a0612'; g.fillRect(x - 60, y + 22, 120, 6);
-  g.fillStyle = c.n >= 10 ? '#ffd83a' : '#35e0ff'; g.fillRect(x - 58, y + 24, 116 * c.t / 2.2, 2);
+  // le pop à chaque coup, puis le palier de couleur
+  if (c.vu !== c.n) { c.pop = 1; c.vu = c.n; }
+  c.pop = Math.max(0, (c.pop || 0) - .08);
+  const palier = c.n >= 20 ? 2 : c.n >= 10 ? 1 : 0;
+  const fond = ['#ffffff', JAUNE, '#ff5340'][palier], chiffre = palier === 2 ? '#ffffff' : ENCRE;
+  const x = 764, y = 96, w = 150, h = 58, k = 1 + c.pop * .18;
+  g.save(); g.globalAlpha = Math.min(1, c.t * 3);
+  g.translate(x + w / 2, y + h / 2); g.rotate(-.05); g.scale(k, k); g.translate(-(x + w / 2), -(y + h / 2));
+  plaque(g, x, y, w, h, fond);
+  texteUI(g, String(c.n), x + 62, y + h / 2 + 2, 40, chiffre, 'center', palier === 2 ? 6 : 0);
+  // l'étiquette HITS
+  plaque(g, x + 98, y + 12, 50, 26, palier === 1 ? '#ffffff' : JAUNE, 6, 0, 3);
+  texteUI(g, 'HITS', x + 123, y + 26, 14, ENCRE);
+  // la mèche qui brûle
+  plaque(g, x + 6, y + h + 10, w - 12, 10, '#ffffff', 4, 3, 3);
+  g.fillStyle = palier ? '#ff5340' : ENCRE; g.fillRect(x + 8, y + h + 13, Math.max(0, (w - 20) * c.t / 2.2), 4);
   g.restore();
 }
 const portraitCache = new WeakMap();
@@ -1026,20 +1050,48 @@ function rangSalle() {
   if (M.stats) (M.stats.rangs = M.stats.rangs || []).push(lettre);
   son(lettre === 'S' ? 'perfect' : 'select');
 }
-const COUL_RANG = { S: '#ffd83a', A: '#5df08a', B: '#35e0ff', C: '#c9ccd4' };
+const COUL_RANG = { S: JAUNE, A: '#5df08a', B: '#35e0ff', C: '#c9ccd4' };
 function dessinerRang(g) {
   const r = M.rang;
   if (!r) return;
-  const t = r.t, a = Math.min(1, t * 4) * Math.min(1, (3.2 - t) * 3);
-  const x = 830, y = 210;
-  g.save(); g.globalAlpha = a;
-  g.fillStyle = '#0a0612'; g.fillRect(x - 96, y - 66, 192, 150);
-  g.fillStyle = COUL_RANG[r.lettre]; g.fillRect(x - 92, y - 62, 184, 4); g.fillRect(x - 92, y + 76, 184, 4);
-  textePixel(g, 'SALLE NETTOYÉE', x, y - 44, '#ffffff', 12, { ombre: null });
-  // la lettre tombe et s'écrase
-  const k = t < .25 ? 3 - t / .25 * 2 : t < .35 ? 1 + (.35 - t) * 2 : 1;
-  textePixel(g, r.lettre, x, y + 6, COUL_RANG[r.lettre], 60 * k, { ombre: '#000000' });
-  textePixel(g, `${Math.round(r.temps)}S  -${r.dr}PV  x${r.combo}`, x, y + 60, '#c9ccd4', 10, { ombre: null });
+  const t = r.t, coul = COUL_RANG[r.lettre];
+  // la carte entre par la droite, reste, ressort
+  const ent = Math.min(1, t / .22), sor = Math.max(0, (t - 2.8) / .4);
+  const eo = 1 - Math.pow(1 - ent, 3);
+  const x = 742 + (1 - eo) * 260 + sor * 260, y = 196, w = 196, h = 196;
+  g.save(); g.globalAlpha = 1 - sor;
+  g.translate(x + w / 2, y + h / 2); g.rotate(-.04); g.translate(-(x + w / 2), -(y + h / 2));
+  plaque(g, x, y, w, h, '#ffffff', 0, 8, 5);
+  // le bandeau du haut
+  g.fillStyle = ENCRE; g.fillRect(x, y, w, 34);
+  texteUI(g, 'SALLE NETTOYÉE', x + w / 2, y + 18, 15, '#ffffff');
+  // le tampon : il tombe de haut, s'écrase, vibre
+  const cx = x + w / 2, cy = y + 94;
+  const ts = Math.max(0, t - .18), tombe = Math.min(1, ts / .16);
+  const k = tombe < 1 ? 2.6 - 1.6 * tombe : 1 + Math.max(0, .12 - (ts - .16)) * 2;
+  const tremble = ts > .16 && ts < .36 ? Math.sin(ts * 90) * 3 : 0;
+  if (ts > 0) {
+    g.save(); g.translate(cx + tremble, cy); g.rotate(-.18 + (1 - tombe) * .5); g.scale(k, k);
+    if (r.lettre === 'S') { // des rayons derrière le S
+      g.save(); g.rotate(M.temps * .8); g.fillStyle = JAUNE; g.globalAlpha *= .5;
+      for (let i = 0; i < 10; i++) { g.rotate(Math.PI / 5); g.beginPath(); g.moveTo(0, 0); g.lineTo(80, -10); g.lineTo(80, 10); g.fill(); }
+      g.restore();
+    }
+    g.beginPath(); g.arc(0, 0, 44, 0, TAU); g.fillStyle = ENCRE; g.fill();
+    g.beginPath(); g.arc(-3, -3, 42, 0, TAU); g.fillStyle = coul; g.fill(); g.lineWidth = 4; g.strokeStyle = ENCRE; g.stroke();
+    texteUI(g, r.lettre, -3, 0, 62, ENCRE);
+    g.restore();
+  }
+  // les trois pastilles : temps, vie perdue, meilleur combo
+  const vals = [['TEMPS', Math.round(r.temps) + 's'], ['PV', '-' + r.dr], ['COMBO', '×' + r.combo]];
+  vals.forEach(([lab, v], i) => {
+    const px = x + 12 + i * 60, py = y + 152, ti = Math.max(0, Math.min(1, (t - .45 - i * .08) / .15));
+    if (!ti) return;
+    g.save(); g.globalAlpha *= ti;
+    g.fillStyle = '#eef0f4'; g.fillRect(px, py, 52, 32); g.lineWidth = 3; g.strokeStyle = ENCRE; g.strokeRect(px, py, 52, 32);
+    texteUI(g, lab, px + 26, py + 9, 8, '#5a5e6a'); texteUI(g, v, px + 26, py + 22, 13, ENCRE);
+    g.restore();
+  });
   g.restore();
 }
 

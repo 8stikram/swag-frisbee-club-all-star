@@ -17,7 +17,7 @@ import { forcerTenue, forcerTuto, forcerTout, retablirEtatReel } from '../data/d
 // ---------------------------------------------------------------------------
 let titleClicks = 0;
 const titleEl = $('adminTitle');
-titleEl.addEventListener('click', () => {
+const ouvrirAdmin = () => {
   titleClicks++;
   if (titleClicks === 5) {
     setAdminMode(!isAdminMode());
@@ -28,7 +28,11 @@ titleEl.addEventListener('click', () => {
     document.body.classList.toggle('adminOn', isAdminMode());
     if (isAdminMode()) render();
   }
-});
+};
+titleEl.addEventListener('click', ouvrirAdmin);
+// En grand écran le titre est caché : le coin bas-gauche de la fenêtre le remplace.
+const coinAdmin = $('adminCoin');
+if (coinAdmin) coinAdmin.addEventListener('click', ouvrirAdmin);
 
 // ---------------------------------------------------------------------------
 // Persistance : onglets affichés de chaque côté, valeurs réglées, raccourcis.

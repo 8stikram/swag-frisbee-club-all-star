@@ -115,6 +115,14 @@ function mirrorButtonIcons() {
     if (document.fullscreenElement) document.exitFullscreen();
     else $('stage').requestFullscreen().catch(() => { });
   });
+  // Le grand écran est le mode de base : au tout premier clic ou première
+  // touche, le jeu passe en vrai plein écran (le navigateur exige un geste).
+  // Une seule fois : si le joueur en sort, on ne l'y remet pas de force.
+  const premier = () => {
+    removeEventListener('pointerdown', premier, true); removeEventListener('keydown', premier, true);
+    if (!document.fullscreenElement && document.fullscreenEnabled) $('stage').requestFullscreen().catch(() => { });
+  };
+  addEventListener('pointerdown', premier, true); addEventListener('keydown', premier, true);
 })();
 
 /* ---------- écran titre ---------- */
