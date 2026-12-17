@@ -124,8 +124,8 @@ export function choixDisque(heros) {
   if (heros.disque === 'perso') return estPerso(heros.disquePerso) ? heros.disquePerso : null;
   return heros.disque && DISC_SKINS.some(s => s.id === heros.disque) ? heros.disque : null;
 }
-// En mode histoire : ce qui est débloqué en versus, plus quelques disques offerts
-export const disqueLibre = s => DISQUES_OFFERTS.includes(s.id) || skinDebloque(s);
+// En mode histoire : tous les disques sont libres (choix du joueur)
+export const disqueLibre = () => true;
 
 // ---- des disques qui tournent dans des canvas (tant qu'ils sont affichés) --------
 // liste : [{ cv, choix, r }]

@@ -45,7 +45,7 @@ import { phaseFPS } from './fps.js';
 import { apparenceComplete, recevoir } from './machines.js';
 import { brancherJouables, brancherPourMatch } from './jouables.js';
 import {
-  COOP, ouvrirSalon, lancerCoop, majHote, annoncerPhase, annoncerKO, annoncerFin, fermerCoop, surEquipe, annoncerDifficulte,
+  COOP, passerAuVaisseau, ouvrirSalon, lancerCoop, majHote, annoncerPhase, annoncerKO, annoncerFin, fermerCoop, surEquipe, annoncerDifficulte,
   rejoindrePartie, demarrerInvite, majInvite, finInvite,
 } from './coop.js';
 
@@ -62,14 +62,15 @@ let scene = MONDE, pause = false;
 
 function frame(dt) {
   // en coop, rien ne se fige : les autres continuent de jouer
-  const fige = pause && !COOP.role;
+  const fige = pause && !enCoop();
   if (C.partie && !fige) C.partie.tempsJeu += dt;
   if (!fige && !ecranOuvertBloquant()) scene.maj(Math.min(dt, 1 / 20));
-  if (COOP.role === 'hote') majHote(dt);
+  if (COOP.role === 'hote' && !COOP.vaisseau) majHote(dt);
   scene.dessiner(ctx);
 }
 // les écrans pleins (inventaire, caisses…) figent le monde, la déco non
-const ecranOuvertBloquant = () => ecranOuvert() && !DECO.actif && !COOP.role;
+const enCoop = () => !!COOP.role && !COOP.vaisseau;
+const ecranOuvertBloquant = () => ecranOuvert() && !DECO.actif && !enCoop();
 // Un coéquipier : son monde vient de l'hôte
 const INVITE = {
   maj: dt => majInvite(dt),
@@ -351,7 +352,7 @@ function quitterCoopInvite(raison) {
 // La fin du chapitre chez un coéquipier : ses récompenses, dans SA sauvegarde, puis son vaisseau
 async function finCoopInvite(partie, m) {
   const moi = (m.joueurs || {})[COOP.monId] || { di: 0, dr: 0, en: 0 };
-  finInvite(); fermerCoop();
+  finInvite(); passerAuVaisseau();
   scene = MONDE;
   const p = partie;
   p.progression.debut = { ...p.stats, tempsJeu: p.tempsJeu - (m.duree || 0) };
@@ -409,6 +410,7 @@ const FX = {
 let mortEnCours = null;
 async function lancerChapitre(n, depuis = null) {
   const p = C.partie;
+  if (COOP.vaisseau) fermerCoop();   // on repart en chapitre : le vaisseau en coop se ferme
   sortirMusiqueVaisseau();
   const { ORDRE, SCRIPTS, BOSS } = CHAPS[n] || CHAPS[1];
   p.progression.chapitre = n;
@@ -445,7 +447,8 @@ async function lancerChapitre(n, depuis = null) {
     const joueurs = {};
     for (const j of M.distants) joueurs[j.idNet] = j.sNet || { di: 0, dr: 0, en: 0 };
     annoncerFin({ chapitre: n, joueurs, mortsBoss: p.progression.mortsBoss || 0, duree: p.tempsJeu - ((p.progression.debut && p.progression.debut.tempsJeu) || 0) });
-    setTimeout(() => fermerCoop(), 1500);
+    // on ne se quitte plus : l'équipe garde le lien dans le vaisseau (la cuisine à plusieurs)
+    setTimeout(() => passerAuVaisseau(), 1500);
   }
   await executer($ => SCRIPTS.fin($, async () => { await finVaisseau($, n); }));
 }
@@ -825,7 +828,7 @@ function ouvrirPause() {
   };
   e.querySelector('.quitter').onclick = () => {
     sauver(p); pause = false;
-    if (COOP.role === 'invite') { quitterCoopInvite('Tu as quitté la partie.'); fermerEcrans(); ecranEmplacements(); return; }
+    if (COOP.role === 'invite' && !COOP.vaisseau) { quitterCoopInvite('Tu as quitté la partie.'); fermerEcrans(); ecranEmplacements(); return; }
     quitterHistoire();
   };
 }

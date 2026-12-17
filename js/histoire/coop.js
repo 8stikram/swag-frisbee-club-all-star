@@ -36,8 +36,9 @@ import {
 } from './ui.js';
 import { Mouse } from '../game/state.js';
 import { sfx } from '../audio/audio.js';
+import { SANDWICH_NET, recevoirSandwich, ouvrirCuisine } from './sandwich.js';
 
-export const COOP = { role: null, G: null, lien: null, equipe: [], monId: null, hote: '', phase: null };
+export const COOP = { role: null, G: null, lien: null, equipe: [], monId: null, hote: '', phase: null, vaisseau: false };
 const r2 = v => Math.round(v * 100) / 100;
 
 // ---- Les apparences : un numéro par perso composé, envoyé une fois ---------------
@@ -110,6 +111,7 @@ function annoncerEquipe() {
 export function annoncerDifficulte() { if (COOP.role === 'hote' && COOP.G) annoncerEquipe(); }
 function messageHote(pair, m) {
   if (m.t === 'salut') {
+    if (COOP.vaisseau) return;          // le vaisseau en coop : plus personne n'entre
     if (M.distants.some(j => j.idNet === pair.id)) return;
     if (M.distants.length + 1 >= MAX_COOP) { envoyerA(pair, { t: 'quitte', raison: 'Le salon est plein (' + MAX_COOP + ' joueurs).' }, true); return; }
     const app = m.app;
@@ -136,6 +138,7 @@ function messageHote(pair, m) {
   if (m.t === 'passe') { voterDialogue(pair.id); return; }
   if (m.t === 'choix') { voterChoix(pair.id, m.i | 0); return; }
   if (m.t === 'pv') { j.pv = nettoyerPv(m.pv); return; }
+  if (m.t === 'sw') { relaisCuisine(j.idNet, m.m); return; }
   if (!ModeLibre.actif) return;          // l'hôte joue son match : on ne touche à rien
   if (m.t === 'in') {
     // la position, la visée, la charge : on garde le dernier état reçu
@@ -233,6 +236,7 @@ export async function fermerCoop(raison) {
   }
   if (COOP.role === 'invite' && COOP.lien) COOP.lien.fermer();
   COOP.role = null; COOP.G = null; COOP.lien = null; COOP.lance = false; COOP.phase = null; phaseEnCours = null;
+  COOP.vaisseau = false; SANDWICH_NET.actif = false;
   VOTE.total = () => 1; SPECTATEUR.voter = null; SPECTATEUR.ligne = null; CHOIX_SPECTATEUR.voter = null; M.surBilan = null; choixSpectateur(null);
   M.reseau = null; M.distants = []; M.evts.length = 0;
   if (M.joueurs) M.joueurs = M.joueurs.filter(j => !j.distant);
@@ -250,7 +254,7 @@ export async function rejoindrePartie(code, partie, quand) {
   I.persos.clear(); I.apps.clear(); I.photo = null; I.g = { l: 0, d: 0, u: 0, e: 0 }; I.tpVu = 0; I.uiN = -1; I.titreN = -1; I.dlgN = -1;
   const lien = await rejoindre(code, {
     message: (pair, m) => messageInvite(m),
-    depart: () => { if (COOP.role === 'invite' && I.quand) I.quand.quitte('L\'hôte a fermé la partie.'); },
+    depart: () => { if (COOP.vaisseau) { fermerCoop(); return; } if (COOP.role === 'invite' && I.quand) I.quand.quitte('L\'hôte a fermé la partie.'); },
   });
   COOP.lien = lien;
   SPECTATEUR.voter = () => { if (COOP.lien) envoyerA(COOP.lien.pair, { t: 'passe' }, true); };
@@ -285,8 +289,9 @@ function messageInvite(m) {
     case 'ko': phaseInvite('ko'); break;
     case 'bilan': bilanEquipe(m.l || []); break;
     case 'pouvoir': debloquerPouvoir(m.id, { reseau: false }); break;
+    case 'sw': if (m.m && typeof m.m.t === 'string') recevoirSandwich(m.de, m.m); break;
     case 'fin': if (I.quand) I.quand.fin(m); break;
-    case 'quitte': if (I.quand) I.quand.quitte(m.raison || 'L\'hôte a quitté la partie.'); break;
+    case 'quitte': if (COOP.vaisseau) { fermerCoop(); toast('Le vaisseau de ton équipe s\'est déconnecté', '#ff5340'); break; } if (I.quand) I.quand.quitte(m.raison || 'L\'hôte a quitté la partie.'); break;
   }
 }
 function propsInvite(l) {
@@ -484,3 +489,37 @@ export function finInvite() {
 // un coéquipier change ses pouvoirs : l'hôte (qui les joue pour lui) le sait.
 POUV.annoncer = id => { if (COOP.role === 'hote' && COOP.G) COOP.G.diffuser({ t: 'pouvoir', id }, true); };
 POUV.envoyerPv = pv => { if (COOP.role === 'invite' && COOP.lien) envoyerA(COOP.lien.pair, { t: 'pv', pv }, true); };
+
+
+// ---- Le vaisseau en coop -------------------------------------------------------------
+// À la fin d'un chapitre, l'équipe ne se sépare plus : chacun rentre dans SON vaisseau
+// (sa sauvegarde, ses meubles), mais le lien reste ouvert. La cuisine des sandwichs se
+// joue alors à plusieurs : l'hôte lance le repas, les coéquipiers sont invités.
+// Le lien se ferme quand quelqu'un relance un chapitre ou quitte.
+const ID_HOTE = 'hote';
+function relaisCuisine(de, m) {
+  if (!m || typeof m.t !== 'string' || !m.t.startsWith('sw:')) return;
+  // l'hôte fait suivre aux autres, puis le joue chez lui
+  for (const q of M.distants) if (q.idNet !== de && q.pair) envoyerA(q.pair, { t: 'sw', de, m }, true);
+  recevoirSandwich(de, m);
+}
+export function passerAuVaisseau() {
+  if (!COOP.role) return;
+  COOP.vaisseau = true; COOP.lance = false; COOP.phase = null; phaseEnCours = null;
+  VOTE.total = () => 1; SPECTATEUR.voter = null; SPECTATEUR.ligne = null; CHOIX_SPECTATEUR.voter = null; M.surBilan = null; choixSpectateur(null);
+  M.reseau = null; M.evts.length = 0;
+  if (M.joueurs) M.joueurs = M.joueurs.filter(j => !j.distant);
+  const hote = COOP.role === 'hote';
+  Object.assign(SANDWICH_NET, {
+    actif: true, hote,
+    moi: hote ? ID_HOTE : COOP.monId,
+    envoyer(m) {
+      if (COOP.role === 'hote') { for (const q of M.distants) if (q.pair) envoyerA(q.pair, { t: 'sw', de: ID_HOTE, m }, true); }
+      else if (COOP.lien) envoyerA(COOP.lien.pair, { t: 'sw', m }, true);
+    },
+    joueurs: () => [{ qui: ID_HOTE, nom: (C.partie && C.partie.heros && C.partie.heros.nom) || COOP.hote || 'HÔTE' },
+      ...M.distants.map(q => ({ qui: q.idNet, nom: q.nom }))],
+    surInvitation: () => ouvrirCuisine(C.partie, () => {}),
+  });
+  toast('🍞 Vaisseau en coop : la cuisine se joue à plusieurs', '#ffd83a');
+}
