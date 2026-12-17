@@ -8,6 +8,7 @@
 // (core/mode-libre.js) : le match ne tourne pas dessous. Une seule exception,
 // le match de frisbee contre Don Kirkito, qui est un vrai match du jeu.
 // ---------------------------------------------------------------------------
+import { consommerRepas } from './sandwich.js';
 import { ModeLibre } from '../core/mode-libre.js';
 import { ctx, showScreen, $, W, H } from '../core/dom.js';
 import { G, Mouse } from '../game/state.js';
@@ -360,6 +361,7 @@ async function finCoopInvite(partie, m) {
   p.progression.finis = [...new Set([...p.progression.finis, nc])];
   p.progression.salle = null;
   for (const id of CHAPS[nc].ORDRE) debloquer(id, true);
+  consommerRepas(p);   // le bonus du sandwich en or ne dure qu'un chapitre
   sauver(p);
   viderDialogues(); objectif(''); barreBoss(null); modeCine(false);
   entrerVaisseau(FX);
@@ -556,6 +558,7 @@ async function finVaisseau($, n = 1) {
   const p = C.partie;
   p.progression.finis = [...new Set([...p.progression.finis, n])];
   p.progression.salle = null;
+  consommerRepas(p);   // le bonus du sandwich en or ne dure qu'un chapitre
   const { L, parler } = await import('./contexte.js');
   entrerVaisseau(FX);
   const j = M.joueur;
