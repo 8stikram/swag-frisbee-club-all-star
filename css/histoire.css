@@ -602,17 +602,17 @@
 /* ---- LES POUVOIRS : la barre des touches 1 à 5, en bas au centre ---- */
 #histoire .hPouvoirs{position:absolute;left:50%;bottom:2.2cqh;transform:translateX(-50%);display:flex;gap:.9cqh;pointer-events:none;z-index:2}
 #histoire.cine .hPouvoirs{display:none}
-#histoire .hSlot{--k:1;--pc:#35e0ff;position:relative;width:7.4cqh;height:7.4cqh;border:.45cqh solid var(--encre);border-radius:1.2cqh;background:linear-gradient(160deg,#1e2a48,#0d1222);
+#histoire .hPvSlot{--k:1;--pc:#35e0ff;position:relative;width:7.4cqh;height:7.4cqh;border:.45cqh solid var(--encre);border-radius:1.2cqh;background:linear-gradient(160deg,#1e2a48,#0d1222);
   box-shadow:.45cqh .45cqh 0 var(--encre);overflow:hidden;transform:skewX(-6deg)}
-#histoire .hSlot canvas{position:absolute;inset:.6cqh;width:calc(100% - 1.2cqh);height:calc(100% - 1.2cqh);image-rendering:pixelated;transform:skewX(6deg)}
-#histoire .hSlot > i{position:absolute;inset:0;background:conic-gradient(rgba(5,8,18,.78) calc((1 - var(--k)) * 360deg),transparent 0);transition:background .1s}
-#histoire .hSlot kbd{position:absolute;left:.3cqh;top:.2cqh;font:700 1.35cqh 'Chakra Petch',sans-serif;color:var(--encre);background:#fff;border-radius:.4cqh;padding:0 .45cqh;line-height:1.6cqh;transform:skewX(6deg)}
-#histoire .hSlot b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 2.4cqh 'Archivo Black',sans-serif;color:#fff;text-shadow:0 .25cqh 0 #000,0 0 .8cqh #000;transform:skewX(6deg)}
-#histoire .hSlot.vide{opacity:.35}
-#histoire .hSlot.vide kbd{opacity:.6}
-#histoire .hSlot.pret{border-color:var(--pc);box-shadow:.45cqh .45cqh 0 var(--encre),0 0 1.2cqh var(--pc)}
-#histoire .hSlot.pret::after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.35) 50%,transparent 60%);background-size:300% 100%;animation:pvBrille 2.2s infinite}
-#histoire .hSlot.actif{animation:pvActif .35s infinite alternate}
+#histoire .hPvSlot canvas{position:absolute;inset:.6cqh;width:calc(100% - 1.2cqh);height:calc(100% - 1.2cqh);image-rendering:pixelated;transform:skewX(6deg)}
+#histoire .hPvSlot > i{position:absolute;inset:0;background:conic-gradient(rgba(5,8,18,.78) calc((1 - var(--k)) * 360deg),transparent 0);transition:background .1s}
+#histoire .hPvSlot kbd{position:absolute;left:.3cqh;top:.2cqh;font:700 1.35cqh 'Chakra Petch',sans-serif;color:var(--encre);background:#fff;border-radius:.4cqh;padding:0 .45cqh;line-height:1.6cqh;transform:skewX(6deg)}
+#histoire .hPvSlot b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 2.4cqh 'Archivo Black',sans-serif;color:#fff;text-shadow:0 .25cqh 0 #000,0 0 .8cqh #000;transform:skewX(6deg)}
+#histoire .hPvSlot.vide{opacity:.35}
+#histoire .hPvSlot.vide kbd{opacity:.6}
+#histoire .hPvSlot.pret{border-color:var(--pc);box-shadow:.45cqh .45cqh 0 var(--encre),0 0 1.2cqh var(--pc)}
+#histoire .hPvSlot.pret::after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.35) 50%,transparent 60%);background-size:300% 100%;animation:pvBrille 2.2s infinite}
+#histoire .hPvSlot.actif{animation:pvActif .35s infinite alternate}
 @keyframes pvBrille{from{background-position:100% 0}to{background-position:-200% 0}}
 @keyframes pvActif{to{box-shadow:.45cqh .45cqh 0 var(--encre),0 0 2.2cqh var(--pc);transform:skewX(-6deg) translateY(-.4cqh)}}
 

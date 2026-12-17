@@ -712,7 +712,7 @@ function barreDOM() {
   if (barre && barre.isConnected) return barre;
   barre = document.createElement('div');
   barre.className = 'hPouvoirs';
-  for (let i = 0; i < 5; i++) barre.insertAdjacentHTML('beforeend', `<div class="hSlot" data-i="${i}"><canvas width="48" height="48"></canvas><i></i><kbd>${i + 1}</kbd><b></b></div>`);
+  for (let i = 0; i < 5; i++) barre.insertAdjacentHTML('beforeend', `<div class="hPvSlot" data-i="${i}"><canvas width="48" height="48"></canvas><i></i><kbd>${i + 1}</kbd><b></b></div>`);
   hud.appendChild(barre);
   dernier = '';
   return barre;
