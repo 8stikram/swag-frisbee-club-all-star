@@ -331,3 +331,8 @@ def disque_dans(nom):
 
 AU_SOL = [('a_terre', 'toutes'), ('plongeon', [-1]), ('plongeon', 'pas_dessous'), ('dash', 'pas_dessous'),
           ('lancer', 'pas_dessous')]
+
+
+# sa marche à lui (hd_marches.py), à la place de la foulée commune
+import hd_marches
+hd_marches.appliquer(ANIMS, TENIR, hd_marches.casse_noisette(bras, RP, RL), globals().get('vivant'))

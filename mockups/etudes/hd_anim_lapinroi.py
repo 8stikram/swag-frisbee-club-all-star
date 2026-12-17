@@ -169,3 +169,8 @@ def disque_dans(nom):
 # du dash, elle, est posée pile sur le sol
 AU_SOL = [('a_terre', 'toutes'), ('plongeon', [-1]), ('plongeon', 'pas_dessous'), ('dash', [2, 3, 4, 5]),
           ('dash', 'pas_dessous')]
+
+
+# sa marche à lui (hd_marches.py), à la place de la foulée commune
+import hd_marches
+hd_marches.appliquer(ANIMS, TENIR, hd_marches.lapinroi(bras, REPOS_BRAS['p'][0]), globals().get('vivant'))

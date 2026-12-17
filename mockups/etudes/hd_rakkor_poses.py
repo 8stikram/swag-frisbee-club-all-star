@@ -29,7 +29,7 @@ def poses(bras, cheffe):
     # lance pointée devant pour viser, puis tout le corps se déroule et lance.
     LANCER = [
         (0, P({'torse': -10, 'tete': -4, 'cuisse_p': -20, 'tibia_p': 10, 'cuisse_l': 16, 'tibia_l': 14, 'dos_corps': -8},
-              bras('l', -160, -120, -10), bras('p', 70, 160, -10), rot=-4, x=-2, sy=1.03)),
+              bras('l', -100, -112, -10), bras('p', -20, 192, -10), rot=-4, x=-2, sy=1.03)),
         (.3, P({'torse': 16, 'tete': 6, 'cuisse_p': -26, 'tibia_p': 14, 'cuisse_l': 22, 'tibia_l': 18, 'dos_corps': 16},
                bras('l', 10, 20, 18), bras('p', 130, 150, 18), rot=8, x=4, sx=1.05, sy=.95)),
         (.6, P({'torse': 12, 'tete': 4, 'cuisse_p': -22, 'tibia_p': 12, 'cuisse_l': 18, 'tibia_l': 14, 'dos_corps': 8},

@@ -94,20 +94,23 @@ def bras(cote, haut, avant, corps):
 
 def course(phi, tenir=False):
     s, c = math.sin(2 * math.pi * phi), math.cos(2 * math.pi * phi)
-    a_g, a_d = -24 * s, 24 * s
-    t_g, t_d = 8 + 40 * max(0, c), 8 + 40 * max(0, -c)
-    rot = 5
+    # le PAS LOURD d'armure : foulée plus courte, genoux qui plient à
+    # l'appui, et tout le métal qui se tasse à chaque pas posé
+    a_g, a_d = -20 * s, 20 * s
+    t_g, t_d = 14 + 30 * max(0, c), 14 + 30 * max(0, -c)
+    k = abs(s) ** 4
+    rot = 4
     ang = {
         'cuisse_g': a_g, 'tibia_g': t_g, 'pied_g': -.8 * (rot + a_g + t_g),
         'cuisse_d': a_d, 'tibia_d': t_d, 'pied_d': -.8 * (rot + a_d + t_d),
-        'torse': 4 + 2 * math.cos(4 * math.pi * phi),
+        'torse': 5 + 3 * k,
         'bras_d_haut': -18 * s, 'bras_d_avant': 8 * s,
     }
     # le bras gauche quitte le plastron et balance : devant quand la jambe
     # droite est devant, avant-bras replié vers l'avant, tendu vers l'arrière
     ang.update(bras('g', 100 + 30 * s, 70 + 42 * s, rot + ang['torse']))
     ang.update(pan_vole(.55, 4 * math.pi * phi))
-    pose = {'y': 2 * abs(s) - 1, 'rot': rot, 'angles': ang}
+    pose = {'y': round(-1 + 3 * k), 'rot': rot, 'angles': ang, 'sx': 1 + .04 * k, 'sy': 1 - .04 * k}
     if tenir: pose['angles'].update(TENIR)
     return pose
 
