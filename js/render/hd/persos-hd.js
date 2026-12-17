@@ -61,6 +61,12 @@ import { ALBERTO_TARGON_HD } from './donnees/alberto_targon.js';
 import { ALBERTO_BEAU_HD } from './donnees/alberto_beau.js';
 import { EDOUARD_BAVE_HD } from './donnees/edouard_bave.js';
 import { EDOUARD_OS_HD } from './donnees/edouard_os.js';
+// le Pôle Nord du chapitre 5 (mockups/etudes/hd_anim_<clé>.py : dessin et fiche dans le même fichier)
+import { BONHOMME_HD } from './donnees/bonhomme.js';
+import { LUTIN_HD } from './donnees/lutin.js';
+import { SOLDAT_PLOMB_HD } from './donnees/soldat_plomb.js';
+import { CASSE_NOISETTE_HD } from './donnees/casse_noisette.js';
+import { PERE_NOEL_HD } from './donnees/pere_noel.js';
 
 // Les trois autres Gardiens du Ch'Nord : le dessin HD de la Fricadelle,
 // repeint. Armure (W S T U V et q r s t u), plaques (c d e f g A) et lueur des
@@ -86,7 +92,8 @@ export const DONNEES = {
   marco: MARCO_HD, alberto: ALBERTO_HD, edouard: EDOUARD_HD, edouard_poulet: EDOUARD_POULET_HD, jinx: JINX_HD,
   rakkor: RAKKOR_HD, cheffe_rakkor: CHEFFE_RAKKOR_HD, taureau76: TAUREAU76_HD,
   mrfeast: MRFEAST_HD, batisseur: BATISSEUR_HD, hurleur: HURLEUR_HD, pompeur: POMPEUR_HD,
-  marco_targon: MARCO_TARGON_HD, marco_soude: MARCO_SOUDE_HD, marco_final: MARCO_FINAL_HD, alberto_targon: ALBERTO_TARGON_HD, alberto_beau: ALBERTO_BEAU_HD, edouard_bave: EDOUARD_BAVE_HD, edouard_os: EDOUARD_OS_HD
+  marco_targon: MARCO_TARGON_HD, marco_soude: MARCO_SOUDE_HD, marco_final: MARCO_FINAL_HD, alberto_targon: ALBERTO_TARGON_HD, alberto_beau: ALBERTO_BEAU_HD, edouard_bave: EDOUARD_BAVE_HD, edouard_os: EDOUARD_OS_HD,
+  bonhomme: BONHOMME_HD, lutin: LUTIN_HD, soldat_plomb: SOLDAT_PLOMB_HD, casse_noisette: CASSE_NOISETTE_HD, pere_noel: PERE_NOEL_HD
 };
 
 const SCALE = 1.6;                 // celui de render.js

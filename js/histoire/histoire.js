@@ -43,7 +43,7 @@ import {
 } from './coop.js';
 
 import { CHARS, ROSTER } from '../data/characters.js';
-import { tirer, texteCaisses } from './donnees/objets.js';
+import { tirer, texteCaisses, caisseConnue, CAISSES } from './donnees/objets.js';
 import {
   afficherHistoire, ecran, fermerEcrans, ecranOuvert, el, echapper, toucheDialogue, dialogueOuvert, viderDialogues, SPECTATEUR,
   fondu, toast, objectif, barreBoss, hud, modeCine, invite, couches,
@@ -607,42 +607,91 @@ async function finVaisseau($, n = 1) {
   cine(false);
   allerAuVaisseau();
 }
+// ---- L'écran de fin de chapitre ----------------------------------------------------------
+// Même D.A. que le combat (compteur de coups, carte de salle) : plaques blanches
+// penchées, trait d'encre épais, ombre franche, étiquettes jaunes. Le titre
+// claque, le rang tombe comme un tampon, les chiffres défilent, puis les
+// récompenses arrivent une par une.
+const FINS = {
+  1: { nom: 'AEROPOLIS', coul: '#35e0ff', boss: 'le boss', caisses: () => ['meuble', Math.random() < .5 ? 'armure' : 'bonus'],
+    jouables: ['neegy', 'kirkito', 'heros'], ultimes: ['meteore'],
+    gains: [['🗿', 'NEEGY ET DON KIRKITO', 'jouables en versus, ton héros aussi'], ['☄', 'PLUIE DE MÉTÉORES', 'nouvel ultime (menu pause du vaisseau)']] },
+  2: { nom: 'LE CH\'NORD', coul: '#ff7fd0', boss: 'le Gardien Éternel', caisses: () => ['nord', 'nord', Math.random() < .5 ? 'armure' : 'bonus'],
+    jouables: ['biere', 'vafc', 'maroilles'],
+    gains: [['🍺', 'LES TROIS GARDIENS', 'Bière, VAFC et Maroilles jouables en versus, avec leur Susano'], ['🌭', 'LA FRICADELLE', 'le Gardien Éternel rejoint le vaisseau']] },
+  3: { nom: 'L\'ÎLE DES LAPINS', coul: '#ffd83a', boss: 'le Lapin-Roi', caisses: () => ['lapins', 'lapins', 'bonus'],
+    jouables: ['maia', 'lapin', 'lapinroi'],
+    gains: [['✦', 'LUMINAE', 'jouable en versus, ultime LUMIÈRE DE LUMEN'], ['🐰', 'LAPIN CRÉTIN ET LAPIN-ROI', 'jouables en versus']] },
+  4: { nom: 'LE PROJET ALPHONSE', coul: '#5df08a', boss: 'Ducoe Bue', caisses: () => ['alphonse', 'alphonse', 'armure'],
+    jouables: ['triade'], trophee: 'piece_piltover',
+    gains: [['🐹', 'LA TRIADE', 'Marco, Alberto et Edouard jouables en versus'], ['🪙', 'TROPHÉE', 'la pièce d\'un centime de Piltover']] },
+  5: { nom: 'JINGLE BELLS', coul: '#ffd83a', boss: 'Jingle', caisses: () => ['bonus', 'armure', 'meuble'],
+    trophee: 'cloche_jingle',
+    gains: [['🔔', 'TROPHÉE', 'la petite cloche de Jingle'], ['📜', 'DETTE ANNULÉE', 'Marco ne doit plus rien au Pôle']] },
+};
+const COUL_RANG_FIN = { S: '#f5e63d', A: '#5df08a', B: '#35e0ff', C: '#c9ccd4' };
+function rangChapitre(p, n) {
+  const salles = ((CHAPS[n] && CHAPS[n].ORDRE) || []).length || 4;
+  const r = (p.stats.rangs || []).slice(-salles);
+  if (!r.length) return 'B';
+  const pts = { S: 3, A: 2, B: 1, C: 0 }, moy = r.reduce((a, l) => a + pts[l], 0) / r.length;
+  return moy >= 2.6 ? 'S' : moy >= 1.7 ? 'A' : moy >= .8 ? 'B' : 'C';
+}
 function recompenses(n = 1) {
-  const p = C.partie;
-  if (n === 2) return recompenses2();
-  if (n === 3) return recompenses3();
-  if (n === 4) return recompenses4();
-  if (n === 5) return recompenses5();
+  const p = C.partie, F = FINS[n] || FINS[1];
   const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
   const sansMourir = !(p.progression.mortsBoss > 0);
-  // 2 caisses d'Aeropolis : une meuble, une armure ou bonus
-  const gagnees = ['meuble', Math.random() < .5 ? 'armure' : 'bonus'];
+  const gagnees = F.caisses();
   p.caisses.push(...gagnees);
   if (sansMourir) p.heros.pointsBonus = (p.heros.pointsBonus || 0) + 3;
-  p.jouables = [...new Set([...(p.jouables || []), 'neegy', 'kirkito', 'heros'])];
-  p.ultimes = [...new Set([...(p.ultimes || []), 'meteore'])];
+  if (F.jouables) p.jouables = [...new Set([...(p.jouables || []), ...F.jouables])];
+  if (F.ultimes) p.ultimes = [...new Set([...(p.ultimes || []), ...F.ultimes])];
+  if (F.trophee) p.trophees = [...new Set([...(p.trophees || []), F.trophee])];
   sauver(p);
   brancherJouables();
-  const t = Math.round((p.tempsJeu - d.tempsJeu) / 60);
+  const minutes = Math.max(1, Math.round((p.tempsJeu - d.tempsJeu) / 60));
+  const rang = rangChapitre(p, n);
+  const stats = [
+    ['DÉGÂTS', Math.round(p.stats.degatsInfliges - d.degatsInfliges), ''],
+    ['PV PERDUS', Math.round(p.stats.degatsRecus - d.degatsRecus), ''],
+    ['K.O.', p.stats.ennemis - d.ennemis, ''],
+    ['TEMPS', minutes, ' MIN'],
+  ];
+  // les caisses identiques sont regroupées : « ×2 »
+  const nb = {}; for (const t of gagnees) { const c = caisseConnue(t); nb[c] = (nb[c] || 0) + 1; }
+  let i = 0;
+  const carte = (html, coul, cls = '') => `<div class="hFcCarte ${cls}" style="--c:${coul};--i:${i++}">${html}</div>`;
+  const cartes = [
+    ...Object.entries(nb).map(([t, k]) => carte(`<i>${CAISSES[t].embleme}</i><b>${CAISSES[t].nom}</b><small>à ouvrir au vaisseau</small>${k > 1 ? `<em>×${k}</em>` : ''}`, CAISSES[t].couleur)),
+    ...F.gains.map(([ic, nom, txt]) => carte(`<i>${ic}</i><b>${nom}</b><small>${txt}</small>`, F.coul)),
+    carte(sansMourir ? `<i>★</i><b>+3 POINTS</b><small>${F.boss} battu sans tomber</small>` : `<i>✕</i><b>PAS DE BONUS</b><small>tombé contre ${F.boss}</small>`, sansMourir ? '#5df08a' : '#8a8f9c', sansMourir ? '' : 'rate'),
+  ];
   return new Promise(r => {
-    const e = ecran(`<div class="hFin" style="gap:2.4cqh">
-      <div class="gros" style="font-size:6cqh;text-shadow:.6cqh .6cqh 0 #111318,0 0 3cqh rgba(53,224,255,.7)">FIN DU CHAPITRE 1</div>
-      <div class="hStatsFin">
-        <div><span>DÉGÂTS INFLIGÉS</span>${Math.round(p.stats.degatsInfliges - d.degatsInfliges)}</div>
-        <div><span>DÉGÂTS PRIS</span>${Math.round(p.stats.degatsRecus - d.degatsRecus)}</div>
-        <div><span>ENNEMIS VAINCUS</span>${p.stats.ennemis - d.ennemis}</div>
-        <div><span>TEMPS</span>${t} min</div>
+    const e = ecran(`<div class="hFc" style="--chap:${F.coul}">
+      <div class="hFcBande"></div>
+      <div class="hFcTete">
+        <div class="hFcTag">CHAPITRE ${n}</div>
+        <div class="hFcTitre">${F.nom}</div>
+        <div class="hFcTampon">TERMINÉ</div>
       </div>
-      <div class="hCarte" style="text-align:left;font:700 2cqh 'Chakra Petch';line-height:1.6">
-        📦 ${texteCaisses(gagnees)} — à ouvrir à la machine à caisses du vaisseau<br>
-        🗿 <b>NEEGY</b> et 🎩 <b>DON KIRKITO</b> jouables en versus — ton héros aussi<br>
-        ☄ Nouvel ultime : PLUIE DE MÉTÉORES (à choisir dans le menu pause du vaisseau)<br>
-        ${sansMourir ? '★ Boss battu sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre le boss)'}
-      </div>
-      <div class="pts"></div>
-      <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');
-    const pts = e.querySelector('.pts');
-    choisirPoints(pts, p);
+      <div class="hFcRang" style="--r:${COUL_RANG_FIN[rang]}"><span>RANG</span><b>${rang}</b></div>
+      <div class="hFcStats">${stats.map(([l, v, u], k) => `<div class="hFcStat" style="--i:${k}"><span>${l}</span><b data-v="${v}" data-u="${u}">0${u}</b></div>`).join('')}</div>
+      <div class="hFcSous">RÉCOMPENSES</div>
+      <div class="hFcCartes">${cartes.join('')}</div>
+      <div class="pts hFcPts"></div>
+      <button class="hBtn jaune ok hFcOk">CONTINUER ►</button>
+    </div>`, 'transparent');
+    // les chiffres qui défilent
+    const t0 = performance.now();
+    const compter = () => {
+      if (!e.isConnected) return;
+      const k = Math.min(1, Math.max(0, (performance.now() - t0 - 700) / 900)), ease = 1 - Math.pow(1 - k, 3);
+      for (const b of e.querySelectorAll('.hFcStat b')) b.textContent = Math.round(+b.dataset.v * ease) + b.dataset.u;
+      if (k < 1) requestAnimationFrame(compter);
+    };
+    requestAnimationFrame(compter);
+    setTimeout(() => sfx(rang === 'S' ? 'perfect' : 'select'), 520);
+    choisirPoints(e.querySelector('.pts'), p);
     e.querySelector('.ok').onclick = () => { sfx('select'); fermerEcrans(); r(); };
   });
 }
@@ -675,149 +724,6 @@ function choisirPoints(pts, p) {
   rendre();
 }
 
-// Les récompenses du chapitre 4 : 3 caisses, la Triade jouable en versus, la pièce d'Alphonse
-function recompenses5() {
-  const p = C.partie;
-  const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
-  const sansMourir = !(p.progression.mortsBoss > 0);
-  // les caisses du Projet Alphonse (meubles, armures et bonus du monde), plus une armure
-  const gagnees = ['bonus', 'armure', 'meuble'];
-  p.caisses.push(...gagnees);
-  if (sansMourir) p.heros.pointsBonus = (p.heros.pointsBonus || 0) + 3;
-  p.trophees = [...new Set([...(p.trophees || []), 'cloche_jingle'])];
-  sauver(p);
-  brancherJouables();
-  const t = Math.round((p.tempsJeu - d.tempsJeu) / 60);
-  return new Promise(r => {
-    const e = ecran(`<div class="hFin" style="gap:2.4cqh">
-      <div class="gros" style="font-size:6cqh;text-shadow:.6cqh .6cqh 0 #111318,0 0 3cqh rgba(255,216,58,.7)">FIN DU CHAPITRE 5</div>
-      <div class="hStatsFin">
-        <div><span>DÉGÂTS INFLIGÉS</span>${Math.round(p.stats.degatsInfliges - d.degatsInfliges)}</div>
-        <div><span>DÉGÂTS PRIS</span>${Math.round(p.stats.degatsRecus - d.degatsRecus)}</div>
-        <div><span>ENNEMIS VAINCUS</span>${p.stats.ennemis - d.ennemis}</div>
-        <div><span>TEMPS</span>${t} min</div>
-      </div>
-      <div class="hCarte" style="text-align:left;font:700 2cqh 'Chakra Petch';line-height:1.6">
-        📦 ${texteCaisses(gagnees)} — à ouvrir à la machine à caisses du vaisseau<br>
-                🔔 Trophée : la petite cloche de Jingle (la dette de Marco est annulée)<br>
-        ${sansMourir ? '★ Jingle libéré sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre Jingle)'}
-      </div>
-      <div class="pts"></div>
-      <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');
-    const pts = e.querySelector('.pts');
-    choisirPoints(pts, p);
-    e.querySelector('.ok').onclick = () => { sfx('select'); fermerEcrans(); r(); };
-  });
-}
-
-
-function recompenses4() {
-  const p = C.partie;
-  const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
-  const sansMourir = !(p.progression.mortsBoss > 0);
-  // les caisses du Projet Alphonse (meubles, armures et bonus du monde), plus une armure
-  const gagnees = ['alphonse', 'alphonse', 'armure'];
-  p.caisses.push(...gagnees);
-  if (sansMourir) p.heros.pointsBonus = (p.heros.pointsBonus || 0) + 3;
-  p.jouables = [...new Set([...(p.jouables || []), 'triade'])];
-  p.trophees = [...new Set([...(p.trophees || []), 'piece_piltover'])];
-  sauver(p);
-  brancherJouables();
-  const t = Math.round((p.tempsJeu - d.tempsJeu) / 60);
-  return new Promise(r => {
-    const e = ecran(`<div class="hFin" style="gap:2.4cqh">
-      <div class="gros" style="font-size:6cqh;text-shadow:.6cqh .6cqh 0 #111318,0 0 3cqh rgba(160,80,255,.7)">FIN DU CHAPITRE 4</div>
-      <div class="hStatsFin">
-        <div><span>DÉGÂTS INFLIGÉS</span>${Math.round(p.stats.degatsInfliges - d.degatsInfliges)}</div>
-        <div><span>DÉGÂTS PRIS</span>${Math.round(p.stats.degatsRecus - d.degatsRecus)}</div>
-        <div><span>ENNEMIS VAINCUS</span>${p.stats.ennemis - d.ennemis}</div>
-        <div><span>TEMPS</span>${t} min</div>
-      </div>
-      <div class="hCarte" style="text-align:left;font:700 2cqh 'Chakra Petch';line-height:1.6">
-        📦 ${texteCaisses(gagnees)} — à ouvrir à la machine à caisses du vaisseau<br>
-        🐹 <b>LA TRIADE</b> jouable en versus : Marco, Alberto et Edouard, l'ultime les fait tourner<br>
-        🪙 Trophée : la pièce d'un centime de Piltover<br>
-        ${sansMourir ? '★ Ducoe Bue battu sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre Ducoe Bue)'}
-      </div>
-      <div class="pts"></div>
-      <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');
-    const pts = e.querySelector('.pts');
-    choisirPoints(pts, p);
-    e.querySelector('.ok').onclick = () => { sfx('select'); fermerEcrans(); r(); };
-  });
-}
-
-// Les récompenses du chapitre 3 : 3 caisses, Luminae et les lapins jouables en versus
-function recompenses3() {
-  const p = C.partie;
-  const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
-  const sansMourir = !(p.progression.mortsBoss > 0);
-  // les caisses lapines (meubles, armures et bonus de l'île), plus une caisse bonus
-  const gagnees = ['lapins', 'lapins', 'bonus'];
-  p.caisses.push(...gagnees);
-  if (sansMourir) p.heros.pointsBonus = (p.heros.pointsBonus || 0) + 3;
-  p.jouables = [...new Set([...(p.jouables || []), 'maia', 'lapin', 'lapinroi'])];
-  sauver(p);
-  brancherJouables();
-  const t = Math.round((p.tempsJeu - d.tempsJeu) / 60);
-  return new Promise(r => {
-    const e = ecran(`<div class="hFin" style="gap:2.4cqh">
-      <div class="gros" style="font-size:6cqh;text-shadow:.6cqh .6cqh 0 #111318,0 0 3cqh rgba(255,232,160,.7)">FIN DU CHAPITRE 3</div>
-      <div class="hStatsFin">
-        <div><span>DÉGÂTS INFLIGÉS</span>${Math.round(p.stats.degatsInfliges - d.degatsInfliges)}</div>
-        <div><span>DÉGÂTS PRIS</span>${Math.round(p.stats.degatsRecus - d.degatsRecus)}</div>
-        <div><span>ENNEMIS VAINCUS</span>${p.stats.ennemis - d.ennemis}</div>
-        <div><span>TEMPS</span>${t} min</div>
-      </div>
-      <div class="hCarte" style="text-align:left;font:700 2cqh 'Chakra Petch';line-height:1.6">
-        📦 ${texteCaisses(gagnees)} — à ouvrir à la machine à caisses du vaisseau<br>
-        ✦ <b>LUMINAE</b> jouable en versus, avec son ultime LUMIÈRE DE LUMEN<br>
-        🐰 <b>LE LAPIN CRÉTIN</b> et 👑 <b>LE LAPIN-ROI</b> jouables en versus<br>
-        ${sansMourir ? '★ Lapin-Roi battu sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre le Lapin-Roi)'}
-      </div>
-      <div class="pts"></div>
-      <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');
-    const pts = e.querySelector('.pts');
-    choisirPoints(pts, p);
-    e.querySelector('.ok').onclick = () => { sfx('select'); fermerEcrans(); r(); };
-  });
-}
-
-// Les récompenses du chapitre 2 : 3 caisses, les trois Gardiens jouables en versus
-function recompenses2() {
-  const p = C.partie;
-  const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
-  const sansMourir = !(p.progression.mortsBoss > 0);
-  // les caisses du Ch'Nord (meubles, armures et bonus du monde), plus une armure ou un bonus
-  const gagnees = ['nord', 'nord', Math.random() < .5 ? 'armure' : 'bonus'];
-  p.caisses.push(...gagnees);
-  if (sansMourir) p.heros.pointsBonus = (p.heros.pointsBonus || 0) + 3;
-  p.jouables = [...new Set([...(p.jouables || []), 'biere', 'vafc', 'maroilles'])];
-  sauver(p);
-  brancherJouables();
-  const t = Math.round((p.tempsJeu - d.tempsJeu) / 60);
-  return new Promise(r => {
-    const e = ecran(`<div class="hFin" style="gap:2.4cqh">
-      <div class="gros" style="font-size:6cqh;text-shadow:.6cqh .6cqh 0 #111318,0 0 3cqh rgba(255,127,208,.7)">FIN DU CHAPITRE 2</div>
-      <div class="hStatsFin">
-        <div><span>DÉGÂTS INFLIGÉS</span>${Math.round(p.stats.degatsInfliges - d.degatsInfliges)}</div>
-        <div><span>DÉGÂTS PRIS</span>${Math.round(p.stats.degatsRecus - d.degatsRecus)}</div>
-        <div><span>ENNEMIS VAINCUS</span>${p.stats.ennemis - d.ennemis}</div>
-        <div><span>TEMPS</span>${t} min</div>
-      </div>
-      <div class="hCarte" style="text-align:left;font:700 2cqh 'Chakra Petch';line-height:1.6">
-        📦 ${texteCaisses(gagnees)} — à ouvrir à la machine à caisses du vaisseau<br>
-        🍺 <b>GARDIEN DE LA BIÈRE</b>, ⚽ <b>GARDIEN DU VAFC</b> et 🧀 <b>GARDIEN DU MAROILLES</b> jouables en versus, avec leur Susano<br>
-        🌭 Le <b>GARDIEN ÉTERNEL DE LA FRICADELLE</b> rejoint le vaisseau<br>
-        ${sansMourir ? '★ Gardien Éternel battu sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre le Gardien Éternel)'}
-      </div>
-      <div class="pts"></div>
-      <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');
-    const pts = e.querySelector('.pts');
-    choisirPoints(pts, p);
-    e.querySelector('.ok').onclick = () => { sfx('select'); fermerEcrans(); r(); };
-  });
-}
 
 // ---- La pause ------------------------------------------------------------------------------
 function ouvrirPause() {

@@ -26,7 +26,7 @@ import { W, H, PAL, C, GLACE, OR, ACIER, ROUGE, texte, halo, forme, vignette, om
 
 export const BORNES = [50, 262, 910, 588];
 export const SORTIE = null;
-export const OBSTACLES = [[124, 360, 176, 374], [784, 360, 836, 374], [84, 500, 136, 514]];   // les challengers gelés
+export const OBSTACLES = [];
 
 const SOL = 250;
 const ROSE = { x: 480, y: 112, r: 78 };
@@ -67,21 +67,44 @@ function peindreRosace(t) {
       } else c = VERRES[(Math.floor((a + Math.PI) / (Math.PI / 6)) + (d > R * .78 ? 3 : 0)) % VERRES.length];
     }
     t.pt(x, y, c);
+    // la lumière passe mieux au milieu de chaque verre : un léger voile clair
+    if (c !== C.k && c !== C.m3 && d > R * .58 && ((x + y) & 1) && hacher(x, y, 90) < .35) t.teinte(x, y, PAL, C.w, .3);
   }
-  halo(t, cx, cy, R + 40, C.g4, .25, 1);
+  // l'encadrement : un anneau de glace taillée avec ses claveaux
+  for (let a = 0; a < 360; a += 1) {
+    const an = a * Math.PI / 180;
+    for (let r = R + 1; r < R + 9; r++) {
+      const x = Math.round(cx + Math.cos(an) * r), y = Math.round(cy + Math.sin(an) * r);
+      const joint = a % 20 < 1.2;
+      t.pt(x, y, joint ? C.g1 : r === R + 1 ? C.k : (Math.cos(an + 2.2) > 0 ? C.g4 : C.g2));
+    }
+  }
+  halo(t, cx, cy, R + 50, C.g4, .22, 1);
 }
-function peindreCloche(t, cx, cy, s, ombre = 1) {
+function peindreCloche(t, cx, cy, s, ombre = 1, battant = 0) {
   const h = 80 * s, wb = 46 * s;
+  // le battant, qui dépasse sous la bouche et suit le balancement à contretemps
+  const bx = Math.round(cx + battant * 10 * s), by = Math.round(cy + h + 6 * s);
+  t.vl(cx, cy + h * .4, by - 3, C.m2); t.rect(bx - 3 * s, by - 3 * s, 6 * s + 1, 6 * s + 1, C.m3); t.pt(bx - 1, by - 2, C.m5);
   forme(t, cx - wb - 4, cy - 4, cx + wb + 4, cy + h + 10, (x, y) => {
     const v0 = (y - cy) / h, u = (x - cx) / wb;
     if (v0 < 0) return 0;
     const larg = v0 < .15 ? .35 + v0 * 1.2 : v0 < .85 ? .55 + (v0 - .15) * .5 : 1 - (v0 - .85) * .2;
     if (Math.abs(u) > larg || v0 > 1.02) return 0;
-    let v = 150 - u * 90 + (v0 > .85 ? 30 : 0) + (Math.abs(v0 - .3) < .03 || Math.abs(v0 - .82) < .03 ? -60 : 0);
+    const n = u / larg;                                                // -1..1 sur la largeur
+    if (v0 > .94 && Math.abs(n) < .86) return C.o1;                    // la bouche, sombre
+    // modelé d'un métal rond : lumière à gauche, reflet vif, bord droit sombre
+    let v = 175 - n * 95 - Math.max(0, n - .6) * 120 + Math.exp(-(((n + .45) / .12) ** 2)) * 90;
+    if (Math.abs(v0 - .3) < .025 || Math.abs(v0 - .82) < .025) v -= 70; // les cordons moulés
+    if (Math.abs(v0 - .3) < .05 && Math.abs(v0 - .3) >= .025) v += 25;
+    if (v0 > .85) v += 20;
     v *= ombre;
     return OR.proche(v * 1.1, v * .85, v * .4);
   }, C.o1);
-  t.rect(cx - 6 * s, cy - 10 * s, 12 * s, 10 * s, C.o2);              // l'anse
+  // le joug en fer, boulonné
+  t.rect(cx - 10 * s, cy - 8 * s, 20 * s + 1, 6 * s, C.m2); t.hl(cx - 10 * s, cx + 10 * s, cy - 8 * s, C.m4);
+  t.rect(cx - 4 * s, cy - 14 * s, 8 * s + 1, 7 * s, C.m3);
+  t.pt(cx - 7 * s, cy - 5 * s, C.m5); t.pt(cx + 7 * s, cy - 5 * s, C.m5);
 }
 function peindreSol(t) {
   for (let y = SOL; y < H; y++) for (let x = 0; x < W; x++) {
@@ -96,61 +119,49 @@ function peindreSol(t) {
     if (Math.abs(fbm(x * .03, y * .05, 3, 85) - .5) < .004) v += 40;  // rayures du patin
     t.px[y * W + x] = GLACE.tramer(v * .62, v * .85, v * 1.18, x, y, 1.6);
   }
-  t.hl(0, W - 1, SOL, C.g4); t.hl(0, W - 1, SOL + 1, C.g2);
+  // le soubassement : une marche de glace, et le pied de chaque pilier
+  for (let y = SOL - 10; y < SOL + 2; y++) for (let x = 0; x < W; x++) {
+    const px = ((x % 160) + 160) % 160, base = px > -6 && px < 32 && y >= SOL - 10;
+    let v = y < SOL - 8 ? 150 : y > SOL - 1 ? 50 : 95 + (fbm(x * .05, y * .2, 2, 91) - .5) * 30;
+    if (base && px < 32) v += 18 - Math.abs(px - 13) * 1.5;
+    t.px[y * W + x] = GLACE.tramer(v * .6, v * .85, v * 1.25, x, y, 1.6);
+  }
+  t.hl(0, W - 1, SOL - 10, C.g4);
   // le sceau du Croupier : un cercle de maillons gravé, des pips de cartes
   const sx = 480, sy = 420;
-  for (let a = 0; a < 64; a++) {
-    const an = a / 64 * Math.PI * 2, x = Math.round(sx + Math.cos(an) * 150), y = Math.round(sy + Math.sin(an) * 52);
-    t.rect(x - 2, y - 1, 5, 3, a & 1 ? C.m4 : C.m2); t.pt(x, y, C.n1);
+  for (let a = 0; a < 720; a++) {
+    const an = a / 720 * Math.PI * 2;
+    for (const rr of [158, 142]) { const x = Math.round(sx + Math.cos(an) * rr), y = Math.round(sy + Math.sin(an) * rr * .347); t.teinte(x, y, PAL, C.n1, .45); t.teinte(x, y + 1, PAL, C.g4, .35); }
   }
-  for (const [k, c] of [[0, C.r3], [1, C.k], [2, C.r3], [3, C.k]]) {
+  for (let a = 0; a < 48; a++) {
+    const an = a / 48 * Math.PI * 2, x = Math.round(sx + Math.cos(an) * 150), y = Math.round(sy + Math.sin(an) * 52);
+    if (a & 1) { t.rect(x - 3, y - 1, 7, 3, C.m2); t.hl(x - 2, x + 2, y - 1, C.m4); t.pt(x, y, C.m1); }
+    else { t.rect(x - 1, y - 2, 3, 5, C.m3); t.pt(x, y - 1, C.m5); }
+  }
+  // les quatre enseignes : coeur, pique, carreau, trèfle
+  const ENS = [['..x.x..', '.xxxxx.', '..xxx..', '...x...'], ['...x...', '..xxx..', '.xxxxx.', '...x...'], ['...x...', '..xxx..', '..xxx..', '...x...'], ['..x.x..', '.xxxxx.', '...x...', '..xxx..']];
+  ENS.forEach((m, k) => {
     const an = k * Math.PI / 2 + Math.PI / 4, x = Math.round(sx + Math.cos(an) * 100), y = Math.round(sy + Math.sin(an) * 34);
-    t.rect(x - 3, y - 3, 7, 7, c); t.pt(x, y, C.w);
-  }
+    const c = k % 2 ? C.k : C.r3;
+    m.forEach((l, j) => [...l].forEach((ch, i) => { if (ch === 'x') { t.rect(x - 7 + i * 2, y - 4 + j * 2, 2, 2, c); } }));
+    t.pt(x - 3, y - 2, C.w);
+  });
   texte(t, 'LA MAISON GAGNE TOUJOURS', sx - 94, sy - 5, C.g4, 2, C.g1);
 }
-// Les anciens challengers de Jingle, figés dans des blocs de glace, et ce
-// qui traîne dans l'arène : jetons du Croupier, éclat de cloche, bannières
-function peindreArene(t) {
-  const STATUES = [[150, 330, 0], [810, 330, 1], [110, 470, 2]];
-  for (const [sx, sy, i] of STATUES) {
-    ombreSol(t, sx, sy + 40, 34, 8, .55, C.n0);
-    forme(t, sx - 26, sy - 50, sx + 26, sy + 40, (x, y) => {
-      const u = (x - sx) / 26, v = (y - sy + 50) / 90;
-      if (Math.abs(u) > 1 - Math.max(0, .2 - v) * 2) return 0;
-      // la silhouette prise dedans : un chevalier, un boxeur, un cuisinier
-      const tete = Math.hypot(x - sx, y - (sy - 28)) < 7, corps = Math.abs(x - sx) < 9 - (i === 1 ? -3 : 0) && y > sy - 21 && y < sy + 12, jambes = Math.abs(Math.abs(x - sx) - 5) < 3 && y >= sy + 12 && y < sy + 36;
-      const bras = i === 0 ? (y > sy - 20 && y < sy - 14 && x > sx && x < sx + 22) : i === 1 ? (Math.hypot(x - sx - 14, y - sy + 18) < 5 || Math.hypot(x - sx + 14, y - sy + 18) < 5) : (y > sy - 22 && y < sy - 16 && Math.abs(x - sx) < 20);
-      const dedans = tete || corps || jambes || bras;
-      let val = 150 - u * 60 + (dedans ? -70 : 0) + (Math.abs(u + .5) < .06 ? 60 : 0);
-      return GLACE.proche(val * .62, val * .86, val * 1.2);
-    }, C.g1);
-    // le chapeau ou le casque du prisonnier
-    if (i === 0) t.rect(sx - 6, sy - 40, 12, 5, C.m3); else if (i === 2) t.rect(sx - 5, sy - 44, 10, 8, C.i6);
-  }
-  // les plaques au pied des statues
-  texte(t, 'DEFI 4021', 126, 376, C.g3); texte(t, 'DEFI 7777', 786, 376, C.g3);
-  // les piles de jetons du Croupier, éparpillées
-  for (let i = 0; i < 9; i++) {
-    const x = 300 + Math.floor(hacher(i, 0, 87) * 360), y = 500 + Math.floor(hacher(i, 1, 87) * 70), n = 1 + Math.floor(hacher(i, 2, 87) * 5);
-    if (Math.abs(x - 480) < 60 && Math.abs(y - 420) < 50) continue;
-    ombreSol(t, x + 5, y + 3, 9, 3, .5, C.n0);
-    for (let k = 0; k < n; k++) { const c = [C.r3, C.k, C.o4][(i + k) % 3]; t.rect(x, y - k * 3, 11, 3, c); t.hl(x + 1, x + 9, y - k * 3, C.w); t.pt(x + 3, y - k * 3 + 1, C.w); t.pt(x + 7, y - k * 3 + 1, C.w); }
-  }
-  // un éclat de cloche fendue, planté dans la glace
-  ombreSol(t, 640, 520, 40, 8, .55, C.n0);
-  forme(t, 604, 470, 676, 520, (x, y) => { const u = (x - 640) / 36, v = (y - 470) / 50; if (v < Math.abs(u) * .9 - .1 || (x - 604) * .6 > (520 - y) + 30) return 0; return OR.proche(170 - u * 80 - v * 40, 130, 50); }, C.o1);
-  // les bannières de Jingle (une cloche brodée), entre les piliers
-  for (const bx of [338, 622]) {
-    forme(t, bx - 20, 20, bx + 20, 140, (x, y) => { if (y > 128 && Math.abs(x - bx) > (140 - y)) return 0; const v = 150 - Math.abs(x - bx) * 2 + (Math.abs(x - bx) > 16 ? 60 : 0); return Math.abs(x - bx) > 16 ? C.o3 : ROUGE.proche(v, v * .25, v * .3); });
-    for (let y = 0; y < 22; y++) { const w = 3 + Math.round(y * .4); t.hl(bx - w, bx + w, 60 + y, C.o4); }
-    t.hl(bx - 14, bx + 14, 82, C.o3); t.rect(bx - 2, 84, 5, 4, C.o4);
-  }
-}
 function peindreCierges(t) {
-  for (const cx of [60, 900]) for (let k = 0; k < 5; k++) {
-    const x = cx + (k - 2) * 10, h = 18 + ((k * 7) % 5) * 6, y = SOL + 30 - h;
-    t.rect(x - 2, y, 5, h, C.i7); t.vl(x + 2, y, y + h, C.i4); t.pt(x - 2, y + 3, C.w);
+  for (const cx of [60, 900]) {
+    ombreSol(t, cx, SOL + 34, 32, 6, .5, C.n0);
+    halo(t, cx, SOL + 30, 46, C.l3, .12, .35);
+    // le chandelier : un plateau de fer sur trois pieds
+    t.rect(cx - 28, SOL + 28, 57, 4, C.m2); t.hl(cx - 28, cx + 28, SOL + 28, C.m4);
+    for (const d of [-22, 0, 22]) t.rect(cx + d - 1, SOL + 32, 3, 3, C.m1);
+    for (let k = 0; k < 5; k++) {
+      const x = cx + (k - 2) * 10, h = 18 + ((k * 7) % 5) * 6, y = SOL + 28 - h;
+      t.rect(x - 2, y, 5, h, C.i7); t.vl(x + 2, y, y + h - 1, C.i5); t.vl(x - 2, y, y + h - 1, C.w);
+      // la cire qui a coulé
+      const cl = 3 + (k * 5) % 7; t.vl(x + (k & 1 ? 2 : -2), y, y + cl, C.w); t.pt(x + (k & 1 ? 2 : -2), y + cl + 1, C.i7);
+      t.hl(x - 2, x + 2, y, C.i5);
+    }
   }
 }
 // Ce qui bouge : les cloches qui se balancent, la grande cloche, les rayons
@@ -162,35 +173,14 @@ function cloches(t, temps) {
     const ax = K.x, ay = 0;
     const L = K.y;
     const bx = ax + Math.sin(a) * L, by = ay + Math.cos(a) * L;
-    for (let k = 0; k < L; k += 4) { const x = Math.round(ax + Math.sin(a) * k), y = Math.round(ay + Math.cos(a) * k); t.rect(x - 1, y, 3, 3, (k >> 2) & 1 ? C.m4 : C.m2); }
-    peindreCloche(t, Math.round(bx), Math.round(by), K.s);
+    for (let k = 0; k < L - 12 * K.s; k += 6) {
+      const x = Math.round(ax + Math.sin(a) * k), y = Math.round(ay + Math.cos(a) * k);
+      if ((k / 6) & 1) { t.rect(x - 1, y, 3, 6, C.m1); t.vl(x, y + 1, y + 4, C.m4); }
+      else { t.rect(x - 2, y + 1, 5, 4, C.m2); t.hl(x - 1, x + 1, y + 1, C.m5); t.pt(x, y + 3, C.n0); }
+    }
+    peindreCloche(t, Math.round(bx), Math.round(by), K.s, 1, -Math.sin(temps * .9 + i * 1.3 - .6));
     halo(t, bx - 10 * K.s, by + 30 * K.s, 30 * K.s, C.o5, .25 + .15 * Math.sin(temps * 2 + i), 1);
   }
-}
-// Le reflet des cloches dans la glace du sol
-function reflets(t, temps) {
-  for (let i = 0; i < CLOCHES.length; i++) {
-    const K = CLOCHES[i], a = Math.sin(temps * .9 + i * 1.3) * .12, bx = K.x + Math.sin(a) * K.y;
-    const ry = SOL + 30;
-    for (let y = 0; y < 40 * K.s; y++) for (let x = -24 * K.s; x < 24 * K.s; x++) if (((x + y) & 1) && Math.abs(x) < (12 + y * .5) * K.s) t.teinte(Math.round(bx + x), ry + y, PAL, C.o4, .22 * (1 - y / (40 * K.s)));
-  }
-}
-// Premier plan : des stalactites qui pendent en haut, des éclats de glace en bas
-let AVANT = null;
-function avant(t) {
-  if (!AVANT) {
-    AVANT = new Toile(W, H);
-    for (let i = 0; i < 40; i++) {
-      const x = Math.floor(hacher(i, 0, 88) * W), L = 10 + Math.floor(hacher(i, 1, 88) * 40) * (x < 200 || x > 760 ? 1 : .4);
-      for (let k = 0; k < L; k++) { const w = Math.max(0, Math.round((1 - k / L) * 4)); for (let d = -w; d <= w; d++) AVANT.pt(x + d, k, d < -1 ? C.g4 : d > 1 ? C.g1 : C.g3); }
-    }
-    for (const [x0, h] of [[0, 60], [880, 70]]) for (let k = 0; k < 6; k++) {
-      const cx = x0 + k * 14 + 8, top = H - h + Math.floor(hacher(k, x0, 89) * 30);
-      for (let y = top; y < H; y++) { const w = Math.round((y - top) * .3) + 1; for (let d = -w; d <= w; d++) AVANT.pt(cx + d, y, d < 0 ? C.g4 : C.g2); }
-    }
-  }
-  const a = AVANT.px, d = t.px;
-  for (let i = 0; i < a.length; i++) if (a[i]) d[i] = a[i];
 }
 function rayons(t, temps) {
   for (let r = 0; r < 5; r++) {
@@ -212,7 +202,7 @@ function givre(t, temps) {
 }
 function flammes(t, temps) {
   for (const cx of [60, 900]) for (let k = 0; k < 5; k++) {
-    const x = cx + (k - 2) * 10, h = 18 + ((k * 7) % 5) * 6, y = SOL + 30 - h;
+    const x = cx + (k - 2) * 10, h = 18 + ((k * 7) % 5) * 6, y = SOL + 28 - h;
     const f = Math.sin(temps * 14 + k * 3) > 0 ? 1 : 0;
     t.pt(x, y - 1, C.k); t.rect(x - 1, y - 5 - f, 3, 3, C.l3); t.pt(x, y - 6 - f, C.l4); t.pt(x, y - 3, C.w);
     halo(t, x, y - 4, 14, C.l3, .3, 1);
@@ -226,7 +216,6 @@ function peindreFond() {
   peindreRosace(t);
   // la très grande cloche, en haut, sombre, immobile (elle n'a pas sonné depuis mille ans)
   peindreSol(t);
-  peindreArene(t);
   peindreCierges(t);
   vignette(t, C.n0, .3);
   FOND = t;
@@ -236,12 +225,10 @@ export function creer() {
   const t = new Toile(W, H);
   function image(temps) {
     t.copier(FOND);
-    reflets(t, temps);
     rayons(t, temps);
     cloches(t, temps);
     flammes(t, temps);
     givre(t, temps);
-    avant(t);
     return t;
   }
   return { image };

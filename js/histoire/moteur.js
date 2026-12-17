@@ -943,12 +943,8 @@ export function dessinerMonde(g = ctx) {
   }
   g.globalAlpha = 1;
   dessinerDevant(g, M.salle, M.temps, M.joueur ? M.joueur.x : 480);
-  // les chiffres qui s'envolent, en police pixel, avec un « pop » à l'apparition
-  for (const t of M.textes) {
-    g.globalAlpha = Math.max(0, Math.min(1, (1 - t.t / t.vie) * 2));
-    const pop = t.t < .08 ? t.pop || 1 : 1;
-    textePixel(g, t.texte, t.x, t.y, t.couleur, t.taille * pop * 1.15, { ombre: '#0a0612' });
-  }
+  // les chiffres et les mots qui s'envolent, dans la D.A. du compteur de coups
+  for (const t of M.textes) dessinerTexteVolant(g, t);
   g.globalAlpha = 1;
   if (M.nuit > 0) dessinerNuit(g);
   g.restore();
@@ -1005,6 +1001,48 @@ function dessinerCombo(g) {
   // la mèche qui brûle
   plaque(g, x + 6, y + h + 10, w - 12, 10, '#ffffff', 4, 3, 3);
   g.fillStyle = palier ? '#ff5340' : ENCRE; g.fillRect(x + 8, y + h + 13, Math.max(0, (w - 20) * c.t / 2.2), 4);
+  g.restore();
+}
+// Les textes volants : les chiffres de dégâts en gros caractères cerclés
+// d'encre avec une ombre franche ; « K.O. » et les phrases sur une plaque
+// penchée ; les cris courts (CRAC !, DING !) cerclés. Tous entrent en
+// claquant (trop grands, puis ils se posent) et penchent un peu.
+function dessinerTexteVolant(g, t) {
+  const vie = 1 - t.t / t.vie;
+  const a = Math.max(0, Math.min(1, vie * 2.2));
+  if (a <= 0) return;
+  const p = t.pop || 1.2, e = Math.min(1, t.t / .16);
+  const sur = Math.min(.5, (p - .8) * .4), k = e < 1 ? .4 + e * (.6 + sur) : 1 + sur - Math.min(sur, (t.t - .16) * 4);
+  const txt = String(t.texte), nombre = /^[-+]?\d+!?$/.test(txt), ko = txt.startsWith('K.O.');
+  const penche = ((Math.round(t.x * 7 + t.taille) & 1) ? -.07 : .06);
+  g.save(); g.globalAlpha = a;
+  g.translate(Math.round(t.x), Math.round(t.y)); g.rotate(penche); g.scale(k, k);
+  if (nombre) {
+    const tl = Math.round(t.taille * 1.55);
+    g.font = `${tl}px ${POLICE}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = tl * .3; g.strokeStyle = ENCRE;
+    g.strokeText(txt, 3, 3); g.fillStyle = ENCRE; g.fillText(txt, 3, 3);   // l'ombre franche
+    g.strokeText(txt, 0, 0); g.fillStyle = t.couleur; g.fillText(txt, 0, 0);
+    if (txt.endsWith('!')) {                                              // coup critique : l'étiquette
+      const w = g.measureText(txt).width;
+      plaque(g, w / 2 - 6, -tl * .95, 46, 18, JAUNE, 5, 3, 3);
+      texteUI(g, 'CRIT', w / 2 + 17, -tl * .95 + 9, 11, ENCRE);
+    }
+  } else if (ko || txt.length > 8) {
+    const tl = Math.round(t.taille * (ko ? (t.taille > 20 ? 1.1 : .95) : 1));
+    g.font = `${tl}px ${POLICE}`;
+    const w = g.measureText(txt).width + tl * 1.2, h = tl * 1.7;
+    const fond = ko ? (t.couleur === '#ffffff' ? '#ffffff' : t.couleur) : '#ffffff';
+    plaque(g, -w / 2, -h / 2, w, h, fond, h * .22, 5, Math.max(3, tl * .2));
+    texteUI(g, txt, 0, 1, tl, ko ? ENCRE : t.couleur === '#ffffff' ? ENCRE : t.couleur, 'center', ko ? 0 : Math.max(3, tl * .28));
+    if (!ko) texteUI(g, txt, 0, 1, tl, t.couleur);
+  } else {
+    const tl = Math.round(t.taille * 1.35);
+    g.font = `${tl}px ${POLICE}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = tl * .32; g.strokeStyle = ENCRE;
+    g.strokeText(txt, 3, 3); g.fillStyle = ENCRE; g.fillText(txt, 3, 3);
+    g.strokeText(txt, 0, 0); g.fillStyle = t.couleur; g.fillText(txt, 0, 0);
+  }
   g.restore();
 }
 const portraitCache = new WeakMap();
