@@ -76,6 +76,7 @@ export const CHAPITRES = {
   5: ['JINGLE BELLS', 'La maison gagne toujours'],
   6: ['LASER GAME', 'Le patron vous souhaite une bonne partie'],
   7: ['LA TOUR JACKPOT', 'Faites vos jeux'],
+  8: ['FORGOTTEN WORLD', 'Le monde des oubliés'],
 };
 export async function carteChapitre(n) {
   const [titre, sous] = CHAPITRES[n] || ['', ''];

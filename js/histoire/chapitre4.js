@@ -332,7 +332,7 @@ async function ouverture($) {
     D('leon', 'Une Faille vient de s\'ouvrir juste devant nous. Et elle émet un signal. Un vieux code d\'Umbra.'),
     D('leon', '« PROJET ALPHONSE — Ing. D. Bue ». Même format que le dossier de Flowser. Le Projet TWO.'),
     L('heros', 'Umbra fabrique encore des monstres ?'),
-    D('leon', 'Je sais pas. Mais de l\'autre côté de cette Faille, il y a un entrepôt, trois types qui braquent un coffre… et un truc de quatre mètres qui arrive vers eux.'),
+    D('leon', 'Je sais pas. Mais de l\'autre côté, il y a un entrepôt, trois types qui braquent un coffre… et un truc de quatre mètres qui leur fonce dessus.'),
     L('heros', 'J\'y vais. Le Pôle peut attendre deux heures.'),
   ]));
   M.flash = .8; M.flashCouleur = '#a050ff'; son('sixpaths');
@@ -479,7 +479,7 @@ async function zaun($) {
     D('marco', 'HEIN ?! QUOI ?! J\'AI ACHETÉ L\'ÎLE ?!'),
     D('edouard', 'Marco. Les balles. MAINTENANT.'),
     D('marco', 'Ah. Les balles. Elles sont… pas exactement dans le chargeur.'),
-    N('Marco s\'éloigne derrière une caisse. Il récupère ses munitions par la voie naturelle. On n\'en dira pas plus. On n\'en montrera rien. On entend juste « plop ». Deux fois.'),
+    N('Marco s\'éloigne derrière une caisse. Il récupère ses munitions par la voie naturelle. On n\'en montrera rien. On entend juste « plop ». Deux fois.'),
     D('marco', 'Rechargé. Ne me serrez pas la main.'),
   ]));
   cadre(mo.x - 120, mo.y - 30, 1.6, 2);
@@ -631,7 +631,7 @@ async function targon($) {
   M.flash = 1; M.flashCouleur = '#ff7fd0'; M.secousse = 30; son('sixpaths');
   await $(impact('BOUM PAILLETÉ !!!', '#ff7fd0'));
   await $(parler([
-    N('Un champignon atomique de paillettes s\'élève au-dessus du Targon. Rose. Doré. Magnifique. Les Rakkors s\'enfuient en hurlant, couverts de strass pour les dix prochaines années.'),
+    N('Un champignon atomique de paillettes s\'élève au-dessus du Targon. Rose, doré, magnifique. Les Rakkors s\'enfuient en hurlant, couverts de strass pour dix ans.'),
     D('rakkor', 'Vous… vous avez paillettisé le pic sacré.'),
     D('edouard', 'Il brille enfin comme il mérite, ma sœur.'),
     D('alberto', 'Direction le sud. Tout au sud. Je nous téléporte. Tout le monde se tient. Même toi, bébé.'),
@@ -804,7 +804,7 @@ async function sommet($) {
   titreSalle(S.titre, S.sous);
   cadrePerso(bue, 1.8, .7);
   await $(parler([
-    N('Le sommet du labo. Un dôme ouvert sur un ciel noir. Une machine immense, un anneau autour d\'un orbe violet. Et devant, en blouse blanche, lunettes rondes, nœud papillon…'),
+    N('Le sommet du labo. Un dôme ouvert sur un ciel noir, une machine immense, un anneau autour d\'un orbe violet. Et devant, blouse blanche, lunettes rondes, nœud papillon…'),
     D('bue', 'Edouard. Mon petit Edouard. Tu as grandi. Tu t\'habilles en poulet, maintenant ?'),
     D('edouard', 'Maître. Rendez son corps à Alphonse.'),
     D('bue', 'Son corps ? Oh, il est rangé. Quelque part. Un singe a besoin de mains en plus pour la science, tu sais.'),
@@ -884,7 +884,7 @@ async function sommet($) {
   await $(parler([
     D('edouard', '(à genoux) Maître… pardonnez-moi… j\'ai toujours voulu être votre élève préféré…'),
     D('bue', 'Oh, Edouard. Tu as toujours été pathétique. C\'était mignon.'),
-    N('Ducoe Bue se retourne pour savourer sa victoire. Il présente son dos. Et son… arrière. Edouard se relève sans un bruit. Il tend un doigt. Un seul. Avec une précision chirurgicale.'),
+    N('Ducoe Bue se retourne pour savourer sa victoire. Il présente son dos. Et son… arrière. Edouard se relève sans un bruit. Il tend un doigt. Un seul. Précision chirurgicale.'),
   ]));
   cadrePerso(bue, 2, 2);
   ralenti(.1, 900);
@@ -1004,12 +1004,12 @@ async function fin($, entrerVaisseau) {
   await $(parler([
     N('Alphonse s\'envole à travers le dôme. Il laisse tomber une seule chose : une pièce d\'un centime de Piltover. Elle roule jusqu\'aux pieds du héros.'),
     D('jinx', 'Bon, c\'était super, on se refait ça quand vous voulez faire sauter un truc ! Bisous !'),
-    N('Jinx repart sur sa roquette en hurlant de rire. Quelque part, la cheffe Rakkor rentre au Targon, le cœur brisé et pailleté. Et le Bâtisseur termine son bunker. Personne ne lui a dit que c\'était fini.'),
+    N('Jinx repart sur sa roquette en hurlant de rire. La cheffe Rakkor rentre au Targon, le cœur brisé et pailleté. Le Bâtisseur termine son bunker : personne ne lui a dit que c\'était fini.'),
     D('edouard', 'Alors, le nouveau. Tu es des nôtres, maintenant. La Triade… à quatre.'),
     D('taureau', 'On t\'appelle quand on braque le prochain coffre, l\'ami.'),
     D('marco', '(il regarde son bras) Euh. Les gars. La cloche sur mon bras. Elle… sonne toute seule.'),
     N('DING. DING. DING. Très loin, au Pôle, quelque chose vient de se réveiller. Et il réclame ce qu\'on lui doit.'),
-    N('Pendant ce temps, dans les ruines du labo, une main gantée ramasse un dossier à moitié brûlé. Sur la couverture, un parapluie noir et deux mots : « PROJET HORIZON ». Sous le titre, à la main : « recoller ce qui a été brisé ». Le nouveau Chimbaron sourit.'),
+    N('Dans les ruines du labo, une main gantée ramasse un dossier brûlé : un parapluie noir, « PROJET HORIZON », et à la main « recoller ce qui a été brisé ». Le nouveau Chimbaron sourit.'),
   ]));
   await $(fondu(true));
   await $(entrerVaisseau(true));

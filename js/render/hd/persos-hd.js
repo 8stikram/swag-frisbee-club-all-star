@@ -86,6 +86,19 @@ import { VIGILE_CASINO_HD } from './donnees/vigile_casino.js';
 import { CROUPIER_GARDE_HD } from './donnees/croupier_garde.js';
 import { PARIEUR_HD } from './donnees/parieur.js';
 import { CANARD_COURSE_HD } from './donnees/canard_course.js';
+// chapitre 8 : Forgotten World
+import { LUMINAE_HD } from './donnees/luminae.js';
+import { PAC_MICKELIX_HD } from './donnees/pac_mickelix.js';
+import { TOON_SBIRE_HD } from './donnees/toon_sbire.js';
+import { ENVAHISSEUR_HD } from './donnees/envahisseur.js';
+import { FANTOME_ROND_HD } from './donnees/fantome_rond.js';
+// chapitre 8 : les variantes des mobs (B et C)
+import { TOON_SBIRE_B_HD } from './donnees/toon_sbire_b.js';
+import { TOON_SBIRE_C_HD } from './donnees/toon_sbire_c.js';
+import { ENVAHISSEUR_B_HD } from './donnees/envahisseur_b.js';
+import { ENVAHISSEUR_C_HD } from './donnees/envahisseur_c.js';
+import { FANTOME_ROND_B_HD } from './donnees/fantome_rond_b.js';
+import { FANTOME_ROND_C_HD } from './donnees/fantome_rond_c.js';
 
 // Les trois autres Gardiens du Ch'Nord : le dessin HD de la Fricadelle,
 // repeint. Armure (W S T U V et q r s t u), plaques (c d e f g A) et lueur des
@@ -114,7 +127,9 @@ export const DONNEES = {
   marco_targon: MARCO_TARGON_HD, marco_soude: MARCO_SOUDE_HD, marco_final: MARCO_FINAL_HD, alberto_targon: ALBERTO_TARGON_HD, alberto_beau: ALBERTO_BEAU_HD, edouard_bave: EDOUARD_BAVE_HD, edouard_os: EDOUARD_OS_HD,
   bonhomme: BONHOMME_HD, lutin: LUTIN_HD, soldat_plomb: SOLDAT_PLOMB_HD, casse_noisette: CASSE_NOISETTE_HD, pere_noel: PERE_NOEL_HD,
   flo: FLO_HD, noe: NOE_HD, mata: MATA_HD, massine: MASSINE_HD, kyubi_smasher: KYUBI_SMASHER_HD, duolinguo: DUOLINGUO_HD, herisson_virus: HERISSON_VIRUS_HD, herisson_glitch: HERISSON_GLITCH_HD, joueur_laser: JOUEUR_LASER_HD, lion_meca: LION_MECA_HD, kad_pane: KAD_PANE_HD,
-  mikratos: MIKRATOS_HD, mikratos_skin: MIKRATOS_SKIN_HD, vigile_casino: VIGILE_CASINO_HD, croupier_garde: CROUPIER_GARDE_HD, parieur: PARIEUR_HD, canard_course: CANARD_COURSE_HD
+  mikratos: MIKRATOS_HD, mikratos_skin: MIKRATOS_SKIN_HD, vigile_casino: VIGILE_CASINO_HD, croupier_garde: CROUPIER_GARDE_HD, parieur: PARIEUR_HD, canard_course: CANARD_COURSE_HD,
+  luminae: LUMINAE_HD, pac_mickelix: PAC_MICKELIX_HD, toon_sbire: TOON_SBIRE_HD, envahisseur: ENVAHISSEUR_HD, fantome_rond: FANTOME_ROND_HD,
+  toon_sbire_b: TOON_SBIRE_B_HD, toon_sbire_c: TOON_SBIRE_C_HD, envahisseur_b: ENVAHISSEUR_B_HD, envahisseur_c: ENVAHISSEUR_C_HD, fantome_rond_b: FANTOME_ROND_B_HD, fantome_rond_c: FANTOME_ROND_C_HD
 };
 
 const SCALE = 1.6;                 // celui de render.js

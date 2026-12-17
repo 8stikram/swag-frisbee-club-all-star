@@ -384,7 +384,7 @@ async function ouverture($) {
   await $(parler([
     L('policier', 'Monsieur… nous avons constaté une effraction. Votre épouse a disparu.'),
     L('heros', 'Disparu ? Qu\'est-ce que vous voulez dire par « disparu » ?'),
-    L('policier', 'Pour l\'instant, nous ne pouvons pas vous dire qui nous soupçonnons. L\'enquête est en cours. Nous faisons tout notre possible.'),
+    L('policier', 'Nous ne pouvons pas encore vous dire qui nous soupçonnons. L\'enquête est en cours. Nous faisons tout notre possible.'),
     L(null, 'Il serre la photo plus fort.'),
   ]));
   // Scène 4 : Léon, en privé
@@ -398,7 +398,7 @@ async function ouverture($) {
   await $(parler([
     L('leon', 'Écoute, je vais te dire ce que je sais, mais tu ne dois rien faire de stupide.'),
     L('heros', 'Je veux juste retrouver ma femme, Léon.'),
-    L('leon', 'Les pistes mènent vers Don Kirkito. Un gangster local, dangereux. Il a des hommes partout, il recrute des jeunes paumés… Il se cache dans le centre-ville.'),
+    L('leon', 'Les pistes mènent à Don Kirkito, un gangster du coin. Dangereux. Des hommes partout, des jeunes paumés qu\'il recrute… Il se planque en centre-ville.'),
     L('heros', 'Don Kirkito… C\'est lui qui l\'a prise ?'),
     L('leon', 'Je ne sais pas. Mais c\'est la seule piste qu\'on a. Enquête, pose des questions, mais ne cherche pas à te faire justice toi-même.'),
     L('leon', 'Si tu veux la retrouver, suis les règles. Et surtout… ne fais confiance à personne. *Même pas à moi.*'),
@@ -452,7 +452,7 @@ async function hall($) {
         L('heros', 'Bonjour. Je cherche des informations sur Don Kirkito.'),
         L('concierge', 'Don Kirkito ? Monsieur, je ne veux pas de problèmes…'),
         L('heros', 'Je ne vous causerai pas d\'ennuis. Je veux juste savoir.'),
-        L('concierge', 'Il traîne dans le coin, c\'est sûr. Il recrute des jeunes paumés, des gens ambitieux. Il organise des réunions… dans le centre-ville, près du vieux théâtre.'),
+        L('concierge', 'Il traîne dans le coin, c\'est sûr. Il recrute des jeunes paumés et des ambitieux. Ses réunions ? Au centre-ville, près du vieux théâtre.'),
         L('concierge', 'C\'est tout ce que je sais. Je vous en prie, ne dites pas que c\'est moi…'),
         L(null, 'Le concierge regarde au loin, comme s\'il voyait un danger invisible.'),
       ]));
@@ -631,7 +631,7 @@ async function centreville($) {
   await $(parler([
     L(null, 'Il attrape le dernier sbire par le col.'),
     L('heros', 'Toi, tu vas me dire où je peux trouver Kirkito, ou je te fais passer un sale quart d\'heure.'),
-    L(SBF(3), 'D\'accord, d\'accord ! Kirkito est planqué rue des Étoiles Noires, au 42. C\'est un vieux bâtiment, à l\'angle de la rue… mais je vous préviens, il est pas seul.'),
+    L(SBF(3), 'D\'accord, d\'accord ! Kirkito est planqué au 42, rue des Étoiles Noires. Mais je vous préviens : il est pas seul.'),
     L('heros', 'Les Étoiles Noires… c\'est à l\'autre bout de la ville.'),
     L(SBF(3), 'Le métro… la ligne 4. Mais Gros Tony tient la station. Personne passe sans payer Gros Tony.'),
     L(SBF(3), 'Et euh… vous pourriez dire au Recruteur que je démissionne ? Par écrit, c\'est mieux.'),
@@ -924,8 +924,8 @@ async function toit($, fps, matchKirkito) {
   await $(marcher(j, KX, 430, 170));
   await $(parler([
     L(null, 'Don Kirkito pose sa tasse. Il est au bord du toit, son fusil à la main.'),
-    L('kirkito', 'Ah, te voilà. Tu as fait du chemin pour venir te faire tuer. Avec ou sans la violence de mon gang ?'),
-    L(null, 'Il ne répond pas. Il sort un disque.'),
+    L('kirkito', 'Ah, te voilà. Tout ce chemin pour venir te faire tuer. Quel dévouement.'),
+    L(null, 'Le héros ne répond pas. Il sort un disque.'),
   ]));
   cadre(null);
   // LA PHASE À LA PREMIÈRE PERSONNE
@@ -944,7 +944,7 @@ async function toit($, fps, matchKirkito) {
   await $(parler([
     L('kirkito', 'Bien joué… mais t\'as rien compris. Mon boss… Neegy… il est en haut. Bonne chance.'),
     L('kirkito', 'Et entre nous… c\'est même pas lui qui paie. L\'argent arrivait dans des enveloppes noires. Avec un petit parapluie dessiné dessus.'),
-    L('kirkito', 'Mais avant… un vrai match. Comme au club. Si tu gagnes, la porte est à toi.'),
+    L('kirkito', 'Mais tu ne passeras pas comme ça. Un vrai match, comme au club. Tu gagnes, la porte est à toi.'),
   ]));
   // LE MATCH DE FRISBEE CLASSIQUE
   let gagne = false;
@@ -1166,7 +1166,7 @@ async function bureau($) {
   neegy.nom = 'NEEGITO';
   neegy.fx = 'halo';          // le halo lumineux qui flotte derrière eux
   await $(attendre(900));
-  await $(parler([L('fusion', 'Je suis bien plus puissant qu\'à notre dernière rencontre. J\'ai survécu, et je ne te dirai jamais où elle est. Elle sert une cause bien plus noble que toi.')]));
+  await $(parler([L('fusion', 'Je suis bien plus fort qu\'à notre dernière rencontre. J\'ai survécu, et tu ne la retrouveras pas : tu la cherches au mauvais endroit.')]));
   neegy.vieMax = VIE * .7; neegy.vie = neegy.vieMax; neegy.invuln = false;
   cine(false);
   objectif('Bats la fusion — ton ultime est prêt quand la jauge brille');
@@ -1243,10 +1243,10 @@ async function fin($, entrerVaisseau) {
   j.face = 1;
   await $(parler([
     L('heros', 'Parle. Où est-elle ?'),
-    L('neegy', 'T\'as vu, je t\'avais dit… Là, je suis mal en point… Mets-toi à l\'abri, on n\'est pas en sécurité ici…'),
+    L('neegy', 'Je te l\'avais dit… je ne sais rien. Je suis mal en point… Mets-toi à l\'abri, on n\'est pas en sécurité ici.'),
     L('heros', 'Je veux juste la retrouver !'),
-    L('neegy', 'Je ne sais pas tout… Mais ceux qui m\'ont fait ça vont venir, et ils te tueront… Fais-moi confiance… pas à moi, mais… *à la vérité.*'),
-    L(null, 'Il hésite. Il regarde Kirkito, puis Neegy. Il prend une décision.'),
+    L('neegy', 'Je ne sais pas tout… Mais ceux qui m\'ont fait ça vont venir, et ils ne te rateront pas. Fais-moi confiance… non, pas à moi. *À la vérité.*'),
+    L(null, 'Le héros hésite. Il regarde Kirkito, puis Neegy. Il prend sa décision.'),
   ]));
   await $(fondu(true));
   // Le vaisseau, plus tard

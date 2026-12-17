@@ -25,6 +25,7 @@ import * as CH4 from './chapitre4.js';
 import * as CH5 from './chapitre5.js';
 import * as CH6 from './chapitre6.js';
 import * as CH7 from './chapitre7.js';
+import * as CH8 from './chapitre8.js';
 import { carteChapitre } from './cinema.js';
 // Les chapitres : salles, ordre, scripts, salle du boss final, vêtements gagnés
 const CHAPS = {
@@ -35,8 +36,9 @@ const CHAPS = {
   5: { SALLES: CH5.SALLES, ORDRE: CH5.ORDRE, SCRIPTS: CH5.SCRIPTS, BOSS: CH5.BOSS_FINAL },
   6: { SALLES: CH6.SALLES, ORDRE: CH6.ORDRE, SCRIPTS: CH6.SCRIPTS, BOSS: CH6.BOSS_FINAL },
   7: { SALLES: CH7.SALLES, ORDRE: CH7.ORDRE, SCRIPTS: CH7.SCRIPTS, BOSS: CH7.BOSS_FINAL },
+  8: { SALLES: CH8.SALLES, ORDRE: CH8.ORDRE, SCRIPTS: CH8.SCRIPTS, BOSS: CH8.BOSS_FINAL },
 };
-const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH7.SALLES[p.progression.salle] ? 7 : CH6.SALLES[p.progression.salle] ? 6 : CH5.SALLES[p.progression.salle] ? 5 : CH4.SALLES[p.progression.salle] ? 4 : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
+const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH8.SALLES[p.progression.salle] ? 8 : CH7.SALLES[p.progression.salle] ? 7 : CH6.SALLES[p.progression.salle] ? 6 : CH5.SALLES[p.progression.salle] ? 5 : CH4.SALLES[p.progression.salle] ? 4 : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
 import { entrerVaisseau, sourisDeco, majDeco, toucheDeco, DECO, sortirMusiqueVaisseau } from './vaisseau.js';
 import { phaseFPS } from './fps.js';
 import { apparenceComplete, recevoir } from './machines.js';
@@ -496,6 +498,7 @@ const DEBLOCAGES = {
   ...CH5.DEBLOCAGES,
   ...CH6.DEBLOCAGES,
   ...CH7.DEBLOCAGES,
+  ...CH8.DEBLOCAGES,
 };
 function debloquer(id, discret) {
   for (const [cat, x] of DEBLOCAGES[id] || []) {
@@ -559,7 +562,20 @@ async function finVaisseau($, n = 1) {
   j.x = 640; j.y = 300; j.face = 1;
   cine(true);
   await $(fondu(false));
-  if (n === 7) {
+  if (n === 8) {
+    const { portraitHD } = await import('../render/hd/persos-hd.js');
+    const fc = k => { try { return portraitHD(k); } catch (e) { return null; } };
+    const LU = { qui: 'LUMINAE', face: fc('luminae'), couleur: '#f2d46a', droite: true };
+    const JG = { qui: 'JINGLE BELLS', face: fc('jingle'), couleur: '#ffd83a', droite: true };
+    await $(parler([
+      L(null, 'Plus tard. À bord du vaisseau. Luminae est au poste de pilotage. Elle ne pilote pas. Elle regarde la bobine de film posée sur le tableau de bord.'),
+      L(LU, 'Je ne me souvenais pas de sa voix. Juste de ses cheveux. Les mêmes que les miens.'),
+      L('neegy', 'Tu n\'es pas lui. (il hésite) Je ne sais pas qui je suis, moi. Mais toi, je sais : tu es celle qui pilote.'),
+      L(JG, 'Mille ans que je connais des pères. Aucun n\'a jamais choisi à la place de ses enfants. Ils essaient. Ils perdent.'),
+      L('heros', 'On ne te laisse pas. On va jusqu\'à lui. Ensemble.'),
+      L(null, 'Sur la carte du monde, un point violet s\'allume, puis un deuxième. Une station. Et sous sa coque, une tête d\'hydre à plusieurs bouches.'),
+    ]));
+  } else if (n === 7) {
     const { portraitHD } = await import('../render/hd/persos-hd.js');
     const fc = k => { try { return portraitHD(k); } catch (e) { return null; } };
     const JG = { qui: 'JINGLE BELLS', face: fc('jingle'), couleur: '#ffd83a', droite: true };
@@ -634,7 +650,7 @@ async function finVaisseau($, n = 1) {
     L(null, 'Plus tard. À bord du vaisseau.'),
     L('leon', 'Tu as fait ce qu\'il fallait. Il va s\'en sortir.'),
     L(null, 'Il regarde au loin, par le hublot. La planète Aeroworld tourne en silence.'),
-    L('heros', 'Je vais la retrouver. Peu importe ce qu\'il m\'arrive.'),
+    L('heros', 'Je vais la retrouver. Peu importe ce qu\'il m\'en coûte.'),
   ]));
   await $(recompenses(n));
   cine(false);
@@ -664,6 +680,9 @@ const FINS = {
   6: { nom: 'LASER GAME', coul: '#ff3fa8', boss: 'Duolinguo', caisses: () => ['bonus', 'meuble', Math.random() < .5 ? 'armure' : 'bonus'],
     trophee: 'sifflet_or',
     gains: [['🛼', 'LES ROLLERS DE MASSINE', 'tu cours plus vite'], ['📮', 'NOUVEL ÉQUIPAGE', 'Flo, Noé, Mata et Massine montent à bord'], ['🎺', 'TROPHÉE', 'le Sifflet d\'Or']] },
+  8: { nom: 'FORGOTTEN WORLD', coul: '#b48aea', boss: 'Pac-Mickelix Invader', caisses: () => ['bonus', 'meuble', Math.random() < .5 ? 'armure' : 'bonus'],
+    trophee: 'bobine_film',
+    gains: [['🎞', 'TROPHÉE', 'la bobine du souvenir de Luminae'], ['🕹', 'VIEILLES CONSOLES', 'le monde oublié est libéré'], ['✦', 'LUMINAE', 'elle sait qui est son père']] },
   7: { nom: 'LA TOUR JACKPOT', coul: '#ffd83a', boss: 'Mikratos', caisses: () => ['casino', 'casino', Math.random() < .5 ? 'armure' : 'bonus'],
     trophee: 'jeton_or',
     gains: [['🎰', 'LOT DU CASINO', 'deux caisses de la Tour Jackpot'], ['◈', 'LA CAGNOTTE', 'convertie en crédits'], ['🔔', 'JINGLE BELLS', 'libre, il rejoint le vaisseau']] },

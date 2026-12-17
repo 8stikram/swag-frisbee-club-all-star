@@ -334,10 +334,10 @@ async function gare($) {
   await $(marcher(j, 380, 380, 170));
   j.face = 1;
   await $(parler([
-    D('meme', 'Ah ben t\'v\'là, biloute ! Un étranger ! Ichi, quand un étranger i\'arrive dins l\'Nord, i braie deux fois, hein biloute : quand il arrive, et quand i r\'part.'),
+    D('meme', 'Ah ben t\'v\'là, biloute ! Un étranger ! Ichi, un étranger, i braie deux fois, hein : quand i rintre, et quand i r\'part.'),
     L('heros', 'Je cherche ma femme. Elle est passée par ici ?'),
-    D('meme', 'Ta femme ? Ch\'est p\'têt\' bin la dame qu\'ils ont montée au Beffroi, biloute. Avec des gins au masque d\'or, tout luisants comme des pièces d\'un euro, hein.'),
-    D('meme', 'Mais pour monter là-haut, faut passer les Quatre Gardiens, biloute. Et les Gueules Noires, ch\'est leurs gins à eux. I sont r\'montés d\'la fosse, et i z\'ont pas l\'air contints, hein.'),
+    D('meme', 'Ta femme ? Ch\'est p\'têt\' bin la dame qu\'ils ont montée au Beffroi, biloute. Avec des gins au masque d\'or, tout luisants, hein.'),
+    D('meme', 'Mais pour monter, faut passer les Quatre Gardiens, biloute. Et les Gueules Noires, ch\'est leurs gins. I sont r\'montés d\'la fosse, et i sont pas contints, hein.'),
     D('meme', 'Tiens, v\'là qu\'i z\'arrivent. Mi j\'rintre, j\'ai mes frites su\' l\'feu, biloute !'),
   ]));
   await $(marcher(meme, 1010, 240, 220));
@@ -391,7 +391,7 @@ async function coron($) {
       cine(true);
       await $(parler([
         D('quinquin', 'Ti t\'vas au Beffroi ? T\'es un brin fou, biloute ! R\'garde l\'terril, là-bas : ch\'est les quatre têtes des Gardiens, taillées dins l\'charbon, hein.'),
-        D('quinquin', 'L\'plus grosse, au milieu, ch\'est l\'Fricadelle. Min père i dit qu\'il a rasé une armée avec une saucisse, biloute. Une vraie, hein, pas une d\'supermarché.'),
+        D('quinquin', 'L\'plus grosse, au milieu, ch\'est l\'Fricadelle. Min père i dit qu\'il a rasé une armée avec une saucisse. Une vraie, hein, pas une d\'supermarché.'),
         D('quinquin', 'L\'Gardien d\'la Bière, i t\'attind à l\'estaminet. Ti tiens pas l\'alcool, toi, biloute, cha s\'voit tout d\'suite.'),
       ]));
       parle = true; cine(false);
@@ -451,7 +451,7 @@ async function estaminet($) {
   await $(parler([
     D('biere', 'Bienvenue à l\'estaminet, biloute. Ichi, on rintre pas sans payer s\'tournée, hein.'),
     L('heros', 'Je cherche ma femme.'),
-    D('biere', 'Ta femme ? Ah ben ch\'est ti, l\'kidnappeu qu\'on nous a annoncé, biloute ! Les masques d\'or i nous ont prévenus : un étranger va v\'nir voler la Dame du Beffroi, hein.'),
+    D('biere', 'Ta femme ? Ch\'est ti, l\'kidnappeu qu\'on nous a annoncé, biloute ! Les masques d\'or nous ont prévenus : un étranger va v\'nir voler la Dame du Beffroi.'),
     L('heros', 'Quoi ? C\'est MA femme ! Ce sont eux qui l\'ont enlevée !'),
     D('biere', 'Quo qu\'te dis ? Bah, on va régler cha à l\'ancienne, biloute. Tournée générale… d\'gnons !'),
   ]));
@@ -485,7 +485,7 @@ async function estaminet($) {
   e.cache = true;
   await $(parler([
     D('biere', 'Hips… T\'as une sacrée descente, biloute… Personne m\'avait battu d\'puis la guerre des Frites, hein.'),
-    D('biere', 'Mais méfie-te… les masques d\'or, ch\'est pas des gins d\'ichi, biloute. I sintent l\'argint, pas la bière.'),
+    D('biere', 'Mais méfie-te… les masques d\'or, ch\'est pas des gins d\'ichi, biloute. I sintent l\'métal froid, pas la bière.'),
     D('biere', 'L\'VAFC i t\'laissera pas passer, hein. File au stade, biloute. Et prinds un k-way.'),
   ]));
   k.cache = true;
@@ -737,7 +737,7 @@ async function fin($, entrerVaisseau) {
     L('heros', 'Où est-elle ?'),
     D('fricadelle', 'J\'vais t\'dire la vérité, biloute. La Dame, elle était ichi. Dins l\'grande cloche, à l\'abri. Ch\'est mi qui l\'avais cachée.'),
     D('fricadelle', 'Mais pindant qu\'tu cognais mes frères… les masques d\'or sont r\'venus. Par l\'ciel. Avec un vaisseau tout doré, biloute. I l\'ont r\'prise.'),
-    D('fricadelle', 'Ch\'est une drôle de dame qui nous l\'a dit, qu\'ti étais l\'méchant. Ell\' causait ch\'ti comme un GPS, biloute. « Recalcul de l\'itinéraire, hein. »'),
+    D('fricadelle', 'Ch\'est une drôle de dame qui nous l\'a dit, qu\'ti étais l\'méchant. Ell\' causait ch\'ti comme un GPS : « Recalcul de l\'itinéraire, hein. »'),
     D('fricadelle', 'Ell\' avait un p\'tit parapluie noir brodé sur l\'manche. J\'ai rien vu. J\'l\'ai crue, biloute.'),
     L('heros', 'Alors aide-moi à la retrouver.'),
   ]));

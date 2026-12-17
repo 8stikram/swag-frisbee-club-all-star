@@ -28,6 +28,7 @@ export const DECORS_HD = new Set([
   'village', 'usine', 'traineau', 'cloches',
   'accueil', 'arene', 'slalom', 'poste',
   'lobby', 'salle_jeux', 'coffre', 'penthouse',
+  'decharge', 'arcade', 'rue_8bit', 'ville_toon', 'ecran',
 ]);
 
 const etat = new Map();   // id -> { r, toile canvas, t } | 'charge' | 'echec'

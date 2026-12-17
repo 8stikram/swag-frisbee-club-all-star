@@ -232,7 +232,7 @@ async function village($) {
     N('Le village du Pôle. Pas un bruit. Les volets sont fermés. Le grand sapin clignote tout seul, comme pour rien.'),
     D('lutin', '(il sort de derrière un tonneau) C\'est vous, les secours ? Vous êtes… un ? UN SEUL ?'),
     L('heros', 'Je suis venu avec le vaisseau.'),
-    D('lutin', 'Ah. Un seul, donc. Bon. Écoute, petit. Jingle a perdu la tête. Il garde la salle des cloches et il a fait des jouets ses soldats. Les bonshommes de neige aussi. Même Bernard.'),
+    D('lutin', 'Ah. Un seul. Bon. Écoute, petit : Jingle a perdu la tête. Il garde la salle des cloches, et les jouets sont devenus ses soldats. Les bonshommes de neige aussi. Même Bernard.'),
     D('lutin', 'Bernard, c\'était un bonhomme de neige SYMPA.'),
   ]));
   gege.cache = true;
@@ -367,7 +367,7 @@ async function usine($) {
   await $(parler([
     N('Un coup de sifflet. Un vrai, de contremaître. Les lutins sursautent tous en même temps.'),
     D('noel', 'HO. HO. HO. Qu\'est-ce que c\'est que cette réunion ? On est en retard de quatre millions de cadeaux.'),
-    D('noel', 'Toi, l\'étranger. Tu débauches mon personnel ? Mes jouets sont VENDUS. Le Croupier paie bien, et Jingle rembourse sa dette en gardant mes cloches. Tout le monde y gagne.'),
+    D('noel', 'Tu débauches mon personnel ? Mes jouets sont VENDUS. Le Croupier paie bien, et Jingle rembourse sa dette en gardant mes cloches. Tout le monde y gagne.'),
     D('lutin', 'Sauf nous !'),
     D('noel', 'Vous ? Vous êtes du COÛT. Soldats ! Casse-noisettes ! Montrez à ce monsieur la sortie.'),
   ]));
@@ -504,7 +504,7 @@ async function traineau($) {
     N('Yuki s\'effondre sur le pont. Il tremble. Et quand il ouvre la gueule, ce n\'est pas un aboiement qui sort.'),
     D('miguel', '…Merci. Ça fait si longtemps que je n\'avais pas pensé avec ma tête à moi.'),
     L('heros', 'Tu… parles ?'),
-    D('miguel', 'Je m\'appelle Miguel. J\'étais un homme. Lui, c\'était mon chien, Yuki. Un homme aux cheveux d\'argent nous a recousus ensemble. Pour « voir ce que ça donnait ».'),
+    D('miguel', 'Je m\'appelle Miguel. J\'étais un homme. Lui, c\'était mon chien, Yuki. Un homme aux cheveux d\'argent nous a recousus ensemble, pour « voir ce que ça donnait ».'),
     D('miguel', 'Puis il nous a vendus. À Jingle, comme compagnon. Jingle ne sait pas. Il croit que je suis juste un bon chien.'),
     D('miguel', 'Ne lui dites pas. Il a déjà assez de chaînes. Brisez la sienne. Les ancres sont dans la salle des cloches.'),
     N('Yuki pousse un petit gémissement, redevient chien, et se remet aux harnais. Le train vire vers la montagne de glace.'),
@@ -531,9 +531,9 @@ async function cloches($) {
   titreSalle(S.titre, S.sous);
   cadrePerso(jg, 1.8, .7);
   await $(parler([
-    N('La salle des cloches. Une cathédrale de glace sous le Pôle. Des cloches d\'or qui se balancent sans un bruit. Et au milieu, Jingle, enchaîné au sol par trois ancres violettes.'),
+    N('La salle des cloches. Une cathédrale de glace sous le Pôle, des cloches d\'or qui se balancent sans un bruit. Au milieu, Jingle, enchaîné au sol par trois ancres violettes.'),
     D('jingle', 'Tu es revenu. Tu as battu le Père Noël. Tu as monté le train de Yuki. Tu es têtu.'),
-    D('jingle', 'Moi aussi, j\'étais têtu. Un soir, j\'ai joué. J\'ai perdu. Le Croupier m\'a dit : « Tu garderas mes cloches jusqu\'à ce que ta dette soit payée. » Elle ne l\'est jamais.'),
+    D('jingle', 'Moi aussi, j\'étais têtu. Un soir, j\'ai joué. J\'ai perdu. Le Croupier a dit : « Tu garderas mes cloches jusqu\'à ce que ta dette soit payée. » Elle ne l\'est jamais.'),
     L('heros', 'Alors on casse la chaîne.'),
     D('jingle', 'Personne ne casse la chaîne. La maison gagne TOUJOURS.'),
     D('jingle', '(il sort la deuxième main de son dos) Cette fois, je me bats avec les deux.'),
@@ -592,9 +592,9 @@ async function cloches($) {
   M.flash = 1; M.flashCouleur = '#ffffff'; son('sixpaths');
   await $(impact('LA CHAÎNE SE BRISE', '#c8a8ff'));
   await $(parler([
-    N('Jingle tombe à genoux. L\'or de son armure se ternit, puis se rallume, doux, comme une bougie. Pour la première fois depuis longtemps, toutes les cloches de la salle sonnent. Ensemble. Juste.'),
+    N('Jingle tombe à genoux. L\'or de son armure se ternit, puis se rallume, doux comme une bougie. Pour la première fois depuis mille ans, toutes les cloches sonnent. Ensemble. Juste.'),
     D('jingle', '…J\'entends à nouveau la musique. Mille ans que je ne l\'entendais plus.'),
-    D('jingle', 'Merci, étranger. Tu m\'as battu. Personne ne l\'avait fait. Retiens bien ce nom : le CROUPIER. Son casino flotte au-dessus des nuages, là où l\'argent n\'a pas de fond.'),
+    D('jingle', 'Merci, étranger. Personne ne m\'avait battu. Retiens bien ce nom : le CROUPIER. Son casino flotte au-dessus des nuages, là où l\'argent n\'a pas de fond.'),
     D('jingle', 'Il ne travaille pas seul. Il y a quelqu\'un au-dessus de lui. Je ne l\'ai jamais vu. Juste une ombre, derrière la vitre de la loge.'),
     D('jingle', 'Et dis à Marco que sa dette… (il sourit) …est annulée. Le tiramisu était bon.'),
   ]));
@@ -604,7 +604,7 @@ async function cloches($) {
   await $(impact('CLAC !', '#a050ff'));
   await $(parler([
     N('Un autre maillon, énorme, tombe du plafond et se referme sur la cheville de Jingle. Une chaîne qui monte, monte, à travers la glace, vers le ciel.'),
-    D('jingle', '(tiré vers le haut) Ah. Bien sûr. La maison… gagne… toujours… YUKI ! Prends soin des lutins !'),
+    D('jingle', '(tiré vers le haut) Ah. Bien sûr. La maison… gagne… toujours… YUKI ! Va avec eux ! Veille sur eux !'),
     L('heros', 'JINGLE ! On viendra te chercher ! Au casino !'),
     D('jingle', '(de très loin) …Alors prends des jetons. Beaucoup.'),
   ]));
@@ -623,7 +623,7 @@ async function fin($, entrerVaisseau) {
   cadre(490, 400, 1.6, .6);
   await $(parler([
     N('Le silence revient. Yuki pose sa tête sur les genoux du héros. Les lutins descendent, un par un, avec des lampes.'),
-    D('lutin', 'Il est parti au casino, hein. Bon. On garde le Pôle pour lui. Et on garde le chien. Il mange quoi, un chien maudit ?'),
+    D('lutin', 'Il est parti au casino, hein. Bon. On garde le Pôle pour lui. Le chien, lui, vous suit : têtu comme son maître. Il mange quoi, un chien maudit ?'),
     D('miguel', '(tout bas, pour le héros seul) Des croquettes. Et parfois du jambon. Merci.'),
     N('Au fond de la salle, la plus grande cloche, celle qui n\'avait pas sonné depuis mille ans, donne un seul coup. Pour eux.'),
   ]));

@@ -355,7 +355,7 @@ async function ouverture($) {
   ajouterPnj({ ck: 'fricadelle', x: 620, y: 500, face: -1, nom: 'FRICADELLE' });
   await $(fondu(false));
   await $(parler([
-    L(null, 'Le vaisseau suit la trace du vaisseau doré depuis deux jours. Elle descend en zigzag. Puis elle fait des loopings. Puis elle s\'écrase.'),
+    L(null, 'Le vaisseau suit la trace du vaisseau doré depuis trois jours. Elle descend en zigzag. Puis elle fait des loopings. Puis elle s\'écrase.'),
     L('leon', 'Une île, au milieu de nulle part. Le signal vient de là. Et… j\'ai un deuxième signal. Des centaines. Ça bouge dans tous les sens.'),
     L('neegy', 'Les Sans-Visage ne pilotent pas comme ça. Quelqu\'un d\'autre tenait le manche.'),
     D('fricadelle', 'Ch\'est p\'têt\' des gins du Nord, biloute. Nous aut\', on conduit toudis comme cha après la ducasse, hein.'),
@@ -1068,7 +1068,7 @@ async function labo($) {
   cine(true);
   await $(parler([
     L(null, 'Le capitaine tombe à genoux. Son masque se fendille. Derrière : rien. Juste de l\'or, lisse, comme une statue.'),
-    L('heros', 'Ils voulaient le disque. Pas Luminae. Le disque.'),
+    L('heros', 'Ils veulent le disque. Pas seulement Luminae.'),
     L('neegy', '…Elle t\'expliquera. Monte.'),
     D('fricadelle', 'L\'ascenseur i va au trône, biloute. Et j\'intinds quelqu\'un crier BWAAAH… avec une voix d\'femme, hein.'),
   ]));
@@ -1181,16 +1181,16 @@ async function trone($) {
     D('roi', '…bwah. (il boude)'),
     D('maia', 'Tu l\'as vexé. Il va bouder une semaine.'),
     L('heros', 'Luminae. Je t\'ai cherchée partout. Aeropolis. Le Nord. Et maintenant… ça.'),
-    D('maia', 'Je sais. Je les ai entendus crier « BWAAAH » pendant trois jours en annonçant ton arrivée.'),
+    D('maia', 'Je sais. Pendant trois jours, ils ont crié « BWAAAH » pour annoncer ton arrivée.'),
     D('maia', '…BWAAAH.'),
     L('heros', 'Tu viens de crier comme eux.'),
     D('maia', 'On s\'habitue. Écoute-moi. Tu n\'aurais pas dû me suivre.'),
     L('heros', 'Quoi ?'),
-    D('maia', 'Personne ne m\'a enlevée. Je suis partie. Et ce n\'est pas les Sans-Visage que je fuis : c\'est celui qui les envoie.'),
-    D('maia', 'Et ce qu\'il veut, c\'est toi qui le portes. Ton disque.'),
+    D('maia', 'Personne ne m\'a enlevée. Je suis partie. Ce ne sont pas les Sans-Visage que je fuis : c\'est celui qui les envoie.'),
+    D('maia', 'Et ce qu\'il veut, c\'est ce que tu portes. Ton disque.'),
     L('heros', 'Mon vieux frisbee ? Je l\'ai depuis…'),
     D('maia', '…depuis que je l\'ai glissé dans ton sac. Le jour où on s\'est rencontrés.'),
-    D('maia', 'C\'est le disque de mon monde. Lumen. Un monde qui s\'est effondré quand j\'étais petite. Tant que quelqu\'un le lance, personne ne peut le prendre. Et toi, tu le lances tous les jours.'),
+    D('maia', 'C\'est le disque de mon monde, Lumen, effondré quand j\'étais petite. Tant qu\'on le lance, personne ne peut le prendre. Et toi, tu le lances tous les jours.'),
     L('neegy', 'Elle dit vrai. Je l\'ai senti dès notre premier combat.'),
   ]));
   // les Sans-Visage attaquent l'île
@@ -1236,12 +1236,12 @@ async function fin($, entrerVaisseau) {
     D('sora', 'Désolé ! Désolé, je suis en retard ! Il y avait des Sans-Visage partout entre ici et… euh… tout le reste.'),
     D('maia', 'Sora !'),
     L('heros', '…Tu le connais ?'),
-    D('maia', 'C\'est lui qui m\'a sortie des ruines de Lumen. J\'avais six ans. Il m\'a cachée à Aeropolis. Et c\'est lui que j\'ai appelé quand ils m\'ont trouvée au Nord.'),
+    D('maia', 'C\'est lui qui m\'a sortie des ruines de Lumen. J\'avais six ans. Il m\'a cachée à Aeropolis. C\'est lui que j\'ai appelé quand ils m\'ont retrouvée.'),
     D('sora', 'Et toi, t\'es le gars au frisbee ! Elle parle tout le temps de toi. Genre, TOUT le temps.'),
     D('maia', 'Sora.'),
     D('sora', 'Pardon.'),
     L('neegy', 'Les Sans-Visage reviendront. Avec bien plus que ça.'),
-    D('sora', 'Ouais. Ils sont à Umbra. Une boîte qui recoud les mondes… et les gens. Il faut remonter à celui qui a forgé les disques. Il est au Pôle. Enchaîné.'),
+    D('sora', 'Ouais. Ils bossent pour Umbra, une boîte qui recoud les mondes… et les gens. Pour comprendre, il faut voir celui qui a forgé les disques. Il est au Pôle. Enchaîné.'),
     D('maia', 'Il s\'appelle Jingle. Si quelqu\'un sait ce qu\'Umbra cherche, c\'est lui.'),
     D('roi', 'BWAH… REINE… PART ?'),
     D('maia', 'Oui. Mais je reviendrai, Votre Majesté. Promis. BWAAAH.'),

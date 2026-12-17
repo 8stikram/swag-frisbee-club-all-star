@@ -952,6 +952,8 @@ export function dessinerMonde(g = ctx) {
   g.globalAlpha = 1;
   if (M.nuit > 0) dessinerNuit(g);
   g.restore();
+  // un filtre sur toute l'image, propre à la salle (le vieux film, la vieille console…)
+  if (M.salle && M.salle.filtre) M.salle.filtre(g, M.temps);
   if (M.controle) dessinerReperes(g);
   dessinerCombo(g);
   dessinerCutin(g);
