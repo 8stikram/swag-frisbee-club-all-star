@@ -126,6 +126,22 @@ export const OBJETS = {
     piece: ['armure', 'epaulieres', '#ffd83a', '#3a2a8a'], stats: { attaque: 2, defense: 1, cadence: 1 }, desc: 'Forgée au sommet du Targon. Des étoiles bougent dedans.' },
   bonus_chemtech: { type: 'bonus', monde: 'alphonse', nom: 'Fiole chemtech', rarete: 'rare', emoji: '🧪', stats: { cadence: 1 },
     desc: 'Glouglou. Le poignet aussi. +1 Vitesse d\'attaque.' },
+
+  // =========================================================================
+  // LA TOUR JACKPOT (chapitre 7) : le casino du Croupier, au-dessus des nuages.
+  // =========================================================================
+  pile_jetons: { type: 'meuble', monde: 'casino', nom: 'Piles de jetons', rarete: 'commun', taille: [34, 36], desc: 'La cagnotte du chapitre. Massine en a déjà mangé un.' },
+  neon_jackpot: { type: 'meuble', monde: 'casino', nom: 'Enseigne JACKPOT', rarete: 'rare', taille: [70, 40], desc: 'Volée au-dessus de l\'arche. Les ampoules courent toutes seules.' },
+  machine_sous: { type: 'meuble', monde: 'casino', nom: 'Machine à sous', rarete: 'epique', taille: [40, 70], desc: 'Elle tourne. Elle ne paie jamais. C\'est une vraie.' },
+  roue_roulette: { type: 'meuble', monde: 'casino', nom: 'Roue de roulette', rarete: 'legendaire', taille: [56, 60], desc: 'La bille tourne depuis le chapitre 7. Elle n\'a jamais choisi.' },
+  visiere_croupier: { type: 'armure', monde: 'casino', nom: 'Visière de croupier', rarete: 'rare', emplacement: 'tete',
+    piece: ['armure', 'casque', '#2a9a5a', '#ffd83a'], stats: { precision: 1, cadence: 1 }, desc: 'Pour lire les cartes. Et les gens.' },
+  gilet_croupier: { type: 'armure', monde: 'casino', nom: 'Gilet de croupier', rarete: 'epique', emplacement: 'torse',
+    piece: ['armure', 'gilet', '#901a2c', '#ffd83a'], stats: { defense: 2, recuperation: 1 }, desc: 'Velours rouge, boutons d\'or. La maison te protège.' },
+  lames_chaos: { type: 'armure', monde: 'casino', nom: 'Spalières de Sparte', rarete: 'legendaire', emplacement: 'epaules',
+    piece: ['armure', 'epaulieres', '#c42a40', '#22d4c4'], stats: { attaque: 2, vitesse: 1, cadence: 1 }, desc: 'Mikratos les portait pendant le refrain.' },
+  bonus_jeton: { type: 'bonus', monde: 'casino', nom: 'Jeton porte-bonheur', rarete: 'rare', emoji: '🪙', stats: { precision: 1 },
+    desc: 'Pile, tu vises mieux. Face aussi. +1 Précision.' },
 };
 // Les objets d'avant n'ont pas de monde : ils viennent d'Aeropolis
 for (const o of Object.values(OBJETS)) if (!o.monde) o.monde = 'aeropolis';
@@ -141,8 +157,10 @@ export const MONDES = {
     sons: { debut: 'ctPoof', cran: 'rlTic', gain: 'bounce', legende: 'roar' } },
   alphonse: { nom: 'LE PROJET ALPHONSE', chapitre: 4, couleur: '#5df08a', emoji: '🧪', cri: 'OUH OUH AH AH !', flash: '#5df08a',
     sons: { debut: 'hack', cran: 'coCran', gain: 'bjDing', legende: 'trinite' } },
+  casino: { nom: 'LA TOUR JACKPOT', chapitre: 7, couleur: '#ffd83a', emoji: '🎰', cri: 'JACKPOT !', flash: '#ffd862',
+    sons: { debut: 'rlLancer', cran: 'rlTic', gain: 'coGain', legende: 'bjExplosion' } },
 };
-const PAR_CHAPITRE = { 1: 'aeropolis', 2: 'nord', 3: 'lapins', 4: 'alphonse' };
+const PAR_CHAPITRE = { 1: 'aeropolis', 2: 'nord', 3: 'lapins', 4: 'alphonse', 7: 'casino' };
 export const mondeDuChapitre = n => PAR_CHAPITRE[n] || 'aeropolis';
 
 // Ce que contient chaque caisse. Les trois d'Aeropolis ne donnent qu'une sorte
@@ -158,6 +176,8 @@ export const CAISSES = {
     desc: 'Meubles, armures et bonus de l\'île des lapins.' },
   alphonse: { nom: 'CAISSE TOXIQUE', monde: 'alphonse', couleur: '#3fbf5a', embleme: '☣️', types: ['meuble', 'armure', 'bonus'], bonusCommun: .12,
     desc: 'Meubles, armures et bonus du Projet Alphonse.' },
+  casino: { nom: 'CAISSE JACKPOT', monde: 'casino', couleur: '#ffd83a', embleme: '🎰', types: ['meuble', 'armure', 'bonus'], bonusCommun: .12,
+    desc: 'Meubles, armures et bonus de la Tour Jackpot.' },
 };
 // une vieille sauvegarde peut garder une caisse qui n'existe plus : elle devient une caisse meuble
 export const caisseConnue = t => (CAISSES[t] ? t : 'meuble');

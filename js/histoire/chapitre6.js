@@ -402,15 +402,15 @@ const NOMS = { flo: 'FLO', noe: 'NOÉ', mata: 'MATA', massine: 'MASSINE' };
 const COULS = { flo: '#2a8aff', noe: '#ff7a3a', mata: '#5df08a', massine: '#c87aff' };
 const TAILLES = { mata: .94, massine: 1.08 };
 // fait entrer la bande (ceux de la liste) autour du héros
-function appelerBande(j, qui = ['flo', 'noe', 'mata', 'massine']) {
+export function appelerBande(j, qui = ['flo', 'noe', 'mata', 'massine']) {
   return qui.map((k, i) => {
     const p = ajouterPnj({ ...dessin(k), x: j.x - 70 - i * 46, y: j.y + (i % 2 ? 30 : -30), face: 1, nom: NOMS[k], couleurNom: COULS[k], taille: TAILLES[k] || 1 });
     p.allie = true; p.cote = i % 2 ? 1 : -1; p.rang = i - 1.5; p.k = k;
     return p;
   });
 }
-const lacher = l => { for (const p of l) { const f = ALLIES[p.k]; if (f) f(p); } };
-const figer = l => { for (const p of l) { p.maj = null; p.moving = false; p.fonce = null; } };
+export const lacher = l => { for (const p of l) { const f = ALLIES[p.k]; if (f) f(p); } };
+export const figer = l => { for (const p of l) { p.maj = null; p.moving = false; p.fonce = null; } };
 
 // ---- LA CINÉMATIQUE D'OUVERTURE : la soirée détente ------------------------------------------------
 async function ouverture($) {

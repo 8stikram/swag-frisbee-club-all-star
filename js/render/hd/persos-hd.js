@@ -79,6 +79,13 @@ import { HERISSON_GLITCH_HD } from './donnees/herisson_glitch.js';
 import { JOUEUR_LASER_HD } from './donnees/joueur_laser.js';
 import { LION_MECA_HD } from './donnees/lion_meca.js';
 import { KAD_PANE_HD } from './donnees/kad_pane.js';
+// chapitre 7 : le casino du gratte-ciel
+import { MIKRATOS_HD } from './donnees/mikratos.js';
+import { MIKRATOS_SKIN_HD } from './donnees/mikratos_skin.js';
+import { VIGILE_CASINO_HD } from './donnees/vigile_casino.js';
+import { CROUPIER_GARDE_HD } from './donnees/croupier_garde.js';
+import { PARIEUR_HD } from './donnees/parieur.js';
+import { CANARD_COURSE_HD } from './donnees/canard_course.js';
 
 // Les trois autres Gardiens du Ch'Nord : le dessin HD de la Fricadelle,
 // repeint. Armure (W S T U V et q r s t u), plaques (c d e f g A) et lueur des
@@ -106,7 +113,8 @@ export const DONNEES = {
   mrfeast: MRFEAST_HD, batisseur: BATISSEUR_HD, hurleur: HURLEUR_HD, pompeur: POMPEUR_HD,
   marco_targon: MARCO_TARGON_HD, marco_soude: MARCO_SOUDE_HD, marco_final: MARCO_FINAL_HD, alberto_targon: ALBERTO_TARGON_HD, alberto_beau: ALBERTO_BEAU_HD, edouard_bave: EDOUARD_BAVE_HD, edouard_os: EDOUARD_OS_HD,
   bonhomme: BONHOMME_HD, lutin: LUTIN_HD, soldat_plomb: SOLDAT_PLOMB_HD, casse_noisette: CASSE_NOISETTE_HD, pere_noel: PERE_NOEL_HD,
-  flo: FLO_HD, noe: NOE_HD, mata: MATA_HD, massine: MASSINE_HD, kyubi_smasher: KYUBI_SMASHER_HD, duolinguo: DUOLINGUO_HD, herisson_virus: HERISSON_VIRUS_HD, herisson_glitch: HERISSON_GLITCH_HD, joueur_laser: JOUEUR_LASER_HD, lion_meca: LION_MECA_HD, kad_pane: KAD_PANE_HD
+  flo: FLO_HD, noe: NOE_HD, mata: MATA_HD, massine: MASSINE_HD, kyubi_smasher: KYUBI_SMASHER_HD, duolinguo: DUOLINGUO_HD, herisson_virus: HERISSON_VIRUS_HD, herisson_glitch: HERISSON_GLITCH_HD, joueur_laser: JOUEUR_LASER_HD, lion_meca: LION_MECA_HD, kad_pane: KAD_PANE_HD,
+  mikratos: MIKRATOS_HD, mikratos_skin: MIKRATOS_SKIN_HD, vigile_casino: VIGILE_CASINO_HD, croupier_garde: CROUPIER_GARDE_HD, parieur: PARIEUR_HD, canard_course: CANARD_COURSE_HD
 };
 
 const SCALE = 1.6;                 // celui de render.js

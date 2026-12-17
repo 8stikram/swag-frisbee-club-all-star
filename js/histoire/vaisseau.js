@@ -244,6 +244,11 @@ const EQUIPAGE = {
     [L(EQUIPAGE.massine.qui(), 'Le Roi du Slalom m\'a fait faire du « fait le mort » pendant trois ans. Maintenant je fais le vivant. C\'est mieux.')],
     [L(EQUIPAGE.massine.qui(), 'Les rollers que je t\'ai donnés, tu les entretiens ? Une roue qui couine, c\'est un DJ qui pleure.')],
   ] },
+  jingle: { nom: 'JINGLE BELLS', couleur: '#ffd83a', qui: qui('jingle', 'JINGLE BELLS', '#ffd83a'), apres: 7, lignes: () => [
+    [L(EQUIPAGE.jingle.qui(), '(il astique sa cloche) Elle n\'a pas sonné depuis mille ans. Elle attend une bonne raison.'), L('heros', 'Laquelle ?'), L(EQUIPAGE.jingle.qui(), 'Je te le dirai quand je l\'entendrai.')],
+    [L(EQUIPAGE.jingle.qui(), 'Mikratos m\'a écrit. Une chanson. Elle s\'appelle « Pardon ». Elle dure neuf minutes. Le refrain, c\'est des cris.')],
+    [L(EQUIPAGE.jingle.qui(), 'Miguel parle la nuit. Il dit que ce vaisseau sent la frite et l\'amitié. Il a raison sur les deux.')],
+  ] },
 };
 function equipage(p) {
   const fini = n => p.progression.finis.includes(n);
@@ -332,7 +337,8 @@ const CHAPITRES = [
   { n: 4, nom: 'LE PROJET ALPHONSE', lieu: 'ZAUN · TARGON', lat: 62, lon: -120 },
   { n: 5, nom: 'JINGLE BELLS', lieu: 'LE PÔLE', lat: 80, lon: 20 },
   { n: 6, nom: 'LASER GAME', lieu: 'NEURAL ARENA · LE NORD', lat: 40, lon: 110 },
-  { n: 7, nom: '???', lieu: 'BIENTÔT', lat: -10, lon: -70 },
+  { n: 7, nom: 'LA MAISON GAGNE TOUJOURS', lieu: 'TOUR JACKPOT · AU-DESSUS DES NUAGES', lat: -10, lon: -70 },
+  { n: 8, nom: '???', lieu: 'BIENTÔT', lat: -40, lon: 40 },
 ];
 // La carte : la planète en pixel art qui tourne dans l'espace ; on la fait
 // tourner à la souris (glisser) et les chapitres restent épinglés à leur ville
@@ -352,7 +358,7 @@ function carte(lancer) {
   const liste = e.querySelector('.hCarteListe');
   const viser = c => { cible = c.lon * Math.PI / 180 - .35; choisi = c; };
   const pins = CHAPITRES.map(c => {
-    const ok = c.n === 1 || (c.n <= 6 && p.progression.finis.includes(c.n - 1)), fini = p.progression.finis.includes(c.n);
+    const ok = c.n === 1 || (c.n <= 7 && p.progression.finis.includes(c.n - 1)), fini = p.progression.finis.includes(c.n);
     const etat = ok ? (fini ? 'vert' : 'jaune') : '';
     const b = el('button', 'hBtn petit hPin ' + etat, `${ok ? (fini ? '✔' : '▶') : '🔒'} CH.${c.n} · ${c.nom}<br><small>${c.lieu}</small>`);
     const l = el('button', 'hBtn hCarteCh ' + etat, `<b>${ok ? (fini ? '✔' : '▶') : '🔒'} CHAPITRE ${c.n}</b><span>${ok ? c.nom : '???'}</span><small>${c.lieu}${fini ? ' · REJOUER' : ''}</small>`);

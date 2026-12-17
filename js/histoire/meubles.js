@@ -28,6 +28,8 @@ export const COUL_ORIGINE = {
   peluche_lapin: '#f2f2f4', ventouse_geante: '#e5384f', barbe_a_papa: '#f2698c', trone_wc: '#ffd83a',
   // le Projet Alphonse
   seau_poulet: '#e5384f', tuyaux_zaun: '#5df08a', cage_alphonse: '#2fbf8a', astrolabe_targon: '#6a3ad0',
+  // la Tour Jackpot
+  pile_jetons: '#c42a40', neon_jackpot: '#ff2a5a', machine_sous: '#c42a40', roue_roulette: '#7a4420',
 };
 export const couleurDe = m => m.coul || COUL_ORIGINE[m.id] || '#c9ccd4';
 
@@ -66,7 +68,8 @@ const alphaDe = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(he
 // partie : 0 tout, 1 l'ombre seule, 2 le meuble sans l'ombre
 const OMBRES = { canape: .55, table_basse: .5, plante: 18, lampe: 12, borne: 24, aquarium: .5, trophee: 14, juke_box: 24,
   tireuse: .5, baraque_frites: .5, geant_gayant: 24, peluche_lapin: 14, ventouse_geante: 15, barbe_a_papa: .5, trone_wc: .48,
-  seau_poulet: 15, tuyaux_zaun: .5, cage_alphonse: .5, astrolabe_targon: 20 };
+  seau_poulet: 15, tuyaux_zaun: .5, cage_alphonse: .5, astrolabe_targon: 20,
+  pile_jetons: 16, machine_sous: 22, roue_roulette: 24 };
 function ombre(g, rx) { g.fillStyle = 'rgba(10,14,40,.32)'; g.beginPath(); g.ellipse(0, 0, rx, Math.max(3, rx * .22), 0, 0, TAU); g.fill(); }
 // des lettres de la police 3×5 du jeu, centrées sur x (s unités par pixel de lettre)
 function lettres(g, txt, x, y, c, s = 2) {
@@ -419,6 +422,68 @@ export function dessinerMeuble(g, m, t = 0, partie = 0) {
       // la goutte qui fuit du raccord
       const dg = (t * .8) % 1;
       if (dg < .7) F(R.b, 23, -34 + dg * 24, 2, 3);
+      break;
+    }
+    case 'pile_jetons': {
+      // quatre piles de jetons, de hauteurs différentes, un jeton qui roule
+      const piles = [[-12, 5, R.b], [-2, 8, '#2a9a5a'], [8, 4, '#2a5adf'], [-6, 3, '#f2f2f4']];
+      piles.forEach(([x, n, c], i) => {
+        const dx = i === 3 ? 4 : 0, dy = i === 3 ? 4 : 0;
+        for (let k = 0; k < n; k++) {
+          const y = -4 - k * 3 + dy;
+          F('#111318', x - 6 + dx, y - 1, 13, 4); F(c, x - 5 + dx, y - 1, 11, 3); F('#f2f2f4', x - 2 + dx, y - 1, 2, 3); F('#f2f2f4', x + 3 + dx, y - 1, 1, 3);
+        }
+      });
+      const r = (t * .6) % 1, xr = -16 + r * 34;
+      g.save(); g.translate(xr, -3); g.scale(Math.abs(Math.cos(t * 9)) * .7 + .3, 1); rond(g, '#111318', 0, 0, 4); rond(g, '#ffd83a', 0, 0, 3); g.restore();
+      break;
+    }
+    case 'neon_jackpot': {
+      // un panneau noir à cadre d'ampoules, JACKPOT en néon rose
+      F('#5a5e6c', -28, -4, 3, 4); F('#5a5e6c', 25, -4, 3, 4);
+      F('#111318', -35, -40, 70, 36); F('#1a1420', -33, -38, 66, 32);
+      const n = 22, k0 = Math.floor(t * 10);
+      for (let i = 0; i < n; i++) {
+        const p = i / n, on = (i + k0) % 3 === 0;
+        let x, y;
+        if (p < .35) { x = -32 + p / .35 * 63; y = -39; } else if (p < .5) { x = 31; y = -39 + (p - .35) / .15 * 30; }
+        else if (p < .85) { x = 31 - (p - .5) / .35 * 63; y = -9; } else { x = -32; y = -9 - (p - .85) / .15 * 30; }
+        F(on ? '#fff4c0' : '#6e4a0a', x, y, 2, 2);
+      }
+      g.fillStyle = alphaDe(R.b, .25 + .1 * Math.sin(t * 5)); g.fillRect(-30, -34, 60, 22);
+      lettres(g, 'JACKPOT', 0, -28, Math.sin(t * 17) > -.9 ? R.c2 : R.k1, 2);
+      break;
+    }
+    case 'machine_sous': {
+      // le meuble chromé, la lampe, trois rouleaux qui tournent, le levier
+      F('#8a8e99', -18, -8, 36, 8); F('#5a5e6c', -18, -2, 36, 2);
+      F('#c9ccd4', -18, -62, 36, 54); F(R.b, -15, -58, 30, 50); F(R.c1, -15, -58, 30, 2);
+      rond(g, R.c2, 0, -64, 8, 5); F(R.b, -8, -66, 16, 3);
+      F('#111318', -12, -50, 24, 18); F('#f2f2f4', -11, -49, 22, 16);
+      for (let i = 0; i < 3; i++) {
+        const tourne = (t * .5 + i * .2) % 2 < 1.2, x = -10 + i * 7;
+        if (tourne) for (let k = 0; k < 3; k++) F('#c9ccd4', x + 1, -48 + ((k * 6 + t * 90) % 14), 4, 2);
+        else lettres(g, '7', x + 2.5, -44, '#e5384f', 1);
+      }
+      F('#ffd83a', -12, -28, 24, 6); F('#b88a10', -12, -23, 24, 1);
+      F('#111318', -5, -16, 10, 4);
+      F('#8a8e99', 19, -44, 2, 20); rond(g, '#e5384f', 20, -46, 3);
+      break;
+    }
+    case 'roue_roulette': {
+      // la roue sur son pied : cases rouges et noires qui tournent, la bille
+      F(R.k1, -6, -24, 12, 18); F(R.b, -14, -8, 28, 8); F(R.c1, -14, -8, 28, 2);
+      const cx = 0, cy = -40, rx = 26, ry = 14, a0 = t * 1.6;
+      g.fillStyle = R.k0; g.beginPath(); g.ellipse(cx, cy + 3, rx + 2, ry + 2, 0, 0, TAU); g.fill();
+      g.fillStyle = R.b; g.beginPath(); g.ellipse(cx, cy, rx + 1, ry + 1, 0, 0, TAU); g.fill();
+      for (let i = 0; i < 18; i++) {
+        const a = a0 + i / 18 * TAU, b = a0 + (i + 1) / 18 * TAU;
+        g.fillStyle = i === 0 ? '#2a9a5a' : i % 2 ? '#e5384f' : '#16161e';
+        g.beginPath(); g.moveTo(cx, cy); g.ellipse(cx, cy, rx - 2, ry - 1, 0, a, b); g.closePath(); g.fill();
+      }
+      g.fillStyle = R.c1; g.beginPath(); g.ellipse(cx, cy, rx * .45, ry * .45, 0, 0, TAU); g.fill();
+      rond(g, '#ffd83a', cx, cy - 1, 3, 2);
+      const ab = -t * 3.2; rond(g, '#ffffff', cx + Math.cos(ab) * (rx - 5), cy + Math.sin(ab) * (ry - 3), 1.6);
       break;
     }
     case 'cage_alphonse': {

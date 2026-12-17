@@ -24,6 +24,7 @@ import * as CH3 from './chapitre3.js';
 import * as CH4 from './chapitre4.js';
 import * as CH5 from './chapitre5.js';
 import * as CH6 from './chapitre6.js';
+import * as CH7 from './chapitre7.js';
 import { carteChapitre } from './cinema.js';
 // Les chapitres : salles, ordre, scripts, salle du boss final, vêtements gagnés
 const CHAPS = {
@@ -33,8 +34,9 @@ const CHAPS = {
   4: { SALLES: CH4.SALLES, ORDRE: CH4.ORDRE, SCRIPTS: CH4.SCRIPTS, BOSS: CH4.BOSS_FINAL },
   5: { SALLES: CH5.SALLES, ORDRE: CH5.ORDRE, SCRIPTS: CH5.SCRIPTS, BOSS: CH5.BOSS_FINAL },
   6: { SALLES: CH6.SALLES, ORDRE: CH6.ORDRE, SCRIPTS: CH6.SCRIPTS, BOSS: CH6.BOSS_FINAL },
+  7: { SALLES: CH7.SALLES, ORDRE: CH7.ORDRE, SCRIPTS: CH7.SCRIPTS, BOSS: CH7.BOSS_FINAL },
 };
-const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH6.SALLES[p.progression.salle] ? 6 : CH5.SALLES[p.progression.salle] ? 5 : CH4.SALLES[p.progression.salle] ? 4 : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
+const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH7.SALLES[p.progression.salle] ? 7 : CH6.SALLES[p.progression.salle] ? 6 : CH5.SALLES[p.progression.salle] ? 5 : CH4.SALLES[p.progression.salle] ? 4 : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
 import { entrerVaisseau, sourisDeco, majDeco, toucheDeco, DECO, sortirMusiqueVaisseau } from './vaisseau.js';
 import { phaseFPS } from './fps.js';
 import { apparenceComplete, recevoir } from './machines.js';
@@ -493,6 +495,7 @@ const DEBLOCAGES = {
   ...CH4.DEBLOCAGES,
   ...CH5.DEBLOCAGES,
   ...CH6.DEBLOCAGES,
+  ...CH7.DEBLOCAGES,
 };
 function debloquer(id, discret) {
   for (const [cat, x] of DEBLOCAGES[id] || []) {
@@ -556,7 +559,20 @@ async function finVaisseau($, n = 1) {
   j.x = 640; j.y = 300; j.face = 1;
   cine(true);
   await $(fondu(false));
-  if (n === 6) {
+  if (n === 7) {
+    const { portraitHD } = await import('../render/hd/persos-hd.js');
+    const fc = k => { try { return portraitHD(k); } catch (e) { return null; } };
+    const JG = { qui: 'JINGLE BELLS', face: fc('jingle'), couleur: '#ffd83a', droite: true };
+    const MT = { qui: 'MATA', face: fc('mata'), couleur: '#5df08a', droite: true };
+    await $(parler([
+      L(null, 'Plus tard. À bord du vaisseau. Un vieux chevalier s\'est installé près du hublot. Il astique une petite cloche, très lentement. Yuki dort sur ses bottes.'),
+      L(JG, 'Mille ans de garde. Et maintenant, je ne garde plus rien. C\'est étrange, la liberté. Ça ne fait pas de bruit.'),
+      L('neegy', 'Kael Umbra. (il fixe ses mains dorées) Ce nom… il me fait mal quelque part. Je ne sais pas où.'),
+      L(MT, 'J\'ai cherché « Umbra » sur mes deux téléphones. Un seul résultat. Une adresse qui change toutes les cinq secondes. Comme si un monde entier bougeait.'),
+      L('heros', 'Alors on le suivra. Monde après monde.'),
+      L(null, 'Sur la carte du monde, quelque chose clignote. Pas une ville. Un trou. Un endroit où des morceaux de mondes flottent, recousus n\'importe comment.'),
+    ]));
+  } else if (n === 6) {
     const { portraitHD } = await import('../render/hd/persos-hd.js');
     const fc = k => { try { return portraitHD(k); } catch (e) { return null; } };
     const MT = { qui: 'MATA', face: fc('mata'), couleur: '#5df08a', droite: true };
@@ -648,6 +664,9 @@ const FINS = {
   6: { nom: 'LASER GAME', coul: '#ff3fa8', boss: 'Duolinguo', caisses: () => ['bonus', 'meuble', Math.random() < .5 ? 'armure' : 'bonus'],
     trophee: 'sifflet_or',
     gains: [['🛼', 'LES ROLLERS DE MASSINE', 'tu cours plus vite'], ['📮', 'NOUVEL ÉQUIPAGE', 'Flo, Noé, Mata et Massine montent à bord'], ['🎺', 'TROPHÉE', 'le Sifflet d\'Or']] },
+  7: { nom: 'LA TOUR JACKPOT', coul: '#ffd83a', boss: 'Mikratos', caisses: () => ['casino', 'casino', Math.random() < .5 ? 'armure' : 'bonus'],
+    trophee: 'jeton_or',
+    gains: [['🎰', 'LOT DU CASINO', 'deux caisses de la Tour Jackpot'], ['◈', 'LA CAGNOTTE', 'convertie en crédits'], ['🔔', 'JINGLE BELLS', 'libre, il rejoint le vaisseau']] },
 };
 const COUL_RANG_FIN = { S: '#f5e63d', A: '#5df08a', B: '#35e0ff', C: '#c9ccd4' };
 function rangChapitre(p, n) {

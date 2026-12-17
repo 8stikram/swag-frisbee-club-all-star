@@ -25,7 +25,8 @@ import { SALLES as SALLES3 } from './chapitre3.js';
 import { SALLES as SALLES4 } from './chapitre4.js';
 import { SALLES as SALLES5 } from './chapitre5.js';
 import { SALLES as SALLES6 } from './chapitre6.js';
-const SALLES = { ...SALLES1, ...SALLES2, ...SALLES3, ...SALLES4, ...SALLES5, ...SALLES6 };
+import { SALLES as SALLES7 } from './chapitre7.js';
+const SALLES = { ...SALLES1, ...SALLES2, ...SALLES3, ...SALLES4, ...SALLES5, ...SALLES6, ...SALLES7 };
 import {
   UI_ETAT, ecran, el, echapper, fermerEcrans, toast, objectif, barreBoss, modeCine, fondu, titreSalle,
   ligneSpectateur, hud, majHud, couches, VOTE, voterDialogue, SPECTATEUR,

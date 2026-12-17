@@ -203,7 +203,9 @@ export function vague(liste) {
 // camp 'joueur' : le disque du héros (boomerang) ; camp 'ennemi' : disques
 // dorés, balles, projectiles du boss
 export function tirEnnemi(o) {
-  M.projectiles.push({ camp: 'ennemi', r: 9, vie: 3, rot: 0, couleur: '#ffd83a', degats: 10, ...o });
+  const p = { camp: 'ennemi', r: 9, vie: 3, rot: 0, couleur: '#ffd83a', degats: 10, ...o };
+  M.projectiles.push(p);
+  return p;
 }
 
 // ---- Effets ---------------------------------------------------------------------
