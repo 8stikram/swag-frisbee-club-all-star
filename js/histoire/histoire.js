@@ -22,6 +22,7 @@ import { SALLES, ORDRE, SCRIPTS, ANNULE, nouveauRun, brancherButin } from './cha
 import * as CH2 from './chapitre2.js';
 import * as CH3 from './chapitre3.js';
 import * as CH4 from './chapitre4.js';
+import * as CH5 from './chapitre5.js';
 import { carteChapitre } from './cinema.js';
 // Les chapitres : salles, ordre, scripts, salle du boss final, vêtements gagnés
 const CHAPS = {
@@ -29,8 +30,9 @@ const CHAPS = {
   2: { SALLES: CH2.SALLES, ORDRE: CH2.ORDRE, SCRIPTS: CH2.SCRIPTS, BOSS: CH2.BOSS_FINAL },
   3: { SALLES: CH3.SALLES, ORDRE: CH3.ORDRE, SCRIPTS: CH3.SCRIPTS, BOSS: CH3.BOSS_FINAL },
   4: { SALLES: CH4.SALLES, ORDRE: CH4.ORDRE, SCRIPTS: CH4.SCRIPTS, BOSS: CH4.BOSS_FINAL },
+  5: { SALLES: CH5.SALLES, ORDRE: CH5.ORDRE, SCRIPTS: CH5.SCRIPTS, BOSS: CH5.BOSS_FINAL },
 };
-const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH4.SALLES[p.progression.salle] ? 4 : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
+const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH5.SALLES[p.progression.salle] ? 5 : CH4.SALLES[p.progression.salle] ? 4 : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
 import { entrerVaisseau, sourisDeco, majDeco, toucheDeco, DECO, sortirMusiqueVaisseau } from './vaisseau.js';
 import { phaseFPS } from './fps.js';
 import { apparenceComplete, recevoir } from './machines.js';
@@ -487,6 +489,7 @@ const DEBLOCAGES = {
   ...CH2.DEBLOCAGES,
   ...CH3.DEBLOCAGES,
   ...CH4.DEBLOCAGES,
+  ...CH5.DEBLOCAGES,
 };
 function debloquer(id, discret) {
   for (const [cat, x] of DEBLOCAGES[id] || []) {
@@ -550,7 +553,18 @@ async function finVaisseau($, n = 1) {
   j.x = 640; j.y = 300; j.face = 1;
   cine(true);
   await $(fondu(false));
-  if (n === 4) {
+  if (n === 5) {
+    const { portraitHD } = await import('../render/hd/persos-hd.js');
+    const YU = { qui: 'YUKI', face: portraitHD('yuki'), couleur: '#c8d4ff', droite: true };
+    await $(parler([
+      L(null, 'Plus tard. À bord du vaisseau. Un chien blanc dort devant le radiateur. Il ronfle comme un homme.'),
+      L('leon', 'Un casino au-dessus des nuages. Ça ne figure sur aucune carte.'),
+      L('neegy', 'Si, sur une. La mienne. (il fouille ses poches) …Je ne sais pas pourquoi je sais ça.'),
+      L(YU, 'Ouaf.'),
+      L('heros', 'On va chercher Jingle. Et on va voir qui se cache derrière la vitre.'),
+      L(null, 'Sur la carte du monde, très haut au-dessus des nuages, un jeton de casino s\'est mis à tourner.'),
+    ]));
+  } else if (n === 4) {
     await $(parler([
       L(null, 'Plus tard. À bord du vaisseau. Il y a des paillettes partout. Dans les conduits d\'aération, dans le café, dans les cheveux de Léon.'),
       L('leon', 'Une pièce d\'un centime de Piltover. Ça ne vaut rien. Garde-la quand même, elle te va bien.'),
@@ -598,6 +612,7 @@ function recompenses(n = 1) {
   if (n === 2) return recompenses2();
   if (n === 3) return recompenses3();
   if (n === 4) return recompenses4();
+  if (n === 5) return recompenses5();
   const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
   const sansMourir = !(p.progression.mortsBoss > 0);
   // 2 caisses d'Aeropolis : une meuble, une armure ou bonus
@@ -661,6 +676,41 @@ function choisirPoints(pts, p) {
 }
 
 // Les récompenses du chapitre 4 : 3 caisses, la Triade jouable en versus, la pièce d'Alphonse
+function recompenses5() {
+  const p = C.partie;
+  const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
+  const sansMourir = !(p.progression.mortsBoss > 0);
+  // les caisses du Projet Alphonse (meubles, armures et bonus du monde), plus une armure
+  const gagnees = ['bonus', 'armure', 'meuble'];
+  p.caisses.push(...gagnees);
+  if (sansMourir) p.heros.pointsBonus = (p.heros.pointsBonus || 0) + 3;
+  p.trophees = [...new Set([...(p.trophees || []), 'cloche_jingle'])];
+  sauver(p);
+  brancherJouables();
+  const t = Math.round((p.tempsJeu - d.tempsJeu) / 60);
+  return new Promise(r => {
+    const e = ecran(`<div class="hFin" style="gap:2.4cqh">
+      <div class="gros" style="font-size:6cqh;text-shadow:.6cqh .6cqh 0 #111318,0 0 3cqh rgba(255,216,58,.7)">FIN DU CHAPITRE 5</div>
+      <div class="hStatsFin">
+        <div><span>DÉGÂTS INFLIGÉS</span>${Math.round(p.stats.degatsInfliges - d.degatsInfliges)}</div>
+        <div><span>DÉGÂTS PRIS</span>${Math.round(p.stats.degatsRecus - d.degatsRecus)}</div>
+        <div><span>ENNEMIS VAINCUS</span>${p.stats.ennemis - d.ennemis}</div>
+        <div><span>TEMPS</span>${t} min</div>
+      </div>
+      <div class="hCarte" style="text-align:left;font:700 2cqh 'Chakra Petch';line-height:1.6">
+        📦 ${texteCaisses(gagnees)} — à ouvrir à la machine à caisses du vaisseau<br>
+                🔔 Trophée : la petite cloche de Jingle (la dette de Marco est annulée)<br>
+        ${sansMourir ? '★ Jingle libéré sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre Jingle)'}
+      </div>
+      <div class="pts"></div>
+      <button class="hBtn jaune ok">CONTINUER</button></div>`, 'transparent');
+    const pts = e.querySelector('.pts');
+    choisirPoints(pts, p);
+    e.querySelector('.ok').onclick = () => { sfx('select'); fermerEcrans(); r(); };
+  });
+}
+
+
 function recompenses4() {
   const p = C.partie;
   const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };

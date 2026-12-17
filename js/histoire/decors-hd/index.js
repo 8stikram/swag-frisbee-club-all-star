@@ -25,6 +25,7 @@ export const DECORS_HD = new Set([
   'epave', 'foire', 'gonflable', 'wc', 'labo', 'trone',
   'vaisseau',
   'zaun', 'targon', 'ecopoint', 'labopoulet', 'sommet',
+  'village', 'usine', 'traineau', 'cloches',
 ]);
 
 const etat = new Map();   // id -> { r, toile canvas, t } | 'charge' | 'echec'

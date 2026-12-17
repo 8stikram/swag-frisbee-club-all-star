@@ -23,7 +23,8 @@ import { SALLES as SALLES1, DESSINS_PROPS, recevoirDon } from './chapitre1.js';
 import { SALLES as SALLES2 } from './chapitre2.js';
 import { SALLES as SALLES3 } from './chapitre3.js';
 import { SALLES as SALLES4 } from './chapitre4.js';
-const SALLES = { ...SALLES1, ...SALLES2, ...SALLES3, ...SALLES4 };
+import { SALLES as SALLES5 } from './chapitre5.js';
+const SALLES = { ...SALLES1, ...SALLES2, ...SALLES3, ...SALLES4, ...SALLES5 };
 import {
   UI_ETAT, ecran, el, echapper, fermerEcrans, toast, objectif, barreBoss, modeCine, fondu, titreSalle,
   ligneSpectateur, hud, majHud, couches, VOTE, voterDialogue, SPECTATEUR,
