@@ -705,7 +705,7 @@ export const SPECIALS = {
     'Une statue d\'or géante de Neegy s\'écrase sur l\'adversaire.'),
   // LE HÉROS : un disque géant tombe du ciel
   lumen: chute('LUMIÈRE DE LUMEN', '#ffe8a0',
-    'Maïa rappelle le disque de son monde perdu : il tombe du ciel, tout en or.'),
+    'Luminae rappelle le disque de son monde perdu : il tombe du ciel, tout en or.'),
   disquegeant: chute('DISQUE GÉANT', '#35e0ff',
     'Un disque géant tombe du ciel sur l\'adversaire.'),
   // DON KIRKITO : toute la famille déboule (la Ruée, en Kirkito)

@@ -177,8 +177,8 @@ export function entrerVaisseau(fx) {
     ajouterPnj({ ck: 'fricadelle', ...ou('fricadelle'), face: 1, nom: 'GARDIEN DE LA FRICADELLE', couleurNom: '#ff7fd0', invite: 'PARLER',
       async parler() { cine(true); await parler(dialogueFricadelle(p)); cine(false); } });
     if (p.progression.finis.includes(3)) {
-      // après l'île : Maïa et Sora sont à bord
-      ajouterPnj({ ...ou('maia'), hd: hdDe(APPARENCES.femme), face: 1, nom: 'MAÏA', couleurNom: '#f2698c', invite: 'PARLER',
+      // après l'île : Luminae et Sora sont à bord
+      ajouterPnj({ ...ou('maia'), hd: hdDe(APPARENCES.femme), face: 1, nom: 'LUMINAE', couleurNom: '#f2698c', invite: 'PARLER',
         async parler() { cine(true); await parler(dialogueMaia(p)); cine(false); } });
       ajouterPnj({ ck: 'sora', ...ou('sora'), face: 1, nom: 'SORA', couleurNom: '#ff5a5a', invite: 'PARLER',
         async parler() { cine(true); await parler(dialogueSora(p)); cine(false); } });
@@ -203,7 +203,7 @@ export function entrerVaisseau(fx) {
 }
 
 // Les dialogues évolutifs
-const QUI_MAIA = () => ({ qui: 'MAÏA', face: faceDe(APPARENCES.femme), couleur: '#f2698c', droite: true });
+const QUI_MAIA = () => ({ qui: 'LUMINAE', face: faceDe(APPARENCES.femme), couleur: '#f2698c', droite: true });
 const QUI_SORA = () => ({ qui: 'SORA', face: portraitHD('sora'), couleur: '#d8262c', droite: true });
 function dialogueMaia(p) {
   const n = (p.progression.vus.maia = (p.progression.vus.maia || 0) + 1);

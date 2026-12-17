@@ -2,9 +2,9 @@
 // CHAPITRE 3 — « L'ÎLE DES LAPINS CRÉTINS ».
 //
 // Les lapins crétins ont piraté le vaisseau doré des Sans-Visage (« ça brille,
-// BWAAAH ») avec Maïa dedans, et l'ont écrasé sur leur île. Le Lapin-Roi en a
+// BWAAAH ») avec Luminae dedans, et l'ont écrasé sur leur île. Le Lapin-Roi en a
 // fait sa reine. La Fricadelle et Neegy se battent aux côtés du héros.
-// À la fin : on RETROUVE Maïa, les Sans-Visage attaquent l'île, le Lapin-Roi
+// À la fin : on RETROUVE Luminae, les Sans-Visage attaquent l'île, le Lapin-Roi
 // tire la chasse royale, et Sora arrive par le ciel.
 //
 // Ton : absurde total, avec un cœur. Les lapins ne disent que BWAAAH et des
@@ -72,7 +72,7 @@ function apparenceSansVisage(i) {
 const GENS = {
   lapin: () => ({ qui: 'LAPIN CRÉTIN', face: portraitHD('lapin'), couleur: '#c9ccd4', droite: true }),
   roi: () => ({ qui: 'LE LAPIN-ROI', face: portraitHD('lapinroi'), couleur: '#d8262c', droite: true }),
-  maia: () => ({ qui: 'MAÏA', face: faceDe(MAIA), couleur: '#f2698c', droite: true }),
+  maia: () => ({ qui: 'LUMINAE', face: faceDe(MAIA), couleur: '#f2698c', droite: true }),
   sora: () => ({ qui: 'SORA', face: portraitHD('sora'), couleur: '#d8262c', droite: true }),
   fricadelle: () => ({ qui: 'GARDIEN DE LA FRICADELLE', face: portraitHD('fricadelle'), couleur: '#c24f9a', droite: true }),
   sansvisage: () => ({ qui: 'SANS-VISAGE', face: faceDe(apparenceSansVisage(0)), couleur: '#a8700e', droite: true }),
@@ -600,7 +600,7 @@ async function foire($) {
       L(null, 'Des centaines de lapins font la fête. La grande roue est un rouleau de papier toilette. Le carrousel tourne avec des canards en plastique.'),
       D('lapin', 'BWAH ! BWAH ! (il pointe le héros du doigt, puis une affiche)'),
       L(null, 'Sur l\'affiche : une femme avec une couronne en rouleau de papier toilette. Écrit en dessous, en lettres qui bavent : « LA REINE ».'),
-      L('heros', 'C\'est Maïa. Ils l\'ont… couronnée ?'),
+      L('heros', 'C\'est Luminae. Ils l\'ont… couronnée ?'),
       D('lapin', 'REINE À NOUS ! BWAAAH ! TOI DÉGAGE, GROS NAZE !'),
     ]));
     cine(false);
@@ -1066,7 +1066,7 @@ async function labo($) {
   cine(true);
   await $(parler([
     L(null, 'Le capitaine tombe à genoux. Son masque se fendille. Derrière : rien. Juste de l\'or, lisse, comme une statue.'),
-    L('heros', 'Ils voulaient le disque. Pas Maïa. Le disque.'),
+    L('heros', 'Ils voulaient le disque. Pas Luminae. Le disque.'),
     L('neegy', '…Elle t\'expliquera. Monte.'),
     D('fricadelle', 'L\'ascenseur i va au trône, biloute. Et j\'intinds quelqu\'un crier BWAAAH… avec une voix d\'femme, hein.'),
   ]));
@@ -1084,7 +1084,7 @@ async function trone($) {
   appelerAllies(j);
   const roi = ajouterEnnemi({ type: 'boss', boss: true, x: 480, y: 268, hd: null, ck: 'lapinroi', face: 1, vie: vieBoss(1100), entree: false, lourd: true, rayon: 38, nom: 'LE LAPIN-ROI', invuln: true, taille: 1.25 });
   roi.ia = () => { };
-  const maia = ajouterPnj({ x: 170, y: 268, hd: hdDe(MAIA), face: 1, nom: 'MAÏA', couleurNom: '#f2698c' });
+  const maia = ajouterPnj({ x: 170, y: 268, hd: hdDe(MAIA), face: 1, nom: 'LUMINAE', couleurNom: '#f2698c' });
   cine(true);
   await $(fondu(false));
   titreSalle(S.titre, S.sous);
@@ -1092,7 +1092,7 @@ async function trone($) {
   await $(marcher(j, 480, 470, 130)); j.face = 1;
   await $(parler([
     L(null, 'Et à côté du trône, assise sur un coussin de velours… elle.'),
-    L('heros', 'MAÏA !'),
+    L('heros', 'LUMINAE !'),
     D('maia', '…Toi ? Mais qu\'est-ce que tu fais là ?!'),
     D('roi', 'BWAH. (il lève une ventouse dorée, très lentement)'),
     D('roi', 'REINE… À… MOI. TOI… PLOUC. BWAAAH.'),
@@ -1176,7 +1176,7 @@ async function trone($) {
   await $(parler([
     D('roi', '…bwah. (il boude)'),
     D('maia', 'Tu l\'as vexé. Il va bouder une semaine.'),
-    L('heros', 'Maïa. Je t\'ai cherchée partout. Aeropolis. Le Nord. Et maintenant… ça.'),
+    L('heros', 'Luminae. Je t\'ai cherchée partout. Aeropolis. Le Nord. Et maintenant… ça.'),
     D('maia', 'Je sais. Je les ai entendus crier « BWAAAH » pendant trois jours en annonçant ton arrivée.'),
     D('maia', '…BWAAAH.'),
     L('heros', 'Tu viens de crier comme eux.'),

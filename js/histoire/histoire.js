@@ -561,7 +561,7 @@ async function finVaisseau($, n = 1) {
   } else if (n === 3) {
     const { portraitHD } = await import('../render/hd/persos-hd.js');
     const { APPARENCES, faceDe } = await import('./personnages.js');
-    const MA = { qui: 'MAÏA', face: faceDe(APPARENCES.femme), couleur: '#f2698c', droite: true };
+    const MA = { qui: 'LUMINAE', face: faceDe(APPARENCES.femme), couleur: '#f2698c', droite: true };
     const SO = { qui: 'SORA', face: portraitHD('sora'), couleur: '#d8262c', droite: true };
     await $(parler([
       L(null, 'Plus tard. À bord du vaisseau. Pour la première fois depuis longtemps, il y a quelqu\'un dans la cabine d\'à côté.'),
@@ -697,7 +697,7 @@ function recompenses4() {
   });
 }
 
-// Les récompenses du chapitre 3 : 3 caisses, Maïa et les lapins jouables en versus
+// Les récompenses du chapitre 3 : 3 caisses, Luminae et les lapins jouables en versus
 function recompenses3() {
   const p = C.partie;
   const d = p.progression.debut || { degatsInfliges: 0, degatsRecus: 0, ennemis: 0, tempsJeu: 0 };
@@ -721,7 +721,7 @@ function recompenses3() {
       </div>
       <div class="hCarte" style="text-align:left;font:700 2cqh 'Chakra Petch';line-height:1.6">
         📦 ${texteCaisses(gagnees)} — à ouvrir à la machine à caisses du vaisseau<br>
-        ✦ <b>MAÏA</b> jouable en versus, avec son ultime LUMIÈRE DE LUMEN<br>
+        ✦ <b>LUMINAE</b> jouable en versus, avec son ultime LUMIÈRE DE LUMEN<br>
         🐰 <b>LE LAPIN CRÉTIN</b> et 👑 <b>LE LAPIN-ROI</b> jouables en versus<br>
         ${sansMourir ? '★ Lapin-Roi battu sans tomber : <b>+3 points de stats</b>' : '✕ Pas de points de stats (tombé contre le Lapin-Roi)'}
       </div>
