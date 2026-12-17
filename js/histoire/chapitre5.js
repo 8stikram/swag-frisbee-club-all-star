@@ -23,7 +23,7 @@ import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD, hdDe as hdPerso } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
 import { textePixel } from './decors.js';
-import { cadre, cadrePerso, impact, onomato, ralenti } from './cinema.js';
+import { cadre, cadrePerso, impact, onomato, ralenti, choc, clignote } from './cinema.js';
 import * as DV from './decors-hd/village.js';
 import * as DU from './decors-hd/usine.js';
 import * as DT from './decors-hd/traineau.js';
@@ -202,17 +202,27 @@ async function ouverture($) {
   cine(true);
   const lu = ajouterPnj({ hd: hdDe(LUM.femme), x: j.x - 150, y: j.y, face: 1, nom: 'LUMINAE', couleurNom: '#f2698c' });
   ajouterPnj({ ck: 'leon', x: j.x + 150, y: j.y, face: -1, nom: 'LÉON', couleurNom: '#9fe8ff' });
-  cadre(j.x, j.y - 20, 1.45, .6);
+  cadre(j.x, j.y - 60, .95, 9); await $(attendre(60));
   await $(fondu(false));
+  cadre(j.x, j.y - 20, 1.25, .3);
+  await $(parler([N('Le vaisseau file vers le nord. Les hublots se couvrent de givre. Puis la radio grésille.')]));
+  // la radio : l'image grésille en bleu glacé
+  const radio = clignote('#9fe8ff', '#0a1020', 110, .1);
+  await $(parler([D('lutine', '(à la radio) …ici le Pôle… ici le Pôle… on a besoin d\'aide… il est revenu…')]));
+  radio();
+  choc(12, '#ffd83a', .6); onomato('DING…', j.x, j.y - 150, '#ffd83a', 32); ralenti(.35, 1000);
+  await $(parler([D('lutine', '…il SONNE…')]));
   await $(parler([
-    N('Le vaisseau file vers le nord. Les hublots se couvrent de givre. Puis la radio grésille.'),
-    D('lutine', '(à la radio) …ici le Pôle… ici le Pôle… on a besoin d\'aide… il est revenu… il SONNE…'),
     D('lutine', 'Et aussi on est en grève, mais ça c\'est pas lié. Enfin, un peu. Venez vite.'),
     D('leon', 'C\'est le signal de la cloche qu\'on a vue clignoter sur la carte. Jingle Bells.'),
-    D('luminae', 'Le chevalier de Noël ? On dit qu\'il n\'a jamais perdu un combat. Pas un seul. En mille ans.'),
-    L('heros', 'Il y a un début à tout.'),
-    D('luminae', '(elle lui pince la joue) Toi, quand tu fais le malin, tu es mignon. Et un peu bête. Mets un bonnet.'),
   ]));
+  cadrePerso(lu, 1.9, 1.5);
+  await $(parler([D('luminae', 'Le chevalier de Noël ? On dit qu\'il n\'a jamais perdu un combat. Pas un seul. En mille ans.')]));
+  cadrePerso(j, 2.1, 2.5);
+  await $(parler([L('heros', 'Il y a un début à tout.')]));
+  cadre((j.x + lu.x) / 2, j.y - 20, 1.6, 1.5);
+  await $(parler([D('luminae', '(elle lui pince la joue) Toi, quand tu fais le malin, tu es mignon. Et un peu bête. Mets un bonnet.')]));
+  cadre(j.x, j.y - 40, .95, .6); await $(attendre(500));
   void lu;
   M.flash = .8; M.flashCouleur = '#eef4fb'; son('sixpaths');
   await $(impact('CAP AU PÔLE !', '#9fe8ff'));

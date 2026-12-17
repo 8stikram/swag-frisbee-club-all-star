@@ -20,7 +20,7 @@ import { DESSINS_PROPS, propDessine, propCaisse, logoUmbra } from './chapitre1.j
 import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
-import { cadre, cadrePerso, impact, onomato, ralenti } from './cinema.js';
+import { cadre, cadrePerso, impact, onomato, ralenti, choc, clignote } from './cinema.js';
 import * as DZ from './decors-hd/zaun.js';
 import * as DT from './decors-hd/targon.js';
 import * as DE from './decors-hd/ecopoint.js';
@@ -325,16 +325,24 @@ async function ouverture($) {
   cine(true);
   const lx = j.x - 160;
   ajouterPnj({ ck: 'leon', x: lx, y: j.y, face: 1, nom: 'LÉON', couleurNom: '#9fe8ff' });
-  cadre(j.x - 80, j.y - 20, 1.45, .6);
+  cadre(j.x - 80, j.y - 60, .95, 9); await $(attendre(60));
   await $(fondu(false));
+  cadre(j.x - 80, j.y - 20, 1.2, .3);
+  await $(parler([N('Le vaisseau file vers le Pôle. Trois jours de voyage.')]));
+  // l'alarme : tout passe au rouge, l'image tremble, la caméra se rapproche d'un coup
+  const alarme = clignote('#ff2a3a', '#2a0610', 330, .22);
+  choc(10, '#ff2a3a', .5);
+  cadre(j.x - 80, j.y - 20, 1.55, 2.5);
   await $(parler([
-    N('Le vaisseau file vers le Pôle. Trois jours de voyage. Puis l\'alarme hurle.'),
+    N('Puis l\'alarme hurle.'),
     D('leon', 'Une Faille vient de s\'ouvrir juste devant nous. Et elle émet un signal. Un vieux code d\'Umbra.'),
     D('leon', '« PROJET ALPHONSE — Ing. D. Bue ». Même format que le dossier de Flowser. Le Projet TWO.'),
     L('heros', 'Umbra fabrique encore des monstres ?'),
     D('leon', 'Je sais pas. Mais de l\'autre côté, il y a un entrepôt, trois types qui braquent un coffre… et un truc de quatre mètres qui leur fonce dessus.'),
-    L('heros', 'J\'y vais. Le Pôle peut attendre deux heures.'),
   ]));
+  alarme();
+  cadrePerso(j, 2.1, 2.2); ralenti(.45, 900);
+  await $(parler([L('heros', 'J\'y vais. Le Pôle peut attendre deux heures.')]));
   M.flash = .8; M.flashCouleur = '#a050ff'; son('sixpaths');
   await $(impact('FAILLE !', '#a050ff'));
   await $(fondu(true));

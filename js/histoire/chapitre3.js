@@ -24,7 +24,7 @@ import { DESSINS_PROPS, propDessine, propCaisse, logoUmbra } from './chapitre1.j
 import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
-import { cadre, impact, onomato, ralenti } from './cinema.js';
+import { cadre, cadrePerso, impact, onomato, ralenti, choc, clignote } from './cinema.js';
 import * as DEP from './decors-hd/epave.js';
 import * as DFO from './decors-hd/foire.js';
 import * as DGO from './decors-hd/gonflable.js';
@@ -352,22 +352,40 @@ async function ouverture($) {
   j.x = 480; j.y = 440; j.face = 1;
   ajouterPnj({ ck: 'leon', x: 290, y: 400, face: 1, nom: 'LÉON', couleurNom: '#9fe8ff' });
   ajouterPnj({ x: 700, y: 410, hd: hdDe(APPARENCES.neegy), face: -1, nom: 'NEEGY' });
-  ajouterPnj({ ck: 'fricadelle', x: 620, y: 500, face: -1, nom: 'FRICADELLE' });
+  const fri = ajouterPnj({ ck: 'fricadelle', x: 620, y: 500, face: -1, nom: 'FRICADELLE' });
+  cadre(480, 300, .95, 9); await $(attendre(60));
   await $(fondu(false));
+  cadre(480, 340, 1.25, .3);
   await $(parler([
     L(null, 'Le vaisseau suit la trace du vaisseau doré depuis trois jours. Elle descend en zigzag. Puis elle fait des loopings. Puis elle s\'écrase.'),
     L('leon', 'Une île, au milieu de nulle part. Le signal vient de là. Et… j\'ai un deuxième signal. Des centaines. Ça bouge dans tous les sens.'),
     L('neegy', 'Les Sans-Visage ne pilotent pas comme ça. Quelqu\'un d\'autre tenait le manche.'),
     D('fricadelle', 'Ch\'est p\'têt\' des gins du Nord, biloute. Nous aut\', on conduit toudis comme cha après la ducasse, hein.'),
     L('leon', 'J\'ai un enregistrement de la boîte noire. Je vous le passe.'),
-    L(null, '(Grésillements.) « BWAH ? » « BWAH. » « BWAAAAAAAAAH ! » (Un grand bruit de klaxon. Puis plus rien.)'),
+  ]));
+  // la boîte noire : l'image grésille, et le BWAAAH fait tout trembler
+  const stop = clignote('#ffffff', '#35e0ff', 90, .12);
+  cadre(480, 300, 1.15, 1.5);
+  await $(parler([L(null, '(Grésillements.) « BWAH ? » « BWAH. »')]));
+  stop(); choc(16, '#ffffff', .7); onomato('BWAAAAAAH !', 480, 200, '#ffffff', 34); ralenti(.35, 900);
+  await $(parler([L(null, '« BWAAAAAAAAAH ! » (Un grand bruit de klaxon. Puis plus rien.)')]));
+  cadre(null);
+  await $(parler([
     L('neegy', '…C\'est tout ?'),
     L('leon', 'C\'est tout. Trois jours de « BWAH ». J\'ai réécouté. Il n\'y a que ça.'),
-    L('heros', 'Peu importe qui. Elle est dans ce vaisseau. On descend.'),
-    L('neegy', 'Je viens. Et cette fois, je me bats à côté de toi, pas contre toi.'),
-    D('fricadelle', 'Mi aussi, biloute. J\'ai pris des fricadelles pour trois jours. Et un Susano, hein.'),
   ]));
+  cadrePerso(j, 2.0, 1.8);
+  await $(parler([L('heros', 'Peu importe qui. Elle est dans ce vaisseau. On descend.')]));
+  cadre(null);
+  await $(parler([
+    L('neegy', 'Je viens. Et cette fois, je me bats à côté de toi, pas contre toi.'),
+  ]));
+  cadrePerso(fri, 1.9, 2);
+  await $(parler([D('fricadelle', 'Mi aussi, biloute. J\'ai pris des fricadelles pour trois jours. Et un Susano, hein.')]));
+  choc(6, '#ff7fd0', .3);
+  cadre(480, 300, .95, .5); await $(attendre(700));
   await $(fondu(true));
+  cadre(null);
 }
 
 // ---- SALLE 1 : L'ÉPAVE DORÉE (la plage, 2400 de large) ---------------------------------------------
@@ -391,8 +409,12 @@ async function epave($) {
   await $(fondu(false));
   titreSalle(S.titre, S.sous);
   if (n0 < 1) {
+    cadre(560, 260, 1.5, 9); await $(attendre(60));
+    cadre(480, 320, 1, .25);
     await $(parler([L(null, 'Une plage. Un coucher de soleil. Et l\'énorme vaisseau doré, planté nez dans le sable, qui fume.')]));
+    cadrePerso(j, 1.3, .8);
     await $(marcher(j, 330, 400, 170)); j.face = 1;
+    cadre(600, 300, 1.8, 1.2);
     await $(parler([
       L(null, 'Deux créatures blanches sont en train de dévisser un hublot avec les dents.'),
       D('lapin', 'BWAH ?'),
@@ -404,7 +426,7 @@ async function epave($) {
       D('fricadelle', 'I m\'a traité d\'quoi, ch\'ti là ?'),
     ]));
     l1.invuln = l2.invuln = false;
-    cine(false);
+    cadre(null); cine(false);
     objectif('Les lapins sortent de partout !');
     const ouvre = barriere($, 940);
     await $(groupe($, { g: 3, r: 2 }, bords));

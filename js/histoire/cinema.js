@@ -111,3 +111,19 @@ UI_HOOKS.boss = cartonAuto;
 
 // ---- Petites aides --------------------------------------------------------------------
 export const pause = attendre;
+
+// ---- Un choc de mise en scène : l'image tremble, un flash, un coup sourd ----------------
+export function choc(force = 10, couleur = '#ffffff', flash = .45) {
+  M.secousse = Math.max(M.secousse, force); M.flash = Math.max(M.flash, flash); M.flashCouleur = couleur;
+  sfx('bigbounce');
+}
+// Les gyrophares / éclairs / néons : l'écran clignote de deux couleurs jusqu'à stop()
+// (il s'arrête aussi tout seul si on change de salle ou après maxMs : jamais de clignotement orphelin)
+export function clignote(c1, c2, ms = 420, force = .1, maxMs = 20000) {
+  let n = 0; const salle = M.salle, t0 = performance.now();
+  const id = setInterval(() => {
+    if (M.salle !== salle || performance.now() - t0 > maxMs) { clearInterval(id); return; }
+    n++; M.flash = Math.max(M.flash, force); M.flashCouleur = n % 2 ? c1 : c2;
+  }, ms);
+  return () => clearInterval(id);
+}

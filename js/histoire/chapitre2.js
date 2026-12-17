@@ -14,6 +14,7 @@
 // Beffroi (Gardien Éternel de la Fricadelle, trois phases). Il devient un allié
 // et monte à bord ; les trois autres deviennent jouables en versus.
 // ---------------------------------------------------------------------------
+import { cadre, cadrePerso, ralenti, onomato, choc } from './cinema.js';
 import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, cibleProche, son, selonGroupe, SUSANO } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
@@ -305,19 +306,37 @@ async function ouverture($) {
   j.x = 480; j.y = 440; j.face = 1;
   const leon = ajouterPnj({ ck: 'leon', x: 300, y: 400, face: 1, nom: 'LÉON', couleurNom: '#9fe8ff' });
   const neegy = ajouterPnj({ x: 700, y: 410, hd: hdDe(APPARENCES.neegy), face: -1, nom: 'NEEGY' });
+  // plan large du pont, puis la caméra glisse doucement vers Neegy
+  cadre(480, 300, .95, 9); await $(attendre(60));
   await $(fondu(false));
+  cadre(640, 400, 1.35, .35);
   await $(parler([
     L(null, 'Le vaisseau. Trois jours plus tard. Neegy s\'est levé de son lit, un bandage autour de sa tête dorée.'),
+  ]));
+  cadre(null);
+  await $(parler([
     L('neegy', 'Le train de nuit. Celui qui monte d\'Aeropolis vers le Nord. Ils l\'ont mise dedans, j\'en suis sûr.'),
     L('leon', 'Le Ch\'Nord ? Personne n\'y va. Il y pleut depuis mille ans. Ils appellent ça la Grande Drache.'),
     L('neegy', 'Là-bas, quatre Gardiens Éternels protègent le pays. Des moines-guerriers. Chacun garde un trésor sacré : la Bière, le VAFC, le Maroilles…'),
-    L('neegy', '…et la Fricadelle.'),
-    L('heros', 'La… fricadelle ?'),
-    L('neegy', 'Ne ris pas. Le Gardien de la Fricadelle a rasé une armée entière avec une saucisse. Si ta femme est au Nord, elle est dans son Beffroi.'),
-    L('neegy', 'Et les masques d\'or sont passés avant toi. Ils leur ont sûrement raconté que le méchant, c\'était *toi*.'),
-    L('leon', 'Alors on y va. Prends un parapluie.'),
   ]));
+  // « …et la Fricadelle. » : gros plan lent, le temps ralentit
+  cadrePerso(neegy, 2.1, 1.6); ralenti(.4, 1200); await $(attendre(400));
+  await $(parler([L('neegy', '…et la Fricadelle.')]));
+  cadrePerso(j, 1.9, 2.5);
+  await $(parler([L('heros', 'La… fricadelle ?')]));
+  cadrePerso(neegy, 1.7, 2);
+  await $(parler([L('neegy', 'Ne ris pas. Le Gardien de la Fricadelle a rasé une armée entière avec une saucisse.')]));
+  choc(12, '#ff9a2a', .5); onomato('BAOUM !', neegy.x, neegy.y - 130, '#ff9a2a', 30);
+  await $(parler([L('neegy', 'Si ta femme est au Nord, elle est dans son Beffroi.')]));
+  cadre(null);
+  await $(parler([L('neegy', 'Et les masques d\'or sont passés avant toi. Ils leur ont sûrement raconté que le méchant, c\'était…')]));
+  cadrePerso(j, 2.3, 3); choc(8); ralenti(.3, 900);
+  await $(parler([L('neegy', '*…toi*.')]));
+  cadre(480, 300, .95, .5);
+  await $(parler([L('leon', 'Alors on y va. Prends un parapluie.')]));
+  await $(attendre(600));
   await $(fondu(true));
+  cadre(null);
 }
 
 // ---- SALLE 1 : LA GARE ----------------------------------------------------------------
@@ -328,10 +347,17 @@ async function gare($) {
   const meme = ajouterPnj({ x: 560, y: 250, hd: hdDe(MEME), face: -1, nom: 'MÉMÉ DU QUAI' });
   cine(true);
   j.x = 60; j.y = 430;
+  cadre(480, 260, 1.4, 9); await $(attendre(60));
   await $(fondu(false));
   titreSalle(S.titre, S.sous);
+  // le train freine : l'image tremble, un éclair, puis la caméra recule sur le quai
+  choc(9, '#cfe0ff', .6); son('dash');
+  cadre(480, 300, 1, .3);
   await $(parler([L(null, 'Le train de nuit s\'arrête dans un grincement. Il drache. Il drache depuis mille ans.')]));
+  M.flash = .7; M.flashCouleur = '#e8f0ff';
+  cadrePerso(j, 1.3, .8);
   await $(marcher(j, 380, 380, 170));
+  cadre(null);
   j.face = 1;
   await $(parler([
     D('meme', 'Ah ben t\'v\'là, biloute ! Un étranger ! Ichi, un étranger, i braie deux fois, hein : quand i rintre, et quand i r\'part.'),
