@@ -811,12 +811,14 @@ canvas#game{width:100%;height:100%;display:block;image-rendering:pixelated;backg
    bandes libres et ne recouvrent jamais l'action, quelle que soit la fenêtre. */
 body.adminOn #stage{ width:min(98vw - 2*var(--apane-w) - 24px, 1200px) }
 
-/* Grand écran, le mode de base : le cadre du jeu remplit la fenêtre (en 16/10,
-   bandes noires si besoin), sans titre, sans bordure, sans pied de page. */
+/* Le jeu prend toute la fenêtre : sans titre, sans bordure, sans pied de page,
+   sans bandes noires (le cadre suit la forme de la fenêtre). En plein écran,
+   il prend tout l'écran de la même façon. */
 body.plein{padding:0;gap:0;background:#000}
 body.plein > h1.brand, body.plein > footer{display:none}
-body.plein #stage{width:min(100vw, 160vh);border:0;border-radius:0;box-shadow:none}
-body.plein.adminOn #stage{width:min(100vw - 2*var(--apane-w) - 24px, 160vh)}
+body.plein #stage{width:100vw;height:100vh;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
+body.plein.adminOn #stage{width:calc(100vw - 2*var(--apane-w) - 24px)}
+#stage:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;border:0;border-radius:0}
 #adminCoin{position:fixed;left:0;bottom:0;width:22px;height:22px;z-index:9500;background:transparent}
 
 .apane{
