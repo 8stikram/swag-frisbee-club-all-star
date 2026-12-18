@@ -12,7 +12,7 @@
 //  - onomato(texte, x, y) : une onomatopée de BD dans le monde.
 //  - ralenti(k, ms) : le temps ralentit un moment.
 // ---------------------------------------------------------------------------
-import { M, texteFlottant } from './moteur.js';
+import { M, texteFlottant, eclat, onde, CINE_HOOKS } from './moteur.js';
 import { racineHistoire, el, echapper, attendre, UI_HOOKS } from './ui.js';
 import { sfx } from '../audio/audio.js';
 
@@ -42,7 +42,44 @@ export const CARTONS = {
   'MORDICUS': { sous: 'Blaireau du Shimmer. Quatre mètres. Aucune limite.', c: '#a050ff' },
   'LA CHEFFE RAKKOR': { sous: 'Guerrière du Targon. Célibataire.', c: '#e0b040' },
   'DUCOE BUE': { sous: 'Singe savant. Voleur de corps. Ingénieur diplômé.', c: '#7a3aa0' },
+  'LE RECRUTEUR': { sous: 'Il recrute pour Kirkito. Contrat à vie, salaire à jamais.', c: '#6a7088' },
+  'LE MAJORDOME': { sous: 'Sert le thé. Sert les coups. Toujours poli.', c: '#c9ccd4' },
+  'CAPITAINE SANS-VISAGE': { sous: 'Pas de visage. Pas de pitié. Pas de nom.', c: '#8a5ad0' },
+  'LAPIN MAÎTRE-NAGEUR': { sous: 'Interdit de courir au bord du bassin. BWAH.', c: '#35b0ff' },
+  'LE PÈRE NOËL': { sous: 'Patron du Pôle. Les lutins le détestent.', c: '#e5384f' },
+  'YUKI': { sous: 'Chien maudit. Un humain dort dedans.', c: '#9fe8ff' },
+  'JINGLE BELLS': { sous: 'Chevalier de Noël. Enchaîné au Croupier.', c: '#ffd83a' },
 };
+// La signature de chaque boss à son entrée et à sa mort : son cri, sa dernière phrase,
+// sa matière (ce qui gicle autour de lui).
+const SIGNES = {
+  'GROS TONY': { cri: 'J\'VAIS T\'ÉCRASER !', mort: 'Maman…', mat: '#4a7aff' },
+  'LE RECRUTEUR': { cri: 'SIGNE ICI !', mort: 'Démission… acceptée…', mat: '#c9ccd4' },
+  'LE MAJORDOME': { cri: 'MONSIEUR EST SERVI.', mort: 'Le thé… va refroidir…', mat: '#f2f2f4' },
+  'NEEGY': { cri: 'TOUT CE QUI BRILLE EST À MOI !', mort: 'Mon or… mon nom…', mat: '#ffd83a' },
+  'L\'GÉANT GAYANT': { cri: 'GAYAAAANT !', mort: 'Ch\'suis qu\'d\'l\'osier…', mat: '#c8a060' },
+  'GARDIEN DE LA BIÈRE': { cri: 'UNE TOURNÉE !', mort: 'J\'ai… perdu… eune tournée…', mat: '#f0a020' },
+  'GARDIEN DU VAFC': { cri: 'ALLEZ VALENCIENNES !', mort: 'Carton rouge… pour mi…', mat: '#d8262c' },
+  'GARDIEN DU MAROILLES': { cri: 'SENS ÇA, BILOUTE !', mort: 'Ça sent… la fin…', mat: '#e88a34' },
+  'GARDIEN ÉTERNEL DE LA FRICADELLE': { cri: 'SUSANO !', mort: 'T\'es fort… biloute…', mat: '#ff7fd0' },
+  'LAPIN BARBE-À-PAPA': { cri: 'BWAAAAAAH !', mort: 'bwah…', mat: '#ff9ac8' },
+  'LAPIN MAÎTRE-NAGEUR': { cri: 'PRRRRRT !', mort: 'Plouf.', mat: '#35b0ff' },
+  'LE LAPIN-ROI': { cri: 'À GENOUX, BWAH !', mort: 'Mon trône… mes toilettes…', mat: '#ffd83a' },
+  'CAPITAINE SANS-VISAGE': { cri: '…', mort: '…', mat: '#8a5ad0' },
+  'MORDICUS': { cri: 'GRAAAOUR !', mort: 'Le Shimmer… s\'éteint…', mat: '#a050ff' },
+  'LA CHEFFE RAKKOR': { cri: 'POUR TARGON !', mort: 'Toujours… célibataire…', mat: '#e0b040' },
+  'DUCOE BUE': { cri: 'HOUK HOUK HOUK !', mort: 'Mon… projet…', mat: '#7a3aa0' },
+  'LE PÈRE NOËL': { cri: 'HO HO… AU BOULOT !', mort: 'Pas de cadeau… cette année…', mat: '#e5384f' },
+  'YUKI': { cri: 'WOUAAAF !', mort: '…merci… (une voix d\'homme)', mat: '#9fe8ff' },
+  'JINGLE BELLS': { cri: 'DING. DONG.', mort: 'La chaîne… est cassée…', mat: '#ffd83a' },
+};
+const signe = nom => SIGNES[nom] || { cri: '', mort: '', mat: (CARTONS[nom] || {}).c || '#ffd83a' };
+// l'ennemi qui porte ce nom (sinon le boss en vie le plus proche du joueur)
+function bossNomme(nom) {
+  const vivants = M.ennemis.filter(e => e.boss && !e.mort);
+  const k = String(nom).toUpperCase();
+  return vivants.find(e => e.nom && String(e.nom).toUpperCase() === k) || vivants[0] || null;
+}
 const dejaVus = new Set();
 let salleVue = null;
 export function cartonAuto(nom) {
@@ -55,15 +92,68 @@ export function cartonAuto(nom) {
 export async function carton(nom, def = CARTONS[nom] || {}) {
   const r = racineHistoire();
   const c = def.c || '#ffd83a';
-  const e = el('div', 'hCarton', `<div class="bande" style="--c:${c}"></div>
+  // L'ENTRÉE : la caméra plonge sur lui, le temps ralentit, il pose son geste et crie
+  const e = bossNomme(nom), sg = signe(nom);
+  let plan = null, avant = M.cam.plan;
+  if (e) {
+    e.nomCine = nom;
+    plan = { p: e, z: 1.85, v: 2.6 }; M.cam.plan = plan;
+    r.classList.add('cineBoss');
+    M.ralenti = { k: .3, fin: performance.now() + 1100 };
+    e.forceFr = 'throw';
+    onde(e.x, e.y + 30, sg.mat, 120, .5);
+    await attendre(650);
+    if (sg.cri) texteFlottant(e.x, e.y - 150, sg.cri, sg.mat, 26, { vx: 0, pop: 2, vie: 1.6 });
+    e.forceFr = 'dash';
+    eclat(e.x, e.y - 30, sg.mat, 22, 340); eclat(e.x, e.y - 30, '#ffffff', 10, 420);
+    onde(e.x, e.y - 20, sg.mat, 200, .55); onde(e.x, e.y - 20, '#ffffff', 110, .35);
+    M.secousse = Math.max(M.secousse || 0, 14);
+    sfx('bigbounce');
+    await attendre(350);
+  }
+  const carte = el('div', 'hCarton', `<div class="bande" style="--c:${c}"></div>
     <div class="txt"><b>${echapper(nom)}</b><i>${echapper(def.sous || '')}</i></div>`);
-  r.appendChild(e);
+  r.appendChild(carte);
   sfx('sixpaths');
   M.gel = Math.max(M.gel || 0, 1.5);           // l'image se fige
   M.flash = Math.max(M.flash || 0, .25); M.flashCouleur = c;
   await attendre(1650);
-  e.classList.add('part');
+  carte.classList.add('part');
   await attendre(350);
+  carte.remove();
+  if (e) { if (e.forceFr === 'dash') e.forceFr = null; r.classList.remove('cineBoss'); }
+  if (plan && M.cam.plan === plan) M.cam.plan = avant || null;
+}
+
+// LA MORT D'UN BOSS (appelée par le moteur) : gros plan plus serré, ralenti, sa dernière
+// phrase, sa matière qui éclate. Le moteur fait déjà le K.O. et le ralenti de base.
+CINE_HOOKS.mortBoss = e => {
+  const nom = e.nomCine || e.nom || '', sg = signe(String(nom).toUpperCase());
+  const r = racineHistoire();
+  r.classList.add('cineBoss');
+  const plan = { p: e, z: 2, v: 2.4 }; const avant = M.cam.plan;
+  M.cam.plan = plan;
+  M.ralenti = { k: .15, fin: performance.now() + 1800 };
+  M.flash = .8; M.flashCouleur = sg.mat;
+  for (let i = 0; i < 3; i++) setTimeout(() => { onde(e.x, e.y - 20, i % 2 ? '#ffffff' : sg.mat, 120 + i * 80, .5); eclat(e.x, e.y - 30, sg.mat, 16, 300 + i * 80); }, i * 220);
+  if (sg.mort) setTimeout(() => texteFlottant(e.x, e.y - 190, sg.mort, '#ffffff', 18, { vx: 0, pop: 1.4, vie: 2.2 }), 500);
+  setTimeout(() => { r.classList.remove('cineBoss'); if (M.cam.plan === plan) M.cam.plan = avant && avant.p !== e ? avant : null; }, 2600);
+};
+
+// ---- La fin d'un chapitre : le tampon « TERMINÉ » et ce qui vient ensuite ---------------
+export async function carteFin(n) {
+  const [titre] = CHAPITRES[n] || [''];
+  if (!titre) return;
+  const suivant = CHAPITRES[n + 1];
+  const r = racineHistoire();
+  const e = el('div', 'hChap hFinChap', `<div class="num">CHAPITRE ${n}</div><div class="titre">${echapper(titre)}</div>
+    <div class="tampon">TERMINÉ</div>${suivant ? `<div class="sous">Prochaine destination : <b>${echapper(suivant[0])}</b></div>` : ''}`);
+  r.appendChild(e);
+  sfx('goal');
+  await attendre(900); sfx('bigbounce');
+  await attendre(2600);
+  e.classList.add('part');
+  await attendre(500);
   e.remove();
 }
 
@@ -108,6 +198,23 @@ export function onomato(texte, x, y, couleur = '#ffd83a', taille = 26) {
 }
 
 UI_HOOKS.boss = cartonAuto;
+
+// ---- Les moments clés : un effet collé à une réplique ({ fx: '…' } dans L/D/N) -------------
+//  choc     : l'image tremble, flash blanc, coup sourd
+//  revel    : une révélation : ralenti, flash couleur, gros « ! » au-dessus de celui qui parle
+//  zoom     : la caméra fonce sur celui qui parle
+//  ciel     : quelque chose arrive d'en haut : secousse longue, flash or
+//  coeur    : un moment tendre : la caméra s'approche lentement, lumière rose
+UI_HOOKS.ligneFx = (fx, l) => {
+  const qui = M.cam.cible || M.joueur, c = l.couleur || '#ffd83a';
+  if (fx === 'choc') choc(12, '#ffffff', .45);
+  else if (fx === 'revel') {
+    ralenti(.3, 900); M.flash = Math.max(M.flash, .5); M.flashCouleur = c; sfx('sixpaths');
+    if (qui) { M.cam.cibleT = 0; texteFlottant(qui.x, qui.y - 120, '!', c, 46, { vx: 0, pop: 2.4, vie: 1.1 }); onde(qui.x, qui.y - 30, c, 110, .4); }
+  } else if (fx === 'zoom') { M.cam.cibleT = 99; M.secousse = Math.max(M.secousse, 6); sfx('bigbounce'); }
+  else if (fx === 'ciel') { M.secousse = Math.max(M.secousse, 18); M.flash = Math.max(M.flash, .7); M.flashCouleur = '#ffd83a'; sfx('sixpaths'); }
+  else if (fx === 'coeur') { M.flash = Math.max(M.flash, .25); M.flashCouleur = '#ff8ac8'; if (qui) { eclat(qui.x, qui.y - 60, '#ff8ac8', 8, 120); } }
+};
 
 // ---- Petites aides --------------------------------------------------------------------
 export const pause = attendre;

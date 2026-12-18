@@ -27,7 +27,7 @@ import * as CH5 from './chapitre5.js';
 import * as CH6 from './chapitre6.js';
 import * as CH7 from './chapitre7.js';
 import * as CH8 from './chapitre8.js';
-import { carteChapitre } from './cinema.js';
+import { carteChapitre, carteFin } from './cinema.js';
 // Les chapitres : salles, ordre, scripts, salle du boss final, vêtements gagnés
 const CHAPS = {
   1: { SALLES, ORDRE, SCRIPTS, BOSS: 'bureau' },
@@ -568,6 +568,7 @@ async function finVaisseau($, n = 1) {
   p.progression.salle = null;
   consommerRepas(p);   // le bonus du sandwich en or ne dure qu'un chapitre
   const { L, parler } = await import('./contexte.js');
+  await carteFin(n);
   entrerVaisseau(FX);
   const j = M.joueur;
   j.x = 640; j.y = 300; j.face = 1;

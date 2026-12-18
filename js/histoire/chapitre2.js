@@ -115,7 +115,7 @@ const GENS = {
 };
 const memo = new Map();
 const G_ = k => { if (!memo.has(k)) memo.set(k, GENS[k]()); return memo.get(k); };
-const D = (k, texte) => L(G_(k), texte);
+const D = (k, texte, plus) => L(G_(k), texte, plus);
 
 // ---- Les ennemis ---------------------------------------------------------------------
 let nM = 0, nA = 0;
@@ -765,9 +765,9 @@ async function fin($, entrerVaisseau) {
     D('fricadelle', 'Ch\'est… la première fois que j\'perds, biloute… T\'as l\'cœur d\'un gars du Nord, hein.'),
     L('heros', 'Où est-elle ?'),
     D('fricadelle', 'J\'vais t\'dire la vérité, biloute. La Dame, elle était ichi. Dins l\'grande cloche, à l\'abri. Ch\'est mi qui l\'avais cachée.'),
-    D('fricadelle', 'Mais pindant qu\'tu cognais mes frères… les masques d\'or sont r\'venus. Par l\'ciel. Avec un vaisseau tout doré, biloute. I l\'ont r\'prise.'),
+    D('fricadelle', 'Mais pindant qu\'tu cognais mes frères… les masques d\'or sont r\'venus. Par l\'ciel. Avec un vaisseau tout doré, biloute. I l\'ont r\'prise.', { fx: 'revel' }),
     D('fricadelle', 'Ch\'est une drôle de dame qui nous l\'a dit, qu\'ti étais l\'méchant. Ell\' causait ch\'ti comme un GPS : « Recalcul de l\'itinéraire, hein. »'),
-    D('fricadelle', 'Ell\' avait un p\'tit parapluie noir brodé sur l\'manche. J\'ai rien vu. J\'l\'ai crue, biloute.'),
+    D('fricadelle', 'Ell\' avait un p\'tit parapluie noir brodé sur l\'manche. J\'ai rien vu. J\'l\'ai crue, biloute.', { fx: 'zoom' }),
     L('heros', 'Alors aide-moi à la retrouver.'),
   ]));
   f.forceFr = null; f.diveDown = 0;

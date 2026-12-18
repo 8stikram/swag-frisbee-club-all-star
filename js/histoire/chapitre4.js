@@ -79,8 +79,8 @@ const GENS = {
 };
 const memo = new Map();
 const G_ = k => { if (!memo.has(k)) memo.set(k, GENS[k]()); return memo.get(k); };
-const D = (k, texte) => L(G_(k), texte);
-const N = texte => L(null, texte);
+const D = (k, texte, plus) => L(G_(k), texte, plus);
+const N = (texte, plus) => L(null, texte, plus);
 
 // ---- LES PROJECTILES ------------------------------------------------------------------------------
 Object.assign(FORMES_PROJ, {
@@ -705,7 +705,7 @@ async function ecopoint($) {
     D('jingle', '« Un tiramisu ». Contrat accepté.'),
     N('Jingle claque des doigts. Un tiramisu parfait apparaît dans les mains de Marco. Jingle repart.'),
     D('marco', 'Attends, non, c\'est MOI qui devais te donner le…'),
-    N('Sur le bras de Marco, une marque dorée s\'allume et brûle : une petite cloche. DETTE CÉLESTE.'),
+    N('Sur le bras de Marco, une marque dorée s\'allume et brûle : une petite cloche. DETTE CÉLESTE.', { fx: 'revel' }),
     D('jingle', '(sa voix, de très loin) Je lis toujours les contrats, Marco. Toi, jamais. On se reverra.'),
   ]));
   jingle.cache = true;
@@ -1041,8 +1041,8 @@ async function fin($, entrerVaisseau) {
     D('edouard', 'Alors, le nouveau. Tu es des nôtres, maintenant. La Triade… à quatre.'),
     D('alberto', 'On t\'appelle quand on braque le prochain coffre, l\'ami.'),
     D('marco', '(il regarde son bras) Euh. Les gars. La cloche sur mon bras. Elle… sonne toute seule.'),
-    N('DING. DING. DING. Très loin, au Pôle, quelque chose vient de se réveiller. Et il réclame ce qu\'on lui doit.'),
-    N('Dans les ruines du labo, une main gantée ramasse un dossier brûlé : un parapluie noir, « PROJET HORIZON », et à la main « recoller ce qui a été brisé ». Le nouveau Chimbaron sourit.'),
+    N('DING. DING. DING. Très loin, au Pôle, quelque chose vient de se réveiller. Et il réclame ce qu\'on lui doit.', { fx: 'choc' }),
+    N('Dans les ruines du labo, une main gantée ramasse un dossier brûlé : un parapluie noir, « PROJET HORIZON », et à la main « recoller ce qui a été brisé ». Le nouveau Chimbaron sourit.', { fx: 'revel' }),
   ]));
   await $(fondu(true));
   await $(entrerVaisseau(true));

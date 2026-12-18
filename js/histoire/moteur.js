@@ -60,6 +60,8 @@ export const statsNet = j => j.sNet || (j.sNet = { di: 0, dr: 0, en: 0 });
 const vivants = () => M.joueurs.filter(j => !j.mort);
 export { vivants };
 // Les pouvoirs des héros (pouvoirs.js) se branchent ici, sans import croisé
+// les cinématiques branchées par cinema.js (pas d'import circulaire)
+export const CINE_HOOKS = { mortBoss: null };
 export const POUV = { touche: null, maj: null, geste: null, perso: null, filtre: null, sur: null, hud: null, annoncer: null, envoyerPv: null };
 // ---- À plusieurs : couleur de chaque joueur, transparence des alliés, relève -------------
 // Réglages locaux (chacun les siens) : l'opacité des alliés pour ne pas se confondre.
@@ -305,6 +307,7 @@ function mourir(e, j = M.joueur) {
     M.ralenti = { k: .18, fin: performance.now() + 1400 }; M.flash = .7; M.flashCouleur = '#ffffff';
     const plan = { p: e, z: 1.6, v: 2.2 }; if (!M.cam.plan) { M.cam.plan = plan; setTimeout(() => { if (M.cam.plan === plan) M.cam.plan = null; }, 1500); }
     texteFlottant(e.x, e.y - 140, 'K.O. !!', '#ffd83a', 34, { vx: 0, pop: 2.2, vie: 1.6 });
+    if (CINE_HOOKS.mortBoss) CINE_HOOKS.mortBoss(e);
   } else if (M.salleEnnemis >= 2 && M.ennemis.every(x => x.mort || x === e)) {
     M.ralenti = { k: .3, fin: performance.now() + 550 };
   }
@@ -929,11 +932,19 @@ function majCamera() {
   let etal = 0;
   for (const j of vivants) etal = Math.max(etal, Math.abs(j.x - gx) * 2, Math.abs(j.y - gy) * 3.2);
   const zSuit = 1.12 - .12 * Math.min(1, Math.max(0, (etal - 380) / 320));
-  let z = cb ? 1.28 : suit ? zSuit : 1, x = cb ? cb.x : gx, y = cb ? cb.y + 10 : gy;
+  // en cinématique, sur celui qui parle : un lent travelling avant (la caméra s'approche
+  // pendant qu'il parle), et on le cadre un peu de côté, regard vers le centre
+  if (cb !== c.dernier) { c.dernier = cb; c.cibleT = 0; }
+  c.cibleT = (c.cibleT || 0) + dt;
+  const pousse = cb ? .16 * Math.min(1, c.cibleT / 4) : 0;
+  const cote = cb ? -(cb.face || 1) * 34 : 0;
+  let z = cb ? 1.28 + pousse : suit ? zSuit : 1, x = cb ? cb.x + cote : gx, y = cb ? cb.y + 10 : gy;
   let k = 1 - Math.pow(.02, dt);
   // un plan de cinéma (cinema.js) passe avant tout le reste
   const pl = c.plan;
   if (pl) { z = pl.z; x = pl.p ? pl.p.x : pl.x; y = pl.p ? pl.p.y + 6 : pl.y; k = 1 - Math.pow(.02, dt * (pl.v || 1)); }
+  // caméra à l'épaule : en cinématique, l'image respire un peu (jamais immobile)
+  if (M.actif && !M.controle) { const t = now / 1000; x += Math.sin(t * .9) * 5 + Math.sin(t * 2.3) * 1.5; y += Math.cos(t * .7) * 3.5; }
   c.z += (z - c.z) * k; c.x += (x - c.x) * k; c.y += (y - c.y) * k;
 }
 export function dessinerMonde(g = ctx) {

@@ -1139,7 +1139,7 @@ async function couloir($) {
   cine(true); cadre(maj.x, maj.y + 20, 1.25, 1);
   await $(parler([
     L(null, 'Le Majordome s\'incline une dernière fois, puis s\'éteint. Poli jusqu\'au bout.'),
-    L(null, 'Sur son plateau, une petite carte dorée : « Rendez-vous : MAINTENANT. — N. »'),
+    L(null, 'Sur son plateau, une petite carte dorée : « Rendez-vous : MAINTENANT. — N. »', { fx: 'revel' }),
   ]));
   cadre(null); cine(false);
   salleFinie();

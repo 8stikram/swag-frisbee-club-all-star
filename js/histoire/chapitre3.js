@@ -81,7 +81,7 @@ const GENS = {
 };
 const memo = new Map();
 const G_ = k => { if (!memo.has(k)) memo.set(k, GENS[k]()); return memo.get(k); };
-const D = (k, texte) => L(G_(k), texte);
+const D = (k, texte, plus) => L(G_(k), texte, plus);
 
 // Ce que crient les lapins
 const CRIS = ['BWAAAH !', 'BWAH ?!', 'BWAAAAAAAH !!!', 'BWAH… PATATE !', 'TRONCHE DE CAROTTE !', 'BWAH BWAH BWAH !', 'GROS NAZE ! BWAAAH !', 'CHAUSSETTE !!', 'BWAAAH… BOUFFON !', 'TÊTE DE LAITUE !', 'NOUILLE ! BWAH !', 'CORNICHON !!',
@@ -1119,7 +1119,7 @@ async function trone($) {
   await $(marcher(j, 480, 470, 130)); j.face = 1;
   await $(parler([
     L(null, 'Et à côté du trône, assise sur un coussin de velours… elle.'),
-    L('heros', 'LUMINAE !'),
+    L('heros', 'LUMINAE !', { fx: 'zoom' }),
     D('maia', '…Toi ? Mais qu\'est-ce que tu fais là ?!'),
     D('roi', 'BWAH. (il lève une ventouse dorée, très lentement)'),
     D('roi', 'REINE… À… MOI. TOI… PLOUC. BWAAAH.'),
@@ -1211,17 +1211,17 @@ async function trone($) {
     L('heros', 'Tu viens de crier comme eux.'),
     D('maia', 'On s\'habitue. Écoute-moi. Tu n\'aurais pas dû me suivre.'),
     L('heros', 'Quoi ?'),
-    D('maia', 'Personne ne m\'a enlevée. Je suis partie. Ce ne sont pas les Sans-Visage que je fuis : c\'est celui qui les envoie.'),
+    D('maia', 'Personne ne m\'a enlevée. Je suis partie. Ce ne sont pas les Sans-Visage que je fuis : c\'est celui qui les envoie.', { fx: 'revel' }),
     D('maia', 'Et ce qu\'il veut, c\'est ce que tu portes. Ton disque.'),
     L('heros', 'Mon vieux frisbee ? Je l\'ai depuis…'),
-    D('maia', '…depuis que je l\'ai glissé dans ton sac. Le jour où on s\'est rencontrés.'),
+    D('maia', '…depuis que je l\'ai glissé dans ton sac. Le jour où on s\'est rencontrés.', { fx: 'coeur' }),
     D('maia', 'C\'est le disque de mon monde, Lumen, effondré quand j\'étais petite. Tant qu\'on le lance, personne ne peut le prendre. Et toi, tu le lances tous les jours.'),
     L('neegy', 'Elle dit vrai. Je l\'ai senti dès notre premier combat.'),
   ]));
   // les Sans-Visage attaquent l'île
   M.secousse = 16; M.flash = .8; M.flashCouleur = '#ffd83a'; son('sixpaths');
   await $(parler([
-    L(null, 'Un grondement. Par les grandes baies, des dizaines de silhouettes dorées descendent du ciel.'),
+    L(null, 'Un grondement. Par les grandes baies, des dizaines de silhouettes dorées descendent du ciel.', { fx: 'ciel' }),
     D('sansvisage', 'Le disque de Lumen. Et la fille. Umbra les réclame. Rendez-les.'),
     D('maia', 'Ils m\'ont retrouvée. Je suis désolée.'),
     L('heros', 'Ne t\'excuse pas. Reste derrière moi.'),

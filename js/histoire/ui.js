@@ -172,6 +172,7 @@ export async function dialogue(lignes) {
 function uneLigne(l) {
   return new Promise(resolve => {
     if (PASSE.actif) { resolve(); return; }
+    if (l.fx && UI_HOOKS.ligneFx) UI_HOOKS.ligneFx(l.fx, l);
     const d = el('div', 'hDialogue' + (l.droite ? ' droite' : '') + (l.narrateur ? ' narrateur' : ''));
     const face = el('div', 'face');
     if (l.face) { const c = l.face.getContext ? clonerCanvas(l.face) : l.face; face.appendChild(c); }
@@ -184,7 +185,7 @@ function uneLigne(l) {
     bulle.appendChild(suite);
     d.appendChild(face); d.appendChild(bulle);
     C.dialogues.appendChild(d);
-    changer('dlg', { cle: l.cle || null, qui: l.qui || null, texte: l.texte, couleur: l.couleur || null, droite: !!l.droite, narrateur: !!l.narrateur, n: UI_ETAT.n });
+    changer('dlg', { cle: l.cle || null, qui: l.qui || null, texte: l.texte, couleur: l.couleur || null, droite: !!l.droite, narrateur: !!l.narrateur, fx: l.fx || null, n: UI_ETAT.n });
     cadrer(l);
     d.classList.add('parle');
     const plein = echapper(l.texte).replace(/\*(.+?)\*/g, '<em>$1</em>');
@@ -391,6 +392,7 @@ export function ligneSpectateur(l, face) {
   SPECTATEUR.ligne = null;
   cadrer(l);
   if (!l) return;
+  if (l.fx && UI_HOOKS.ligneFx) UI_HOOKS.ligneFx(l.fx, l);   // chez un coéquipier aussi
   const d = el('div', 'hDialogue' + (l.droite ? ' droite' : '') + (l.narrateur ? ' narrateur' : ''));
   const f = el('div', 'face');
   if (face) f.appendChild(clonerCanvas(face));

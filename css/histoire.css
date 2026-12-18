@@ -795,3 +795,11 @@
   text-shadow:0 .2cqh .4cqh #000;animation:pvFond .4s}
 #histoire .hPasse kbd{background:#fff;color:var(--encre);border-radius:.4cqh;padding:0 .6cqh;margin-right:.4cqw;font-weight:700}
 #histoire .hPasse[data-v]::after{content:' · ' attr(data-v)}
+
+/* ---- Entrée / mort d'un boss : les bandes noires du cinéma, sans couper le jeu ---- */
+#histoire.cineBoss .hBandeau{transform:none}
+/* ---- Fin de chapitre : le tampon TERMINÉ ---- */
+#histoire .hFinChap .tampon{font:900 7cqh 'Archivo Black',sans-serif;color:#ff5340;border:.8cqh solid #ff5340;border-radius:1.4cqh;padding:.2cqh 2.4cqh;
+  transform:rotate(-8deg);letter-spacing:.1em;text-shadow:0 0 2cqh rgba(255,83,64,.6);animation:hTampon .35s .9s cubic-bezier(.2,1.8,.4,1) both}
+#histoire .hFinChap .sous b{color:#fff}
+@keyframes hTampon{from{transform:rotate(-8deg) scale(4);opacity:0}to{transform:rotate(-8deg) scale(1);opacity:1}}

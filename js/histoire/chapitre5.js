@@ -83,8 +83,8 @@ const GENS = {
 };
 const memo = new Map();
 const G_ = k => { if (!memo.has(k)) memo.set(k, GENS[k]()); return memo.get(k); };
-const D = (k, texte) => L(G_(k), texte);
-const N = texte => L(null, texte);
+const D = (k, texte, plus) => L(G_(k), texte, plus);
+const N = (texte, plus) => L(null, texte, plus);
 
 // ---- PROJECTILES ET ACCESSOIRES DU PÔLE ---------------------------------------------------
 Object.assign(FORMES_PROJ, {
@@ -272,8 +272,8 @@ async function village($) {
   await $(parler([
     N('La neige s\'arrête de tomber. En l\'air. Chaque flocon, figé. Puis un homme en armure d\'or descend du sapin, une main dans le dos.'),
     D('jingle', 'Un étranger. Au Pôle. Pendant que je monte la garde.'),
-    D('jingle', 'Je ne me battrai qu\'avec une main. Ce n\'est pas de l\'orgueil. C\'est de la pitié.'),
-    N('Sur sa poitrine, sous l\'armure : une chaîne violette qui serre, serre, et un petit jeton de casino accroché au bout.'),
+    D('jingle', 'Je ne me battrai qu\'avec une main. Ce n\'est pas de l\'orgueil. C\'est de la pitié.', { fx: 'zoom' }),
+    N('Sur sa poitrine, sous l\'armure : une chaîne violette qui serre, serre, et un petit jeton de casino accroché au bout.', { fx: 'revel' }),
   ]));
   cadre(null); cine(false);
   objectif('Tiens bon… si tu peux');
@@ -575,7 +575,7 @@ async function cloches($) {
     D('jingle', 'Moi aussi, j\'étais têtu. Un soir, j\'ai joué. J\'ai perdu. Le Croupier a dit : « Tu garderas mes cloches jusqu\'à ce que ta dette soit payée. » Elle ne l\'est jamais.'),
     L('heros', 'Alors on casse la chaîne.'),
     D('jingle', 'Personne ne casse la chaîne. La maison gagne TOUJOURS.'),
-    D('jingle', '(il sort la deuxième main de son dos) Cette fois, je me bats avec les deux.'),
+    D('jingle', '(il sort la deuxième main de son dos) Cette fois, je me bats avec les deux.', { fx: 'choc' }),
   ]));
   M.flash = 1; M.flashCouleur = '#ffd83a'; M.secousse = 20; son('sixpaths');
   await $(impact('JINGLE BELLS, DEUX MAINS', '#ffd83a'));
@@ -636,7 +636,7 @@ async function cloches($) {
     N('Jingle tombe à genoux. L\'or de son armure se ternit, puis se rallume, doux comme une bougie. Pour la première fois depuis la chaîne, toutes les cloches sonnent. Ensemble. Juste.'),
     D('jingle', '…J\'entends à nouveau la musique. Depuis cette chaîne, je ne l\'entendais plus.'),
     D('jingle', 'Merci, étranger. Personne ne m\'avait battu. Retiens bien ce nom : le CROUPIER. Son casino flotte au-dessus des nuages, là où l\'argent n\'a pas de fond.'),
-    D('jingle', 'Il ne travaille pas seul. Il y a quelqu\'un au-dessus de lui. Je ne l\'ai jamais vu. Juste une ombre, derrière la vitre de la loge.'),
+    D('jingle', 'Il ne travaille pas seul. Il y a quelqu\'un au-dessus de lui. Je ne l\'ai jamais vu. Juste une ombre, derrière la vitre de la loge.', { fx: 'revel' }),
     D('jingle', 'Et dis à Marco que sa dette… (il sourit) …est annulée. Le tiramisu était bon.'),
   ]));
   // la grande chaîne du Croupier le tire au loin
@@ -644,7 +644,7 @@ async function cloches($) {
   M.flash = 1; M.flashCouleur = '#a050ff';
   await $(impact('CLAC !', '#a050ff'));
   await $(parler([
-    N('Un autre maillon, énorme, tombe du plafond et se referme sur la cheville de Jingle. Une chaîne qui monte, monte, à travers la glace, vers le ciel.'),
+    N('Un autre maillon, énorme, tombe du plafond et se referme sur la cheville de Jingle. Une chaîne qui monte, monte, à travers la glace, vers le ciel.', { fx: 'choc' }),
     D('jingle', '(tiré vers le haut) Ah. Bien sûr. La maison… gagne… toujours… YUKI ! Va avec eux ! Veille sur eux !'),
     L('heros', 'JINGLE ! On viendra te chercher ! Au casino !'),
     D('jingle', '(de très loin) …Alors prends des jetons. Beaucoup.'),
@@ -666,7 +666,7 @@ async function fin($, entrerVaisseau) {
     N('Le silence revient. Yuki pose sa tête sur les genoux du héros. Les lutins descendent, un par un, avec des lampes.'),
     D('lutin', 'Il est parti au casino, hein. Bon. On garde le Pôle pour lui. Le chien, lui, vous suit : têtu comme son maître. Il mange quoi, un chien maudit ?'),
     D('miguel', '(tout bas, pour le héros seul) Des croquettes. Et parfois du jambon. Merci.'),
-    N('Au fond de la salle, la plus grande cloche, celle que plus personne n\'osait sonner, donne un seul coup. Pour eux.'),
+    N('Au fond de la salle, la plus grande cloche, celle que plus personne n\'osait sonner, donne un seul coup. Pour eux.', { fx: 'coeur' }),
   ]));
   void yk; void gg;
   await $(fondu(true));

@@ -140,8 +140,23 @@ export async function debloquerPouvoir(id, { reseau = true } = {}) {
   sauver(p);
   rafraichirJoueur();
   son('special');
+  await momentPouvoir(id);
   await carteNouveau(id, libre >= 0 ? libre + 1 : 0);
   return id;
+}
+// Le moment où le pouvoir arrive : gros plan sur le héros, le temps ralentit, une
+// lumière à la couleur du pouvoir monte autour de lui.
+async function momentPouvoir(id) {
+  const j = M.joueur, d = POUVOIRS[id];
+  if (!j || !d) return;
+  const plan = { p: j, z: 2, v: 2.4 }, avant = M.cam.plan;
+  M.cam.plan = plan;
+  M.ralenti = { k: .3, fin: performance.now() + 1300 };
+  for (let i = 0; i < 4; i++) setTimeout(() => { onde(j.x, j.y + 30, i % 2 ? '#ffffff' : d.couleur, 70 + i * 40, .45); eclat(j.x, j.y - 30, d.couleur, 10, 200); }, i * 230);
+  crier(j.x, j.y - 130, d.nom, d.couleur, 22);
+  await new Promise(r => setTimeout(r, 1300));
+  M.flash = .6; M.flashCouleur = d.couleur;
+  if (M.cam.plan === plan) M.cam.plan = avant || null;
 }
 function iconeHTML(id, taille = 96) {
   const c = document.createElement('canvas'); c.width = c.height = 48;
