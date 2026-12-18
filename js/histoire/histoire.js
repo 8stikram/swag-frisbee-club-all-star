@@ -46,13 +46,13 @@ import { apparenceComplete, recevoir } from './machines.js';
 import { brancherJouables, brancherPourMatch } from './jouables.js';
 import {
   COOP, passerAuVaisseau, ouvrirSalon, lancerCoop, majHote, annoncerPhase, annoncerKO, annoncerFin, fermerCoop, surEquipe, annoncerDifficulte,
-  rejoindrePartie, demarrerInvite, majInvite, finInvite,
+  rejoindrePartie, demarrerInvite, majInvite, finInvite, envoyerPasse,
 } from './coop.js';
 
 import { CHARS, ROSTER } from '../data/characters.js';
 import { tirer, texteCaisses, caisseConnue, CAISSES } from './donnees/objets.js';
 import {
-  afficherHistoire, ecran, fermerEcrans, ecranOuvert, el, echapper, toucheDialogue, dialogueOuvert, viderDialogues, SPECTATEUR,
+  afficherHistoire, ecran, fermerEcrans, ecranOuvert, el, echapper, toucheDialogue, dialogueOuvert, viderDialogues, SPECTATEUR, racineHistoire, voterPasse,
   fondu, toast, objectif, barreBoss, hud, modeCine, invite, couches,
 } from './ui.js';
 
@@ -86,6 +86,11 @@ const INVITE = {
 
 function clavier(e, bas) {
   if (!bas) return;
+  // en cinématique, Échap la passe (en coop : un vote, envoyé à l'hôte)
+  if (e.code === 'Escape' && !pause && racineHistoire().classList.contains('cine') && !ecranOuvert()) {
+    if (COOP.role === 'invite' && !COOP.vaisseau) envoyerPasse(); else voterPasse('moi');
+    e.preventDefault(); return;
+  }
   if (dialogueOuvert()) { toucheDialogue(e.code); e.preventDefault(); return; }
   if (SPECTATEUR.ligne && ['Space', 'Enter', 'KeyE', 'NumpadEnter'].includes(e.code)) { SPECTATEUR.ligne(); e.preventDefault(); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') {

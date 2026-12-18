@@ -9,7 +9,7 @@ import { DIFFICULTES, statsEffectives, niveau, sauver } from './sauvegarde.js';
 import { persoHeros, portraitHeros, couleurDe } from './heros-hd.js';
 import { apparenceComplete } from './machines.js';
 import { APPARENCES, faceDe, faceLeon } from './personnages.js';
-import { dialogue, modeCine, majHud, hud, attendre } from './ui.js';
+import { dialogue, modeCine, majHud, hud, attendre, PASSE, finPasse } from './ui.js';
 import { pvDe } from './pouvoirs.js';
 
 export const C = { partie: null, joueur: null };
@@ -68,11 +68,21 @@ export function cine(oui) {
   modeCine(oui);
   hud(!oui);
   if (oui && M.joueur) { M.joueur.charging = false; M.joueur.charge = 0; }
-  if (!oui) lacherSuivi();
+  if (!oui) { lacherSuivi(); finPasse(); }
 }
+// Les marches en cours : si on passe la cinématique, chacun arrive d'un coup
+const MARCHES = new Set();
 export function marcher(p, x, y, v = 150) {
-  return new Promise(r => { p.cible = { x, y, v, fin: r }; });
+  if (PASSE.actif) { p.x = x; p.y = y; p.cible = null; return Promise.resolve(); }
+  return new Promise(r => {
+    const c = { x, y, v, fin: () => { MARCHES.delete(c); r(); }, p };
+    MARCHES.add(c); p.cible = c;
+  });
 }
+PASSE.hook = () => {
+  for (const c of [...MARCHES]) { if (c.p.cible === c) { c.p.x = c.x; c.p.y = c.y; c.p.cible = null; } c.fin(); }
+  M.ralenti = null; M.gel = 0;
+};
 export { attendre };
 
 export function sauverPoint(salle) {

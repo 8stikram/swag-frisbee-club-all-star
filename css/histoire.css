@@ -789,3 +789,9 @@
 #histoire .swVoteBtn.or.on{background:#ffd83a;color:var(--encre)}#histoire .swVoteBtn.argent.on{background:#d8e4f4;color:var(--encre)}
 #histoire .swVoteBtn.bronze.on{background:#e0905a;color:var(--encre)}
 #histoire .swVoteBtn.on{transform:translate(-1px,-2px);box-shadow:.4cqh .5cqh 0 var(--encre)}
+
+/* ---- « ÉCHAP passer » pendant une cinématique ---- */
+#histoire .hPasse{position:absolute;right:2cqw;top:2.2cqh;z-index:30;font:700 1.7cqh 'Chakra Petch',sans-serif;color:#fff;opacity:.75;pointer-events:none;
+  text-shadow:0 .2cqh .4cqh #000;animation:pvFond .4s}
+#histoire .hPasse kbd{background:#fff;color:var(--encre);border-radius:.4cqh;padding:0 .6cqh;margin-right:.4cqw;font-weight:700}
+#histoire .hPasse[data-v]::after{content:' · ' attr(data-v)}

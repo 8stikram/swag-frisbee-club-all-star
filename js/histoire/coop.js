@@ -31,7 +31,7 @@ import { SALLES as SALLES8 } from './chapitre8.js';
 const SALLES = { ...SALLES1, ...SALLES2, ...SALLES3, ...SALLES4, ...SALLES5, ...SALLES6, ...SALLES7, ...SALLES8 };
 import {
   UI_ETAT, ecran, el, echapper, fermerEcrans, toast, objectif, barreBoss, modeCine, fondu, titreSalle,
-  ligneSpectateur, hud, majHud, couches, VOTE, voterDialogue, SPECTATEUR,
+  ligneSpectateur, hud, majHud, couches, VOTE, voterDialogue, SPECTATEUR, PASSE, voterPasse,
   voterChoix, choixSpectateur, CHOIX_SPECTATEUR, bilanEquipe,
 } from './ui.js';
 import { Mouse } from '../game/state.js';
@@ -137,6 +137,7 @@ function messageHote(pair, m) {
   if (!j) return;
   if (m.t === 'passe') { voterDialogue(pair.id); return; }
   if (m.t === 'choix') { voterChoix(pair.id, m.i | 0); return; }
+  if (m.t === 'passeCine') { voterPasse(pair.id); return; }
   if (m.t === 'pv') { j.pv = nettoyerPv(m.pv); return; }
   if (m.t === 'sw') { relaisCuisine(j.idNet, m.m); return; }
   if (!ModeLibre.actif) return;          // l'hôte joue son match : on ne touche à rien
@@ -170,6 +171,7 @@ function departCoequipier(pair) {
 export function lancerCoop() {
   COOP.lance = true;
   VOTE.total = () => (COOP.role === 'hote' ? 1 + M.distants.length : 1);
+  PASSE.total = VOTE.total;
   M.reseau = {
     role: 'hote',
     donner(j, quoi) { if (j.pair) envoyerA(j.pair, { t: 'don', quoi }, true); },
@@ -237,7 +239,7 @@ export async function fermerCoop(raison) {
   if (COOP.role === 'invite' && COOP.lien) COOP.lien.fermer();
   COOP.role = null; COOP.G = null; COOP.lien = null; COOP.lance = false; COOP.phase = null; phaseEnCours = null;
   COOP.vaisseau = false; SANDWICH_NET.actif = false;
-  VOTE.total = () => 1; SPECTATEUR.voter = null; SPECTATEUR.ligne = null; CHOIX_SPECTATEUR.voter = null; M.surBilan = null; choixSpectateur(null);
+  VOTE.total = () => 1; PASSE.total = () => 1; SPECTATEUR.voter = null; SPECTATEUR.ligne = null; CHOIX_SPECTATEUR.voter = null; M.surBilan = null; choixSpectateur(null);
   M.reseau = null; M.distants = []; M.evts.length = 0;
   if (M.joueurs) M.joueurs = M.joueurs.filter(j => !j.distant);
 }
@@ -506,7 +508,7 @@ function relaisCuisine(de, m) {
 export function passerAuVaisseau() {
   if (!COOP.role) return;
   COOP.vaisseau = true; COOP.lance = false; COOP.phase = null; phaseEnCours = null;
-  VOTE.total = () => 1; SPECTATEUR.voter = null; SPECTATEUR.ligne = null; CHOIX_SPECTATEUR.voter = null; M.surBilan = null; choixSpectateur(null);
+  VOTE.total = () => 1; PASSE.total = () => 1; SPECTATEUR.voter = null; SPECTATEUR.ligne = null; CHOIX_SPECTATEUR.voter = null; M.surBilan = null; choixSpectateur(null);
   M.reseau = null; M.evts.length = 0;
   if (M.joueurs) M.joueurs = M.joueurs.filter(j => !j.distant);
   const hote = COOP.role === 'hote';
@@ -523,3 +525,6 @@ export function passerAuVaisseau() {
   });
   toast('🍞 Vaisseau en coop : la cuisine se joue à plusieurs', '#ffd83a');
 }
+
+// Échap en cinématique, chez un coéquipier : son vote part chez l'hôte
+export function envoyerPasse() { if (COOP.role === 'invite' && COOP.lien) envoyerA(COOP.lien.pair, { t: 'passeCine' }, true); }

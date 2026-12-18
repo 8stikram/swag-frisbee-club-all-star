@@ -62,7 +62,14 @@ export const UI_ETAT = { n: 0, obj: '', boss: null, cine: false, fondu: false, d
 const changer = (k, v) => { UI_ETAT[k] = v; UI_ETAT.n++; };
 
 export function afficherHistoire(oui) { racineHistoire().classList.toggle('hidden', !oui); }
-export function modeCine(oui) { racineHistoire().classList.toggle('cine', !!oui); changer('cine', !!oui); }
+export function modeCine(oui) {
+  const r = racineHistoire();
+  r.classList.toggle('cine', !!oui); changer('cine', !!oui);
+  let b = r.querySelector('.hPasse');
+  if (oui && !b) { b = el('div', 'hPasse', '<kbd>ÉCHAP</kbd> passer'); r.appendChild(b); }
+  if (!oui && b) b.remove();
+  if (!oui) finPasse();      // la cinématique est finie : le temps reprend son cours
+}
 
 // ---- HUD ----------------------------------------------------------------
 export function hud(visible) {
@@ -107,7 +114,28 @@ export async function titreSalle(titre, sous) {
 }
 
 // ---- Fondus, messages ----------------------------------------------------
-export const attendre = ms => new Promise(r => setTimeout(r, ms));
+// PASSER UNE CINÉMATIQUE (Échap) : tant que PASSE.actif, les pauses durent 0 et les
+// répliques se ferment seules ; tout se remet à la normale à la fin de la cinématique.
+// En coop, c'est un vote (la moitié de l'équipe suffit), comme les dialogues.
+export const PASSE = { actif: false, votes: new Set(), total: () => 1, hook: null };
+export const attendre = ms => new Promise(r => setTimeout(r, PASSE.actif ? 0 : ms));
+let forcerLigne = null;
+export function passerCinematique() {
+  if (PASSE.actif) return;
+  PASSE.actif = true;
+  if (forcerLigne) forcerLigne();
+  if (PASSE.hook) PASSE.hook();
+  sfx('select');
+}
+export function voterPasse(qui = 'moi') {
+  if (PASSE.actif) return;
+  PASSE.votes.add(qui);
+  const n = PASSE.total(), besoin = Math.ceil(n / 2);
+  const b = racineHistoire().querySelector('.hPasse');
+  if (b && n > 1) b.dataset.v = PASSE.votes.size + '/' + besoin;
+  if (PASSE.votes.size >= besoin) passerCinematique();
+}
+export function finPasse() { PASSE.actif = false; PASSE.votes.clear(); const b = racineHistoire().querySelector('.hPasse'); if (b) delete b.dataset.v; }
 export async function fondu(noir) {
   couches();
   C.fondu.classList.toggle('noir', noir);
@@ -143,6 +171,7 @@ export async function dialogue(lignes) {
 }
 function uneLigne(l) {
   return new Promise(resolve => {
+    if (PASSE.actif) { resolve(); return; }
     const d = el('div', 'hDialogue' + (l.droite ? ' droite' : '') + (l.narrateur ? ' narrateur' : ''));
     const face = el('div', 'face');
     if (l.face) { const c = l.face.getContext ? clonerCanvas(l.face) : l.face; face.appendChild(c); }
@@ -183,10 +212,11 @@ function uneLigne(l) {
         VOTE.qui.add(qui); compte();
         if (VOTE.qui.size < Math.ceil(VOTE.total() / 2)) { if (qui === 'moi' && !fini) finir(); return; }
       }
-      clearInterval(tic); ecoute = null; d.remove(); VOTE.qui = new Set(); if (VOTE.surChange) VOTE.surChange(0, 0);
+      clearInterval(tic); ecoute = null; forcerLigne = null; d.remove(); VOTE.qui = new Set(); if (VOTE.surChange) VOTE.surChange(0, 0);
       changer('dlg', null); cadrer(null); resolve();
     };
     ecoute = avancer;
+    forcerLigne = () => { clearInterval(tic); ecoute = null; forcerLigne = null; d.remove(); VOTE.qui = new Set(); if (VOTE.surChange) VOTE.surChange(0, 0); changer('dlg', null); cadrer(null); resolve(); };
     compte();
     d.addEventListener('click', () => avancer());
   });
@@ -229,6 +259,7 @@ let ecouteChoix = null;
 export function voterChoix(qui, i) { if (ecouteChoix) ecouteChoix(qui, i); }
 export function choix(question, options, l = {}) {
   couches();
+  finPasse();
   return new Promise(resolve => {
     const d = el('div', 'hDialogue' + (l.narrateur ? ' narrateur' : ''));
     const face = el('div', 'face');
