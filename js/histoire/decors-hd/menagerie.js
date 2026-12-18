@@ -21,7 +21,7 @@
 // Plan : cages x 50-330, grande herse x 380-580 (au fond, au centre), enclos
 // et foin x 630-930.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, UMBRA, ACIER, BOIS, OR, ROUGE, CREME, VERT, lumiere, rangs, reflets, forme, texte, halo, gresille, ombrePied, ombreSol, lampeGyro,
+import { W, H, PAL, C, UMBRA, ACIER, BOIS, OR, ROUGE, CREME, VERT, lumiere, rangs, reflets, flaque, salir, forme, texte, halo, gresille, ombrePied, ombreSol, lampeGyro,
   embleme, Toile, fbm, hacher, lisse, bayer, calque, champ, fumee } from './hydre.js';
 
 export const BORNES = [50, 262, 910, 588];
@@ -31,7 +31,7 @@ export const OBSTACLES = [];
 export const ETAT = { porte: 0 };
 
 const SOL = 250, HERSE = [384, 576, 84, 250], LAMPES = [[190, 92], [770, 92]];
-const L = lumiere([.24, .27, .24], [.24, .26, .23], [
+const L = lumiere([.3, .32, .28], [.44, .45, .4], [
   ...LAMPES.map(([x, y]) => ({ x, y: y + 40, rx: 150, ry: 140, c: [1.05, 1.0, .5], k: .65, fy: 330, frx: 170, fry: 90, kf: .6 })),
   { x: 480, y: 60, rx: 160, ry: 80, c: [1.0, .3, .3], k: .25 },
 ]);
@@ -98,6 +98,22 @@ function peindreHerseCadre(t) {
   // l'emblème de l'Hydre, peint de travers sur les bandes de danger
   embleme(t, x0 - 10, y0 + 40, 1, C.p3);
 }
+// le râtelier des cages-balles (ce qu'il lance), au mur au-dessus de l'enclos
+function peindreBalles(t) {
+  forme(t, 636, 128, 796, 136, (x, y) => bois(y < 130 ? 170 : 90, x, y));
+  for (let i = 0; i < 6; i++) {
+    const cx = 650 + i * 26, cy = 116;
+    forme(t, cx - 11, cy - 11, cx + 11, cy + 11, (x, y) => {
+      const d = Math.hypot(x - cx, y - cy); if (d > 11) return 0;
+      if (Math.abs(y - cy) < 2) return C.k;
+      if (d < 4) return d < 2.5 ? C.q4 : C.k;
+      const l = -((x - cx) + (y - cy)) / 11;
+      return y < cy ? (i === 3 ? (l > .4 ? C.p5 : C.p3) : (l > .4 ? C.r6 : C.r4)) : (l > .2 ? C.q4 : C.q2);
+    });
+    for (let k = -8; k <= 8; k += 4) t.vl(cx + k, cy - Math.round(Math.sqrt(121 - k * k)) + 1, cy - 2, C.m3);   // la cage
+  }
+  texte(t, 'NE PAS LANCER', 668, 142, C.a2, 1);
+}
 function peindreEnclos(t) {
   // les bottes de foin, la palissade, l'abreuvoir
   const botte = (x0, y0, l, h) => forme(t, x0, y0, x0 + l, y0 + h, (x, y) => {
@@ -124,13 +140,28 @@ function peindreSol(t) {
     const k = RG.R[y], jy = RG.J[y], rh = RG.RH[y];
     for (let x = 0; x < W; x++) {
       const pw = 110, jx = x % pw, pk = k >> 2;
-      let v = 58 + (hacher(Math.floor(x / pw), pk, 1506) - .5) * 8 + (fbm(x * .03, y * .07, 2, 1507) - .5) * 8;
+      let v = 80 + (hacher(Math.floor(x / pw), pk, 1506) - .5) * 10 + (fbm(x * .03, y * .07, 2, 1507) - .5) * 8;
       if (jx === 0 || (k % 4 === 3 && jy === rh - 1)) v *= .5; else if (jx === 1 || (k % 4 === 0 && jy === 0)) v += 12;
       v *= y - SOL < 12 ? .55 + .45 * (y - SOL) / 12 : 1;
       const o = L.lire(true, x, y), l = (o.r + o.g + o.b) / 3;
       t.px[y * W + x] = ACIER.tramer(v * l * .96, v * l, v * l * .92, x, y, 1.6);
     }
   }
+  // le terrain de dressage peint au sol (un clin d'œil aux arènes de combat de
+  // monstres) : cadre, ligne médiane, rond central, usés par les griffes
+  const P = (x, y) => { const p = (y - SOL) / (H - SOL); return 480 + (x - 480) * (.72 + p * .28); };
+  for (let y = 290; y < 580; y++) for (let xs = 120; xs < 840; xs++) {
+    const x = Math.round(P(xs, y)), cy = 432, d = Math.hypot((xs - 480) / 90, (y - cy) / 44);
+    const trait = y === 290 || y === 291 || y === 578 || y === 579 || xs === 120 || xs === 121 || xs === 838 || xs === 839 || (xs === 480 || xs === 481) || Math.abs(d - 1) < .025;
+    if (!trait || fbm(xs * .08, y * .1, 2, 1511) < .4) continue;
+    t.teinte(x, y, PAL, C.q4, .5);
+  }
+  for (let y = 412; y < 452; y++) for (let x = 460; x < 500; x++) { const d = Math.hypot(x - 480, (y - 432) * 2); if (d < 18 && d > 12) t.teinte(x, y, PAL, C.r5, .5); }
+  salir(t, 0, SOL + 6, W, H, 1512, { taches: .35, cible: C.b1, k: .35, eraflures: 0, grains: 200, clair: C.o3, fonce: C.b1 });
+  for (const [lx] of LAMPES) flaque(t, lx, 300, 120, 40, C.a3, .4);
+  flaque(t, 480, 268, 110, 22, C.r5, .25);
+  // l'abreuvoir déborde : une flaque d'eau verdâtre
+  for (let y = 252; y < 272; y++) for (let x = 650; x < 760; x++) if (Math.hypot((x - 700) / 56, (y - 258) / 12) + (fbm(x * .1, y * .2, 2, 1513) - .5) * .4 < 1) t.px[y * W + x] = (x + y) % 7 ? C.g1 : C.g2;
   // la paille éparpillée près des murs et sous l'enclos (pas au milieu)
   for (let i = 0; i < 260; i++) {
     const cote = i % 3, x = cote === 0 ? 40 + hacher(i, 0, 1508) * 300 : cote === 1 ? 620 + hacher(i, 0, 1508) * 320 : 380 + hacher(i, 0, 1508) * 200;
@@ -207,6 +238,19 @@ function chaines(t, temps) {
   }
 }
 
+// les reflets qui glissent sur la flaque de l'abreuvoir
+function eau(t, temps) {
+  for (let k = 0; k < 4; k++) { const x = 660 + Math.round(((temps * 10 + k * 25) % 90)), y = 255 + (k % 3) * 4; t.hl(x, x + 4, y, C.g4); }
+}
+// la cage n° 1 tremble quand la bête se jette contre les barreaux
+function secousse(t, temps) {
+  const c = temps % 5;
+  if (c > .5) return;
+  const dx = Math.round(Math.sin(temps * 60) * 2);
+  for (let x = 54; x < 180; x += 10) for (let y = 104; y < 234; y += 1) t.pt(x + dx, y, C.m6);
+  for (const [px, py] of [[60, 90], [170, 92]]) { t.rect(px, py - (c * 20 | 0), 2, 4, C.q4); }
+  halo(t, 116, 170, 40, C.g4, .2);
+}
 let FOND = null, LUM = null;
 function peindreFond() {
   const t = new Toile(W, H);
@@ -214,6 +258,7 @@ function peindreFond() {
   peindreCages(t);
   peindreHerseCadre(t);
   peindreEnclos(t);
+  peindreBalles(t);
   peindreSol(t);
   reflets(t, SOL, 36, .14);
   FOND = t;
@@ -239,6 +284,8 @@ export function creer() {
     poussiere(t, temps);
     chaines(t, temps);
     lampes(t, temps);
+    eau(t, temps);
+    secousse(t, temps);
     const p = ETAT.porte > 0;
     lampeGyro(t, 360, 70, temps, .9, p); lampeGyro(t, 600, 70, temps + .5, .9, p);
     return t;

@@ -22,7 +22,7 @@
 // Plan : lits x 40-290, plateau d'opération x 340-620, écrans x 650-720,
 // bocaux x 740-920. Le sol reste dégagé.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, UMBRA, ACIER, CREME, VERT, CLINIQUE, ROUGE, OR, CYAN, lumiere, rangs, reflets, forme, texte, largeurTexte, halo, gresille, ombrePied, ombreSol,
+import { W, H, PAL, C, UMBRA, ACIER, CREME, VERT, CLINIQUE, ROUGE, OR, CYAN, lumiere, rangs, reflets, flaque, salir, forme, texte, largeurTexte, halo, gresille, ombrePied, ombreSol,
   logo, Toile, fbm, hacher, lisse, bayer, calque, champ, fumee } from './hydre.js';
 
 export const BORNES = [50, 262, 910, 588];
@@ -152,6 +152,36 @@ function peindreSol(t) {
       t.px[y * W + x] = L.sol(CLINIQUE, v * .7, v * .8, v * .78, x, y, 1.8);
     }
   }
+  // les lignes de guidage peintes au sol (comme dans les hôpitaux), usées
+  for (const [yy, c, txt] of [[548, C.r4, 'BLOC'], [562, C.c3, 'URGENCES'], [576, C.g3, 'FORMOL']]) {
+    for (let y = yy; y < yy + 4; y++) for (let x = 0; x < W; x++) if (fbm(x * .05, y * .3, 2, 1106 + yy) > .32) t.teinte(x, y, PAL, c, y === yy ? .45 : .6);
+    texte(t, txt, 100 + (yy - 548) * 12, yy, C.h7, 1);
+    for (let x = 300 + (yy - 548) * 8; x < 900; x += 160) forme(t, x, yy - 1, x + 10, yy + 6, (xx, y) => (Math.abs(y - yy - 2.5) < 4 - (xx - x) * .4 ? C.h7 : 0), 0);
+  }
+  salir(t, 0, SOL + 6, W, 546, 1107, { taches: .25, cible: C.h1, k: .3, eraflures: 30, grains: 120, clair: C.h4, fonce: C.h1 });
+  // des pilules et des cotons tombés, une seringue (en plastique) sous le lit
+  for (let i = 0; i < 14; i++) { const x = 60 + hacher(i, 0, 1108) * 240, y = 270 + hacher(i, 1, 1108) * 30; t.rect(Math.round(x), Math.round(y), 2, 2, [C.r5, C.c4, C.a3, C.w][i % 4]); }
+  forme(t, 200, 276, 230, 280, (x, y) => (x < 206 ? C.m6 : x > 226 ? C.m4 : y === 276 ? C.w : C.c4), 0);
+  // un fauteuil roulant, devant à gauche ; un chariot de soins, devant à droite
+  {
+    const ep = (x0, y0, x1, y1, c) => { for (let k = 0; k < 3; k++) t.ligne(x0, y0 + k, x1, y1 + k, k === 0 ? C.m7 : k === 1 ? c : C.m2); };
+    forme(t, 28, 470, 70, 530, (x, y) => (x > 34 && x < 66 && y > 474 && y < 526 ? (x < 40 ? C.h5 : C.h4) : 0));   // le dossier en toile
+    ep(30, 468, 30, 540, C.m5); ep(30, 468, 22, 462, C.m5);                       // la poignée
+    ep(30, 536, 96, 536, C.m5); forme(t, 34, 526, 92, 536, (x, y) => (y < 529 ? C.h6 : C.h4));   // l'assise
+    ep(92, 536, 102, 572, C.m5); t.rect(98, 572, 12, 3, C.m6);                    // le repose-pied
+    forme(t, 26, 524, 82, 580, (x, y) => { const d = Math.hypot(x - 54, y - 552); if (d > 27 || d < 22) return Math.abs(Math.sin(Math.atan2(y - 552, x - 54) * 4)) < .1 && d < 22 ? C.m6 : 0; return d > 25 ? C.k : C.m5; }, 0);
+    forme(t, 96, 572, 106, 582, (x, y) => (Math.hypot(x - 101, y - 577) < 5 ? C.m3 : 0));
+  }
+  forme(t, 872, 470, 952, 560, (x, y) => {
+    if (y < 476) return C.m7; if (y > 548) return (x - 872) % 20 < 6 ? C.m2 : 0;
+    if ((y - 476) % 24 < 2) return C.m6;
+    return x < 880 ? C.h6 : C.h4;
+  });
+  forme(t, 884, 446, 920, 470, (x, y) => (y < 450 ? C.a3 : C.a2));
+  texte(t, 'CHOC', 890, 456, C.k, 1);
+  // une bassine sous une fuite du plafond (la goutte est animée)
+  forme(t, 600, 286, 640, 300, (x, y) => (y < 289 ? C.m7 : x < 606 ? C.m6 : C.m5));
+  for (let x = 603; x < 637; x++) t.pt(x, 289, C.c3);
   // la bouche d'évacuation au milieu, une traînée verte qui y coule
   forme(t, 460, 420, 500, 436, (x, y) => ((x - 460) % 5 < 2 ? C.k : C.m4), C.m6);
   for (let y = 300; y < 420; y++) for (let x = 600; x < 760; x++) {
@@ -219,6 +249,18 @@ function rideau(t, temps) {
   for (let x = 42; x < 92; x += 7) t.rect(x, 61, 3, 4, C.m6);
 }
 
+// la goutte qui tombe du plafond dans la bassine, et ses ronds
+function fuite(t, temps) {
+  const per = 1.6, p = (temps % per) / per;
+  if (p < .55) { const y = Math.round(60 + (p / .55) ** 2 * 226); t.rect(620, y, 2, 3, C.c4); t.pt(620, y, C.c5); }
+  else { const r = Math.round((p - .55) * 30); for (let a = 0; a < 6.28; a += .3) { const x = Math.round(620 + Math.cos(a) * r), y = Math.round(289 + Math.sin(a) * r * .2); if (x > 602 && x < 638) t.pt(x, y, C.c5); } }
+  if (Math.floor(temps * 1.5) % 5 === 0) t.pt(620, 60, C.c4);
+}
+// le défibrillateur du chariot : son voyant de charge
+function defib(t, temps) {
+  const on = Math.floor(temps * 2) & 1;
+  t.rect(912, 452, 4, 4, on ? C.g5 : C.g2); if (on) halo(t, 914, 454, 8, C.g4, .5);
+}
 let FOND = null, PLAF = null, SCIA = null, FORMOL = null;
 function peindreFond() {
   const t = new Toile(W, H);
@@ -267,6 +309,8 @@ export function creer() {
     perfusion(t, temps);
     nez(t, temps);
     robot(t, temps);
+    fuite(t, temps);
+    defib(t, temps);
     return t;
   }
   return { image };

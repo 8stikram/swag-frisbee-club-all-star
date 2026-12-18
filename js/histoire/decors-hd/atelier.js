@@ -23,7 +23,7 @@
 // Plan : forge x 60-260, enclume x 300-370, creuset x 400-450, établi x
 // 540-760, blocs x 790-930. Le sol reste dégagé.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, UMBRA, ACIER, ACIER_CHAUD, BRIQUE, BOIS, OR, ROUGE, FEU, CREME, VERT, lumiere, rangs, reflets, forme, texte, halo, gresille, ombrePied, ombreSol,
+import { W, H, PAL, C, UMBRA, ACIER, ACIER_CHAUD, BRIQUE, BOIS, OR, ROUGE, FEU, CREME, VERT, lumiere, rangs, reflets, vueEspace, flaque, salir, cable, forme, texte, halo, gresille, ombrePied, ombreSol,
   embleme, Toile, fbm, hacher, lisse, bayer, calque, champ, fumee } from './hydre.js';
 
 export const BORNES = [50, 262, 910, 588];
@@ -31,7 +31,7 @@ export const SORTIE = [870, 300, 960, 520];
 export const OBSTACLES = [];
 
 const SOL = 250, FORGE = [160, 196], CREUSET = [426, 226], MEULE = [600, 152];
-const L = lumiere([.28, .24, .36], [.34, .3, .42], [
+const L = lumiere([.3, .26, .38], [.44, .4, .52], [
   { x: 160, y: 190, rx: 220, ry: 150, c: [1.25, .55, .2], k: 1.0, fy: 330, frx: 300, fry: 150, kf: 1.1 },
   { x: 426, y: 220, rx: 90, ry: 80, c: [1.2, .8, .25], k: .7, fy: 290, frx: 120, fry: 50, kf: .7 },
   { x: 650, y: 120, rx: 160, ry: 120, c: [.8, .8, 1.0], k: .4, fy: 300, frx: 160, fry: 60, kf: .35 },
@@ -73,7 +73,21 @@ function peindreMur(t) {
   // la vanne qui fuit
   forme(t, 772, 70, 794, 80, (x, y) => (y < 73 ? C.r5 : C.r3));
   texte(t, 'ATELIER', 300, 52, C.u6, 2, C.u1);
-  embleme(t, 400, 120, 3, C.u4, C.u1);
+  embleme(t, 284, 58, 1, C.u5, C.u1);
+}
+// le hublot de l'atelier : un astéroïde-lune qui tourne, et l'espace qui défile
+const HUB = { x: 384, y: 128, r: 48 };
+const dansHub = (x, y) => Math.hypot(x - HUB.x, y - HUB.y) < HUB.r - 7;
+const VUE = vueEspace({ x0: HUB.x - HUB.r, y0: HUB.y - HUB.r, x1: HUB.x + HUB.r, y1: HUB.y + HUB.r, garder: dansHub, graine: 1220, neb: 'rouge', n: 50, vit: 3,
+  planete: { x: HUB.x - 10, y: HUB.y + 22, r: 34, type: 'gaz', vit: 1.2, graine: 1221 }, lune: { x: HUB.x + 24, y: HUB.y - 22, r: 8, graine: 1222 } });
+function peindreHublot(t) {
+  VUE.peindre(t);
+  forme(t, HUB.x - HUB.r, HUB.y - HUB.r, HUB.x + HUB.r, HUB.y + HUB.r, (x, y) => {
+    const d = Math.hypot(x - HUB.x, y - HUB.y); if (d > HUB.r || d < HUB.r - 7) return 0;
+    const a = Math.atan2(y - HUB.y, x - HUB.x), boulon = d > HUB.r - 5 && d < HUB.r - 2 && Math.abs(Math.sin(a * 5)) > .96;
+    return boulon ? C.o5 : L.mur(OR, 150 - Math.cos(a + .8) * 70, 90 - Math.cos(a + .8) * 40, 50, x, y);
+  });
+  for (let k = -20; k < 20; k++) { const x = HUB.x - 16 + k, y = HUB.y - 24 + k; if (dansHub(x, y) && (k + 40) % 11 < 5) t.teinte(x, y, PAL, C.q4, .28); }
 }
 const MANOS = [[484, 96], [484, 150], [782, 120]];
 function peindreForge(t) {
@@ -166,14 +180,14 @@ function peindreSol(t) {
     const k = RG.R[y], jy = RG.J[y], rh = RG.RH[y];
     for (let x = 0; x < W; x++) {
       const pw = 120, jx = x % pw, pk = k >> 2;
-      let v = 62 + (hacher(Math.floor(x / pw), pk, 1205) - .5) * 8 + (fbm(x * .03, y * .07, 3, 1206) - .5) * 7;
+      let v = 92 + (hacher(Math.floor(x / pw), pk, 1205) - .5) * 12 + (((x >> 2) + (y >> 1)) % 5 === 0 && (x & 3) < 2 ? 8 : 0) + (fbm(x * .03, y * .07, 3, 1206) - .5) * 7;
       if (jx === 0 || (k % 4 === 3 && jy === rh - 1)) v *= .45; else if (jx === 1 || (k % 4 === 0 && jy === 0)) v += 14;
       if ((jx === 6 || jx === pw - 7) && k % 4 === 0 && jy === 2) v += 40;
       v -= Math.max(0, fbm(x * .01, y * .025, 2, 1207) - .55) * 30;
       v *= y - SOL < 12 ? .55 + .45 * (y - SOL) / 12 : 1;
       const o = L.lire(true, x, y), l = (o.r + o.g + o.b) / 3, w = Math.exp(-(((x - 170) / 250) ** 2) - (((y - 270) / 110) ** 2));
       let c = ACIER.tramer(v * l, v * l * .96, v * l * 1.08, x, y, 1.6);
-      if (bayer(x, y) < w * .3) c = PAL.teinter(c, C.f3, .5, x, y);          // la lueur de la forge, tramée
+      if (bayer(x, y) < w * .45) c = PAL.teinter(c, C.f3, .55, x, y);          // la lueur de la forge, tramée
       t.px[y * W + x] = c;
     }
   }
@@ -241,6 +255,14 @@ function vapeur(t, temps) {
     (x, y) => { const p = (80 - y) / 50; return p < 0 ? 0 : 1.8 * Math.max(0, 1 - Math.abs(x - 790 + p * 14) / (4 + p * 26)) * (1 - p * .6); });
 }
 
+// un wagonnet chargé de blocs qui passe sur les rails, tout devant (de temps en temps)
+function wagonnet(t, temps) {
+  const per = 14, p = (temps % per) / 5; if (p >= 1) return;
+  const x = Math.round(-60 + p * (W + 120)), y = 584;
+  forme(t, x - 26, y - 26, x + 26, y, (xx, yy) => (yy < y - 22 ? C.m6 : (xx - x + 26) % 13 < 2 ? C.m3 : C.m4));
+  for (const [dx, c1, c2] of [[-14, C.g3, C.b5], [8, C.o5, C.o3]]) forme(t, x + dx - 9, y - 40, x + dx + 9, y - 24, (xx, yy) => (yy < y - 36 ? c1 : c2));
+  for (const dx of [-16, 16]) forme(t, x + dx - 6, y - 4, x + dx + 6, y + 8, (xx, yy) => { const d = Math.hypot(xx - x - dx, yy - y - 2); return d < 6 ? (Math.abs(Math.sin(Math.atan2(yy - y - 2, xx - x - dx) * 2 + temps * 14)) < .3 ? C.m6 : C.m2) : 0; });
+}
 let FOND = null, FOYER = null, SOUDURE = null;
 function peindreFond() {
   const t = new Toile(W, H);
@@ -249,8 +271,19 @@ function peindreFond() {
   peindreEnclume(t);
   peindreEtabli(t);
   peindreBlocs(t);
+  peindreHublot(t);
   peindreSol(t);
-  reflets(t, SOL, 44, .16);
+  reflets(t, SOL, 44, .2);
+  // la zone chaude de la forge, marquée au sol ; la suie, les copeaux, les boulons
+  for (let x = 30; x < 300; x++) for (let y = 300; y < 306; y++) { const yy = y + Math.round(((x - 165) / 135) ** 2 * -30); if (fbm(x * .1, y, 2, 1223) > .35) t.px[yy * W + x] = (((x + y) >> 3) & 1) ? C.a2 : C.k; }
+  salir(t, 0, SOL + 6, W, 584, 1224, { taches: .4, cible: C.m1, k: .4, eraflures: 40, grains: 350, clair: C.m6, fonce: C.k });
+  for (let i = 0; i < 60; i++) { const a = hacher(i, 0, 1225) * 6.28, r = 20 + hacher(i, 1, 1225) * 60, x = Math.round(330 + Math.cos(a) * r), y = Math.round(272 + Math.sin(a) * r * .3); t.pt(x, y, C.m7); t.pt(x + 1, y, C.o4); }
+  for (const [bx, by] of [[600, 280], [640, 292], [700, 286], [130, 560], [860, 560]]) forme(t, bx - 3, by - 2, bx + 3, by + 2, (x, y) => (Math.hypot(x - bx, (y - by) * 1.5) < 3 ? (x < bx ? C.m6 : C.m4) : 0));
+  // les câbles du poste à souder qui serpentent depuis l'établi
+  cable(t, [[700, 240], [720, 320], [900, 300], [960, 360]], [C.k, C.r2, C.r4]);
+  cable(t, [[712, 240], [760, 300], [940, 340], [960, 420]], [C.k, C.m2, C.m4]);
+  // les rails du wagonnet, tout devant
+  for (let x = 0; x < W; x++) { t.px[586 * W + x] = C.m6; t.px[587 * W + x] = C.m3; t.px[596 * W + x] = C.m6; t.px[597 * W + x] = C.m3; if (x % 22 < 6) for (let y = 588; y < 596; y++) t.px[y * W + x] = (x % 22 < 1) ? C.b5 : C.b3; }
   FOND = t;
   // la respiration du foyer : tout le coin s'embrase un peu plus
   FOYER = calque(t, c => {
@@ -281,6 +314,8 @@ export function creer() {
     meule(t, temps);
     manos(t, temps);
     vapeur(t, temps);
+    VUE.image(t, temps);
+    wagonnet(t, temps);
     return t;
   }
   return { image };

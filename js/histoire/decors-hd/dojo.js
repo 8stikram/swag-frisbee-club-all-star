@@ -22,7 +22,7 @@
 // Plan : armure x 60-170, bannières x 226 et 690, meurtrières x 330-630,
 // râtelier des sabres x 400-560, sabres de bois x 800-920.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, UMBRA, ACIER, BOIS, OR, ROUGE, CREME, VIOLET, lumiere, rangs, reflets, forme, texte, halo, gresille, ombrePied, ombreSol,
+import { W, H, PAL, C, UMBRA, ACIER, BOIS, OR, ROUGE, CREME, VIOLET, lumiere, rangs, reflets, vueEspace, flaque, salir, forme, texte, halo, gresille, ombrePied, ombreSol,
   espace, etoiles, scintiller, banniere, poserBanniere, embleme, Toile, fbm, hacher, lisse, bayer, calque, champ, fumee } from './hydre.js';
 
 export const BORNES = [50, 262, 910, 588];
@@ -30,7 +30,7 @@ export const SORTIE = [870, 300, 960, 520];
 export const OBSTACLES = [];
 
 const SOL = 250, FENTES = [360, 480, 600], SABRES = [[C.r5, C.r6, 0], [C.p4, C.p5, 1], [C.c4, C.c5, 2]];
-const L = lumiere([.24, .24, .34], [.24, .25, .34], [
+const L = lumiere([.32, .3, .4], [.5, .46, .6], [
   ...FENTES.map(x => ({ x, y: 120, rx: 70, ry: 120, c: [.7, .85, 1.15], k: .45, fy: 360, frx: 90, fry: 120, kf: .4 })),
   { x: 480, y: 210, rx: 150, ry: 70, c: [.9, .5, 1.0], k: .45, fy: 290, frx: 160, fry: 50, kf: .35 },
   { x: 115, y: 200, rx: 80, ry: 70, c: [1.1, .7, .4], k: .35, fy: 280, frx: 80, fry: 30, kf: .3 },
@@ -60,16 +60,10 @@ function peindreMur(t) {
 // les meurtrières : trois fentes hautes sur l'espace, une planète pâle
 const PLA = [500, 110, 54];
 const dansFente = (x, y) => y > 44 && y < 196 && FENTES.some(f => Math.abs(x - f) < 16);
+const VUE = vueEspace({ x0: 330, y0: 40, x1: 640, y1: 200, garder: dansFente, graine: 1620, neb: 'bleu', n: 70, vit: 2.5,
+  planete: { x: PLA[0], y: PLA[1] + 10, r: 70, type: 'glace', vit: 1.2, graine: 1621 }, lune: { x: 368, y: 72, r: 8, graine: 1622 } });
 function peindreFentes(t) {
-  espace(t, 330, 40, 640, 200, 1601, dansFente, 1.4);
-  for (let y = 44; y < 196; y++) for (let x = 330; x < 640; x++) {
-    if (!dansFente(x, y)) continue;
-    const d = Math.hypot(x - PLA[0], y - PLA[1]);
-    if (d < PLA[2]) {
-      const l = -((x - PLA[0]) * .7 + (y - PLA[1]) * .5) / PLA[2], b = fbm(x * .05, y * .12, 3, 1602);
-      t.px[y * W + x] = PAL.proche(120 + l * 90 + b * 40, 130 + l * 90 + b * 30, 170 + l * 70);
-    }
-  }
+  VUE.peindre(t);
   for (const f of FENTES) forme(t, f - 20, 38, f + 20, 202, (x, y) => (Math.abs(x - f) < 16 && y > 44 && y < 196 ? 0 : laque(Math.abs(x - f) > 18 ? 120 : 60, x, y)));
 }
 function peindreArmure(t) {
@@ -123,7 +117,7 @@ function peindreSol(t) {
       // les tatamis : grands rectangles, deux rangées par tatami, en quinconce
       const tat = k >> 1, off = (tat & 1) * 80, p = (y - SOL) / (H - SOL), xs = 480 + (x - 480) / (.72 + p * .28), jx = ((xs + off) % 160 + 160) % 160;
       const bordH = (k & 1) === 0 && jy < 2, bordB = (k & 1) === 1 && jy >= rh - 2, bordV = jx < 2.5;
-      let v = 60 + (fbm(xs * .02, y * .5, 2, 1603) - .5) * 6 + ((Math.floor(xs) + y) % 3 === 0 ? 3 : 0);
+      let v = 78 + (fbm(xs * .02, y * .5, 2, 1603) - .5) * 8 + (y % 3 === 0 ? -8 : y % 3 === 1 ? 5 : 0);
       const o = L.lire(true, x, y), l = (o.r + o.g + o.b) / 3;
       let c;
       if (bordH || bordB || bordV) c = VIOLET.tramer(60 * l, 22 * l, 90 * l, x, y, 1.6);
@@ -174,6 +168,28 @@ function bougies(t, temps) {
   }
 }
 
+// deux lanternes de papier rouge qui se balancent devant les bannières
+const LANTERNES_P = [[160, 60], [800, 60]];
+function lanternesP(t, temps) {
+  LANTERNES_P.forEach(([x, y], i) => {
+    const a = Math.sin(temps * .9 + i * 2) * .06, lx = Math.round(x + Math.sin(a) * 40), ly = y + 40;
+    t.ligne(x, 30, lx, ly - 18, C.k);
+    forme(t, lx - 15, ly - 20, lx + 15, ly + 20, (xx, yy) => {
+      const u = (xx - lx) / 15, v = (yy - ly) / 20; if (u * u + v * v > 1) return 0;
+      if (Math.abs(v) > .85) return C.k;
+      if ((yy - ly + 16) % 6 === 0) return C.r3;
+      return Math.abs(u) < .45 ? C.r6 : Math.abs(u) < .8 ? C.r5 : C.r4;
+    });
+    halo(t, lx, ly, 34, C.r5, .25 + .05 * Math.sin(temps * 7 + i));
+  });
+}
+// des pétales roses qui tombent du bonsaï, lentement
+function petales(t, temps) {
+  for (let i = 0; i < 7; i++) {
+    const per = 5 + i * .7, p = ((temps + i * 1.3) % per) / per, x = Math.round(40 + hacher(i, 0, 1624) * 50 + Math.sin(p * 9 + i) * 10 + p * 40), y = Math.round(500 + p * 80);
+    t.pt(x, y, C.e4); t.pt(x + 1, y, C.e3);
+  }
+}
 let FOND = null, RAIS = null, LUEURS = null;
 function peindreFond() {
   const t = new Toile(W, H);
@@ -184,6 +200,18 @@ function peindreFond() {
   peindreBokken(t);
   peindreSol(t);
   reflets(t, SOL, 70, .24);
+  salir(t, 0, SOL + 6, W, H, 1623, { taches: 0, eraflures: 30, grains: 0, clair: C.u6 });
+  // l'ensō (le cercle à l'encre) peint sur un rouleau, au-dessus des sabres de bois
+  forme(t, 828, 34, 892, 112, (x, y) => (y < 38 || y > 108 ? C.b3 : C.q3));
+  for (let a = .3; a < 6.0; a += .01) { const r = 20 + Math.sin(a * 3) * 1.5, e = 2 + Math.sin(a) * 1.5; for (let k = 0; k < e; k++) t.pt(Math.round(860 + Math.cos(a) * (r + k)), Math.round(72 + Math.sin(a) * (r + k)), C.k); }
+  t.rect(888, 96, 4, 4, C.r4);
+  // un bonsaï devant à gauche, un gong devant à droite
+  forme(t, 14, 556, 74, 580, (x, y) => (y < 560 ? C.r4 : x < 20 ? C.r5 : C.r3));
+  for (let i = 0; i < 26; i++) { const a = -1.4 + (i / 26) * 1.6, l = 20 + (i % 5) * 6; t.ligne(44, 556, Math.round(44 + Math.cos(a) * l), Math.round(556 + Math.sin(a) * l * .8 - 10), C.b3); }
+  for (const [fx, fy, r] of [[30, 518, 14], [62, 510, 16], [46, 496, 12], [74, 528, 10]]) forme(t, fx - r, fy - r * .6, fx + r, fy + r * .6, (x, y) => { const d = Math.hypot((x - fx) / r, (y - fy) / (r * .6)) + (fbm(x * .3, y * .3, 2, 1625) - .5) * .6; if (d > 1) return 0; const f = fbm(x * .5, y * .5, 1, 1626); return f > .6 ? C.e4 : f > .38 ? C.e3 : C.e2; }, 0);
+  forme(t, 884, 470, 950, 580, (x, y) => ((x < 890 || x > 944) && y > 474 ? L.mur(BOIS, 150, 90, 50, x, y) : y < 478 ? L.mur(BOIS, 170, 100, 60, x, y) : 0));
+  forme(t, 892, 486, 942, 536, (x, y) => { const d = Math.hypot(x - 917, y - 511); return d < 24 ? (d < 6 ? C.o5 : d > 21 ? C.o3 : (x + y) % 9 === 0 ? C.o6 : C.o4) : 0; });
+  for (const [lx] of LANTERNES_P) flaque(t, lx, 290, 80, 24, C.f3, .25);
   FOND = t;
   // les rais de lumière froide, obliques, jusqu'aux tatamis
   RAIS = calque(t, c => {
@@ -210,7 +238,9 @@ export function creer() {
     t.copier(FOND);
     RAIS.poser(t, .8 + .2 * Math.sin(temps * .5));
     LUEURS.forEach((l, i) => l.poser(t, .7 + .3 * Math.sin(temps * 17 + i * 2.3) * Math.sin(temps * 3.1 + i)));
-    scintiller(t, ETS, temps, (x, y) => dansFente(x, y) && Math.hypot(x - PLA[0], y - PLA[1]) > PLA[2]);
+    VUE.image(t, temps);
+    lanternesP(t, temps);
+    petales(t, temps);
     poserBanniere(t, BAN[0], 194, 34, temps, 1, 0);
     poserBanniere(t, BAN[1], 658, 34, temps, 1, 1.4);
     poussiere(t, temps);

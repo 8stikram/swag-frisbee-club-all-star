@@ -24,7 +24,7 @@
 // Plan : comptoir x 50-390 (obstacle au fond), affiches x 420-760, juke-box
 // x 790-860, tonneaux au fond à droite, tables à gauche et à droite.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, UMBRA, ACIER, BOIS, OR, ROUGE, CREME, VERT, FEU, lumiere, rangs, reflets, forme, texte, largeurTexte, halo, texteNeon, gresille,
+import { W, H, PAL, C, UMBRA, ACIER, BOIS, OR, ROUGE, CREME, VERT, FEU, lumiere, rangs, reflets, vueEspace, flaque, salir, forme, texte, largeurTexte, halo, texteNeon, gresille,
   ombrePied, ombreSol, espace, embleme, N_VIOLET, Toile, fbm, hacher, lisse, bayer, calque, champ, fumee } from './hydre.js';
 
 export const BORNES = [50, 262, 910, 588];
@@ -35,7 +35,7 @@ export const OBSTACLES = [[50, 250, 390, 272], [96, 404, 226, 472], [716, 414, 8
 const SOL = 250;
 const LANT = [[120, 54], [470, 54], [740, 54]];
 const TABLES = [[161, 440], [781, 450]];
-const L = lumiere([.36, .26, .24], [.32, .24, .2], [
+const L = lumiere([.38, .28, .26], [.4, .3, .25], [
   ...LANT.map(([x, y]) => ({ x, y: y + 20, rx: 170, ry: 150, c: [1.15, .72, .36], k: .85, fy: 360, frx: 220, fry: 130, kf: .75 })),
   { x: 600, y: 52, rx: 200, ry: 90, c: [.8, .4, 1.1], k: .5 },
   { x: 825, y: 190, rx: 90, ry: 110, c: [1.0, .5, .9], k: .55, fy: 300, frx: 110, fry: 50, kf: .45 },
@@ -170,15 +170,42 @@ function peindreSol(t) {
     for (let x = 0; x < W; x++) {
       const lg = 120 + Math.floor(hacher(k, 0, 993) * 80), off = Math.floor(hacher(k, 1, 993) * lg);
       const id = Math.floor((x + off) / lg), jx = (x + off) % lg;
-      let v = 82 + (hacher(id, k, 994) - .5) * 20 + (fbm(x * .04 + id * 7.3, y * .4, 2, 995) - .5) * 26;
+      let v = 96 + (hacher(id, k, 994) - .5) * 24 + (fbm(x * .04 + id * 7.3, y * .4, 2, 995) - .5) * 26;
       if (jy === rh - 1 || jx === 0) v = 28; else if (jy === 0) v += 14;
       if (jx === 6 && jy === (rh >> 1)) v = 40;                                         // les chevilles
       v *= y - SOL < 12 ? .55 + .45 * (y - SOL) / 12 : 1;
       t.px[y * W + x] = bois(v, x, y, true, 2);
     }
   }
+  // le grand tapis ovale (rouge sombre, bordure d'or, l'Hydre délavée au centre)
+  for (let y = 330; y < 520; y++) for (let x = 230; x < 730; x++) {
+    const d = Math.hypot((x - 480) / 236, (y - 424) / 84);
+    if (d > 1) continue;
+    const u = fbm(x * .05, y * .1, 2, 1000);
+    let r = 96, g = 20, b = 26, or = false;
+    if (d > .9) or = true;                                                  // la bordure d'or
+    else if (d > .84) { r = 70; g = 14; b = 20; }
+    else if (d > .78) { const a = Math.atan2((y - 424) / 84, (x - 480) / 236); if (Math.abs(Math.sin(a * 18)) > .7) or = true; }
+    else if ((Math.abs((x - 480) / 236) + Math.abs((y - 424) / 84) * 1.4) % .18 < .02) { r = 140; g = 40; b = 36; }   // les losanges
+    const usure = lisse(.55, .8, u) * .4;
+    r *= 1 - usure; g *= 1 - usure * .6; b *= 1 - usure * .6;
+    const o = L.lire(true, x, y), l = (o.r + o.g + o.b) / 3;
+    t.px[y * W + x] = or ? OR.tramer(200 * l * (1 - usure), 140 * l * (1 - usure), 50 * l, x, y, 1.6) : ROUGE.tramer(r * l * 1.1, g * l, b * l, x, y, 1.6);
+    if (d > .99 && (x & 3) === 0 && y > 424) t.pt(x, y + 1, C.o3);                            // les franges
+  }
+  embleme(t, 480, 424, 4, C.r2, 0, .7);
+  // les flaques de lumière des lanternes
+  for (const [lx] of LANT) flaque(t, lx, 296, 110, 36, C.f4, .3);
   // une tache de rhum renversé, des traces de bagarre
-  for (let y = 380; y < 420; y++) for (let x = 440; x < 540; x++) if (fbm(x * .05, y * .12, 3, 996) * (1.3 - Math.hypot((x - 490) / 50, (y - 400) / 18)) > .55) t.teinte(x, y, PAL, C.b0, .4);
+  for (let y = 540; y < 580; y++) for (let x = 560; x < 660; x++) if (fbm(x * .05, y * .12, 3, 996) * (1.3 - Math.hypot((x - 610) / 50, (y - 560) / 18)) > .55) t.teinte(x, y, PAL, C.b0, .45);
+  salir(t, 0, SOL + 6, W, H, 1001, { taches: 0, eraflures: 60, grains: 260, clair: C.b6, fonce: C.b0 });
+  // ce qui traîne au pied du comptoir : écales, cartes, une bouteille cassée, une chope renversée
+  for (let i = 0; i < 40; i++) { const x = 60 + hacher(i, 0, 1002) * 330, y = 278 + hacher(i, 1, 1002) * 22; t.rect(Math.round(x), Math.round(y), 2, 1, hacher(i, 2, 1002) < .5 ? C.q2 : C.b6); }
+  for (const [cx, cy, a] of [[300, 294, .3], [318, 300, -.4], [880, 560, .2]]) forme(t, cx - 6, cy - 4, cx + 6, cy + 4, (x, y) => { const u = (x - cx) * Math.cos(a) + (y - cy) * Math.sin(a), v = -(x - cx) * Math.sin(a) + (y - cy) * Math.cos(a); return Math.abs(u) < 5 && Math.abs(v) < 3.5 ? (Math.abs(u) < 2 && Math.abs(v) < 1.5 ? C.r4 : C.q4) : 0; });
+  forme(t, 200, 286, 218, 296, (x, y) => (Math.hypot((x - 209) / 9, (y - 291) / 5) < 1 ? (x < 206 ? C.g4 : C.g2) : 0));
+  for (let i = 0; i < 7; i++) t.pt(222 + i * 3, 292 + (i & 1), C.g5);
+  forme(t, 120, 560, 140, 574, (x, y) => (y < 563 ? C.q4 : x < 124 ? C.m6 : C.m4));
+  for (let y = 572; y < 582; y++) for (let x = 140; x < 176; x++) if (Math.hypot((x - 156) / 18, (y - 577) / 5) < 1) t.teinte(x, y, PAL, C.f4, .35);
 }
 // une table ronde, ses tabourets, sa bougie (la flamme est animée)
 function peindreTable(t, cx, cy) {
@@ -274,6 +301,8 @@ function coinAffiche(t, temps) {
   }
 }
 const ETOILE = [826, 72];
+const VUE = vueEspace({ x0: 802, y0: 48, x1: 850, y1: 96, garder: (x, y) => Math.hypot(x - ETOILE[0], y - ETOILE[1]) < 22, graine: 1003, neb: 'rose', n: 24, vit: 2,
+  planete: { x: 836, y: 82, r: 16, type: 'umbra', vit: 2, graine: 1004 }, passants: false });
 function hublot(t, temps) {
   const p = (temps % 9) / 1.2; if (p >= 1) return;
   for (let k = 0; k < 8; k++) {
@@ -282,12 +311,35 @@ function hublot(t, temps) {
   }
 }
 
+// le perroquet du bar, perché sur le juke-box : il dodeline, cligne, bat des ailes
+function perroquet(t, temps) {
+  const x = 812, y = 130, cyc = temps % 6, bat = cyc > 5.2, hoche = Math.round(Math.sin(temps * 2.3) * 1.5) + (Math.floor(temps * 4) % 7 === 0 ? 2 : 0);
+  forme(t, x - 6, y - 18, x + 6, y, (xx, yy) => {
+    if (Math.hypot((xx - x) / 6, (yy - y + 8) / 9) > 1) return 0;
+    return yy > y - 4 ? C.c3 : xx < x - 2 ? C.r6 : C.r5;
+  });
+  forme(t, x - 5, y - 28 + hoche, x + 6, y - 16 + hoche, (xx, yy) => (Math.hypot((xx - x) / 5.5, (yy - y + 22 - hoche) / 6) < 1 ? (yy < y - 25 + hoche ? C.r6 : C.r5) : 0));
+  t.rect(x + 6, y - 23 + hoche, 3, 2, C.q4); t.pt(x + 8, y - 21 + hoche, C.q2);
+  if (!(temps % 3.7 < .12)) t.pt(x + 2, y - 24 + hoche, C.k); else t.pt(x + 2, y - 24 + hoche, C.r4);
+  for (let k = 0; k < 8; k++) t.pt(x - 5 - (k >> 1), y - 4 + k, k < 4 ? C.c4 : C.a3);                        // la queue
+  if (bat) { const a = Math.sin(temps * 40) * 6; forme(t, x - 16, y - 16 - a, x - 4, y - 8, (xx, yy) => (Math.abs(yy - (y - 12 - a * (x - 4 - xx) / 12)) < 3 ? (xx < x - 10 ? C.c4 : C.a3) : 0)); }
+  t.pt(x - 2, y, C.k); t.pt(x + 2, y, C.k);
+}
+// la poussière qui danse dans la lumière des lanternes
+function poussiere(t, temps) {
+  LANT.forEach(([lx, ly], i) => {
+    for (let k = 0; k < 10; k++) {
+      const p = (temps * .05 + hacher(k, i, 1005)) % 1, x = Math.round(lx - 50 + hacher(k, i + 3, 1005) * 100 + Math.sin(temps * .8 + k) * 6), y = Math.round(ly + 20 + p * 200);
+      if ((Math.floor(temps * 2) + k) % 3) t.pt(x, y, C.f5);
+    }
+  });
+}
 let FOND = null, ENSEIGNE = null, MASQ = null;
 function peindreFond() {
   const t = new Toile(W, H);
   peindreMur(t);
   // le hublot, au-dessus du juke-box
-  espace(t, ETOILE[0] - 24, ETOILE[1] - 24, ETOILE[0] + 24, ETOILE[1] + 24, 999, (x, y) => Math.hypot(x - ETOILE[0], y - ETOILE[1]) < 22);
+  VUE.peindre(t);
   for (let a = 0; a < 6.3; a += .01) for (let r = 22; r < 28; r++) {
     const x = Math.round(ETOILE[0] + Math.cos(a) * r), y = Math.round(ETOILE[1] + Math.sin(a) * r);
     t.pt(x, y, L.mur(OR, r < 24 ? 120 : 230 - Math.sin(a + .8) * 80, r < 24 ? 80 : 170 - Math.sin(a + .8) * 60, 60, x, y));
@@ -326,7 +378,10 @@ export function creer() {
     bougies(t, temps);
     bouteilles(t, temps);
     coinAffiche(t, temps);
+    VUE.image(t, temps);
     hublot(t, temps);
+    perroquet(t, temps);
+    poussiere(t, temps);
     return t;
   }
   return { image };

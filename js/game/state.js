@@ -209,7 +209,7 @@ export function initMatch(demo, ck, cpu, diffIdx, j2j) {
   // remplacera aussitôt par celle de l'hôte : c'est voulu, ce qui compte ici
   // est qu'un match solo ne rejoue jamais deux fois la même partie.
   semerAlea(graineNeuve());
-  G.demo = demo; G.now = 0; G.winner = null; G.banner = null; G.cine = null; G.leg = null; G.bell = null; G.replay = null;
+  G.demo = demo; G.now = 0; G.winner = null; G.cibleScore = null; G.banner = null; G.cine = null; G.leg = null; G.bell = null; G.replay = null;
   G.hack = null;
   G.rafale = null; G.balles.length = 0; G.grappin = null; G.chien = null; G.trinite = null;
   G.triade = null;

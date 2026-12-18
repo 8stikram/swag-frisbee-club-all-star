@@ -10,7 +10,7 @@
 // Tout ce qui touche le monde se joue chez l'hôte (comme l'ultime) ; un
 // coéquipier en ligne envoie juste « pouvoir n° i ».
 // ---------------------------------------------------------------------------
-import { M, POUV, FORMES_PROJ, FX, dessinerCorpsHD, blesserEnnemi, texteFlottant, onde, eclat, son, sourisMonde, vivants } from './moteur.js';
+import { M, POUV, FORMES_PROJ, FX, dessinerCorpsHD, blesserEnnemi, texteFlottant, onde, eclat, son, sourisMonde, vivants, fxEcran } from './moteur.js';
 import { ecran, fermerEcrans, toast } from './ui.js';
 import { sauver } from './sauvegarde.js';
 import { C } from './contexte.js';
@@ -248,7 +248,7 @@ const ACTIONS = {
   susano(j, v, P) {
     j.susT = 9; j.susCoupT = .4;
     j.fx = 'sush|' + [P.couleur[0], P.tete[0], P.cheveux[0], P.epaules[0], P.corps[0], P.epee[0]].join('|');
-    M.flash = .5; M.flashCouleur = P.couleur[2]; M.secousse = 12; M.gel = .15;
+    fxEcran(j, .5, P.couleur[2], 12, .15);
     onde(j.x, j.y - 30, P.couleur[2], 200, .6); eclat(j.x, j.y - 40, P.couleur[2], 30, 360);
     crier(j.x, j.y - 150, 'SUSANO !', P.couleur[2], 26);
     son('special');
@@ -274,7 +274,7 @@ const ACTIONS = {
     const n = norm(v.x - j.x, v.y - (j.y - 22)), L = 560;
     const R = { camp: 'pouvoir', owner: j, x: j.x, y: j.y - 22, vx: n.x * L, vy: n.y * L, r: 26, rot: 0, forme: 'rayon', vie: .5, t: 0, fait: false, maj: majRayon };
     M.projectiles.push(R);
-    M.flash = .25; M.flashCouleur = '#ffb02e'; M.secousse = 8; son('special');
+    fxEcran(j, .25, '#ffb02e', 8); son('special');
   },
   lune(j, v) {
     const n = norm(v.x - j.x, v.y - (j.y - 22));
@@ -404,7 +404,7 @@ function majCloche(p, dt) {
         else if (p.P.effet === 'ralentir') e.lentT = Math.max(e.lentT || 0, 5);
         else if (p.P.effet === 'onde') { const n = norm(e.x - p.x, e.y - p.y); e.recul = { x: n.x * (e.lourd ? 300 : 900), y: n.y * (e.lourd ? 200 : 520) }; }
       }
-      M.secousse = 20; M.flash = .55; M.flashCouleur = p.P.c; M.gel = .18;
+      fxEcran(p.owner, .55, p.P.c, 20, .18);
       onde(p.x, p.y - 10, p.P.c, R, .7); onde(p.x, p.y - 10, '#ffffff', R * .6, .5);
       eclat(p.x, p.y - 30, p.P.c, 34, 420);
       crier(p.x, p.y - 140, 'DONG !!!', p.P.c, 34); son('bigbounce');
@@ -438,7 +438,7 @@ function majMachine(p, dt) {
         crier(p.x, p.y - 110, 'BAR ! PLUIE DE PIÈCES', '#ffd83a', 20); son('coGain');
       } else {
         for (const e of ennemisVivants()) if (Math.hypot(e.x - p.x, (e.y - p.y) * 1.3) < 260) blesserEnnemi(e, j.degats * 3.6, { x: p.x, y: p.y, owner: j, plein: true });
-        M.flash = .7; M.flashCouleur = '#ffd83a'; M.secousse = 22; M.gel = .25;
+        fxEcran(j, .7, '#ffd83a', 22, .25);
         onde(p.x, p.y - 30, '#ffd83a', 260, .7); onde(p.x, p.y - 30, '#ff3a6a', 180, .5); eclat(p.x, p.y - 40, '#ffd83a', 40, 460);
         for (let k = 0; k < 6; k++) M.butins.push({ x: p.x + rand(-70, 70), y: p.y + rand(-10, 40), type: 'credits', n: 5, t: 0, vy: -rand(120, 260) });
         crier(p.x, p.y - 120, '7 7 7  JACKPOT !!!', '#ffd83a', 30); son('special');

@@ -23,7 +23,7 @@
 // Plan : garde-manger x 40-270, fourneau x 300-660 (centre), chambre froide
 // x 716-836, ustensiles au-dessus à droite. Le sol reste dégagé.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, UMBRA, ACIER, BOIS, OR, ROUGE, CREME, FEU, CYAN, lumiere, rangs, reflets, forme, texte, halo, gresille, ombrePied, ombreSol, cone,
+import { W, H, PAL, C, UMBRA, ACIER, BOIS, OR, ROUGE, CREME, FEU, CYAN, lumiere, rangs, reflets, flaque, salir, grilleSol, forme, texte, halo, gresille, ombrePied, ombreSol, cone,
   logo, Toile, fbm, hacher, lisse, bayer, calque, champ, fumee } from './hydre.js';
 
 export const BORNES = [50, 262, 910, 588];
@@ -32,7 +32,7 @@ export const OBSTACLES = [];
 
 const SOL = 250;
 const MARMITES = [[372, 146, 30], [480, 126, 44], [588, 146, 30]];   // x, haut, rayon
-const L = lumiere([.3, .26, .3], [.28, .24, .27], [
+const L = lumiere([.38, .32, .32], [.42, .37, .38], [
   { x: 480, y: 220, rx: 230, ry: 120, c: [1.2, .6, .25], k: 1.0, fy: 330, frx: 280, fry: 110, kf: .95 },
   { x: 400, y: 100, rx: 110, ry: 90, c: [1.0, .9, .7], k: .55, fy: 300, frx: 120, fry: 50, kf: .3 },
   { x: 560, y: 100, rx: 110, ry: 90, c: [1.0, .9, .7], k: .55, fy: 300, frx: 120, fry: 50, kf: .3 },
@@ -153,14 +153,25 @@ function peindreSol(t) {
       // le damier perspectif : les colonnes convergent vers le fond
       const p = (y - SOL) / (H - SOL), xs = 480 + (x - 480) / (.7 + p * .3), id = Math.floor(xs / 64), jx = ((xs % 64) + 64) % 64;
       const rouge = (id + (k >> 1)) & 1, jy2 = (k & 1) ? jy + 100 : jy;
-      let v = 70 + (fbm(x * .03, y * .06, 3, 1005) - .5) * 18;
-      if (((k & 1) && jy === rh - 1) || jx < 1.2) v *= .55; else if (!(k & 1) && jy === 0) v += 8;
+      let v = (rouge ? 88 : 104) + (fbm(x * .03, y * .06, 3, 1005) - .5) * 16;
+      if (((k & 1) && jy === rh - 1) || jx < 1.2) v *= .5; else if (!(k & 1) && jy === 0) v += 14;
+      if (!rouge && jx > 3 && jx < 9 && ((k & 1) ? jy > rh - 5 : jy < 4)) v += 10;               // le reflet vernissé
       void jy2;
-      v -= Math.max(0, fbm(x * .015, y * .03, 2, 1006) - .55) * 40;                 // le gras, l'usure
-      v *= y - SOL < 12 ? .6 + .4 * (y - SOL) / 12 : 1;
-      t.px[y * W + x] = rouge ? L.sol(ROUGE, v * 1.0, v * .42, v * .44, x, y) : L.sol(UMBRA, v * .8, v * .62, v * .9, x, y);
+      v -= Math.max(0, fbm(x * .015, y * .03, 2, 1006) - .58) * 30;                 // le gras, l'usure
+      v *= (y - SOL < 12 ? .6 + .4 * (y - SOL) / 12 : 1) * (1 - lisse(420, 600, y) * .25);
+      t.px[y * W + x] = rouge ? L.sol(ROUGE, v * 1.4, v * .4, v * .4, x, y) : L.sol(CREME, v * 1.62, v * 1.46, v * 1.22, x, y);
     }
   }
+  salir(t, 0, SOL + 6, W, H, 1013, { taches: .25, cible: C.b2, k: .25, eraflures: 0, grains: 0 });
+  // la bonde au milieu du carrelage (de la vapeur en sort)
+  grilleSol(t, 452, 520, 56, 14);
+  // des empreintes de farine qui vont du garde-manger au fourneau
+  for (let i = 0; i < 8; i++) { const x = 120 + i * 30, y = 300 - i * 4 + (i & 1) * 8; forme(t, x - 4, y - 2, x + 4, y + 3, (xx, yy) => (Math.hypot((xx - x) / 4, (yy - y) / 2.5) < 1 && fbm(xx * .5, yy, 1, 1014) > .35 ? C.q4 : 0), 0); }
+  // une caisse de légumes et un sac de farine posés en bord de cuisine
+  forme(t, 6, 520, 82, 576, (x, y) => (y < 530 ? 0 : (x - 6) % 19 < 3 || y > 570 ? C.b3 : C.b5));
+  for (let i = 0; i < 9; i++) { const x = 16 + (i % 5) * 14, y = 522 + (i > 4 ? 6 : 0), c = [C.r4, C.g3, C.a3, C.f3, C.g4][i % 5]; forme(t, x - 6, y - 6, x + 6, y + 4, (xx, yy) => (Math.hypot(xx - x, yy - y) < 6 ? (xx < x - 1 && yy < y - 1 ? PAL.teinter(c, C.w, .3, xx, yy) : c) : 0)); }
+  forme(t, 890, 500, 950, 572, (x, y) => { const u = (x - 920) / 30, top = 508 + Math.abs(u) * 8; if (y < top || Math.abs(u) > 1 - (y - 500) * .001) return 0; return y < top + 6 ? C.q3 : (u < -.4 ? C.q4 : u < .4 ? C.q3 : C.q2); });
+  texte(t, 'FARINE', 902, 532, C.b3, 1); ombrePied(t, 890, 950, 573, 6, .5);
   // une flaque de bouillon renversé, des épluchures
   for (let y = 300; y < 340; y++) for (let x = 520; x < 640; x++) if (fbm(x * .05, y * .1, 3, 1007) * (1.4 - Math.hypot((x - 580) / 60, (y - 320) / 20)) > .55) t.teinte(x, y, PAL, C.o2, .5);
   for (let i = 0; i < 10; i++) { const x = 240 + hacher(i, 0, 1008) * 120, y = 280 + hacher(i, 1, 1008) * 60; t.rect(Math.round(x), Math.round(y), 3, 1, C.g3); t.pt(Math.round(x) + 3, Math.round(y) + 1, C.g2); }
@@ -248,6 +259,19 @@ function froid(t, temps) {
     (x, y) => Math.max(0, 1 - Math.abs(x - 776) / (40 + (y - 236) * 1.6)) * (1 - (y - 236) / 84));
 }
 
+const BOND = champ(.07, 1015);
+function bonde(t, temps) {
+  fumee(t, PAL, BOND, [440, 440, 520, 524], temps * 3, temps * 24, .5, 1.3, C.q4, 1.2,
+    (x, y) => { const p = (524 - y) / 84; return Math.max(0, 1 - Math.abs(x - 480 + Math.sin(p * 5 + temps) * 6) / (22 + p * 16)) * (1 - p) * 1.8; });
+}
+// des bulles qui crèvent dans la flaque de bouillon
+function bulles(t, temps) {
+  for (let i = 0; i < 4; i++) {
+    const per = 1.4 + i * .3, p = ((temps + i * .5) % per) / per, x = 560 + Math.round(hacher(i, Math.floor((temps + i * .5) / per), 1016) * 40), y = 314 + (i & 1) * 8;
+    if (p < .7) { const r = Math.round(p * 4); forme(t, x - r, y - r, x + r, y + r, (xx, yy) => (Math.abs(Math.hypot(xx - x, yy - y) - r) < .8 ? C.o5 : 0), 0); }
+    else if (p < .8) { t.pt(x - 2, y - 1, C.o6); t.pt(x + 2, y - 2, C.o6); }
+  }
+}
 let FOND = null, FOURS = null, LAMPES = null, GIVRE = null;
 function peindreFond() {
   const t = new Toile(W, H);
@@ -256,7 +280,9 @@ function peindreFond() {
   peindreFourneau(t);
   peindreFroid(t);
   peindreSol(t);
-  reflets(t, SOL, 50, .18);
+  reflets(t, SOL, 70, .26);
+  flaque(t, 776, 296, 80, 22, C.c4, .25);
+  flaque(t, 400, 300, 80, 24, C.q4, .3); flaque(t, 560, 300, 80, 24, C.q4, .3);
   // les lampes de la hotte, éteintes
   for (const x of [400, 560]) { t.rect(x - 8, 104, 16, 4, C.m3); }
   FOND = t;
@@ -299,6 +325,8 @@ export function creer() {
     ustensiles(t, temps);
     jambons(t, temps);
     froid(t, temps);
+    bonde(t, temps);
+    bulles(t, temps);
     return t;
   }
   return { image };

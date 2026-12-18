@@ -163,7 +163,7 @@ function majHumeur(p, d, S, dt) {
   const rally = clamp((G.rally - 3) * .07, 0, .45);
   // Mené en fin de match, et d'autant plus que la fin approche.
   const ecart = p.foe.score - p.score;
-  const avancement = Math.max(p.score, p.foe.score) / TARGET;
+  const avancement = Math.max(p.score, p.foe.score) / (G.cibleScore || TARGET);
   const pression = clamp(ecart / 10, 0, 1) * (.4 + .6 * avancement);
   // La peur ne dure que le temps que l'adversaire arme un gros tir.
   const peur = (p.foe.charging && p.foe.charge > .6) ? (p.foe.charge - .6) * 2.5 : 0;

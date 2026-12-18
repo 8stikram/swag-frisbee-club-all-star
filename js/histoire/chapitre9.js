@@ -196,8 +196,11 @@ function bande($, x0, y0, x1, y1, delai, degats, coul, texte = '') {
 }
 // une ligne de tir : trait fin qui prévient, puis la décharge (horizontal, sur un sol y)
 const rayon = ($, ysol, ep, delai, degats, coul, texte) => bande($, M.salle.bornes[0] - 40, ysol - ep, M.salle.bornes[2] + 40, ysol + ep, delai, degats, coul, texte);
-// attirer les joueurs vers un point (aspiration, trou noir) : le joueur local seulement, les autres le sentent chez eux
+// attirer les joueurs vers un point (aspiration, trou noir) : le joueur local ici, les coéquipiers
+// en ligne le reçoivent dans la photo (coop.js) et le subissent chez eux
 function attirer(x, y, force, dt) {
+  if (!M.attNet || M.attNet.length > 8) M.attNet = [];
+  M.attNet.push([Math.round(x), Math.round(y), Math.round(force)]);
   for (const j of M.joueurs) {
     if (j.mort || j.distant || j.dashT > 0) continue;
     const dx = x - j.x, dy = y - j.y, n = Math.hypot(dx, dy) || 1;
@@ -1079,7 +1082,7 @@ async function pont_capitaine($) {
   const crochet = q => {
     // le crochet : il attrape et tire vers lui, puis le sabre
     texteFlottant(e.x, e.y - 120, 'À L\'ABORDAGE !', '#c8c8d0', 18); son('throw');
-    if (!q.distant) { const dx = e.x - q.x, dy = e.y - q.y, n = Math.hypot(dx, dy) || 1; q.recul = { x: dx / n * 900, y: dy / n * 500 }; }
+    { const dx = e.x - q.x, dy = e.y - q.y, n = Math.hypot(dx, dy) || 1; q.recul = { x: dx / n * 900, y: dy / n * 500 }; if (q.distant) q.reculNet = { n: ((q.reculNet && q.reculNet.n) || 0) + 1, x: q.recul.x, y: q.recul.y }; }
     danger($, e.x + e.face * 60, pied(e), 80, .7, 14, '#ff3a3a', 'TCHAK !');
   };
   e.cd = 1.4; e.phase = 1; susano.t = 0;

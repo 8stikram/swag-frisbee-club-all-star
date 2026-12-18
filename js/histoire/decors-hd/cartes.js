@@ -23,7 +23,7 @@
 // Plan : cartes x 40-330, sphère armillaire x 360-440, hublot (720, 126),
 // lunette x 600-660, table-carte au sol (480, 420) : on passe dessus.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, UMBRA, ACIER, BOIS, OR, CREME, CYAN, ESPACE, lumiere, rangs, reflets, forme, texte, halo, gresille, ombrePied, ombreSol,
+import { W, H, PAL, C, UMBRA, ACIER, BOIS, OR, CREME, CYAN, ESPACE, lumiere, rangs, reflets, vueEspace, flaque, salir, forme, texte, halo, gresille, ombrePied, ombreSol,
   espace, etoiles, scintiller, embleme, Toile, fbm, hacher, lisse, bayer, calque, champ, fumee } from './hydre.js';
 
 export const BORNES = [50, 262, 910, 588];
@@ -32,7 +32,7 @@ export const OBSTACLES = [];
 
 const SOL = 250, HUB = [736, 124, 86], TABLE = [480, 424], SPHERE = [400, 150];
 const APPL = [[40, 110], [350, 92]];
-const L = lumiere([.3, .26, .32], [.28, .25, .3], [
+const L = lumiere([.36, .3, .34], [.4, .34, .36], [
   { x: 480, y: 330, rx: 260, ry: 160, c: [.3, .9, 1.1], k: .6, fy: 424, frx: 230, fry: 110, kf: .8 },
   { x: 736, y: 124, rx: 200, ry: 160, c: [.6, .5, 1.1], k: .6, fy: 300, frx: 200, fry: 70, kf: .45 },
   ...APPL.map(([x, y]) => ({ x, y, rx: 110, ry: 100, c: [1.1, .75, .4], k: .6, fy: 290, frx: 100, fry: 40, kf: .35 })),
@@ -91,14 +91,31 @@ function peindreSphereSocle(t) {
   forme(t, cx - 22, 228, cx + 22, 248, (x, y) => bois(y < 232 ? 170 : 100, x, y));
   ombrePied(t, cx - 22, cx + 22, 249);
 }
+const VUE = vueEspace({ x0: HUB[0] - HUB[2], y0: HUB[1] - HUB[2], x1: HUB[0] + HUB[2], y1: HUB[1] + HUB[2], garder: (x, y) => Math.hypot(x - HUB[0], y - HUB[1]) < HUB[2] - 11,
+  graine: 1312, neb: 'bleu', n: 60, vit: 2, planete: { x: HUB[0] - 22, y: HUB[1] - 14, r: 36, type: 'tellur', vit: 2, graine: 1313 }, lune: { x: HUB[0] + 34, y: HUB[1] - 40, r: 9, graine: 1314 }, passants: true });
+const VUE_PLA = (x, y) => Math.hypot(x - HUB[0] + 22, y - HUB[1] + 14) < 40;
+// le casier à cartes roulées, à droite du hublot
+function peindreCasier(t) {
+  forme(t, 846, 50, 952, 248, (x, y) => {
+    const bx = (x - 846) % 21, by = (y - 50) % 28;
+    if (bx < 3 || by < 3 || y > 238) return bois(bx < 2 || by < 2 ? 150 : 70, x, y);
+    return bois(56, x, y);
+  });
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 7; j++) {
+    if (hacher(i, j, 1315) < .25) continue;
+    const x0 = 846 + i * 21 + 4, y0 = 50 + j * 28 + 5, n = 1 + Math.floor(hacher(i, j + 9, 1315) * 3);
+    for (let k = 0; k < n; k++) forme(t, x0 + k * 5, y0 + 6 + k * 3, x0 + k * 5 + 7, y0 + 14 + k * 3, (x, y) => (Math.hypot(x - x0 - k * 5 - 3.5, y - y0 - 10 - k * 3) < 3.6 ? (Math.hypot(x - x0 - k * 5 - 3.5, y - y0 - 10 - k * 3) < 1.5 ? C.q1 : x < x0 + k * 5 + 3 ? C.q4 : C.q3) : 0));
+  }
+  ombrePied(t, 846, 952, 249);
+}
 function peindreHublot(t) {
   const [cx, cy, r] = HUB;
-  espace(t, cx - r, cy - r, cx + r, cy + r, 1305, (x, y) => Math.hypot(x - cx, y - cy) < r - 10, 1.6);
+  VUE.peindre(t);
   // l'orage : des nuages de nébuleuse plus denses en bas
   for (let y = cy - r; y < cy + r; y++) for (let x = cx - r; x < cx + r; x++) {
     if (Math.hypot(x - cx, y - cy) >= r - 10) continue;
     const n = fbm(x * .03, y * .05, 4, 1306), k = lisse(.45, .75, n) * lisse(cy - 30, cy + r, y);
-    if (k > .1) t.px[y * W + x] = ESPACE.tramer(30 + k * 60, 20 + k * 30, 70 + k * 80, x, y, 1.4);
+    if (k > .1 && !VUE_PLA(x, y)) t.px[y * W + x] = ESPACE.tramer(30 + k * 60, 20 + k * 30, 70 + k * 80, x, y, 1.4);
   }
   // le cadre de laiton à rivets, épais
   for (let y = cy - r - 2; y <= cy + r + 2; y++) for (let x = cx - r - 2; x <= cx + r + 2; x++) {
@@ -128,12 +145,24 @@ function peindreSol(t) {
     for (let x = 0; x < W; x++) {
       const lg = 140 + Math.floor(hacher(k, 0, 1307) * 60), off = Math.floor(hacher(k, 1, 1307) * lg);
       const id = Math.floor((x + off) / lg), jx = (x + off) % lg;
-      let v = 70 + (hacher(id, k, 1308) - .5) * 16 + (fbm(x * .04 + id * 7.3, y * .4, 2, 1309) - .5) * 18;
+      let v = 92 + (hacher(id, k, 1308) - .5) * 20 + (fbm(x * .04 + id * 7.3, y * .4, 2, 1309) - .5) * 18;
       if (jy === rh - 1 || jx === 0) v = 24; else if (jy === 0) v += 12;
       v *= y - SOL < 12 ? .55 + .45 * (y - SOL) / 12 : 1;
       t.px[y * W + x] = bois(v, x, y, true);
     }
   }
+  salir(t, 0, SOL + 6, W, H, 1316, { taches: .25, cible: C.b1, k: .3, eraflures: 50, grains: 200, clair: C.b6, fonce: C.b0 });
+  // les flaques de lumière : appliques (chaudes), hublot (froide)
+  for (const [ax] of APPL) flaque(t, ax + 20, 296, 110, 32, C.f4, .32);
+  flaque(t, 730, 300, 150, 40, C.u8, .3);
+  // un coffre entrouvert, devant à gauche ; un globe terrestre sur pied, devant à droite
+  forme(t, 14, 478, 96, 522, (x, y) => (Math.abs(x - 55) < 41 && y > 478 + Math.abs(x - 55) * .05 ? ((x - 14) % 26 < 4 ? C.o4 : y < 484 ? C.b6 : C.b4) : 0));   // le couvercle relevé
+  forme(t, 10, 516, 100, 532, (x, y) => (Math.hypot((x - 55) / 44, (y - 530) / 14) < 1 ? (fbm(x * .4, y * .4, 1, 1319) > .5 ? C.o6 : C.o5) : 0), 0);   // l'or qui déborde
+  forme(t, 10, 526, 100, 580, (x, y) => ((x - 10) % 30 < 4 || y > 574 || y < 530 ? C.o3 : (y - 526) % 12 === 0 ? C.b3 : x < 16 ? C.b6 : C.b5));
+  ombrePied(t, 10, 100, 581, 6, .6);
+  forme(t, 880, 440, 930, 490, (x, y) => { const d = Math.hypot(x - 905, y - 465); return d < 24 ? (fbm(x * .15, y * .15, 2, 1318) > .52 ? (x < 900 ? C.g4 : C.g3) : (x < 900 ? C.c3 : C.c2)) : (d < 26.5 ? C.o4 : 0); });
+  for (let y = 490; y < 566; y++) t.rect(904, y, 3, 1, C.b4);
+  forme(t, 884, 564, 926, 572, (x, y) => (y < 567 ? C.b5 : C.b3));
   // la marqueterie : une grande rose des vents en laiton autour du projecteur
   const [cx, cy] = TABLE;
   for (let y = cy - 80; y < cy + 80; y++) for (let x = cx - 240; x < cx + 240; x++) {
@@ -243,6 +272,11 @@ function route(t, temps) {
   if (p > 1 && Math.floor(temps * 4) & 1) { t.ligne(155, 87, 165, 97, C.r5); t.ligne(165, 87, 155, 97, C.r5); }
 }
 
+// un éclat qui court sur l'or du coffre
+function globe(t, temps) {
+  const p = (temps % 3) / 3, x = Math.round(20 + p * 76), y = 526;
+  if (p < .9) { t.pt(x, y - 1, C.w); t.pt(x - 1, y, C.o6); t.pt(x + 1, y, C.o6); t.pt(x, y + 1, C.o6); }
+}
 let FOND = null, FLASH = null, LUEUR = null;
 function peindreFond() {
   const t = new Toile(W, H);
@@ -251,6 +285,7 @@ function peindreFond() {
   peindreSphereSocle(t);
   peindreHublot(t);
   peindreLunette(t);
+  peindreCasier(t);
   peindreSol(t);
   reflets(t, SOL, 40, .16);
   for (const [x, y] of APPL) forme(t, x - 3, y + 14, x + 3, y + 24, () => C.o2);
@@ -279,7 +314,8 @@ export function creer() {
     const flash = ph < .08 ? 1 : ph > .16 && ph < .22 ? .6 : 0;
     LUEUR.poser(t, .6 + .25 * Math.sin(temps * 2.1) + .15 * Math.sin(temps * 7.3));
     if (flash) FLASH.poser(t, flash);
-    scintiller(t, ETOILES, temps, dansHub);
+    VUE.image(t, temps);
+    globe(t, temps);
     if (flash) eclair(t, temps, cyc);
     holo(t, temps);
     sphere(t, temps);

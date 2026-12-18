@@ -27,7 +27,7 @@
 // Plan : baie x 90-870 (y 26-200), console sous la baie, barre x 240,
 // trône x 720, braseros x 636 et 804. Le centre du sol reste libre.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, UMBRA, ACIER, BOIS, OR, ROUGE, ESPACE, VIOLET, lumiere, rangs, reflets, forme, texte, halo, gresille, ombrePied, ombreSol,
+import { W, H, PAL, C, UMBRA, ACIER, BOIS, OR, ROUGE, ESPACE, VIOLET, lumiere, rangs, reflets, vueEspace, flaque, salir, forme, texte, halo, gresille, ombrePied, ombreSol,
   espace, etoiles, scintiller, embleme, gyrophare, lampeGyro, Toile, fbm, hacher, lisse, bayer, calque, champ, fumee } from './hydre.js';
 
 export const BORNES = [50, 262, 910, 588];
@@ -38,7 +38,7 @@ export const OBSTACLES = [];
 export const ETAT = { phase: 'normal' };
 
 const SOL = 250, BAIE = { x0: 90, x1: 870, y0: 26, y1: 200 }, TROU = [480, 112], BARRE = [240, 168], TRONE = 720, BRAS = [636, 804];
-const L = lumiere([.3, .26, .4], [.3, .26, .4], [
+const L = lumiere([.34, .3, .44], [.4, .34, .5], [
   { x: 480, y: 110, rx: 420, ry: 150, c: [.6, .5, 1.05], k: .55, fy: 330, frx: 420, fry: 120, kf: .45 },
   ...BRAS.map(x => ({ x, y: 190, rx: 90, ry: 90, c: [.9, .45, 1.2], k: .7, fy: 290, frx: 110, fry: 50, kf: .6 })),
 ]);
@@ -48,7 +48,13 @@ const dansBaie = (x, y) => {
   return y > BAIE.y0 + r || Math.hypot(x - cx, y - BAIE.y0 - r) < r;
 };
 const MENEAUX = [246, 402, 558, 714];
-const verre = (x, y) => dansBaie(x, y) && !MENEAUX.some(m => Math.abs(x - m) < 4);
+const verreCalc = (x, y) => dansBaie(x, y) && !MENEAUX.some(m => Math.abs(x - m) < 4);
+// le masque du verre, calculé une fois (les boucles par image le lisent)
+const VM = new Uint8Array(W * BAIE.y1);
+for (let y = 0; y < BAIE.y1; y++) for (let x = 0; x < W; x++) VM[y * W + x] = verreCalc(x, y) ? 1 : 0;
+const verre = (x, y) => x >= 0 && x < W && y >= 0 && y < BAIE.y1 && VM[y * W + (x | 0)] === 1;
+const VUE = vueEspace({ x0: BAIE.x0, y0: BAIE.y0, x1: BAIE.x1, y1: BAIE.y1, garder: verre, graine: 1820, neb: 'rouge', n: 180, vit: 2,
+  planete: { x: 190, y: 92, r: 52, type: 'umbra', vit: 1.2, graine: 1821 }, lune: { x: 790, y: 70, r: 16, graine: 1822 }, passants: true });
 const TETES = [[300, 196, -1], [480, 188, 1], [660, 196, 1]];
 
 function peindreMur(t) {
@@ -61,7 +67,7 @@ function peindreMur(t) {
   }
 }
 function peindreBaie(t) {
-  espace(t, BAIE.x0, BAIE.y0, BAIE.x1, BAIE.y1, 1801, verre, 1.3);
+  VUE.peindre(t);
   // les trois têtes de la station, en contrebas : silhouettes
   for (const [hx, hy, s] of TETES) for (let y = hy - 30; y < BAIE.y1; y++) for (let x = hx - 70; x < hx + 70; x++) {
     if (!verre(x, y)) continue;
@@ -147,6 +153,7 @@ function peindreSol(t) {
 
 // ---- ce qui bouge -----------------------------------------------------------------
 const ETS = etoiles(160, BAIE.x0, BAIE.y0, BAIE.x1, BAIE.y1, 1804);
+void ETS;
 function barre(t, temps, vit) {
   const [cx, cy] = BARRE, a = temps * vit, R = 40;
   for (let k = 0; k < 8; k++) {
@@ -187,32 +194,35 @@ function voyants(t, temps) {
 // le trou noir : coordonnées polaires précalculées autour du centre
 const TR = { rx: 150, ry: 80 };
 let POL = null;
+const SIN = new Float32Array(1024); for (let i = 0; i < 1024; i++) SIN[i] = Math.sin(i / 1024 * Math.PI * 2) * .5 + .5;
 function preparerTrou() {
-  POL = [];
+  const I = [], RD = [], A0 = [], WV = [], RR = [], XY = [];
   for (let y = TROU[1] - TR.ry; y < TROU[1] + TR.ry; y++) for (let x = TROU[0] - TR.rx; x < TROU[0] + TR.rx; x++) {
     if (!verre(x, y)) continue;
-    const dx = (x - TROU[0]) / 1, dy = (y - TROU[1]) / .32;                     // le disque, vu presque de profil
-    const rd = Math.hypot(dx, dy), a = Math.atan2(dy, dx), rr = Math.hypot(x - TROU[0], y - TROU[1]);
-    POL.push(y * W + x, rd, a, rr, x, y);
+    const dx = x - TROU[0], dy = (y - TROU[1]) / .32;                     // le disque, vu presque de profil
+    const rd = Math.hypot(dx, dy), rr = Math.hypot(x - TROU[0], y - TROU[1]);
+    if (rd > 140 && rr > 60) continue;
+    I.push(y * W + x); RD.push(rd); RR.push(rr); XY.push(x + y);
+    A0.push((Math.atan2(dy, dx) + Math.log(rd + 1) * 2) * 3); WV.push(3 * 40 / (rd + 10));
   }
+  POL = { n: I.length, I: Int32Array.from(I), RD: Float32Array.from(RD), RR: Float32Array.from(RR), XY: Int32Array.from(XY), A0: Float32Array.from(A0), WV: Float32Array.from(WV) };
 }
 function trou(t, temps, k) {
   if (!POL) preparerTrou();
-  const px = t.px, hor = 16 * k;
-  for (let i = 0; i < POL.length; i += 6) {
-    const idx = POL[i], rd = POL[i + 1], a = POL[i + 2], rr = POL[i + 3], x = POL[i + 4], y = POL[i + 5];
+  const px = t.px, hor = 16 * k, rmax = 140 * k, K = 1024 / (Math.PI * 2), tk = Math.floor(temps * 10);
+  const { n, I, RD, RR, XY, A0, WV } = POL;
+  for (let i = 0; i < n; i++) {
+    const idx = I[i], rr = RR[i], rd = RD[i];
     if (rr < hor) { px[idx] = C.k; continue; }
     if (rr < hor + 2) { px[idx] = C.f6; continue; }                                     // l'anneau de photons
     // le disque d'accrétion : spirales qui tournent, plus vite près du centre
-    if (rd < 140 * k && rd > hor * 1.2) {
-      const s = a - temps * (40 / (rd + 10)) + Math.log(rd + 1) * 2;
-      const bande = (Math.sin(s * 3) * .5 + .5) * (1 - rd / (140 * k));
+    if (rd < rmax && rd > hor * 1.2) {
+      const bande = SIN[((A0[i] - temps * WV[i]) * K) & 1023] * (1 - rd / rmax);
       if (bande > .25) { px[idx] = bande > .7 ? C.f5 : bande > .5 ? C.f4 : bande > .35 ? C.f3 : C.f2; continue; }
     }
     // la lentille : les étoiles proches tournent autour
-    if (rr < 60 * k && ((x + y + Math.floor(temps * 10)) % 7 === 0)) px[idx] = PAL.teinter(px[idx], C.p4, .5, x, y);
+    if (rr < 60 * k && (XY[i] + tk) % 7 === 0) px[idx] = C.p4;
   }
-  halo(t, TROU[0], TROU[1], 70 * k, C.p3, .35 * k);
 }
 // les étoiles aspirées : des traits qui filent vers le trou
 function aspiration(t, temps) {
@@ -251,27 +261,35 @@ function etincelles(t, temps) {
   }
 }
 // tout penche : une rotation par deux cisaillements (colonnes, puis lignes)
-let TAMPON = null; const DCOL = new Int32Array(W);
+const DCOL = new Int32Array(W);
 function pencher(t, a) {
   if (Math.abs(a) < .002) return;
-  const px = t.px, B = TAMPON || (TAMPON = new Uint32Array(W * H)), fond = C.s1;
-  // 1) les colonnes glissent (parcours ligne par ligne : la mémoire suit)
+  const px = t.px, fond = C.s1;
+  // 1) les colonnes glissent : par paquets de colonnes de même décalage, des
+  //    copies de mémoire en place (copyWithin), sans tampon
   const ta = Math.tan(a);
   for (let x = 0; x < W; x++) DCOL[x] = 2 * Math.round((x - 480) * ta / 2);       // décalages pairs : le tramage ne moire pas
-  for (let y = 0, o = 0; y < H; y++, o += W) for (let x = 0; x < W; x++) {
-    const ys = y - DCOL[x];
-    B[o + x] = ys >= 0 && ys < H ? px[ys * W + x] : fond;
+  for (let xa = 0; xa < W;) {
+    const d = DCOL[xa]; let xb = xa + 1; while (xb < W && DCOL[xb] === d) xb++;
+    if (d > 0) {
+      for (let y = H - 1; y >= d; y--) px.copyWithin(y * W + xa, (y - d) * W + xa, (y - d) * W + xb);
+      for (let y = 0; y < d; y++) px.fill(fond, y * W + xa, y * W + xb);
+    } else if (d < 0) {
+      for (let y = 0; y < H + d; y++) px.copyWithin(y * W + xa, (y - d) * W + xa, (y - d) * W + xb);
+      for (let y = H + d; y < H; y++) px.fill(fond, y * W + xa, y * W + xb);
+    }
+    xa = xb;
   }
-  // 2) les lignes glissent : des copies de blocs
+  // 2) les lignes glissent
   const sa = Math.sin(a);
   for (let y = 0, o = 0; y < H; y++, o += W) {
     const d = 2 * Math.round(-(y - 300) * sa / 2);
-    if (d >= 0) { px.set(B.subarray(o, o + W - d), o + d); px.fill(fond, o, o + d); }
-    else { px.set(B.subarray(o - d, o + W), o); px.fill(fond, o + W + d, o + W); }
+    if (d > 0) { px.copyWithin(o + d, o, o + W - d); px.fill(fond, o, o + d); }
+    else if (d < 0) { px.copyWithin(o, o - d, o + W); px.fill(fond, o + W + d, o + W); }
   }
 }
 
-let FOND = null, ALARME = null, LUEUR = null;
+let FOND = null, ALARME = null, LUEUR = null, HALO = null;
 function peindreFond() {
   const t = new Toile(W, H);
   peindreMur(t);
@@ -282,7 +300,18 @@ function peindreFond() {
   peindreTrone(t);
   peindreSol(t);
   reflets(t, SOL, 120, .32);
+  // le tapis rouge du trône, qui descend jusqu'à nous ; la lueur violette des braseros
+  for (let y = 250; y < H; y++) { const p = (y - 250) / (H - 250), cx = 720 + p * 60, w = 46 + p * 40;
+    for (let x = Math.floor(cx - w); x < cx + w; x++) {
+      const u = (x - cx) / w, bord = Math.abs(u) > .86, mot = ((Math.abs(u) * 10 + (y >> 3)) | 0) % 4 === 0 && Math.abs(u) < .7;
+      const o = L.lire(true, x, y), l = (o.r + o.g + o.b) / 3;
+      t.px[y * W + x] = bord ? OR.tramer(220 * l, 150 * l, 50 * l, x, y, 1.6) : ROUGE.tramer((mot ? 150 : 120) * l, (mot ? 40 : 24) * l, 30 * l, x, y, 1.6);
+    } }
+  for (const bx of BRAS) flaque(t, bx, 292, 90, 26, C.p4, .4);
+  flaque(t, 480, 300, 330, 46, C.u8, .3);
+  salir(t, 0, SOL + 6, W, H, 1823, { taches: 0, eraflures: 30, grains: 220, clair: C.o5, fonce: C.k });
   FOND = t;
+  HALO = calque(t, c => halo(c, TROU[0], TROU[1], 70, C.p3, .35));
   ALARME = gyrophare(t, .25, [0, 0, W, 470]);
   LUEUR = calque(t, c => {
     // la lueur du trou noir sur le sol poli : un fondu tramé (pas de bord net)
@@ -302,9 +331,9 @@ export function creer() {
     const depuis = Math.max(0, temps - debut.t), monte = Math.min(1, depuis / 2.5);
     const trouK = ph === 'trou' ? monte : ph === 'naufrage' ? 1 : 0;
     t.copier(FOND);
-    if (trouK > 0) LUEUR.poser(t, (.5 + .3 * Math.sin(temps * 2.2)) * trouK);
+    if (trouK > 0) { LUEUR.poser(t, (.5 + .3 * Math.sin(temps * 2.2)) * trouK); HALO.poser(t, trouK); }
     if (ph === 'naufrage') ALARME.poser(t, temps, 480, .8, 260);
-    scintiller(t, ETS, temps, (x, y) => verre(x, y) && (!trouK || Math.hypot(x - TROU[0], y - TROU[1]) > 18 * trouK));
+    VUE.image(t, temps);
     if (trouK > 0) { trou(t, temps, trouK); aspiration(t, temps); }
     if (ph === 'naufrage') { asteroides(t, temps); felures(t, Math.min(5, 1 + Math.floor(depuis * 1.5))); }
     tetes(t, temps, ph === 'naufrage');

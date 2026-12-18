@@ -375,10 +375,20 @@ export const ULTIMES = {
   nova: { nom: 'DISQUE NOVA', desc: 'Douze disques jaillissent tout autour.' },
   meteore: { nom: 'PLUIE DE MÉTÉORES', desc: 'Des disques tombent sur chaque ennemi.' },
 };
+// Les gros effets d'écran (flash, secousse, gel) lancés par un joueur. À six ou sept,
+// ceux de tout le monde s'enchaînaient : l'écran tremblait et clignotait sans arrêt.
+// Les siens : en entier ; ceux des coéquipiers (à trois et plus) : atténués, sans gel.
+export function fxEcran(j, flash, couleur, secousse, gel = 0) {
+  const moi = !j || j.local || M.joueurs.length <= 2;
+  const f = flash * (moi ? 1 : .35);
+  if (f >= M.flash) { M.flash = f; M.flashCouleur = couleur; }
+  M.secousse = Math.max(M.secousse, secousse * (moi ? 1 : .4));
+  if (moi && gel) M.gel = Math.max(M.gel || 0, gel);
+}
 function ultime(j) {
   if (j.ulti < 100 || j.mort) return;
   j.ulti = 0;
-  M.flash = .35; M.flashCouleur = '#35e0ff'; M.secousse = 10; M.gel = .12;
+  fxEcran(j, .35, '#35e0ff', 10, .12);
   const nomU = ULTIMES[j.ultime] ? ULTIMES[j.ultime].nom : 'ULTIME !';
   if (j.local) { M.cutin = { j, nom: nomU, t: 0 }; M.gel = .55; }
   else texteFlottant(j.x, j.y - 96, nomU, '#35e0ff', 20);
@@ -456,7 +466,7 @@ function aPortee(j = M.joueur) {
     if (d < 92 && d < dm) { dm = d; mieux = { type: 'pnj', o: p, x: p.x, y: p.y - 92, texte: p.invite || 'PARLER' }; }
   }
   for (const p of M.props) {
-    if (!p.action || p.fait) continue;
+    if (!p.action || p.fait || (p.par && p.par.has(j))) continue;   // p.par : ceux qui l'ont déjà fait (un jeu par joueur)
     const d = Math.hypot(p.x - j.x, p.y - j.y);
     if (d < (p.portee || 80) && d < dm) { dm = d; mieux = { type: 'prop', o: p, x: p.x, y: p.y - (p.h || 50), texte: p.invite || 'OUVRIR' }; }
   }
@@ -464,7 +474,18 @@ function aPortee(j = M.joueur) {
 }
 function interagir(j = M.joueur) {
   const c = aPortee(j);
-  if (!c || M.interaction) return;
+  if (!c) return;
+  // un jeu PERSONNEL (p.perso : une table du casino…) n'occupe que celui qui joue :
+  // à sept, les autres continuent de bouger et de jouer ailleurs pendant ce temps
+  if (c.type === 'prop' && c.o.perso) {
+    if (j.occupe) return;
+    j.occupe = true; if (j === M.joueur) invite(null);
+    const fin = () => { j.occupe = false; };
+    const r = c.o.action(c.o, j);
+    if (r && r.then) r.then(fin, fin); else fin();
+    return;
+  }
+  if (M.interaction) return;
   M.interaction = true;
   invite(null);
   const fin = () => { M.interaction = false; };
@@ -586,7 +607,7 @@ export function majJoueur(j, dt) {
     j.ghostT -= dt;
     if (j.ghostT <= 0) { j.ghosts.push({ x: j.x, y: j.y, face: j.face, fr: 'dash', life: .55 }); j.ghostT = .035; }
     if (j.dashT <= 0) j.dashV = { x: 0, y: 0 };
-  } else if (M.controle && j.stun <= 0) {
+  } else if (M.controle && j.stun <= 0 && !j.occupe) {
     const d = dirDe(j);
     if (d.x || d.y) {
       const n = norm(d.x, d.y);
@@ -1294,8 +1315,10 @@ function dessinerPerso(g, p) {
   }
   // le nom des coéquipiers, et sa jauge de vie
   if (p.joueur && M.joueurs.length > 1 && p !== M.joueur) {
+    placerNoms();
+    const ny = p.y + 48 - 146 * (p.taille || 1) - (p.nomDy || 0);
     g.font = '9px "Archivo Black", system-ui, sans-serif'; g.textAlign = 'center';
-    g.lineWidth = 3; g.strokeStyle = '#111318'; g.strokeText(p.nom || '', p.x, p.y + 48 - 146 * (p.taille || 1)); g.fillStyle = couleurJ(p); g.fillText(p.nom || '', p.x, p.y + 48 - 146 * (p.taille || 1));
+    g.lineWidth = 3; g.strokeStyle = '#111318'; g.strokeText(p.nom || '', p.x, ny); g.fillStyle = couleurJ(p); g.fillText(p.nom || '', p.x, ny);
     if (p.mort) {
       const reste = Math.max(0, Math.ceil(KO_AUTO - (p.koT || 0)));
       textePixel(g, 'K.O.', p.x, p.y - 124 + Math.sin(M.temps * 6) * 2, '#ff5340', 14, { ombre: '#0a0612' });
@@ -1318,6 +1341,22 @@ function dessinerPerso(g, p) {
   if (p.pnj && p.nom && p.montrerNom !== false) {
     g.font = '9px "Archivo Black", system-ui, sans-serif'; g.textAlign = 'center';
     g.lineWidth = 3; g.strokeStyle = '#111318'; g.strokeText(p.nom, p.x, p.y + 48 - 140 * (p.taille || 1)); g.fillStyle = p.couleurNom || '#eaf2ff'; g.fillText(p.nom, p.x, p.y + 48 - 140 * (p.taille || 1));
+  }
+}
+// À six ou sept, les noms des coéquipiers groupés s'empilaient en bouillie : chaque
+// image, on les range (du plus bas à l'écran au plus haut), un nom qui en chevauche
+// un autre monte d'une ligne. Une seule fois par image.
+let nomsVus = -1;
+function placerNoms() {
+  if (nomsVus === M.temps) return;
+  nomsVus = M.temps;
+  const ps = M.joueurs.filter(q => q !== M.joueur).sort((a, b) => b.y - a.y);
+  const poses = [];
+  for (const q of ps) {
+    const l = Math.max(30, (q.nom || '').length * 6.5);
+    let y = q.y + 48 - 146 * (q.taille || 1), dy = 0;
+    for (let n = 0; n < 8 && poses.some(o => Math.abs(o.x - q.x) < (o.l + l) / 2 + 2 && Math.abs(o.y - (y - dy)) < 11); n++) dy += 11;
+    q.nomDy = dy; poses.push({ x: q.x, y: y - dy, l });
   }
 }
 // ---- Les gestes d'entrée des boss (lancés par cinema.js : p.geste = { type, t0, d }) ----

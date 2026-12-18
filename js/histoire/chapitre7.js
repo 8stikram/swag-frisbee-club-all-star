@@ -401,15 +401,16 @@ async function salle_jeux($) {
     ['machine', DJ.M777[0], Y(DJ.M777[1]) + 26],
   ];
   const tables = TABLES.map(([id, x, y]) => {
-    const p = ajouterProp({ x, y, portee: 90, h: 60, invite: 'JOUER · ' + NOMS_JEUX[id], net: ['tableJeu', x, y, NOMS_JEUX[id]], dessiner(g, pp, t) { DESSINS_PROPS.tableJeu(g, pp, t, x, y, NOMS_JEUX[id]); } });
+    const p = ajouterProp({ x, y, portee: 90, h: 60, perso: true, par: new Set(), invite: 'JOUER · ' + NOMS_JEUX[id], net: ['tableJeu', x, y, NOMS_JEUX[id]], dessiner(g, pp, t) { DESSINS_PROPS.tableJeu(g, pp, t, x, y, NOMS_JEUX[id]); } });
     p.action = async (pp, qui) => {
+      // chacun sa table, une fois par joueur : un coéquipier en ligne la joue chez lui
+      qui = qui || M.joueur;
+      if (pp.par.has(qui)) return;
+      pp.par.add(qui);
       let g;
-      if (qui && qui.distant) { g = tableAuHasard(); }
-      else {
-        const avant = M.controle; M.controle = false;
-        try { g = await jouerTable(id); } finally { M.controle = avant; }
-      }
-      pp.fait = true;
+      if (qui.distant) g = M.reseau && M.reseau.jouerChez ? await M.reseau.jouerChez(qui, id, () => tableAuHasard()) : tableAuHasard();
+      else g = await jouerTable(id);
+      if (pp.par.size >= M.joueurs.length) pp.fait = true;
       pot += g;
       texteFlottant(pp.x, pp.y - 110, (g >= 0 ? '+' : '') + g + ' ◈', g >= 0 ? '#ffd83a' : '#e5384f', 20, { pop: 1.6 });
       son(g > 0 ? 'coGain' : 'bjPerte');

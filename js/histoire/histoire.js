@@ -561,6 +561,7 @@ function matchKirkito() {
     showScreen(null);
     fondu(false);
     initMatch(false, 'heros', 'kirkito', { facile: 0, normal: 1, difficile: 2 }[p.difficulte]);
+    G.cibleScore = 10;   // le duel du toit : premier à 10 (le match normal va à 35, trop long ici)
   });
 }
 

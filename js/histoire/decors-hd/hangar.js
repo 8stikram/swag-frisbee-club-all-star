@@ -23,7 +23,7 @@
 // Plan : caisses x 50-250, porte de soute x 360-640, console x 670-730,
 // brèche (centre 872, 150) jusqu'au bord droit (la sortie : le tube).
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, BLEU, BOIS, OR, VIOLET, UMBRA, ACIER, lumiere, rangs, tole, reflets, forme, remplir, texte, halo, tube, gresille, ombrePied, ombreSol,
+import { W, H, PAL, C, BLEU, BOIS, OR, VIOLET, UMBRA, ACIER, lumiere, rangs, tole, vueEspace, flaque, salir, cable, grilleSol, reflets, forme, remplir, texte, halo, tube, gresille, ombrePied, ombreSol,
   gyrophare, lampeGyro, logo, Toile, fbm, hacher, lisse, bayer, calque, champ, fumee } from './hydre.js';
 
 export const BORNES = [50, 262, 910, 588];
@@ -36,7 +36,7 @@ const PLAF = 40, SOL = 250, COUPE = 584;
 const BR = { x: 872, y: 150, rx: 96, ry: 104 };        // la brèche
 const FUITE = [790, 58];                                // le tuyau crevé
 
-const L = lumiere([.27, .3, .46], [.25, .28, .42], [
+const L = lumiere([.3, .33, .5], [.36, .4, .58], [
   { x: 170, y: 40, rx: 220, ry: 170, c: [.45, .7, .95], k: .5, fy: 360, frx: 200, fry: 90, kf: .35 },
   { x: 500, y: 40, rx: 220, ry: 170, c: [.45, .7, .95], k: .5, fy: 360, frx: 200, fry: 90, kf: .35 },
   { x: 880, y: 160, rx: 210, ry: 190, c: [.95, .35, 1.25], k: .95, fy: 330, frx: 240, fry: 110, kf: .9 },
@@ -136,13 +136,26 @@ function peindreCaisses(t) {
   caisse(t, 52, 170, 142, 249, 1, true);
   caisse(t, 146, 182, 236, 249, 2, false);
   caisse(t, 84, 108, 184, 168, 3, true);
-  // le filet de chargement pendu au mur
-  for (let y = 70; y < 160; y++) for (let x = 210; x < 280; x++) {
-    const u = (x - 210 + (y - 70) * .2) % 10, v = (x - 210 - (y - 70) * .2 + 200) % 10;
-    const pend = y - 70 > 4 + Math.sin((x - 210) / 70 * Math.PI) * 12;
-    if (!pend && y > 74) continue;
-    if (u < 1 || v < 1) t.pt(x, y + (y > 74 ? 0 : 0), L.mur(OR, 150, 120, 70, x, y, 2));
-  }
+}
+// le grand hublot de la soute : l'espace, une planète de glace qui tourne
+const HUB = { x: 272, y: 116, r: 42 };
+const dansHub = (x, y) => Math.hypot(x - HUB.x, y - HUB.y) < HUB.r - 6;
+const VUE = vueEspace({ x0: HUB.x - HUB.r, y0: HUB.y - HUB.r, x1: HUB.x + HUB.r, y1: HUB.y + HUB.r, garder: dansHub, graine: 970, neb: 'bleu', n: 40, vit: 2.5,
+  planete: { x: HUB.x + 16, y: HUB.y + 18, r: 30, type: 'glace', vit: 1.6, graine: 971 }, passants: true });
+const dansPorte = (x, y) => [440, 560].some(cx => Math.hypot(x - cx, y - 126) < 13);
+const VUEP = vueEspace({ x0: 420, y0: 108, x1: 580, y1: 144, garder: dansPorte, graine: 972, neb: 'rose', n: 30, vit: 3, passants: false });
+function peindreHublot(t) {
+  VUE.peindre(t);
+  forme(t, HUB.x - HUB.r, HUB.y - HUB.r, HUB.x + HUB.r, HUB.y + HUB.r, (x, y) => {
+    const d = Math.hypot(x - HUB.x, y - HUB.y);
+    if (d > HUB.r || d < HUB.r - 6) return 0;
+    const a = Math.atan2(y - HUB.y, x - HUB.x), riv = d > HUB.r - 4 && d < HUB.r - 2 && Math.abs(Math.sin(a * 6)) > .97;
+    const l = -Math.cos(a + .8);
+    return riv ? C.n8 : metal(d > HUB.r - 2 ? 60 : 120 + l * 50, x, y);
+  });
+  // le reflet sur la vitre
+  for (let k = -18; k < 18; k++) { const x = HUB.x - 14 + k, y = HUB.y - 22 + k; if (dansHub(x, y) && k % 9 < 5) t.teinte(x, y, PAL, C.c5, .3); }
+  texte(t, 'NE PAS OUVRIR', HUB.x - 25, HUB.y + HUB.r + 4, C.n6, 1);
 }
 // la grande porte de soute (fermée) et ses chevrons
 function peindrePorte(t) {
@@ -159,8 +172,9 @@ function peindrePorte(t) {
   for (const cx of [440, 560]) forme(t, cx - 16, 110, cx + 16, 142, (x, y) => {
     const d = Math.hypot(x - cx, y - 126);
     if (d > 16) return 0; if (d > 13) return L.mur(OR, 240, 170, 60, x, y, 2);
-    return (x - cx) + (y - 126) < -6 ? C.n5 : C.n1;
+    return 0;
   });
+  VUEP.peindre(t);
   texte(t, 'CHARGE MAX 40T', 446, 214, C.n6, 1);
 }
 function peindreConsole(t) {
@@ -210,7 +224,7 @@ function peindreSol(t) {
     const pk = Math.floor(k / 3), kk = k % 3;
     for (let x = 0; x < W; x++) {
       const pw = 96, id = Math.floor(x / pw), jx = x % pw, damier = (id + pk) & 1;
-      let v = 76 + damier * 10 + (hacher(id, pk, 958) - .5) * 8 + (fbm(x * .03, y * .1, 2, 959) - .5) * 10;
+      let v = 96 + damier * 12 + (hacher(id, pk, 958) - .5) * 10 + (fbm(x * .03, y * .1, 2, 959) - .5) * 10;
       const haut = kk === 0 && jy === 0, bas = kk === 2 && jy === rh - 1;
       if (jx === 0 || bas) v *= .42; else if (jx === 1 || haut) v += 18; else if (jx === pw - 1) v -= 12;
       if ((jx === 5 || jx === pw - 6) && kk === 0 && jy === 3) v += 46;
@@ -227,6 +241,41 @@ function peindreSol(t) {
     const x = 720 + hacher(i, 0, 961) * 220, y = SOL + 8 + hacher(i, 1, 961) ** 2 * 110, l = 2 + hacher(i, 2, 961) * 7;
     t.rect(Math.round(x), Math.round(y), Math.round(l), 2, C.n6); t.hl(Math.round(x), Math.round(x + l - 1), Math.round(y) + 2, C.k);
   }
+  // la zone de chargement peinte devant la porte, usée
+  for (let y = SOL + 14; y < SOL + 60; y++) for (let x = 372; x < 628; x++) {
+    const bord = y < SOL + 18 || y > SOL + 55 || x < 376 || x > 623;
+    if (!bord) continue;
+    if (fbm(x * .2, y * .3, 2, 975) < .38) continue;                      // la peinture écaillée
+    t.px[y * W + x] = (((x + y) >> 3) & 1) ? (y & 1 ? C.a2 : C.a3) : C.n1;
+  }
+  texte(t, 'ZONE DE CHARGEMENT', 446, SOL + 32, C.a1, 1);
+  // les grilles d'aération (la vapeur en sort), les traces de chariot, la crasse
+  grilleSol(t, 96, 300, 60, 16); grilleSol(t, 690, 500, 60, 18);
+  for (const yy of [430, 446]) for (let x = 0; x < W; x++) if (fbm(x * .01, yy, 2, 977) > .45) t.teinte(x, yy + Math.round(Math.sin(x * .01) * 6), PAL, C.k, .35);
+  salir(t, 0, SOL + 4, W, COUPE - 4, 978, { taches: .4, cible: C.n1, k: .4, eraflures: 50, grains: 500, clair: C.n7, fonce: C.n1 });
+  // une flaque d'huile qui reflète les néons
+  for (let y = 480; y < 522; y++) for (let x = 226; x < 356; x++) {
+    const d = Math.hypot((x - 290) / 62, (y - 501) / 17) + (fbm(x * .06, y * .15, 2, 979) - .5) * .45;
+    if (d > 1) continue;
+    let c = d > .86 ? C.n1 : C.k;
+    if (d < .86 && (y % 3 === 0) && fbm(x * .05, y, 2, 981) > .55) c = (x >> 4) & 1 ? C.e1 : C.c1;   // les néons reflétés
+    t.px[y * W + x] = c;
+  }
+  // une palette de fûts sanglés dans le coin, devant
+  forme(t, -4, 520, 70, 590, (x, y) => (y > 578 ? ((x >> 3) & 1 ? C.b4 : C.b2) : 0));
+  for (const [fx, fy] of [[14, 576], [48, 576]]) forme(t, fx - 15, fy - 52, fx + 15, fy, (x, y) => {
+    const u = (x - fx) / 15; if (Math.abs(u) > 1) return 0;
+    if (y < fy - 48) return u < -.3 ? C.n7 : C.n5;
+    const cercle = [fy - 40, fy - 14].some(c => Math.abs(y - c) < 2);
+    return cercle ? C.n7 : (u < -.4 ? C.e3 : u < .4 ? C.e2 : C.e1);
+  });
+  t.hl(0, 64, 548, C.a2); t.hl(0, 64, 549, C.a1);
+  texte(t, 'AERO', 4, 556, C.e4, 1);
+  // les câbles de la console qui courent jusqu'au bord
+  cable(t, [[700, 248], [700, 300], [880, 290], [960, 340]], [C.k, C.n2, C.n5]);
+  cable(t, [[716, 248], [730, 330], [870, 330], [960, 380]], [C.k, C.e1, C.e2]);
+  // les flaques de lumière cyan des bandeaux
+  flaque(t, 170, 310, 200, 46, C.c3, .32); flaque(t, 500, 310, 190, 46, C.c3, .32);
   // la tranche du pont, en bas
   for (let y = COUPE; y < H; y++) for (let x = 0; x < W; x++) {
     let c;
@@ -280,6 +329,18 @@ function vapeur(t, temps) {
   fumee(t, PAL, VAP, [FUITE[0] - 60, 30, FUITE[0] + 30, 160], -temps * 10, -temps * 26, .5, 1.1, C.n8, 1.4,
     (x, y) => { const p = (y - 30) / 130, cx = FUITE[0] - p * 40; return Math.max(0, 1 - Math.abs(x - cx) / (8 + p * 34)) * (1 - p * .7); });
 }
+// la vapeur des grilles d'aération, l'éclat qui glisse sur la flaque d'huile
+const SOUF = champ(.07, 980);
+function souffles(t, temps) {
+  for (const [gx, gy, l] of [[96, 300, 60], [690, 500, 60]]) fumee(t, PAL, SOUF, [gx - 10, gy - 70, gx + l + 10, gy + 4], temps * 4, temps * 30, .5, 1.2, C.n8, 1.2,
+    (x, y) => { const p = (gy + 4 - y) / 74; return Math.max(0, 1 - Math.abs(x - gx - l / 2) / (l / 2 + p * 10)) * (1 - p) * 1.6; });
+}
+function huile(t, temps) {
+  for (let k = 0; k < 3; k++) {
+    const x = Math.round(248 + ((temps * 14 + k * 30) % 86)), y = 497 + k * 4;
+    for (let j = 0; j < 6; j++) if ((x + j - 290) ** 2 / 2600 + (y - 501) ** 2 / 200 < .8) t.pt(x + j, y, k === 1 ? C.e3 : C.c3);
+  }
+}
 function balisage(t, temps) {
   const k0 = Math.floor(temps * 8);
   for (let i = 0, x = 60; x < 930; x += 24, i++) {
@@ -296,6 +357,7 @@ function peindreFond() {
   peindreCaisses(t);
   peindrePorte(t);
   peindreConsole(t);
+  peindreHublot(t);
   peindreSol(t);
   reflets(t, SOL, 70, .22, (x, y) => !(x > 700 && y < SOL + 60));
   peindreBreche(t);
@@ -342,8 +404,11 @@ export function creer() {
     for (let x = 600; x < W; x++) LUT[x] = .55 + .45 * Math.sin(x * .06 - temps * 3.2);
     TUBE.poserColonnes(t, LUT);
     if (al) ALARME.poser(t, temps, 480, .7, 220);
+    VUE.image(t, temps); VUEP.image(t, temps);
     palan(t, temps);
     vapeur(t, temps);
+    souffles(t, temps);
+    huile(t, temps);
     etincelles(t, temps);
     console_(t, temps);
     balisage(t, temps);

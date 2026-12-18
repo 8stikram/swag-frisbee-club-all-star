@@ -2303,7 +2303,7 @@ function drawHUD() {
   // les pilules s'empilent là, il descend dans le coin bas-gauche, plus petit.
   ctx.textAlign = 'center';
   ctx.font = '10px "Archivo Black", system-ui, sans-serif';
-  const label = 'PREMIER À ' + TARGET;
+  const label = 'PREMIER À ' + (G.cibleScore || TARGET);
   const pw = ctx.measureText(label).width + 22, ph = 18, px = 14, py = H - 14 - ph;
   ctx.fillStyle = '#ffffff';
   ctx.beginPath(); ctx.roundRect(px, py, pw, ph, ph / 2); ctx.fill();

@@ -414,7 +414,7 @@ function arbitreDalles() {
     }
     if (!hote()) return;
     for (const j of M.joueurs) {
-      if (j.mort || j.distant) continue;
+      if (j.mort) continue;
       const pied = j.y + 48, c = DR.caseDe(j.x, pied);
       if (c) {
         if (c.dalle && c.dalle.type === 'C' && c.dalle.etat === 0) { c.dalle.etat = 1; c.dalle.t = 0; son('throw'); }
@@ -437,6 +437,7 @@ function arbitreDalles() {
       if (!j.astuceT || M.temps - j.astuceT > 6) { j.astuceT = M.temps; toast('Pour sauter un trou : DASH (MAJ) en avançant !', '#f8b800'); }
       const s = sur.get(j) || { x: 100, y: 420 };
       j.x = s.x; j.y = s.y; j.cible = null; j.invulT = 1.2;
+      if (j.distant) j.tp = (j.tp || 0) + 1;   // le coéquipier en ligne est replacé chez lui aussi
       onde(j.x, j.y, '#f8b800', 50, .4);
     }
   };

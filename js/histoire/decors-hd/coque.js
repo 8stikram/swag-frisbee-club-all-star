@@ -19,7 +19,7 @@
 // tanguant, les feux des antennes, le chapelet des balises, les baies du
 // pont, des débris qui flottent, les cibles.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, UMBRA, ACIER, BLEU, OR, ESPACE, lumiere, forme, texte, halo, gresille, ombrePied, ombreSol,
+import { W, H, PAL, C, UMBRA, ACIER, BLEU, OR, ESPACE, lumiere, vueEspace, flaque, salir, cable, grilleSol, forme, texte, halo, gresille, ombrePied, ombreSol,
   espace, etoiles, scintiller, logo, embleme, Toile, fbm, hacher, lisse, bayer, calque } from './hydre.js';
 
 export const BORNES = [50, 262, 910, 588];
@@ -41,6 +41,7 @@ const L = lumiere([.4, .32, .6], [.42, .34, .62], [
 
 function peindreCiel(t) {
   espace(t, 0, 0, W, 260, 1700, (x, y) => y < horizon(x) + 1);
+  VUE.peindre(t);
 }
 // la tour du pont du capitaine, au loin à droite, sur la courbe de la coque
 function peindreTour(t) {
@@ -70,7 +71,7 @@ function peindreCoque(t) {
     const [rang, xs, p] = plaque(x, y);
     const jr = rang % 1, ix = Math.floor(xs / 96), jx = ((xs % 96) + 96) % 96;
     const ir = Math.floor(rang);
-    let v = 58 + (hacher(ix, ir, 1703) - .5) * 10 + (fbm(xs * .03, rang * 3, 2, 1704) - .5) * 8;
+    let v = 80 + (hacher(ix, ir, 1703) - .5) * 14 + (fbm(xs * .03, rang * 3, 2, 1704) - .5) * 8;
     const ep = .012 + p * .02;
     if (jr < ep * 1.5 || jx < .6 + p * 1.4) v *= .45;                  // les joints soudés
     else if (jr < ep * 3) v += 14;
@@ -88,11 +89,20 @@ function peindreCoque(t) {
     for (let k = 0; k < 5; k++) t.pt(x, y0 + k, k === 0 ? C.u6 : k === 4 ? C.k : (x + k) % 7 < 2 ? C.u3 : C.u4);
   }
   forme(t, 600, 470, 700, 510, (x, y) => (Math.min(x - 600, 700 - x, y - 470, 510 - y) < 3 ? (((x + y) >> 2) & 1 ? C.a2 : C.k) : (y === 490 ? C.u5 : 0)), 0);
-  embleme(t, 280, 420, 4, C.u3, 0);                                    // l'emblème de l'Hydre, peint en très grand, usé
+  embleme(t, 280, 420, 4, C.u4, 0);                                    // l'emblème de l'Hydre, peint en très grand, usé
+  // la lumière orangée de la géante gazeuse sur la crête de la coque, des feux de position
+  flaque(t, 400, 268, 300, 40, C.f3, .4);
+  salir(t, 0, 262, W, H, 1723, { taches: .35, cible: C.u1, k: .4, eraflures: 50, grains: 300, clair: C.u7, fonce: C.u0 });
+  // des bandes de danger, des évents, une conduite qui plonge vers nous
+  grilleSol(t, 120, 480, 70, 22); grilleSol(t, 820, 520, 70, 22);
+  for (let y = 270; y < H; y++) { const p = (y - 262) / (H - 262), x0 = Math.round(820 + p * 120), w = Math.round(6 + p * 14);
+    for (let x = x0; x < x0 + w; x++) t.px[y * W + x] = x === x0 ? C.u7 : x === x0 + w - 1 ? C.k : (y % 30 < 2 ? C.m5 : x < x0 + w / 2 ? C.m4 : C.m3); }
+  for (let x = 0; x < 160; x++) for (let y = 560; y < 572; y++) t.px[y * W + x] = (((x + y) >> 3) & 1) ? C.a2 : C.k;
+  texte(t, '07-B', 60, 540, C.a2, 2);
   texte(t, 'SECTEUR 7', 720, 400, C.u4, 3);
 }
 // les antennes plantées dans la coque (leurs feux sont animés)
-const ANTENNES = [[60, 300, 120], [520, 262, 90], [900, 330, 140]];
+const ANTENNES = [[60, 300, 120], [610, 264, 90], [900, 330, 140]];
 function peindreAntennes(t) {
   for (const [x, yb, h] of ANTENNES) {
     forme(t, x - 6, yb - 4, x + 6, yb + 2, () => C.u4);
@@ -116,7 +126,10 @@ function peindreTourelles(t) {
 
 // ---- ce qui bouge -----------------------------------------------------------------
 const ETS = etoiles(170, 0, 0, W, 250, 1705);
+void ETS;
 const ciel = (x, y) => y < horizon(x) && !(x > 790 && y > 20 && Math.abs(x - 880) < 92);
+const VUE = vueEspace({ x0: 0, y0: 0, x1: W, y1: 262, garder: ciel, graine: 1720, neb: 'rose', n: 200, vit: 1.5,
+  planete: { x: 400, y: 250, r: 140, type: 'gaz', anneau: true, vit: .8, graine: 1721 }, lune: { x: 640, y: 60, r: 14, graine: 1722 }, passants: false });
 // les tourelles pivotent vers notre vaisseau et tirent par salves
 function tourelles(t, temps) {
   const [vx, vy] = vaisseauPos(temps);
@@ -199,6 +212,20 @@ function cibles(t, temps) {
   }
 }
 
+// des jets de gaz froid qui fusent des évents, par bouffées
+function events(t, temps) {
+  for (const [gx, gy, ph] of [[155, 480, 0], [855, 520, 1.7]]) {
+    const c = (temps + ph) % 3; if (c > 1.2) continue;
+    for (let i = 0; i < 30; i++) { const q = (c / 1.2 + i / 30) % 1, x = Math.round(gx + (hacher(i, 0, 1724) - .5) * 30 * q), y = Math.round(gy - q * 80); if ((x + y) & 1) t.teinte(x, y, PAL, C.c5, .6 * (1 - q)); }
+  }
+}
+// les feux de position bleus le long des joints, qui courent vers nous
+function feuxCoque(t, temps) {
+  for (let i = 0; i < 10; i++) {
+    const p = ((temps * .25 + i / 10) % 1), y = Math.round(262 + p * p * 330), x = Math.round(480 + (i & 1 ? -1 : 1) * (60 + p * 280));
+    t.rect(x, y, 2 + Math.round(p * 2), 2, C.c4); halo(t, x, y, 6 + p * 8, C.c3, .4);
+  }
+}
 let FOND = null;
 function peindreFond() {
   const t = new Toile(W, H);
@@ -214,13 +241,15 @@ export function creer() {
   const t = new Toile(W, H);
   function image(temps) {
     t.copier(FOND);
-    scintiller(t, ETS, temps, ciel, 1.2, 0, W);
+    VUE.image(t, temps);
     debris(t, temps);
     vaisseau(t, temps);
     tourelles(t, temps);
     baies(t, temps);
     balises(t, temps);
     cibles(t, temps);
+    events(t, temps);
+    feuxCoque(t, temps);
     return t;
   }
   return { image };

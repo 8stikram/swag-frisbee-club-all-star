@@ -141,6 +141,7 @@ function messageHote(pair, m) {
   if (m.t === 'passeCine') { voterPasse(pair.id); return; }
   if (m.t === 'pv') { j.pv = nettoyerPv(m.pv); return; }
   if (m.t === 'sw') { relaisCuisine(j.idNet, m.m); return; }
+  if (m.t === 'jeuRes') { const f = JEUX_ATTENTE.get(m.k); if (f) { JEUX_ATTENTE.delete(m.k); f(+m.g || 0); } return; }
   if (!ModeLibre.actif) return;          // l'hôte joue son match : on ne touche à rien
   if (m.t === 'in') {
     // la position, la visée, la charge : on garde le dernier état reçu
@@ -176,6 +177,7 @@ export function lancerCoop() {
   M.reseau = {
     role: 'hote',
     donner(j, quoi) { if (j.pair) envoyerA(j.pair, { t: 'don', quoi }, true); },
+    jouerChez: (j, id, secours) => jouerChez(j, id, secours),
   };
   // le bilan d'équipe de fin de salle part aussi chez les coéquipiers
   M.surBilan = l => { if (COOP.G) COOP.G.diffuser({ t: 'bilan', l }, true); };
@@ -213,6 +215,9 @@ export function majHote(dt) {
     T: M.textes.map(t => [Math.round(t.x), Math.round(t.y), t.texte, t.couleur, t.taille, r2(t.t), t.vie]),
     fx: [r2(M.secousse), r2(M.flash), M.flashCouleur],
     ev: M.evts.splice(0),
+    // ce que les coéquipiers subissent chez eux : commandes inversées (ms restantes), aspirations
+    iv: Math.max(0, Math.round((M.inverseFin || 0) - performance.now())),
+    ga: M.attNet && M.attNet.length ? [M.attNet.splice(0).pop()] : 0,
   };
   COOP.G.diffuser(photo, false);
 }
@@ -293,6 +298,7 @@ function messageInvite(m) {
     case 'bilan': bilanEquipe(m.l || []); break;
     case 'pouvoir': debloquerPouvoir(m.id, { reseau: false }); break;
     case 'sw': if (m.m && typeof m.m.t === 'string') recevoirSandwich(m.de, m.m); break;
+    case 'jeu': jouerJeuInvite(m); break;
     case 'fin': if (I.quand) I.quand.fin(m); break;
     case 'quitte': if (COOP.vaisseau) { fermerCoop(); toast('Le vaisseau de ton équipe s\'est déconnecté', '#ff5340'); break; } if (I.quand) I.quand.quitte(m.raison || 'L\'hôte a quitté la partie.'); break;
   }
@@ -404,6 +410,11 @@ export function majInvite(dt) {
   M.secousse = Math.max(0, M.secousse - dt * 30);
   M.flash = Math.max(0, M.flash - dt);
   M.evts.length = 0;
+  // une aspiration de l'hôte (trou noir, gros mangeur) : on la subit ici
+  if (I.att && performance.now() < I.attFin && !j.mort && !(j.dashT > 0) && M.salle) {
+    const b = M.salle.bornes;
+    for (const [x, y, f] of I.att) { const dx = x - j.x, dy = y - j.y, n = Math.hypot(dx, dy) || 1; if (n < 30) continue; j.x = Math.max(b[0], Math.min(b[2], j.x + dx / n * f * dt)); j.y = Math.max(b[1], Math.min(b[3], j.y + dy / n * f * dt)); }
+  }
   majHud({ vie: j.vie, vieMax: j.vieMax, ulti: j.ulti });
   if (j.pcd) for (const k in j.pcd) j.pcd[k] = Math.max(0, j.pcd[k] - dt);
   if (POUV.hud) POUV.hud();
@@ -475,6 +486,8 @@ function appliquerPhoto(P) {
   M.butins = P.B.map(([x, y, t]) => ({ x, y, type: t ? 'objet' : 'credits' }));
   M.textes = P.T.map(([x, y, texte, couleur, taille, t, vie]) => ({ x, y, texte, couleur, taille, t, vie }));
   M.secousse = Math.max(M.secousse, P.fx[0]); M.flash = Math.max(M.flash, P.fx[1]); M.flashCouleur = P.fx[2];
+  M.inverseFin = P.iv > 0 ? performance.now() + P.iv : 0;
+  if (P.ga) { I.att = P.ga; I.attFin = performance.now() + 140; }
   for (const e of P.ev || []) {
     if (e[0] === 's') sfx(e[1]);
     else if (e[0] === 'e') eclat(e[1], e[2], e[3], e[4], e[5]);
@@ -529,3 +542,24 @@ export function passerAuVaisseau() {
 
 // Échap en cinématique, chez un coéquipier : son vote part chez l'hôte
 export function envoyerPasse() { if (COOP.role === 'invite' && COOP.lien) envoyerA(COOP.lien.pair, { t: 'passeCine' }, true); }
+
+// ---- Les jeux personnels en coop (tables du casino) ----------------------------------
+// L'hôte demande au coéquipier de jouer SA table chez lui ; le gain revient par message.
+// Sans réponse (déconnecté, onglet fermé) : un résultat tiré au hasard au bout d'une minute.
+const JEUX_ATTENTE = new Map();
+let nJeu = 0;
+export function jouerChez(j, id, secours) {
+  if (!j.pair || COOP.role !== 'hote') return Promise.resolve(secours());
+  const k = ++nJeu;
+  envoyerA(j.pair, { t: 'jeu', id, k }, true);
+  return new Promise(res => {
+    JEUX_ATTENTE.set(k, res);
+    setTimeout(() => { if (JEUX_ATTENTE.has(k)) { JEUX_ATTENTE.delete(k); res(secours()); } }, 60000);
+  });
+}
+async function jouerJeuInvite(m) {
+  const { jouerTable } = await import('./casino-jeux.js');
+  let g = 0;
+  try { g = await jouerTable(m.id); } catch (e) { g = 0; }
+  if (COOP.lien) envoyerA(COOP.lien.pair, { t: 'jeuRes', k: m.k, g }, true);
+}

@@ -380,4 +380,191 @@ export function lampeGyro(t, cx, cy, temps, vit = .8, allume = true) {
   if (allume) halo(t, cx, cy - 9, 30, C.r5, .35 * (.6 + .4 * Math.cos(a)));
 }
 
+
+// ---------------------------------------------------------------------------
+// VUE SUR L'ESPACE (comme la baie du vaisseau) : une nébuleuse en couleurs
+// peinte une fois, des étoiles en trois plans qui défilent (la station
+// tourne), une planète texturée qui tourne sur elle-même (disque précalculé,
+// on ne décale que la colonne de texture), une lune, et de temps en temps
+// une étoile filante ou une navette qui passe.
+//   vueEspace({ x0, y0, x1, y1, garder, graine, neb: 'rose'|'bleu'|'rouge',
+//     planete: { x, y, r, type: 'gaz'|'tellur'|'glace'|'umbra', anneau },
+//     lune: { x, y, r, type }, n, vit, passants })
+//   → { peindre(t) (le fixe), image(t, temps) (ce qui bouge) }
+// ---------------------------------------------------------------------------
+export const ESPACE2 = PAL.sous(['s0', 's1', 's2', 's3', 's4', 's5', 'p1', 'p2', 'p3', 'e1', 'e2', 'n1', 'n2', 'n3', 'n4', 'c1', 'c2', 'r1', 'r2', 'r3', 'u2', 'u3']);
+const TW = 160, TH = 80;
+const TYPES = {
+  // chaque classe : [nuit, ombre, jour, éclat]
+  gaz: [['s1', 'f1', 'f2', 'f3'], ['s1', 'r2', 'r3', 'r4'], ['s1', 'b4', 'b6', 'b7'], ['s1', 'q1', 'q2', 'q3'], ['s1', 'r3', 'r5', 'r6'], ['s1', 'b5', 'f3', 'f4']],
+  tellur: [['s1', 'n2', 'n3', 'n4'], ['s1', 'n3', 'n5', 'c2'], ['s1', 'g1', 'g2', 'g3'], ['s1', 'g2', 'g3', 'b5'], ['m2', 'm6', 'm7', 'w'], ['m2', 'm6', 'm7', 'w']],
+  glace: [['s1', 'c1', 'c2', 'c3'], ['s1', 'c2', 'c3', 'c4'], ['s1', 'n5', 'n7', 'n8'], ['s1', 'n6', 'n8', 'c5'], ['m2', 'm7', 'c5', 'w'], ['m2', 'm7', 'c5', 'w']],
+  umbra: [['s1', 'p1', 'p2', 'p3'], ['s1', 'u3', 'u5', 'u7'], ['s1', 'p2', 'p3', 'p4'], ['s1', 'e1', 'e2', 'e3'], ['u2', 'u6', 'u8', 'p5'], ['u2', 'u6', 'u8', 'p5']],
+  lune: [['s1', 'm2', 'm3', 'm4'], ['s1', 'm3', 'm4', 'm5'], ['s1', 'm4', 'm5', 'm6'], ['s1', 'm2', 'm3', 'm5'], ['s1', 'm5', 'm6', 'm7'], ['s1', 'm5', 'm6', 'm7']],
+};
+function textureAstre(type, graine) {
+  const T = new Uint8Array(TW * TH);
+  for (let j = 0; j < TH; j++) {
+    const lat = (j + .5) / TH * Math.PI - Math.PI / 2;
+    for (let i = 0; i < TW; i++) {
+      const th = i / TW * Math.PI * 2, co = Math.cos(th), si = Math.sin(th);
+      const n = (fbm(4 + 1.4 * co, 6 + lat * 1.5, 4, graine) + fbm(11 + 1.4 * si, 2 + lat * 1.5, 4, graine + 1)) / 2;
+      let cl;
+      if (type === 'gaz') {
+        const b = Math.sin(lat * 9 + (n - .5) * 7) * .5 + .5;
+        cl = b > .8 ? 3 : b > .55 ? 2 : b > .3 ? 0 : 1;
+        if (Math.hypot((th - 2) * .7, (lat - .35) * 3) < .35) cl = 4;          // la grande tache
+        if (Math.abs(lat) < .12 && n > .55) cl = 5;
+      } else if (type === 'lune') {
+        cl = n > .56 ? 4 : n > .5 ? 2 : n > .45 ? 1 : 3;
+        const cr = fbm(20 + 3 * co, 20 + lat * 3, 2, graine + 3);
+        if (cr > .62) cl = 0;
+      } else {
+        const nu = (fbm(20 + 2 * co, 30 + lat * 3.4, 3, graine + 2) + fbm(25 + 2 * si, 33 + lat * 3.4, 3, graine + 3)) / 2;
+        cl = n > .55 ? 3 : n > .515 ? 2 : n > .49 ? 1 : 0;
+        if (nu > .56) cl = 4;
+        if (Math.abs(lat) > 1.22 + (n - .5) * .8) cl = 5;
+      }
+      T[j * TW + i] = cl;
+    }
+  }
+  return T;
+}
+function astre(a, garder, l) {
+  const { x: cx, y: cy, r } = a, Ld = [-.62, -.45, .64], nL = Math.hypot(...Ld);
+  const idx = [], col = [], row = [], sh = [], bord = [];
+  for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+    const u = (x - cx) / r, v = (y - cy) / r, d2 = u * u + v * v;
+    if (d2 > 1 || !garder(x, y)) continue;
+    const z = Math.sqrt(1 - d2);
+    idx.push(y * l + x); col.push((Math.atan2(u, z) / (Math.PI * 2) + .5) * TW);
+    row.push(Math.min(TH - 1, Math.floor((Math.asin(v) / Math.PI + .5) * TH)));
+    sh.push((u * Ld[0] + v * Ld[1] + z * Ld[2]) / nL); bord.push(d2 > .88 ? 1 : 0);
+  }
+  const R = TYPES[a.type || 'tellur'].map(q => q.map(n => C[n]));
+  return { idx: Int32Array.from(idx), col: Float32Array.from(col), row: Int16Array.from(row), sh: Float32Array.from(sh), bord: Uint8Array.from(bord), n: idx.length,
+    T: textureAstre(a.type || 'tellur', a.graine || 90), R, vit: a.vit ?? 2.2, atmo: a.atmo ?? (a.type === 'gaz' ? C.f4 : a.type === 'glace' ? C.c4 : a.type === 'umbra' ? C.p4 : a.type === 'lune' ? 0 : C.c4) };
+}
+function poserAstre(t, D, temps) {
+  const px = t.px, rot = temps * D.vit, l = t.l;
+  for (let i = 0; i < D.n; i++) {
+    const p = D.idx[i], x = p % l, y = (p / l) | 0;
+    const ci = (((D.col[i] + rot) % TW) + TW) % TW | 0, cl = D.T[D.row[i] * TW + ci], s = D.sh[i];
+    let c;
+    if (s <= .04) c = D.R[cl][0];
+    else c = D.R[cl][Math.min(3, 1 + ((s * 2.6 + bayer(x, y) * .9 - .2) | 0))];
+    if (D.bord[i] && D.atmo && s > .05) c = s > .45 ? D.atmo : PAL.teinter(c, D.atmo, .5, x, y);
+    px[p] = c;
+  }
+}
+export function vueEspace(o) {
+  const { x0, y0, x1, y1, garder = () => true, graine = 7, neb = 'rose', n = 140, vit = 3, passants = true } = o;
+  const G = (x, y) => x >= x0 && x < x1 && y >= y0 && y < y1 && garder(x, y);
+  const NEB = { rose: [[70, 10, 60], [20, 40, 90]], bleu: [[16, 50, 100], [60, 16, 80]], rouge: [[90, 20, 20], [50, 10, 70]] }[neb];
+  let P = null, Lu = null, anneau = null;
+  const couches = [0, 1, 2].map(k => etoiles(Math.round(n * [.55, .3, .15][k]), x0, y0, x1, y1, graine + 10 + k));
+  function peindre(t) {
+    for (let y = Math.max(0, y0); y < Math.min(t.h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(t.l, x1); x++) {
+      if (!G(x, y)) continue;
+      const nn = fbm(x * .007, y * .013, 4, graine), m = fbm(x * .016 + 9, y * .026, 3, graine + 1), q = fbm(x * .03, y * .05, 2, graine + 2);
+      const a = lisse(.45, .78, nn), b = lisse(.55, .8, m) * (1 - a * .5);
+      let r = 4 + a * NEB[0][0] * (.6 + q * .7) + b * NEB[1][0], g = 3 + a * NEB[0][1] + b * NEB[1][1], bb = 14 + a * NEB[0][2] * (.6 + q * .7) + b * NEB[1][2];
+      const h = hacher(x, y, graine + 3);
+      if (h > .997) { r = g = bb = 230; } else if (h > .99) { r += 50; g += 50; bb += 70; }
+      t.px[y * t.l + x] = ESPACE2.tramer(r, g, bb, x, y, 1.3);
+    }
+    if (o.planete) {
+      const a = o.planete;
+      // le halo de l'atmosphère, la lumière du soleil
+      halo(t, a.x - a.r * .2, a.y - a.r * .2, a.r * 1.5, a.type === 'gaz' ? C.f3 : a.type === 'umbra' ? C.p3 : C.c3, .22);
+      if (a.anneau) {
+        anneau = [];
+        for (let y = Math.floor(a.y - a.r * .6); y <= a.y + a.r * .6; y++) for (let x = Math.floor(a.x - a.r * 2.1); x <= a.x + a.r * 2.1; x++) {
+          const d = Math.hypot((x - a.x) / (a.r * 2.05), (y - a.y) / (a.r * .5));
+          if (d > 1 || d < .66 || !G(x, y)) continue;
+          const bande = Math.sin(d * 40) > -.2, c = d > .9 ? C.b5 : d > .8 ? C.q2 : C.b6;
+          if (!bande) continue;
+          t.px[y * t.l + x] = c;
+          if (y > a.y) anneau.push(y * t.l + x, c);                      // la moitié de devant
+        }
+        anneau = Int32Array.from(anneau);
+      }
+    }
+    P = o.planete ? astre(o.planete, G, t.l) : null;
+    Lu = o.lune ? astre({ type: 'lune', vit: 1, ...o.lune }, G, t.l) : null;
+  }
+  function image(t, temps) {
+    couches.forEach((L, k) => scintiller(t, L, temps, G, vit * (k + 1) * .25, x0, x1));
+    if (P) poserAstre(t, P, temps);
+    if (anneau) for (let i = 0; i < anneau.length; i += 2) t.px[anneau[i]] = anneau[i + 1];
+    if (Lu) poserAstre(t, Lu, temps);
+    if (!passants) return;
+    // une étoile filante toutes les ~7 s
+    const pf = (temps % 7.3) / .7;
+    if (pf < 1) {
+      const sx = x0 + (x1 - x0) * (.2 + hacher(Math.floor(temps / 7.3), 0, graine) * .6), sy = y0 + (y1 - y0) * .2;
+      for (let k = 0; k < 16; k++) { const x = Math.round(sx + (pf * 80) - k * 2), y = Math.round(sy + pf * 30 - k * .75); if (G(x, y)) t.pt(x, y, k < 2 ? C.w : k < 7 ? C.c4 : C.u6); }
+    }
+    // une navette lointaine qui traverse, feux clignotants
+    const pn = (temps % 13) / 9;
+    if (pn < 1) {
+      const x = Math.round(x1 - pn * (x1 - x0)), y = Math.round(y0 + (y1 - y0) * .7 - pn * 10);
+      if (G(x, y)) { t.rect(x, y, 5, 2, C.m6); t.pt(x - 1, y + 1, C.m4); if (Math.floor(temps * 3) & 1) t.pt(x + 5, y, C.r5); }
+      if (G(x + 6, y + 1)) t.pt(x + 6, y + 1, C.c4);
+    }
+  }
+  return { peindre, image, garder: G };
+}
+
+// ---------------------------------------------------------------------------
+// LE SOL VIVANT : ce qui rend un sol riche sans le rendre bruyant.
+// ---------------------------------------------------------------------------
+// Une flaque de lumière colorée, tramée (forte au centre, qui s'éteint en
+// pointillés) : cx, cy, rx, ry, la teinte, la force (0..1)
+export function flaque(t, cx, cy, rx, ry, cible, k = .6, garder = null) {
+  for (let y = Math.max(0, Math.floor(cy - ry)); y < Math.min(t.h, cy + ry); y++) for (let x = Math.max(0, Math.floor(cx - rx)); x < Math.min(t.l, cx + rx); x++) {
+    const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+    if (d >= 1 || (garder && !garder(x, y))) continue;
+    const g = (1 - d) * (1 - d) * k, b = bayer(x, y);
+    if (b < g) t.px[y * t.l + x] = PAL.teinter(t.px[y * t.l + x], cible, b < g * .4 ? .5 : .3, x, y);
+  }
+}
+// Des taches (huile, crasse, encre), des éraflures claires, des gravillons
+export function salir(t, x0, y0, x1, y1, graine, o = {}) {
+  const { taches = .5, cible = C.k, k = .35, eraflures = 30, grains = 400, clair = C.m6, fonce = C.k } = o;
+  if (taches) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const f = fbm(x * .02, y * .05, 3, graine);
+    if (f > 1 - taches * .5) t.teinte(x, y, PAL, cible, Math.min(1, (f - (1 - taches * .5)) * 6) * k);
+  }
+  for (let i = 0; i < eraflures; i++) {
+    const x = x0 + hacher(i, 0, graine) * (x1 - x0), y = y0 + hacher(i, 1, graine) * (y1 - y0), a = (hacher(i, 2, graine) - .5) * .8, l = 6 + hacher(i, 3, graine) * 22;
+    for (let s = 0; s < l; s++) { const xx = Math.round(x + Math.cos(a) * s), yy = Math.round(y + Math.sin(a) * s * .4); t.teinte(xx, yy, PAL, clair, .35 * Math.sin(s / l * Math.PI)); }
+  }
+  for (let i = 0; i < grains; i++) {
+    const x = Math.floor(x0 + hacher(i, 4, graine) * (x1 - x0)), y = Math.floor(y0 + hacher(i, 5, graine) * (y1 - y0));
+    t.pt(x, y, hacher(i, 6, graine) < .6 ? clair : fonce);
+  }
+}
+// Un câble posé au sol (ou au mur) : une courbe de Bézier épaisse, ombrée
+export function cable(t, pts, c = [C.k, C.m2, C.m4], ep = 3) {
+  const [a, b, c2, d] = pts.length === 4 ? pts : [pts[0], pts[0], pts[1], pts[1]];
+  const n = Math.ceil(Math.hypot(d[0] - a[0], d[1] - a[1]) * 1.4);
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, v = 1 - u;
+    const x = v * v * v * a[0] + 3 * v * v * u * b[0] + 3 * v * u * u * c2[0] + u * u * u * d[0];
+    const y = v * v * v * a[1] + 3 * v * v * u * b[1] + 3 * v * u * u * c2[1] + u * u * u * d[1];
+    t.teinte(Math.round(x), Math.round(y + ep), PAL, C.k, .5);
+    for (let k = 0; k < ep; k++) t.pt(Math.round(x), Math.round(y) + k, k === 0 ? c[2] : k === ep - 1 ? c[0] : c[1]);
+  }
+}
+// Une grille d'aération au sol (fentes sombres, cadre clair) ; la vapeur
+// qui en sort est à animer à part
+export function grilleSol(t, x, y, l, h, P = ACIER) {
+  for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + l; xx++) {
+    const bord = xx === x || yy === y || xx === x + l - 1 || yy === y + h - 1;
+    const fente = !bord && (yy - y) % 4 < 2 && xx > x + 2 && xx < x + l - 3;
+    t.px[yy * t.l + xx] = bord ? (yy === y ? C.m6 : C.m4) : fente ? C.k : C.m3;
+  }
+}
+
 export { Toile, fbm, bruit, hacher, lisse, bayer, calque, champ, fumee };

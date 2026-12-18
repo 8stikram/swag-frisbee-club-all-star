@@ -21,7 +21,7 @@
 // grésille), le chenillard de guidage au bord du ponton, le feu de notre
 // vaisseau et la lueur de ses tuyères.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, UMBRA, ACIER, BLEU, OR, ESPACE, lumiere, rangs, reflets, forme, texte, halo, gresille, ombrePied, cone,
+import { W, H, PAL, C, UMBRA, ACIER, BLEU, OR, ESPACE, lumiere, rangs, reflets, vueEspace, flaque, salir, cable, forme, texte, halo, gresille, ombrePied, cone,
   espace, etoiles, scintiller, logo, embleme, Toile, fbm, hacher, lisse, bayer, calque } from './hydre.js';
 
 export const BORNES = [50, 262, 910, 588];
@@ -30,7 +30,7 @@ export const OBSTACLES = [];
 
 const SOL = 250, BORD = 588;
 const POSTES = [130, 330, 530, 730, 900];
-const L = lumiere([.42, .34, .62], [.5, .42, .72], [
+const L = lumiere([.42, .34, .62], [.62, .54, .84], [
   { x: 80, y: 180, rx: 200, ry: 150, c: [.3, .8, 1.0], k: .6, fy: 300, frx: 200, fry: 60, kf: .5 },
   ...POSTES.map(x => ({ x, y: 150, rx: 70, ry: 90, c: [.8, .6, 1.0], k: .45, fy: 290, frx: 110, fry: 50, kf: .65 })),
   { x: 640, y: 120, rx: 260, ry: 120, c: [.9, .5, .3], k: .25, fy: 400, frx: 400, fry: 200, kf: .12 },
@@ -178,10 +178,10 @@ function peindrePonton(t) {
         let v;
         if (allee) {
           const gx = x % 12, bord = jy === 0 || jy === rh - 1;
-          v = gx < 2 || bord ? 60 + (gx === 0 || jy === 0 ? 10 : 0) : 40 + ((jy & 1) ? 5 : 0);
+          v = gx < 2 || bord ? 92 + (gx === 0 || jy === 0 ? 14 : 0) : 58 + ((jy & 1) ? 8 : 0);
         } else {
           const pw = 90, jx = x % pw;
-          v = 64 + (hacher(Math.floor(x / pw), k >> 2, 973) - .5) * 10;
+          v = 92 + (hacher(Math.floor(x / pw), k >> 2, 973) - .5) * 14;
           if (jx === 0 || (k % 4 === 3 && jy === rh - 1)) v = 24; else if (jx === 1) v += 16;
           if ((x % 8) < 3 && ((jy >> 1) & 1) === ((x >> 3) & 1)) v += 10;
         }
@@ -199,8 +199,23 @@ function peindrePonton(t) {
   for (let y = 430; y < 520; y++) for (let x = 300; x < 700; x++) {
     if (!M.px[y * W + x]) continue;
     if (fbm(x * .06, y * .12, 3, 979) < .36) continue;
-    t.teinte(x, y, PAL, C.a2, .35);
+    t.teinte(x, y, PAL, C.a3, .5);
   }
+  // la crasse, les éraflures des chariots, les anneaux d'arrimage, des flèches
+  salir(t, 0, SOL + 8, W, BORD - 2, 990, { taches: .35, cible: C.u1, k: .4, eraflures: 40, grains: 450, clair: C.u7, fonce: C.u1 });
+  for (let x = 120; x < W; x += 180) for (const y of [300, 520]) {
+    forme(t, x - 5, y - 3, x + 5, y + 3, (xx, yy) => { const d = Math.hypot((xx - x) / 5, (yy - y) / 3); return d < 1 && d > .5 ? (yy < y ? C.m6 : C.m3) : 0; }, 0);
+  }
+  for (const [ax, ay] of [[240, 560], [700, 560]]) for (let k = 0; k < 3; k++) forme(t, ax + k * 26, ay - 6, ax + k * 26 + 16, ay + 6, (x, y) => (Math.abs(y - ay) < 6 - (x - ax - k * 26) * .37 ? C.a2 : 0), 0);
+  // le tuyau d'avitaillement de notre vaisseau, jusqu'à la borne
+  cable(t, [[214, 236], [180, 330], [60, 300], [20, 380]], [C.k, C.n3, C.n6], 4);
+  forme(t, 4, 360, 40, 420, (x, y) => (y < 366 ? C.n7 : x < 10 ? C.n6 : C.n4));
+  t.rect(12, 374, 18, 10, C.k); texte(t, 'H2', 14, 376, C.c4, 1);
+  // les conteneurs empilés au bout du quai, à droite, devant
+  for (const [cx, cy, c1, c2] of [[928, 588, C.r3, C.r5], [928, 540, C.c1, C.c3]]) forme(t, cx - 34, cy - 46, cx + 34, cy, (x, y) => {
+    const u = x - cx + 34; if (y > cy - 4) return C.k;
+    return u % 8 < 2 ? c1 : y < cy - 42 ? c2 : PAL.teinter(c1, c2, .35, x, y);
+  });
   // la rambarde du fond : poteaux, deux lisses ; on voit le vide à travers
   for (let x = 0; x < W; x++) for (const yy of [208, 228]) {
     t.px[yy * W + x] = L.mur(ACIER, 120, 110, 140, x, yy); t.px[(yy + 1) * W + x] = C.k;
@@ -222,6 +237,9 @@ function peindrePonton(t) {
 
 // ---- ce qui bouge -----------------------------------------------------------------
 const ETOILES = etoiles(160, 0, 0, W, 205, 976);
+let CIEL = null;     // 1 là où l'on voit le ciel (calculé après la peinture du vaisseau)
+const VUE = vueEspace({ x0: 0, y0: 0, x1: W, y1: 206, garder: (x, y) => (CIEL ? CIEL[y * W + x] === 1 : !MASQ || !station(x, y)), graine: 991, neb: 'rose', n: 160, vit: 2,
+  planete: { x: 298, y: 54, r: 44, type: 'gaz', anneau: true, vit: 1.4, graine: 992 }, lune: { x: 220, y: 24, r: 10, graine: 993 } });
 const masqueCiel = (x, y) => y < 204 && !station(x, y) && !(x < 240 && y > 50);
 function fenetres(t, temps) {
   const k = Math.floor(temps * 1.5);
@@ -293,9 +311,15 @@ function peindreFond() {
   const t = new Toile(W, H);
   espace(t, 0, 0, W, SOL, 978);
   peindreStation(t);
+  VUE.peindre(t);
+  const avant = t.px.slice(0, 206 * W);
   peindreVaisseau(t);
+  CIEL = new Uint8Array(206 * W);
+  for (let i = 0; i < 206 * W; i++) CIEL[i] = avant[i] === t.px[i] && !station(i % W, (i / W) | 0) ? 1 : 0;
   peindrePonton(t);
   reflets(t, SOL + 6, 50, .14);
+  for (const x of POSTES) flaque(t, x, 296, 70, 30, C.p5, .4);
+  flaque(t, 120, 290, 140, 34, C.c3, .3);
   FOND = t;
   LAMPES = POSTES.map(x => calque(t, c => {
     c.rect(x - 6, 122, 13, 3, C.p5); c.hl(x - 5, x + 5, 123, C.w);
@@ -323,7 +347,7 @@ export function creer() {
     t.copier(FOND);
     LAMPES.forEach((l, i) => l.poser(t, i === 2 ? gresille(temps, 9) : 1));
     TUYERE.poser(t, .6 + .4 * Math.sin(temps * 2.4));
-    scintiller(t, ETOILES, temps, masqueCiel);
+    VUE.image(t, temps);
     projecteurs(t, temps);
     fenetres(t, temps);
     navettes(t, temps);

@@ -409,7 +409,8 @@ export function scoreGoal(scorer, y) {
   // commentaire de but classique plutôt que de s'y ajouter — les deux
   // parleraient du même point.
   const remontada = deficitAvant <= -5 && scorer.score - scorer.foe.score >= 0;
-  const finClutch = scorer.score >= TARGET && scorer.foe.score >= TARGET - 3;
+  const cible = G.cibleScore || TARGET;   // le match du mode histoire se joue en moins de points
+  const finClutch = scorer.score >= cible && scorer.foe.score >= cible - 3;
   if (remontada || finClutch) {
     commentNom(scorer, 'legendary',
       remontada
@@ -429,7 +430,7 @@ export function scoreGoal(scorer, y) {
       n => [`QUEL TIR DE ${n} !`, `BEAU LANCER DE ${n} !`, `${n}, DIRECT AU BUT !`]);
   }
   if (scorer.foe.ai) { scorer.foe.ai.aggro = 9; }
-  if (scorer.score >= TARGET) G.winner = scorer;
+  if (scorer.score >= (G.cibleScore || TARGET)) G.winner = scorer;
   G.pendingServe = scorer.foe.side;
 }
 
