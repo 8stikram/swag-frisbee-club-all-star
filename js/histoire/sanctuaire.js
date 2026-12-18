@@ -9,6 +9,7 @@ import { sauver } from './sauvegarde.js';
 import { POUVOIRS, PERSO, TARGON, etatPouvoirs, valeurPerso, rafraichirJoueur, dessinerIcone } from './pouvoirs.js';
 import { dessinerHD } from '../render/hd/persos-hd.js';
 import { sfx } from '../audio/audio.js';
+import { palette } from './creation.js';
 
 const TAU = Math.PI * 2;
 const ORDRE = ['or', 'susano', 'lapins', 'soleil', 'lune', 'etoile', 'constellation', 'cloche', 'rollers', 'machine'];
@@ -133,6 +134,22 @@ export function ouvrirSanctuaire(partie, fermer) {
         if (ch[2]) c.insertAdjacentHTML('beforeend', `<i style="background:${ch[2]}"></i>`);
         c.insertAdjacentHTML('beforeend', ch[1]);
         c.onclick = () => { P.perso[id][k] = ch[0]; sfx('catch'); sauver(partie); rafraichirJoueur(); rendreFiche(); };
+        r.appendChild(c);
+      }
+      // la couleur libre, comme pour les vêtements
+      if (o.libre) {
+        const libre = !o.choix.some(ch => ch[0] === v);
+        const c = document.createElement('button'); c.className = 'snChip snLibre' + (libre ? ' sel' : '');
+        c.insertAdjacentHTML('beforeend', `<i style="background:${libre ? v : 'conic-gradient(#ff3a4a,#ffd83a,#5df08a,#35e0ff,#6a3ad0,#ff3aa0,#ff3a4a)'}"></i>LIBRE`);
+        c.onclick = ev => {
+          ev.stopPropagation();
+          const rb = e.getBoundingClientRect(), rl = c.getBoundingClientRect();
+          const depart = libre ? v : (o.choix.find(ch => ch[0] === v) || o.choix[0])[2] || '#ff7fd0';
+          palette(e, depart, (hex, enCours) => {
+            P.perso[id][k] = hex; rafraichirJoueur();
+            if (!enCours) { sfx('catch'); sauver(partie); rendreFiche(); }
+          }, Math.min(rl.left - rb.left, rb.width * .66), Math.min(rl.bottom - rb.top + 6, rb.height * .5));
+        };
         r.appendChild(c);
       }
       l.appendChild(r); opts.appendChild(l);

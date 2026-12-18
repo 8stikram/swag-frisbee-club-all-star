@@ -51,7 +51,7 @@ export const TARGON = ['soleil', 'lune', 'etoile', 'constellation'];
 // Ce qui se personnalise : [clé, nom affiché, valeur]
 export const PERSO = {
   susano: {
-    couleur: { nom: 'COULEUR', choix: [['#ff7fd0', 'ROSE', '#ff7fd0'], ['#35b0ff', 'BLEU', '#35b0ff'], ['#5df08a', 'VERT', '#5df08a'], ['#b45cff', 'VIOLET', '#b45cff'], ['#ffd83a', 'OR', '#ffd83a'], ['#ff3a4a', 'ROUGE', '#ff3a4a'], ['#ff8c1a', 'ORANGE', '#ff8c1a'], ['#35e0ff', 'CYAN', '#35e0ff'], ['#f2f6ff', 'BLANC', '#f2f6ff']] },
+    couleur: { nom: 'COULEUR', libre: true, choix: [['#ff7fd0', 'ROSE', '#ff7fd0'], ['#35b0ff', 'BLEU', '#35b0ff'], ['#5df08a', 'VERT', '#5df08a'], ['#b45cff', 'VIOLET', '#b45cff'], ['#ffd83a', 'OR', '#ffd83a'], ['#ff3a4a', 'ROUGE', '#ff3a4a'], ['#ff8c1a', 'ORANGE', '#ff8c1a'], ['#35e0ff', 'CYAN', '#35e0ff'], ['#f2f6ff', 'BLANC', '#f2f6ff']] },
     epee: { nom: 'ARME', def: 'A', choix: PIECES.epee },
     tete: { nom: 'TÊTE', def: 'D', choix: PIECES.tete },
     cheveux: { nom: 'CHEVEUX', def: 'C', choix: PIECES.cheveux },
@@ -65,23 +65,30 @@ export const PERSO = {
     monture: { nom: 'MONTURE', choix: [['aucune', 'À PIED'], ['caddie', 'CADDIE'], ['bouee', 'BOUÉE'], ['wagon', 'WAGON']] },
   },
   cloche: {
-    matiere: { nom: 'MATIÈRE', choix: [['or', 'OR', '#ffd83a'], ['glace', 'GLACE', '#9fe8ff'], ['cristal', 'CRISTAL', '#ff9af0'], ['rouille', 'ROUILLÉE', '#b0643a']] },
+    matiere: { nom: 'MATIÈRE', libre: true, choix: [['or', 'OR', '#ffd83a'], ['glace', 'GLACE', '#9fe8ff'], ['cristal', 'CRISTAL', '#ff9af0'], ['rouille', 'ROUILLÉE', '#b0643a']] },
     effet: { nom: 'EFFET', choix: [['figer', 'FIGER'], ['ralentir', 'RALENTIR'], ['onde', 'ONDE DE CHOC']] },
     zone: { nom: 'ZONE', choix: [['petite', 'PETITE ET FORTE'], ['grande', 'GRANDE ET FAIBLE']] },
   },
   rollers: {
-    couleur: { nom: 'COULEUR', choix: [['violet', 'VIOLET', '#b76cff'], ['cyan', 'CYAN', '#35e0ff'], ['rose', 'ROSE', '#ff5ad8'], ['vert', 'VERT', '#5df08a'], ['or', 'OR', '#ffd83a']] },
+    couleur: { nom: 'COULEUR', libre: true, choix: [['violet', 'VIOLET', '#b76cff'], ['cyan', 'CYAN', '#35e0ff'], ['rose', 'ROSE', '#ff5ad8'], ['vert', 'VERT', '#5df08a'], ['or', 'OR', '#ffd83a']] },
     roues: { nom: 'ROUES', choix: [['neon', 'NÉON'], ['classique', 'CLASSIQUES'], ['feu', 'EN FEU']] },
   },
   machine: {
-    style: { nom: 'STYLE', choix: [['neon', 'NÉON', '#ff3a6a'], ['or', 'OR MASSIF', '#ffd83a'], ['retro', 'RÉTRO', '#c24f2a']] },
+    style: { nom: 'STYLE', libre: true, choix: [['neon', 'NÉON', '#ff3a6a'], ['or', 'OR MASSIF', '#ffd83a'], ['retro', 'RÉTRO', '#c24f2a']] },
   },
 };
 const defaut = id => Object.fromEntries(Object.entries(PERSO[id] || {}).map(([k, o]) => [k, o.def || o.choix[0][0]]));
+// Une couleur libre (« #rrggbb ») est permise là où l'option le dit (libre: true),
+// comme pour les vêtements : elle vaut [code, 'PERSO', code].
+export const estHex = v => /^#[0-9a-f]{6}$/i.test(v || '');
+export const choixDe = (id, k, v) => {
+  const o = PERSO[id] && PERSO[id][k]; if (!o) return null;
+  if (o.libre && estHex(v) && !o.choix.some(c => c[0] === v)) return [v, 'PERSO', v];
+  return o.choix.find(c => c[0] === v) || o.choix.find(c => c[0] === o.def) || o.choix[0];
+};
 export const valeurPerso = (id, pv, k) => {
   const o = PERSO[id] && PERSO[id][k]; if (!o) return null;
-  const v = (pv && pv.perso && pv.perso[id] && pv.perso[id][k]) || o.def || o.choix[0][0];
-  return o.choix.find(c => c[0] === v) || o.choix.find(c => c[0] === o.def) || o.choix[0];
+  return choixDe(id, k, (pv && pv.perso && pv.perso[id] && pv.perso[id][k]) || o.def || o.choix[0][0]);
 };
 
 // ---- La sauvegarde ---------------------------------------------------------------
@@ -576,7 +583,7 @@ FORMES_PROJ.etoile = function (g, p, t) {
   g.restore();
 };
 FORMES_PROJ.cloche = function (g, p, t) {
-  const c = (PERSO.cloche.matiere.choix.find(k => k[0] === arg(p, 1)) || PERSO.cloche.matiere.choix[0])[2];
+  const c = choixDe('cloche', 'matiere', arg(p, 1))[2];
   const k = p.tombe ? 1 : Math.max(0, Math.min(1, p.vie / .6));
   const vib = p.tombe ? 0 : Math.sin(p.t * 60) * Math.max(0, 1 - p.t * 2) * 4;
   g.save(); g.translate(S(p.x + vib), S(p.y)); g.globalAlpha = k;
@@ -591,7 +598,7 @@ FORMES_PROJ.cloche = function (g, p, t) {
   g.restore();
 };
 FORMES_PROJ.machine = function (g, p, t) {
-  const st = arg(p, 1), c = (PERSO.machine.style.choix.find(k => k[0] === st) || PERSO.machine.style.choix[0])[2];
+  const st = arg(p, 1), c = choixDe('machine', 'style', st)[2];
   g.save(); g.translate(S(p.x), S(p.y));
   if (p.etat === 'tombe') { g.fillStyle = 'rgba(0,0,20,.35)'; g.beginPath(); g.ellipse(0, (p.ty || p.y) - p.y + 6, 36, 10, 0, 0, TAU); g.fill(); }
   else { g.fillStyle = 'rgba(0,0,20,.35)'; g.beginPath(); g.ellipse(0, 6, 36, 10, 0, 0, TAU); g.fill(); }
