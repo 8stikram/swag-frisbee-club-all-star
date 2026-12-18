@@ -1239,6 +1239,13 @@ function dessinerPerso(g, p) {
   if (p.z) { g.save(); g.translate(0, -p.z); }
   const filtre = POUV.filtre && POUV.filtre(p);
   if (filtre) { g.save(); g.filter = filtre; }
+  // le geste de cinéma d'un boss (son entrée) : le corps entier bouge autour de ses pieds
+  const gs = p.geste && gesteDe(p);
+  if (gs) {
+    g.save(); g.translate(p.x + (gs.dx || 0), p.y + PIEDS + (gs.dy || 0)); g.rotate((gs.rot || 0) * (p.face || 1));
+    g.scale(gs.sx || 1, gs.sy || 1); g.translate(-p.x, -(p.y + PIEDS));
+    if (gs.filtre) g.filter = gs.filtre;
+  }
   if (p.invulT > 0 && p.joueur && Math.floor(M.temps * 18) % 2) { g.save(); g.globalAlpha = .45; dessinerHD(g, p, null, Gfaux); g.restore(); }
   else if (persoDe(p)) {
     if (p.taille && p.taille !== 1) {
@@ -1248,6 +1255,7 @@ function dessinerPerso(g, p) {
       dessinerHD(g, p, frDe(p), Gfaux); g.restore();
     } else dessinerHD(g, p, frDe(p), Gfaux);
   }
+  if (gs) g.restore();
   if (filtre) g.restore();
   if (p.z) g.restore();
   if (p.mort && p.ennemi) g.restore();
@@ -1308,6 +1316,45 @@ function dessinerPerso(g, p) {
     g.lineWidth = 3; g.strokeStyle = '#111318'; g.strokeText(p.nom, p.x, p.y + 48 - 140 * (p.taille || 1)); g.fillStyle = p.couleurNom || '#eaf2ff'; g.fillText(p.nom, p.x, p.y + 48 - 140 * (p.taille || 1));
   }
 }
+// ---- Les gestes d'entrée des boss (lancés par cinema.js : p.geste = { type, t0, d }) ----
+// Chaque geste rend un déplacement du corps (autour des pieds) et la pose à prendre.
+// Le temps est réel : le ralenti de la mise en scène ne les fige pas.
+const ondule = (t, f) => Math.sin(t * f * Math.PI * 2);
+export const GESTES = {
+  // il saute et retombe de tout son poids (Gros Tony, le Géant)
+  pietine: t => { const h = t < .45 ? Math.sin(t / .45 * Math.PI) * 46 : 0, ec = t >= .45 && t < .7 ? Math.sin((t - .45) / .25 * Math.PI) : 0;
+    return { dy: -h, sx: 1 + ec * .22, sy: 1 - ec * .2, fr: t < .45 ? 'dash' : 'idle' }; },
+  // la révérence, lente et polie (le Majordome, le Recruteur)
+  salut: t => { const k = Math.sin(Math.min(1, t / 1.1) * Math.PI); return { rot: .42 * k, dy: 4 * k, fr: 'idle' }; },
+  // il sort de terre, immense (L'Géant Gayant)
+  surgit: t => { const k = Math.min(1, t / .8), e = 1 - Math.pow(1 - k, 3); return { dy: (1 - e) * 120, sy: .7 + .3 * e + (k >= 1 ? 0 : .08 * ondule(t, 6)), fr: k < 1 ? 'dash' : 'throw' }; },
+  // il gonfle, gonfle, et souffle (la Bière, le Maroilles, le Père Noël)
+  gonfle: t => { const k = Math.min(1, t / .7), r = t > .7 ? Math.max(0, 1 - (t - .7) / .3) : 1; const b = .2 * k * r;
+    return { sx: 1 + b + .03 * ondule(t, 7), sy: 1 + b * .6, fr: 'charge', filtre: `brightness(${1 + b})` }; },
+  // trois bonds de lapin, chacun plus haut (les lapins, le Lapin-Roi)
+  bonds: t => { const i = Math.min(2, Math.floor(t / .36)), u = (t % .36) / .36; const h = t < 1.08 ? Math.sin(u * Math.PI) * (16 + i * 14) : 0;
+    return { dy: -h, sx: 1 + (u < .15 ? .12 : 0), sy: 1 - (u < .15 ? .1 : 0), fr: h > 4 ? 'dash' : 'idle' }; },
+  // il concentre sa force : il tremble, il brille (la Fricadelle, la cheffe Rakkor)
+  charge: t => { const k = Math.min(1, t / .9); return { dx: (Math.random() - .5) * 5 * k, sy: 1 + .05 * k, fr: t < .9 ? 'charge' : 'lancer', filtre: `brightness(${1 + .5 * k}) saturate(${1 + k})` }; },
+  // il se cabre et hurle (Mordicus, Yuki)
+  cabre: t => { const k = Math.sin(Math.min(1, t / 1) * Math.PI); return { rot: -.38 * k, sy: 1 + .12 * k, dx: (Math.random() - .5) * 3 * k, fr: k > .3 ? 'charge' : 'idle' }; },
+  // il ne bouge pas. Il flotte un peu. Puis il lève une seule main (Jingle, le Capitaine)
+  calme: t => { const k = Math.min(1, t / 1.1); return { dy: -6 * Math.sin(k * Math.PI / 2) - 2 * ondule(t, .8), fr: t > .8 ? 'lancer' : 'idle', filtre: t > .8 ? 'brightness(1.4)' : null }; },
+  // il ricane : petits sursauts (Ducoe Bue, Neegy)
+  ricane: t => { const s = t < 1.1 ? Math.abs(ondule(t, 5)) : 0; return { dy: -s * 7, sy: 1 + s * .05, rot: .06 * ondule(t, 2.5), fr: 'idle' }; },
+  // il tourne sur lui-même (le VAFC, comme un supporter qui fait l'avion)
+  tourne: t => { const k = Math.min(1, t / 1); return { sx: Math.cos(k * Math.PI * 4), dy: -10 * Math.sin(k * Math.PI), fr: 'dash' }; },
+};
+function gesteDe(p) {
+  const G = p.geste, t = (performance.now() - G.t0) / 1000;
+  if (t > (G.d || 1.3)) { p.geste = null; p.forceFr = null; return null; }
+  const f = GESTES[G.type];
+  if (!f) { p.geste = null; return null; }
+  const r = f(t);
+  p.forceFr = r.fr || null;
+  return r;
+}
+
 // Un perso HD dessiné hors de la liste (les invocations des pouvoirs : les lapins)
 export function dessinerCorpsHD(g, p) {
   const k = p.taille || 1;

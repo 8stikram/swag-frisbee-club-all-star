@@ -53,25 +53,37 @@ export const CARTONS = {
 // La signature de chaque boss à son entrée et à sa mort : son cri, sa dernière phrase,
 // sa matière (ce qui gicle autour de lui).
 const SIGNES = {
-  'GROS TONY': { cri: 'J\'VAIS T\'ÉCRASER !', mort: 'Maman…', mat: '#4a7aff' },
-  'LE RECRUTEUR': { cri: 'SIGNE ICI !', mort: 'Démission… acceptée…', mat: '#c9ccd4' },
-  'LE MAJORDOME': { cri: 'MONSIEUR EST SERVI.', mort: 'Le thé… va refroidir…', mat: '#f2f2f4' },
-  'NEEGY': { cri: 'TOUT CE QUI BRILLE EST À MOI !', mort: 'Mon or… mon nom…', mat: '#ffd83a' },
-  'L\'GÉANT GAYANT': { cri: 'GAYAAAANT !', mort: 'Ch\'suis qu\'d\'l\'osier…', mat: '#c8a060' },
-  'GARDIEN DE LA BIÈRE': { cri: 'UNE TOURNÉE !', mort: 'J\'ai… perdu… eune tournée…', mat: '#f0a020' },
-  'GARDIEN DU VAFC': { cri: 'ALLEZ VALENCIENNES !', mort: 'Carton rouge… pour mi…', mat: '#d8262c' },
-  'GARDIEN DU MAROILLES': { cri: 'SENS ÇA, BILOUTE !', mort: 'Ça sent… la fin…', mat: '#e88a34' },
-  'GARDIEN ÉTERNEL DE LA FRICADELLE': { cri: 'SUSANO !', mort: 'T\'es fort… biloute…', mat: '#ff7fd0' },
-  'LAPIN BARBE-À-PAPA': { cri: 'BWAAAAAAH !', mort: 'bwah…', mat: '#ff9ac8' },
-  'LAPIN MAÎTRE-NAGEUR': { cri: 'PRRRRRT !', mort: 'Plouf.', mat: '#35b0ff' },
-  'LE LAPIN-ROI': { cri: 'À GENOUX, BWAH !', mort: 'Mon trône… mes toilettes…', mat: '#ffd83a' },
-  'CAPITAINE SANS-VISAGE': { cri: '…', mort: '…', mat: '#8a5ad0' },
-  'MORDICUS': { cri: 'GRAAAOUR !', mort: 'Le Shimmer… s\'éteint…', mat: '#a050ff' },
-  'LA CHEFFE RAKKOR': { cri: 'POUR TARGON !', mort: 'Toujours… célibataire…', mat: '#e0b040' },
-  'DUCOE BUE': { cri: 'HOUK HOUK HOUK !', mort: 'Mon… projet…', mat: '#7a3aa0' },
-  'LE PÈRE NOËL': { cri: 'HO HO… AU BOULOT !', mort: 'Pas de cadeau… cette année…', mat: '#e5384f' },
-  'YUKI': { cri: 'WOUAAAF !', mort: '…merci… (une voix d\'homme)', mat: '#9fe8ff' },
-  'JINGLE BELLS': { cri: 'DING. DONG.', mort: 'La chaîne… est cassée…', mat: '#ffd83a' },
+  'GROS TONY': { geste: 'pietine', cri: 'J\'VAIS T\'ÉCRASER !', mort: 'Maman…', mat: '#4a7aff' },
+  'LE RECRUTEUR': { geste: 'salut', cri: 'SIGNE ICI !', mort: 'Démission… acceptée…', mat: '#c9ccd4' },
+  'LE MAJORDOME': { geste: 'salut', cri: 'MONSIEUR EST SERVI.', mort: 'Le thé… va refroidir…', mat: '#f2f2f4' },
+  'NEEGY': { geste: 'ricane', cri: 'TOUT CE QUI BRILLE EST À MOI !', mort: 'Mon or… mon nom…', mat: '#ffd83a' },
+  'L\'GÉANT GAYANT': { geste: 'surgit', cri: 'GAYAAAANT !', mort: 'Ch\'suis qu\'d\'l\'osier…', mat: '#c8a060' },
+  'GARDIEN DE LA BIÈRE': { geste: 'gonfle', cri: 'UNE TOURNÉE !', mort: 'J\'ai… perdu… eune tournée…', mat: '#f0a020' },
+  'GARDIEN DU VAFC': { geste: 'tourne', cri: 'ALLEZ VALENCIENNES !', mort: 'Carton rouge… pour mi…', mat: '#d8262c' },
+  'GARDIEN DU MAROILLES': { geste: 'gonfle', cri: 'SENS ÇA, BILOUTE !', mort: 'Ça sent… la fin…', mat: '#e88a34' },
+  'GARDIEN ÉTERNEL DE LA FRICADELLE': { geste: 'charge', cri: 'SUSANO !', mort: 'T\'es fort… biloute…', mat: '#ff7fd0' },
+  'LAPIN BARBE-À-PAPA': { geste: 'bonds', cri: 'BWAAAAAAH !', mort: 'bwah…', mat: '#ff9ac8' },
+  'LAPIN MAÎTRE-NAGEUR': { geste: 'bonds', cri: 'PRRRRRT !', mort: 'Plouf.', mat: '#35b0ff' },
+  'LE LAPIN-ROI': { geste: 'bonds', cri: 'À GENOUX, BWAH !', mort: 'Mon trône… mes toilettes…', mat: '#ffd83a' },
+  'CAPITAINE SANS-VISAGE': { geste: 'calme', cri: '…', mort: '…', mat: '#8a5ad0' },
+  'MORDICUS': { geste: 'cabre', cri: 'GRAAAOUR !', mort: 'Le Shimmer… s\'éteint…', mat: '#a050ff' },
+  'LA CHEFFE RAKKOR': { geste: 'charge', cri: 'POUR TARGON !', mort: 'Toujours… célibataire…', mat: '#e0b040' },
+  'DUCOE BUE': { geste: 'ricane', cri: 'HOUK HOUK HOUK !', mort: 'Mon… projet…', mat: '#7a3aa0' },
+  'LE PÈRE NOËL': { geste: 'gonfle', cri: 'HO HO… AU BOULOT !', mort: 'Pas de cadeau… cette année…', mat: '#e5384f' },
+  'YUKI': { geste: 'cabre', cri: 'WOUAAAF !', mort: '…merci… (une voix d\'homme)', mat: '#9fe8ff' },
+  'JINGLE BELLS': { geste: 'calme', cri: 'DING. DONG.', mort: 'La chaîne… est cassée…', mat: '#ffd83a' },
+};
+// Le moment où chaque geste « frappe » (en secondes), et ce qui arrive à cet instant
+const TEMPS_GESTE = { pietine: .45, salut: .55, surgit: .8, gonfle: .7, bonds: 1.0, charge: .9, cabre: .5, calme: .8, ricane: .4, tourne: .9 };
+const EFFET_GESTE = {
+  pietine: (e, c) => { onde(e.x, e.y + 40, '#ffffff', 260, .5); onde(e.x, e.y + 40, c, 170, .45); M.secousse = Math.max(M.secousse, 22); },
+  surgit: (e, c) => { for (let i = 0; i < 3; i++) eclat(e.x + (i - 1) * 40, e.y + 40, '#c8a060', 10, 260); M.secousse = Math.max(M.secousse, 24); },
+  gonfle: (e, c) => { eclat(e.x, e.y - 70, c, 26, 420); },
+  charge: (e, c) => { M.flash = Math.max(M.flash, .55); M.flashCouleur = c; onde(e.x, e.y - 40, c, 300, .6); },
+  cabre: (e, c) => { onde(e.x, e.y - 60, c, 240, .6); onde(e.x, e.y - 60, c, 140, .5); },
+  calme: (e, c) => { M.flash = Math.max(M.flash, .4); M.flashCouleur = c; onde(e.x, e.y - 50, c, 340, .8); },
+  salut: (e, c) => { eclat(e.x, e.y - 40, '#ffffff', 6, 120); },
+  tourne: (e, c) => { eclat(e.x, e.y - 40, '#ffffff', 16, 380); eclat(e.x, e.y - 40, c, 16, 380); },
 };
 const signe = nom => SIGNES[nom] || { cri: '', mort: '', mat: (CARTONS[nom] || {}).c || '#ffd83a' };
 // l'ennemi qui porte ce nom (sinon le boss en vie le plus proche du joueur)
@@ -100,16 +112,18 @@ export async function carton(nom, def = CARTONS[nom] || {}) {
     plan = { p: e, z: 1.85, v: 2.6 }; M.cam.plan = plan;
     r.classList.add('cineBoss');
     M.ralenti = { k: .3, fin: performance.now() + 1100 };
-    e.forceFr = 'throw';
+    // son geste à lui (moteur.js, GESTES), puis l'effet au moment où il frappe
+    const geste = sg.geste || 'charge', T = TEMPS_GESTE[geste] || .7;
+    e.geste = { type: geste, t0: performance.now(), d: 1.3 };
     onde(e.x, e.y + 30, sg.mat, 120, .5);
-    await attendre(650);
+    await attendre(T * 1000);
     if (sg.cri) texteFlottant(e.x, e.y - 150, sg.cri, sg.mat, 26, { vx: 0, pop: 2, vie: 1.6 });
-    e.forceFr = 'dash';
+    EFFET_GESTE[geste] ? EFFET_GESTE[geste](e, sg.mat) : null;
     eclat(e.x, e.y - 30, sg.mat, 22, 340); eclat(e.x, e.y - 30, '#ffffff', 10, 420);
     onde(e.x, e.y - 20, sg.mat, 200, .55); onde(e.x, e.y - 20, '#ffffff', 110, .35);
     M.secousse = Math.max(M.secousse || 0, 14);
     sfx('bigbounce');
-    await attendre(350);
+    await attendre(Math.max(250, 1300 - T * 1000));
   }
   const carte = el('div', 'hCarton', `<div class="bande" style="--c:${c}"></div>
     <div class="txt"><b>${echapper(nom)}</b><i>${echapper(def.sous || '')}</i></div>`);
@@ -121,7 +135,7 @@ export async function carton(nom, def = CARTONS[nom] || {}) {
   carte.classList.add('part');
   await attendre(350);
   carte.remove();
-  if (e) { if (e.forceFr === 'dash') e.forceFr = null; r.classList.remove('cineBoss'); }
+  if (e) { e.geste = null; e.forceFr = null; r.classList.remove('cineBoss'); }
   if (plan && M.cam.plan === plan) M.cam.plan = avant || null;
 }
 
