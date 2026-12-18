@@ -1,0 +1,1233 @@
+// ---------------------------------------------------------------------------
+// CHAPITRE 9 — « L'HYDRE D'UMBRA ».
+//
+// La station pirate de Kael : l'Hydre, un équipage de fusions (quatre persos
+// recousus en un, le capitaine en a cinq). Luminae pilote et vient avec nous.
+//
+//  1. LE HANGAR : des matelots-fusions abordent NOTRE vaisseau.
+//  2. LE QUAI : on s'amarre à la station.
+//  3. LE BAR DES PIRATES : bagarre générale, puis les rumeurs (indices).
+//  4. LA CUISINE : MAJIN REMINGO, il grossit à chaque coup… puis éclate.
+//  5. L'INFIRMERIE : DR MARIEGGBOULER, pilules, robots, et l'OPÉRATION.
+//  6. L'ATELIER : TORBJARIO FÉLISTEVE, tourelles, murs de blocs, saut.
+//  7. LA SALLE DES CARTES : NAVIRAZE, « recalcul » (commandes à l'envers).
+//  8. L'ARSENAL : BOMB-USOPRAT, bombes en croix, pneu, il explose et revient.
+//  9. LA MÉNAGERIE : KAIBAGRID ROCKETMONSTER et ses cinq monstres.
+// 10. LE DOJO : RYLO ZORGETA, trois sabres, portails, Final Flash.
+// 11. LA COQUE : la course dehors, sous les canons de la station.
+// 12. LE PONT : DARK GANONDARA NOIRE. Triforce Tengai, puis il fait couler
+//     la station. L'Hydre s'enfuit dans le cœur de la station (ch. 10).
+// Fin : l'appel radio pour le raid. On ne sait pas qui viendra.
+// ---------------------------------------------------------------------------
+import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ } from './moteur.js';
+import { L, parler, cine, attendre, entrerSalle, C } from './contexte.js';
+import { hdDe, faceDe, APPARENCES } from './personnages.js';
+import { objectif, titreSalle, fondu, toast, barreBoss } from './ui.js';
+import { logoUmbra, donner } from './chapitre1.js';
+import { appelerLuminae, lacher, figer, danger, eventail, errer } from './chapitre8.js';
+import { SALLE_VAISSEAU } from './vaisseau.js';
+import { portraitHD, hdDe as hdPerso } from '../render/hd/persos-hd.js';
+import { prechargerHD } from './decors-hd/index.js';
+import { cadre, cadrePerso, impact, ralenti, defaiteBoss, phaseBoss } from './cinema.js';
+import * as DHA from './decors-hd/hangar.js';
+import * as DQ from './decors-hd/quai.js';
+import * as DB from './decors-hd/bar_hydre.js';
+import * as DCU from './decors-hd/cuisine.js';
+import * as DI from './decors-hd/infirmerie.js';
+import * as DAT from './decors-hd/atelier.js';
+import * as DCA from './decors-hd/cartes.js';
+import * as DAR from './decors-hd/arsenal.js';
+import * as DME from './decors-hd/menagerie.js';
+import * as DDO from './decors-hd/dojo.js';
+import * as DCO from './decors-hd/coque.js';
+import * as DPC from './decors-hd/pont_capitaine.js';
+
+const B = [50, 262, 910, 588];
+const sous = n => 'L\'HYDRE D\'UMBRA · SALLE ' + n;
+export const SALLES = {
+  hangar: { id: 'hangar', decor: 'hangar', bornes: B, depart: [140, 420], sortie: [870, 300, 960, 520], texteSortie: 'LE TUBE ►', titre: 'À L\'ABORDAGE', sous: 'NOTRE VAISSEAU · LE HANGAR · SALLE 1' },
+  quai: { id: 'quai', decor: 'quai', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'LA STATION ►', titre: 'LE QUAI', sous: sous(2) },
+  bar_hydre: { id: 'bar_hydre', decor: 'bar_hydre', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'LES QUARTIERS ►', titre: 'LE BAR DES PIRATES', sous: sous(3) },
+  cuisine: { id: 'cuisine', decor: 'cuisine', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'L\'INFIRMERIE ►', titre: 'LA CUISINE', sous: sous(4) + ' · MAJIN REMINGO' },
+  infirmerie: { id: 'infirmerie', decor: 'infirmerie', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'L\'ATELIER ►', titre: 'L\'INFIRMERIE', sous: sous(5) + ' · DR MARIEGGBOULER' },
+  atelier: { id: 'atelier', decor: 'atelier', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'LES CARTES ►', titre: 'L\'ATELIER', sous: sous(6) + ' · TORBJARIO FÉLISTEVE' },
+  cartes: { id: 'cartes', decor: 'cartes', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'L\'ARSENAL ►', titre: 'LA SALLE DES CARTES', sous: sous(7) + ' · NAVIRAZE' },
+  arsenal: { id: 'arsenal', decor: 'arsenal', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'LA MÉNAGERIE ►', titre: 'L\'ARSENAL', sous: sous(8) + ' · BOMB-USOPRAT' },
+  menagerie: { id: 'menagerie', decor: 'menagerie', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'LE DOJO ►', titre: 'LA MÉNAGERIE', sous: sous(9) + ' · KAIBAGRID ROCKETMONSTER' },
+  dojo: { id: 'dojo', decor: 'dojo', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'DEHORS ►', titre: 'LE DOJO DU SECOND', sous: sous(10) + ' · RYLO ZORGETA' },
+  coque: { id: 'coque', decor: 'coque', bornes: B, depart: [100, 420], sortie: [870, 300, 960, 520], texteSortie: 'LE PONT ►', titre: 'LA COQUE', sous: sous(11) + ' · DEHORS' },
+  pont_capitaine: { id: 'pont_capitaine', decor: 'pont_capitaine', bornes: B, depart: [480, 520], titre: 'LE PONT DU CAPITAINE', sous: sous(12) + ' · DARK GANONDARA NOIRE' },
+};
+SALLES.vaisseau_cine9 = { ...SALLE_VAISSEAU, id: 'vaisseau_cine9' };
+export const ORDRE = ['hangar', 'quai', 'bar_hydre', 'cuisine', 'infirmerie', 'atelier', 'cartes', 'arsenal', 'menagerie', 'dojo', 'coque', 'pont_capitaine'];
+export const BOSS_FINAL = 'pont_capitaine';
+export function brancherDecors(mods) {
+  for (const [id, m] of Object.entries(mods)) {
+    const S = SALLES[id]; if (!S || !m) continue;
+    if (m.BORNES) S.bornes = [m.BORNES[0], m.BORNES[1] - 48, m.BORNES[2], m.BORNES[3] - 48];
+    if (m.OBSTACLES) S.murs = m.OBSTACLES;
+    if (m.SORTIE !== undefined) { if (m.SORTIE) S.sortie = m.SORTIE; else delete S.sortie; }
+  }
+}
+brancherDecors({ hangar: DHA, quai: DQ, bar_hydre: DB, cuisine: DCU, infirmerie: DI, atelier: DAT, cartes: DCA, arsenal: DAR, menagerie: DME, dojo: DDO, coque: DCO, pont_capitaine: DPC });
+const Y = y => y - 48;   // décor → monde
+const ETAT = m => m.ETAT || (m.ETAT = {});
+
+// ---- LES GENS -------------------------------------------------------------------------------
+function visage(ck, app) {
+  try { const f = portraitHD(ck); if (f) return f; } catch (e) { }
+  return app ? faceDe(app) : null;
+}
+// en attendant les dessins HD : des héros fabriqués aux bonnes couleurs
+const pirate = (peau, ch, haut, h2, bas) => ({ peau, yeux: '#1a1020', cheveux: ch, haut: ['tunique', haut, h2], bas: ['pantalon', bas, '#1a1020'], chaussures: ['bottes_hautes', '#1a1020', null] });
+const SECOURS = {
+  matelot_sabre: pirate('#c8a888', ['rase', '#2a1a2a', null], '#3a2048', '#8a3ad0', '#2a2030'),
+  matelot_canon: pirate('#a8c0a0', ['rebelle', '#1a1a1a', null], '#4a1a1a', '#b05a2a', '#2a2030'),
+  matelot_costaud: { ...pirate('#b89078', ['rase', '#1a1a1a', null], '#2a2030', '#8a3ad0', '#1a1a1a') },
+  majin_remingo: pirate('#f0a0c0', null, '#6a2a8a', '#f4f4f4', '#f4f4f4'),
+  dr_marieggbouler: pirate('#a06a40', null, '#f4f4f4', '#e04080', '#3a6ad0'),
+  torbjario_felisteve: pirate('#e8b890', ['rebelle', '#c8502a', null], '#3a6ad0', '#d8263a', '#3a6ad0'),
+  naviraze: pirate('#f2c8a8', ['long_lisse', '#f08020', null], '#f4f4f4', '#3a8ad0', '#2a4a8a'),
+  bomb_usoprat: pirate('#e0a888', ['rebelle', '#f0a020', null], '#4a3a2a', '#8a3ad0', '#3a3a3a'),
+  kaibagrid_rocketmonster: pirate('#e8c0a0', ['rebelle', '#4a2a1a', null], '#f4f4f4', '#8a3ad0', '#1a1a1a'),
+  rylo_zorgeta: pirate('#e8c0a0', ['rebelle', '#16141a', null], '#1a1a20', '#d8263a', '#1a1a20'),
+  dark_ganondara: pirate('#7a9a6a', ['long_lisse', '#16141a', null], '#1a1a20', '#8a3ad0', '#1a1a20'),
+  barman: pirate('#c09070', ['rase', '#3a2a1a', null], '#f4f4f4', '#2a1a1a', '#2a1a1a'),
+  pikuriffleur: pirate('#f8d838', null, '#f8d838', '#a06a20', '#f8d838'),
+  monstre_lucario: pirate('#3a5ad0', null, '#3a5ad0', '#e8c040', '#1a1a2a'),
+  monstre_mewtwo: pirate('#d8c8e8', null, '#d8c8e8', '#8a3ad0', '#d8c8e8'),
+  monstre_rayquaza: pirate('#2a8a4a', null, '#2a8a4a', '#f0c020', '#2a8a4a'),
+  monstre_exodia: pirate('#f4e8c8', null, '#f4e8c8', '#e8a820', '#3a6ad0'),
+};
+function dessin(ck) {
+  try { if (hdPerso(ck)) return { ck, hd: null }; } catch (e) { }
+  return { ck: null, hd: hdDe(SECOURS[ck] || SECOURS.matelot_sabre) };
+}
+const GENS = {
+  luminae: () => ({ qui: 'LUMINAE', face: visage('luminae', APPARENCES.femme), couleur: '#f2d46a', droite: true }),
+  neegy: () => ({ qui: 'NEEGY', face: visage('neegy'), couleur: '#ffd83a', droite: true }),
+  jingle: () => ({ qui: 'JINGLE (RADIO)', face: visage('jingle'), couleur: '#ffd83a', droite: true }),
+  fricadelle: () => ({ qui: 'LA FRICADELLE (RADIO)', face: visage('fricadelle'), couleur: '#ff7fd0', droite: true }),
+  barman: () => ({ qui: 'LE BARMAN', face: visage('barman'), couleur: '#c09070', droite: true }),
+  matelot: () => ({ qui: 'UN MATELOT RECOUSU', face: visage('matelot_sabre'), couleur: '#b07aff', droite: true }),
+  remingo: () => ({ qui: 'MAJIN REMINGO', face: visage('majin_remingo'), couleur: '#f0a0c0', droite: true }),
+  doc: () => ({ qui: 'DR MARIEGGBOULER', face: visage('dr_marieggbouler'), couleur: '#e04080', droite: true }),
+  torb: () => ({ qui: 'TORBJARIO FÉLISTEVE', face: visage('torbjario_felisteve'), couleur: '#d8263a', droite: true }),
+  navi: () => ({ qui: 'NAVIRAZE', face: visage('naviraze'), couleur: '#5ac8f0', droite: true }),
+  usoprat: () => ({ qui: 'BOMB-USOPRAT', face: visage('bomb_usoprat'), couleur: '#f0a020', droite: true }),
+  kaiba: () => ({ qui: 'KAIBAGRID ROCKETMONSTER', face: visage('kaibagrid_rocketmonster'), couleur: '#e8e8f0', droite: true }),
+  rylo: () => ({ qui: 'RYLO ZORGETA', face: visage('rylo_zorgeta'), couleur: '#d8263a', droite: true }),
+  ganon: () => ({ qui: 'DARK GANONDARA NOIRE', face: visage('dark_ganondara'), couleur: '#8a3ad0', droite: true }),
+};
+const memo = new Map();
+const G_ = k => { if (!memo.has(k)) memo.set(k, GENS[k]()); return memo.get(k); };
+const D = (k, texte, plus) => L(G_(k), texte, plus);
+const N = (texte, plus) => L(null, texte, plus);
+
+// ---- PROJECTILES ---------------------------------------------------------------------------------
+Object.assign(FORMES_PROJ, {
+  // une assiette (les plats de Remingo)
+  plat(g, p, t) {
+    g.save(); g.translate(p.x, p.y); g.rotate(t * 12);
+    g.fillStyle = '#e8e4dc'; g.beginPath(); g.ellipse(0, 0, 12, 7, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = p.couleur || '#e05a2a'; g.beginPath(); g.ellipse(0, -1, 7, 4, 0, 0, Math.PI * 2); g.fill();
+    g.restore();
+  },
+  // une pilule deux couleurs (Dr Marieggbouler)
+  pilule(g, p, t) {
+    g.save(); g.translate(p.x, p.y); g.rotate(Math.atan2(p.vy, p.vx) + t * 6);
+    g.fillStyle = p.couleur || '#e04040'; g.beginPath(); g.arc(-5, 0, 6, Math.PI / 2, Math.PI * 1.5); g.rect(-5, -6, 5, 12); g.fill();
+    g.fillStyle = p.couleur2 || '#f0d020'; g.beginPath(); g.arc(5, 0, 6, -Math.PI / 2, Math.PI / 2); g.rect(0, -6, 5, 12); g.fill();
+    g.restore();
+  },
+  // une carte (Kaibagrid, Naviraze)
+  carte(g, p, t) {
+    g.save(); g.translate(p.x, p.y); g.rotate(t * 9);
+    g.fillStyle = '#1a1020'; g.fillRect(-8, -11, 16, 22);
+    g.fillStyle = p.couleur || '#f0e8d0'; g.fillRect(-7, -10, 14, 20);
+    g.fillStyle = '#8a3ad0'; g.fillRect(-3, -4, 6, 8);
+    g.restore();
+  },
+  // un boulet noir à mèche (l'arsenal)
+  boulet(g, p, t) {
+    g.fillStyle = '#16141a'; g.beginPath(); g.arc(p.x, p.y, 10, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#4a4a5a'; g.fillRect(p.x - 5, p.y - 6, 3, 3);
+    g.fillStyle = (t * 20 | 0) & 1 ? '#ffd83a' : '#ff6a1a'; g.fillRect(p.x + 4, p.y - 14, 3, 4);
+  },
+  // une boule d'énergie (Final Flash, monstres)
+  energie(g, p, t) {
+    g.save(); g.globalAlpha = .35; g.fillStyle = p.couleur || '#ffe060';
+    g.beginPath(); g.arc(p.x, p.y, p.r * 1.8, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 1; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(p.x, p.y, p.r * .45, 0, Math.PI * 2); g.fill();
+    g.restore();
+  },
+});
+
+// ---- OUTILS DE COMBAT ----------------------------------------------------------------------------
+const hote = () => !(M.reseau && M.reseau.role === 'invite');
+const retirer = p => { const i = M.props.indexOf(p); if (i >= 0) M.props.splice(i, 1); };
+const vivants = () => M.joueurs.filter(j => !j.mort);
+const auHasard = () => { const v = vivants(); return v[Math.floor(Math.random() * v.length)]; };
+const vieBoss = base => base * selonGroupe(10) / 10;
+const calmer = () => { for (const p of M.projectiles) if (p.camp === 'ennemi') p.mort = true; };
+const nettoyer = () => { for (const e of M.ennemis) if (!e.mort && !e.boss) { e.vie = 0; e.mort = true; } calmer(); };
+const finir = e => { e.vie = 0; e.mort = true; e.cache = true; e.invisible = true; };
+const debout = () => M.ennemis.filter(e => !e.mort && !e.boss).length;
+const pied = j => j.y + 48;
+// une bande au sol (rectangle, coordonnées du sol) qui frappe après un délai
+function bande($, x0, y0, x1, y1, delai, degats, coul, texte = '') {
+  const t0 = M.temps;
+  const p = ajouterProp({ x: (x0 + x1) / 2, y: y1 - 48, brut: true, sol: true, dessiner(g, pp, t) {
+    const k = Math.min(1, (M.temps - t0) / delai);
+    g.save(); g.globalAlpha = .12 + .3 * k + (k > .8 ? Math.sin(t * 40) * .08 : 0); g.fillStyle = coul;
+    g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    g.globalAlpha = .85; g.strokeStyle = coul; g.lineWidth = 2; g.strokeRect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2);
+    g.restore();
+  } });
+  return $(attendre(delai * 1000)).then(() => {
+    retirer(p);
+    M.secousse = Math.max(M.secousse, 7); son('bigbounce');
+    const n = Math.max(2, Math.round((x1 - x0) / 80));
+    for (let i = 0; i < n; i++) eclat(x0 + (i + .5) * (x1 - x0) / n, (y0 + y1) / 2 - 30, coul, 5, 220);
+    if (texte) texteFlottant((x0 + x1) / 2, (y0 + y1) / 2 - 70, texte, coul, 18);
+    for (const j of M.joueurs) if (!j.mort && j.x > x0 - 10 && j.x < x1 + 10 && pied(j) > y0 - 8 && pied(j) < y1 + 8) blesserJoueur(degats, { x: j.x, y: j.y }, j);
+  }).catch(() => { });
+}
+// une ligne de tir : trait fin qui prévient, puis la décharge (horizontal, sur un sol y)
+const rayon = ($, ysol, ep, delai, degats, coul, texte) => bande($, M.salle.bornes[0] - 40, ysol - ep, M.salle.bornes[2] + 40, ysol + ep, delai, degats, coul, texte);
+// attirer les joueurs vers un point (aspiration, trou noir) : le joueur local seulement, les autres le sentent chez eux
+function attirer(x, y, force, dt) {
+  for (const j of M.joueurs) {
+    if (j.mort || j.distant || j.dashT > 0) continue;
+    const dx = x - j.x, dy = y - j.y, n = Math.hypot(dx, dy) || 1;
+    if (n < 30) continue;
+    const b = M.salle.bornes;
+    j.x = Math.max(b[0], Math.min(b[2], j.x + dx / n * force * dt));
+    j.y = Math.max(b[1], Math.min(b[3], j.y + dy / n * force * dt));
+  }
+}
+// un boss : le dessin HD s'il existe, sinon un héros fabriqué aux bonnes couleurs
+const boss = (ck, nom, vie, o = {}) => ajouterEnnemi({ type: 'boss', boss: true, ...dessin(ck), face: -1, vie: vieBoss(vie), entree: false, rayon: 44, nom, lourd: true, ...o });
+// les matelots-fusions
+const ennemi = (type, ck, o) => ajouterEnnemi({ type, ...dessin(ck), entree: true, ...o });
+const sabre = (x, y, o = {}) => ennemi('gangster', 'matelot_sabre', { x, y, couleur: '#b07aff', vie: 34, ...o });
+const canon = (x, y, o = {}) => ennemi('lanceur', 'matelot_canon', { x, y, couleur: '#f0a020', projForme: 'boulet', projCouleur: '#16141a', vie: 28, ...o });
+const costaud = (x, y, o = {}) => ennemi('costaud', 'matelot_costaud', { x, y, couleur: '#8a3ad0', vie: 110, ...o });
+const FABRIQUE = { s: sabre, c: canon, k: costaud };
+async function groupe($, v, ou, pause = 150) {
+  const l = [];
+  for (const [k, n] of Object.entries(v)) for (let i = 0; i < selonGroupe(n); i++) l.push(k);
+  for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+  for (const k of l) {
+    await $(quand(() => debout() < 8));
+    const [x, y] = ou(k); FABRIQUE[k](x, y); await $(attendre(pause));
+  }
+}
+const cote = c => () => {
+  const b = M.salle.bornes;
+  if (c === 'g') return [b[0], b[1] + 30 + Math.random() * (b[3] - b[1] - 30)];
+  if (c === 'd') return [b[2], b[1] + 30 + Math.random() * (b[3] - b[1] - 30)];
+  return [b[0] + 60 + Math.random() * (b[2] - b[0] - 120), b[1] - 10];
+};
+const bords = () => { const r = Math.random(); return r < .45 ? cote('d')() : r < .8 ? cote('g')() : cote('h')(); };
+// l'arrivée dans une salle de boss : le décor, Luminae, le boss, sa présentation
+async function arriver($, S, ck, nom, vie, intro, o = {}) {
+  const j = entrerSalle(S); objectif('');
+  const lu = appelerLuminae(j);
+  cine(true);
+  const e = boss(ck, nom, vie, { x: 640, y: Y(380), invuln: true, ...o });
+  e.ia = () => { };
+  await $(fondu(false));
+  titreSalle(S.titre, S.sous);
+  cadrePerso(e, 1.6, .8);
+  await $(parler(intro));
+  cadre(null); cine(false);
+  lacher(lu);
+  e.invuln = false;
+  M.boss = e;
+  return { j, lu, e };
+}
+// le boss est battu : il ne meurt pas (l'Hydre se bat jusqu'au bout, ch. 10), il s'enfuit
+async function battu($, e, lu, nom, lignes, fuite = 'Il s\'enfuit par un sas. On le reverra.') {
+  defaiteBoss(e, nom);
+  e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.invuln = true; e.forceFr = null; e.plancher = 0;
+  nettoyer(); figer(lu); barreBoss(null); M.boss = null; M.inverseFin = 0;
+  cine(true);
+  cadrePerso(e, 1.7, .8);
+  await $(parler(lignes));
+  M.flash = .7; M.flashCouleur = '#8a3ad0'; son('sixpaths');
+  onde(e.x, e.y, '#8a3ad0', 160, .5); eclat(e.x, e.y - 50, '#b07aff', 24, 320);
+  finir(e);
+  await $(parler([N(fuite)]));
+  cadre(null); cine(false);
+  lacher(lu);
+}
+async function sortieSalle($, texte) {
+  ouvrirSortie();
+  objectif(texte);
+  await $(sortir());
+  await $(fondu(true));
+}
+// la barre du boss, avec sa phase
+const barre = (e, nom, ph) => barreBoss(nom + (ph ? ' · ' + ph : ''), Math.max(0, e.vie / e.vieMax));
+
+// ---- L'OUVERTURE : le point violet sur la carte -------------------------------------------------
+async function ouverture($) {
+  prechargerHD(ORDRE);
+  const j = entrerSalle(SALLES.vaisseau_cine9);
+  cine(true);
+  ajouterPnj({ ...dessinCh('luminae'), x: j.x - 150, y: j.y, face: 1, nom: 'LUMINAE', couleurNom: '#f2d46a' });
+  cadre(j.x, j.y - 20, 1.45, .6);
+  await $(fondu(false));
+  await $(parler([
+    N('Le vaisseau file vers le point violet. Luminae pilote. Elle n\'a presque pas parlé depuis Forgotten World.'),
+    D('luminae', 'La station de l\'Hydre. Huit membres. Huit fusions. (elle serre le manche) Des vraies méchantes, a dit Pac-Mickelix.'),
+    L('heros', 'Tu veux qu\'on fasse demi-tour ?'),
+    D('luminae', 'Non. Je veux arriver avant qu\'ils sachent qu\'on vient.'),
+    N('Une secousse. Une deuxième. Une alarme rouge se met à tourner. Quelque chose vient de se coller à la coque. Quelque chose qui perce.'),
+    D('luminae', '…Trop tard. Ils savent.', { fx: 'choc' }),
+  ]));
+  M.flash = .8; M.flashCouleur = '#8a3ad0'; son('sixpaths');
+  await $(impact('À L\'ABORDAGE !', '#b07aff'));
+  await $(fondu(true));
+  cadre(null);
+}
+const dessinCh = ck => { try { if (hdPerso(ck)) return { ck, hd: null }; } catch (e) { } return { ck: null, hd: hdDe(SECOURS.naviraze) }; };
+
+// ---- SALLE 1 : LE HANGAR — ils abordent notre vaisseau -------------------------------------------
+async function hangar($) {
+  const S = SALLES.hangar;
+  ETAT(DHA).alarme = true;
+  const j = entrerSalle(S); objectif('');
+  const lu = appelerLuminae(j);
+  cine(true);
+  await $(fondu(false));
+  titreSalle(S.titre, S.sous);
+  cadre(760, 330, 1.35, .7);
+  await $(parler([
+    N('Le hangar. Le sas de droite est défoncé : un tube violet y est planté, comme une sangsue. Au bout du tube, des pas. Beaucoup de pas.'),
+    D('matelot', '(il sort du tube : un bras de brute, une tête de vieux marin, des coutures violettes partout) Ordre du capitaine ! On prend le vaisseau ! On prend la pilote !'),
+    D('luminae', 'La pilote vous dit bonsoir.'),
+  ]));
+  cadre(null); cine(false);
+  lacher(lu);
+  objectif('Repousse l\'abordage !');
+  await $(groupe($, { s: 4, c: 2 }, cote('d')));
+  await $(quand(() => debout() <= 2));
+  toast('Un costaud sort du tube : deux bras différents, aucune patience.', '#8a3ad0');
+  await $(groupe($, { k: 1, s: 3, c: 2 }, cote('d')));
+  await $(tousVaincus());
+  ETAT(DHA).alarme = false;
+  figer(lu);
+  await $(parler([
+    D('luminae', 'Leur tube est encore accroché. Il mène tout droit à la station.'),
+    L('heros', 'Alors on le prend dans l\'autre sens.'),
+  ]));
+  lacher(lu);
+  await $(sortieSalle($, 'Remonte le tube jusqu\'à la station ►'));
+}
+
+// ---- SALLE 2 : LE QUAI ----------------------------------------------------------------------------
+async function quai($) {
+  const S = SALLES.quai;
+  const j = entrerSalle(S); objectif('');
+  const lu = appelerLuminae(j);
+  cine(true);
+  await $(fondu(false));
+  titreSalle(S.titre, S.sous);
+  cadre(560, 200, 1.2, .5);
+  await $(parler([
+    N('Le tube débouche sur un quai suspendu dans le vide. Au fond, la station : une coque noire, immense, hérissée de canons. Sous la coque, une tête d\'hydre sculptée. Huit bouches.'),
+    D('luminae', 'Huit bouches. Une par membre. (elle plisse les yeux) Le neuvième morceau, au sommet, c\'est le pont. Le capitaine.'),
+  ]));
+  cadre(null); cine(false);
+  lacher(lu);
+  logoUmbra(480, 90, .4, .3);
+  objectif('Le quai grouille de matelots !');
+  await $(groupe($, { s: 4, c: 3 }, bords));
+  await $(quand(() => debout() <= 2));
+  await $(groupe($, { k: 2, c: 2, s: 2 }, bords));
+  await $(tousVaincus());
+  await $(sortieSalle($, 'Entre dans la station ►'));
+}
+
+// ---- SALLE 3 : LE BAR DES PIRATES — la bagarre, puis les rumeurs ---------------------------------
+async function bar_hydre($) {
+  const S = SALLES.bar_hydre;
+  const j = entrerSalle(S); objectif('');
+  const lu = appelerLuminae(j);
+  const barman = ajouterPnj({ ...dessin('barman'), x: 470, y: Y(320), face: 1, nom: 'LE BARMAN', couleurNom: '#c09070' });
+  cine(true);
+  await $(fondu(false));
+  titreSalle(S.titre, S.sous);
+  cadre(480, 320, 1.3, .7);
+  await $(parler([
+    N('Un bar. Du vrai bois, de la vraie fumée, un juke-box qui hoquette. Au mur, huit affiches « WANTED »… à l\'envers : ce sont eux qui recherchent. Ta tête est sur la neuvième.'),
+    D('barman', '(il essuie un verre, sans lever les yeux) On ne se bat pas dans mon bar.'),
+    D('matelot', '(il casse une chaise sur une table) MAIS SI.'),
+  ]));
+  cadre(null); cine(false);
+  lacher(lu);
+  barman.invuln = true;
+  objectif('BAGARRE GÉNÉRALE !');
+  toast('Les ombres au sol : une chaise va voler. Écarte-toi !', '#c09070');
+  let chaises = true;
+  const lancerChaises = async () => {
+    while (chaises) {
+      await $(attendre(1600));
+      if (!chaises || !M.controle) continue;
+      const q = auHasard(); if (!q) continue;
+      danger($, q.x + (Math.random() - .5) * 60, pied(q) + (Math.random() - .5) * 30, 46, 1.1, 8, '#c09070', 'CHAISE !');
+    }
+  };
+  lancerChaises().catch(() => { });
+  await $(groupe($, { s: 5, c: 2 }, bords));
+  await $(quand(() => debout() <= 2));
+  await $(groupe($, { k: 1, s: 3, c: 2 }, bords));
+  await $(tousVaincus());
+  chaises = false;
+  figer(lu);
+  await $(parler([
+    D('barman', '(il pose le verre) Bon. Maintenant que c\'est calme. Vous buvez quelque chose ? Les rumeurs, c\'est gratuit avec la boisson.'),
+  ]));
+  lacher(lu);
+  // LES RUMEURS : chacun raconte un membre de l'équipage
+  const RUMEURS = [
+    ['LE CUISTOT', 'Remingo ? Il grossit quand on le frappe. Plus tu tapes, plus il gonfle. Personne n\'a jamais tapé assez fort pour voir la fin.'],
+    ['LE DOC', 'Le doc vole dans sa capsule. Quand il opère, il faut des mains sûres : si tu trembles, ça BUZZE. Et ça fait mal.'],
+    ['LE CHARPENTIER', 'Le petit charpentier répare ses tourelles plus vite qu\'on les casse. Casse le marteau d\'abord. Enfin… casse les tourelles d\'abord.'],
+    ['LA NAVIGATRICE', 'Quand elle dit « recalcul de l\'itinéraire », tu ne sais plus où est ta gauche. Ne cours pas. Réfléchis.'],
+    ['LE CANONNIER', 'Le canonnier explose. Puis il revient. Il ment sur tout, sauf sur ça.'],
+    ['LE DRESSEUR', 'Kaibagrid a cinq cages. La dernière, personne ne l\'a jamais vue s\'ouvrir. Il dit qu\'elle contient un dieu.'],
+    ['LE SECOND', 'Rylo, trois sabres. Un dans la bouche. Quand il lève les mains au ciel, tu sors de la ligne. Tout de suite.'],
+    ['LE CAPITAINE', 'Le capitaine ? (il baisse la voix) Il sert le patron depuis le début. Et il rêve de sa place. Tout le monde le sait. Personne ne le dit.'],
+  ];
+  const assommes = RUMEURS.slice(0, 4).map((r, i) => {
+    const p = ajouterPnj({ ...dessin(['matelot_sabre', 'matelot_canon', 'matelot_costaud', 'matelot_sabre'][i]), x: 200 + i * 170, y: Y(470 + (i & 1) * 50), face: i & 1 ? -1 : 1, nom: 'MATELOT SONNÉ', couleurNom: '#b07aff' });
+    p.invite = 'ÉCOUTER'; p.dejaDit = false;
+    p.parler = async () => { await $(parler([D('matelot', '(il se frotte la tête) ' + r[1]), D('matelot', RUMEURS[i + 4][1])])); p.dejaDit = true; };
+    return p;
+  });
+  barman.invite = 'COMMANDER';
+  barman.parler = async () => { await $(parler([D('barman', 'Un lait-fraise pour la pilote, un jus de fricadelle pour toi. Et un conseil : l\'Hydre ne meurt pas. On coupe une tête, elle file se recoudre.')])); };
+  objectif('Écoute les rumeurs (facultatif) · puis les quartiers ►');
+  ouvrirSortie();
+  await $(sortir());
+  void assommes;
+  await $(fondu(true));
+}
+
+// ---- SALLE 4 : LA CUISINE — MAJIN REMINGO ---------------------------------------------------------
+async function cuisine($) {
+  const S = SALLES.cuisine;
+  const { lu, e } = await arriver($, S, 'majin_remingo', 'MAJIN REMINGO', 1000, [
+    N('Une cuisine énorme, des marmites qui fument toutes seules. Au milieu, une boule rose en tablier à carreaux, un gilet violet par-dessus. Sous sa toque, un rat tire sur une antenne.'),
+    D('remingo', '(il mâche) Mmh. Mmmh. Des invités ! (il mâche encore) Vous restez dîner ? Vous ÊTES le dîner.'),
+    D('luminae', 'Il… il parle la bouche pleine.'),
+    D('remingo', 'Toujours ! (il avale une louche entière) Le patron dit que je suis la meilleure fusion de la cuisine. Je mange tout ce qu\'on me donne. Même les coups. SURTOUT les coups.'),
+  ], { taille: 1, rayon: 46 });
+  objectif('Frappe Majin Remingo : il grossit à chaque coup… jusqu\'à éclater !');
+  let vieAvant = e.vie;
+  e.cd = 1.5; e.aspT = 0;
+  e.ia = (e, dt) => {
+    if (!M.controle || e.stun > 0) return;
+    // il grossit avec les coups reçus : la taille suit la vie perdue
+    const k = 1 - e.vie / e.vieMax;
+    e.taille = 1 + k * .6; e.rayon = 46 + k * 30;
+    if (e.vie < vieAvant - e.vieMax * .04) { vieAvant = e.vie; texteFlottant(e.x, e.y - 100 * e.taille, ['BLOUP !', 'GLOUP !', 'IL GONFLE !', 'MIAM ?'][Math.random() * 4 | 0], '#f0a0c0', 16); }
+    const lent = 1 - k * .55;
+    if (e.aspT > 0) {
+      // l'aspiration (Kirby) : il ouvre grand, tout glisse vers lui
+      e.aspT -= dt; e.dep = { x: 0, y: 0 }; e.forceFr = 'charge';
+      attirer(e.x, e.y, 150 + k * 60, dt);
+      for (const q of vivants()) if (Math.hypot(q.x - e.x, q.y - e.y) < e.rayon + 20 && (q.aspCd || 0) < M.temps) { q.aspCd = M.temps + .8; blesserJoueur(12, e, q); texteFlottant(q.x, q.y - 80, 'AVALÉ… RECRACHÉ !', '#f0a0c0', 16); }
+      if (e.aspT <= 0) e.forceFr = null;
+      return;
+    }
+    errer(e, 90 * lent, [200, 280, 760, 480]);
+    e.cd -= dt;
+    if (e.cd > 0) return;
+    const r = Math.random();
+    if (r < .3) {
+      // les plats lancés
+      e.cd = 1.6; eventail(e, 5 + Math.round(k * 4), .22, 280, { degats: 9, r: 11, forme: 'plat', couleur: ['#e05a2a', '#58c838', '#f0d020'][Math.random() * 3 | 0] });
+    } else if (r < .6) {
+      // le rayon bonbon : une bande qui transforme en gâteau (étourdi)
+      e.cd = 2.2; const q = cibleProche(e); if (!q) return;
+      texteFlottant(e.x, e.y - 110 * e.taille, 'RAYON BONBON !', '#ff7fd0', 18);
+      const y = pied(q);
+      bande($, Math.min(e.x, q.x) - 60, y - 22, Math.max(e.x, q.x) + 60, y + 22, 1.1, 8, '#ff7fd0', 'EN GÂTEAU !');
+      $(attendre(1100)).then(() => { for (const p of vivants()) if (Math.abs(pied(p) - y) < 30) p.stun = Math.max(p.stun, 1.2); }).catch(() => { });
+    } else {
+      // l'aspiration
+      e.cd = 3; e.aspT = 2.2 + k; texteFlottant(e.x, e.y - 110 * e.taille, 'ASPIRATIOOON !', '#f0a0c0', 20); son('sixpaths');
+      onde(e.x, e.y, '#f0a0c0', 220, .8);
+    }
+  };
+  e.plancher = e.vieMax * .04;
+  await $(quand(() => { barre(e, 'MAJIN REMINGO', e.vie < e.vieMax * .5 ? 'IL GONFLE' : ''); return e.vie <= e.vieMax * .04; }));
+  // IL ÉCLATE… en bonbons
+  e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.taille = 1.75;
+  ralenti(.25, 1200); M.flash = 1; M.flashCouleur = '#ff7fd0'; M.secousse = 20; son('special');
+  for (const c of ['#ff7fd0', '#f0d020', '#58c838', '#5ac8f0', '#f4f4f4']) eclat(e.x, e.y - 60, c, 30, 460);
+  onde(e.x, e.y, '#ff7fd0', 260, .7);
+  texteFlottant(e.x, e.y - 160, 'POP !!!', '#ff7fd0', 40, { pop: 2.4, vie: 1.6 });
+  e.taille = .8;
+  await $(attendre(700));
+  await $(battu($, e, lu, 'MAJIN REMINGO', [
+    N('Une pluie de bonbons retombe sur la cuisine. Au milieu, Remingo, tout petit, tout dégonflé. Le rat sur sa toque applaudit, puis se reprend.'),
+    D('remingo', '(il mâche un dernier bonbon) …C\'était bon, quand même. Vous reviendrez ? Pour le dessert ?'),
+    D('luminae', 'On repassera.'),
+  ], 'Remingo roule jusqu\'au vide-ordures et s\'y laisse tomber. « BON APPÉTIIIT ! »'));
+  await $(sortieSalle($, 'L\'infirmerie ►'));
+}
+
+// ---- SALLE 5 : L'INFIRMERIE — DR MARIEGGBOULER -----------------------------------------------------
+async function infirmerie($) {
+  const S = SALLES.infirmerie;
+  const { lu, e } = await arriver($, S, 'dr_marieggbouler', 'DR MARIEGGBOULER', 1050, [
+    N('Une infirmerie qui sent l\'éther et le plastique. Au mur, un patient géant en plateau de jeu, avec des trous à la place des organes. Une capsule volante descend du plafond. Dedans, un petit renne en blouse, un chapeau rose trop grand.'),
+    D('doc', 'Bonjour bonjour ! Je suis le docteur ! Le docteur, le docteur, LE DOCTEUR ! (son nez s\'allume) Diagnostic : vous êtes en trop bonne santé. Je vais arranger ça.'),
+    D('luminae', 'Il est… mignon ?'),
+    D('doc', 'MIGNON ?! (la capsule sort deux bras-pinces) Je suis un génie ! Le patron m\'a donné quatre têtes de savants. Je les ai toutes recousues MOI-MÊME !'),
+  ], { y: Y(330) });
+  objectif('Frappe la capsule ! Pendant l\'OPÉRATION, tiens-toi immobile sur les organes.');
+  e.cd = 1.4; let robots = 0;
+  const pilules = () => {
+    // trois colonnes de pilules qui tombent, en trois couleurs
+    const b = M.salle.bornes;
+    const xs = [0, 1, 2].map(() => b[0] + 80 + Math.random() * (b[2] - b[0] - 160));
+    const C3 = ['#e04040', '#f0d020', '#3a8ad0'];
+    xs.forEach((x, i) => bande($, x - 34, b[1] + 48, x + 34, b[3] + 48, 1.2, 9, C3[i], 'PILULE !'));
+  };
+  e.ia = (e, dt) => {
+    if (!M.controle || e.stun > 0) return;
+    errer(e, 120, [180, 230, 780, 420]);
+    e.cd -= dt;
+    if (e.cd > 0) return;
+    const r = Math.random();
+    if (r < .4) { e.cd = 1.8; pilules(); e.throwPoseT = .3; texteFlottant(e.x, e.y - 110, 'TRAITEMENT !', '#f0d020', 16); }
+    else if (r < .7 && robots < 3 && debout() < 4) {
+      e.cd = 2.2; robots++;
+      const rb = ajouterEnnemi({ type: 'robot', ...dessin('matelot_canon'), x: e.x, y: e.y + 40, couleur: '#d8263a', vie: 40, entree: true, projForme: 'energie', projCouleur: '#d8263a', nom: 'ROBOT' });
+      void rb; texteFlottant(e.x, e.y - 110, 'MES ROBOTS !', '#d8263a', 16);
+    } else { e.cd = 1.3; eventail(e, 3, .25, 320, { degats: 8, r: 9, forme: 'pilule', couleur: '#e04040', couleur2: '#f4f4f4' }); }
+  };
+  // L'OPÉRATION : deux fois dans le combat (à 70 % et à 40 %)
+  const operation = async () => {
+    e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.invuln = true; calmer();
+    toast('OPÉRATION ! Reste IMMOBILE sur un organe pour l\'extraire. Si tu bouges dessus : BZZZT !', '#e04080');
+    texteFlottant(e.x, e.y - 120, 'OPÉRATIIION !', '#e04080', 24, { pop: 1.8 });
+    const b = M.salle.bornes;
+    const ORG = ['CŒUR', 'OS', 'CERVEAU'].map((nom, i) => ({ nom, x: b[0] + 140 + i * ((b[2] - b[0] - 280) / 2), y: b[1] + 120 + (i % 2) * 120, t: 0, fait: false }));
+    const prop = ajouterProp({ x: 480, y: 0, brut: true, sol: true, dessiner(g, p, t) {
+      for (const o of ORG) {
+        if (o.fait) continue;
+        g.save();
+        g.globalAlpha = .5 + Math.sin(t * 6) * .15; g.strokeStyle = '#e04040'; g.lineWidth = 3;
+        g.beginPath(); g.ellipse(o.x, o.y + 48, 46, 20, 0, 0, Math.PI * 2); g.stroke();
+        g.globalAlpha = .9; g.fillStyle = '#f0e8d0'; g.beginPath(); g.ellipse(o.x, o.y + 48, 22, 10, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#e04080'; g.fillRect(o.x - 18, o.y + 44 - 30 * o.t, 36 * o.t, 6);
+        g.restore();
+      }
+    } });
+    const fini = await $(new Promise(res => {
+      const deb = M.temps;
+      const t = setInterval(() => {
+        for (const o of ORG) {
+          if (o.fait) continue;
+          for (const q of vivants()) {
+            const d = Math.hypot(q.x - o.x, q.y - o.y);
+            if (d < 46) {
+              if (q.moving || q.dashT > 0) {
+                if ((q.buzzCd || 0) < M.temps) { q.buzzCd = M.temps + .7; blesserJoueur(6, { x: o.x, y: o.y }, q); texteFlottant(q.x, q.y - 80, 'BZZZT !', '#e04040', 20); M.flash = .25; M.flashCouleur = '#e04040'; o.t = Math.max(0, o.t - .3); }
+              } else { o.t += .05 / 1.4; if (o.t >= 1) { o.fait = true; e.vie -= e.vieMax * .1; e.touchT = .3; son('coGain'); eclat(o.x, o.y - 20, '#e04080', 14, 260); texteFlottant(o.x, o.y - 70, o.nom + ' EXTRAIT !', '#f0e8d0', 18); texteFlottant(e.x, e.y - 120, 'AÏE AÏE AÏE !', '#e04080', 18); } }
+            }
+          }
+        }
+        if (ORG.every(o => o.fait) || M.temps - deb > 16) { clearInterval(t); res(ORG.filter(o => o.fait).length); }
+      }, 50);
+    }));
+    retirer(prop);
+    if (fini < 3) texteFlottant(e.x, e.y - 120, 'TEMPS ÉCOULÉ ! RECOUSU !', '#e04080', 18);
+    e.invuln = false;
+  };
+  const combat = e.ia;
+  await $(quand(() => { barre(e, 'DR MARIEGGBOULER'); return e.vie <= e.vieMax * .7; }));
+  phaseBoss(e, 'OPÉRATION !');
+  await operation(); e.ia = combat;
+  await $(quand(() => { barre(e, 'DR MARIEGGBOULER'); return e.vie <= e.vieMax * .4; }));
+  phaseBoss(e, 'DEUXIÈME OPÉRATION !');
+  await operation(); e.ia = combat; e.cd = .8;
+  e.plancher = e.vieMax * .05;
+  await $(quand(() => { barre(e, 'DR MARIEGGBOULER', 'URGENCES'); return e.vie <= e.vieMax * .05; }));
+  await $(battu($, e, lu, 'DR MARIEGGBOULER', [
+    N('La capsule fume, se pose de travers. Le petit renne en sort, le chapeau sur les yeux, et se met à se bander lui-même avec beaucoup trop de bandages.'),
+    D('doc', 'Je… je vais très bien ! Diagnostic : défaite temporaire ! (il renifle) Le patron va me recoudre. Il recoud toujours.'),
+    D('luminae', '(doucement) Et si tu ne voulais pas être recousu ?'),
+    D('doc', '…Ce n\'est pas au patient de choisir. C\'est ce qu\'on m\'a appris. (il remonte dans sa capsule)'),
+  ], 'La capsule s\'envole par une trappe du plafond, en zigzag, toutes sirènes hurlantes.'));
+  await $(sortieSalle($, 'L\'atelier ►'));
+}
+
+// ---- SALLE 6 : L'ATELIER — TORBJARIO FÉLISTEVE ------------------------------------------------------
+async function atelier($) {
+  const S = SALLES.atelier;
+  const { lu, e } = await arriver($, S, 'torbjario_felisteve', 'TORBJARIO FÉLISTEVE', 950, [
+    N('Un atelier-forge. Des blocs cubiques empilés partout, des étincelles, une enclume qui chante. Derrière, un petit bonhomme trapu, une barbe rousse tressée jusqu\'aux genoux, une casquette rouge. Il martèle sans lever la tête.'),
+    D('torb', 'J\'vous entends. J\'vous ai entendus depuis le quai. (CLANG) Vous cassez tout, partout. Moi, je répare. Tout. Partout.'),
+    D('torb', '(il lève enfin les yeux, et un marteau doré) Mais vous, j\'vais pas vous réparer. J\'vais vous CONSTRUIRE une tombe. Belle. Solide. Carrée.'),
+  ], { x: 700 });
+  objectif('Casse ses tourelles, puis frappe Torbjario !');
+  toast('Il RÉPARE ses tourelles au marteau doré : détruis-les vite !', '#d8263a');
+  const tourelles = [];
+  const poser = (x, y) => {
+    const t = ajouterEnnemi({ type: 'robot', ...dessin('matelot_canon'), x, y, couleur: '#d8263a', vie: 60, entree: true, nom: 'TOURELLE', projForme: 'boulet', projCouleur: '#16141a', taille: .8 });
+    t.ia = (t, dt) => { t.dep = { x: 0, y: 0 }; t.tirT = (t.tirT || 1.2) - dt; const q = cibleProche(t); if (!q) return; t.face = q.x >= t.x ? 1 : -1; if (t.tirT <= 0 && M.controle) { t.tirT = 1.4; eventail(t, 1, 0, 360, { degats: 7, r: 9, forme: 'boulet' }); } };
+    tourelles.push(t); onde(x, y, '#d8263a', 60, .4); texteFlottant(x, y - 70, 'TOURELLE !', '#d8263a', 14);
+    return t;
+  };
+  e.cd = 1.2; e.sautT = 0;
+  e.ia = (e, dt) => {
+    if (!M.controle || e.stun > 0) return;
+    if (e.sautT > 0) { e.sautT -= dt; e.dep = { x: 0, y: 0 }; return; }
+    // il répare la tourelle la plus abîmée à portée
+    const abimee = tourelles.filter(t => !t.mort && t.vie < t.vieMax).sort((a, b) => a.vie / a.vieMax - b.vie / b.vieMax)[0];
+    if (abimee && Math.hypot(abimee.x - e.x, abimee.y - e.y) < 110 && (e.repT || 0) < M.temps) {
+      e.repT = M.temps + 1; abimee.vie = Math.min(abimee.vieMax, abimee.vie + abimee.vieMax * .35); e.throwPoseT = .3;
+      eclat(abimee.x, abimee.y - 30, '#ffd83a', 10, 200); texteFlottant(abimee.x, abimee.y - 70, 'RÉPARÉ !', '#ffd83a', 14); son('coGain');
+    }
+    if (abimee) { const dx = abimee.x - e.x, dy = abimee.y - e.y, n = Math.hypot(dx, dy) || 1; e.dep = n > 80 ? { x: dx / n * 150, y: dy / n * 150 } : { x: 0, y: 0 }; e.face = dx >= 0 ? 1 : -1; }
+    else errer(e, 130, [200, 260, 780, 480]);
+    e.cd -= dt;
+    if (e.cd > 0) return;
+    const r = Math.random(), vivantes = tourelles.filter(t => !t.mort).length;
+    if (r < .3 && vivantes < 3) { e.cd = 2.6; poser(e.x + (Math.random() - .5) * 200, Math.max(M.salle.bornes[1] + 20, Math.min(M.salle.bornes[3] - 20, e.y + (Math.random() - .5) * 120))); e.throwPoseT = .3; }
+    else if (r < .6) {
+      // le mur de blocs : une rangée de cubes tombe et reste un moment
+      e.cd = 2.4; const q = cibleProche(e); if (!q) return;
+      texteFlottant(e.x, e.y - 90, 'MUR !', '#8a6a3a', 18);
+      const y0 = pied(q) - 20, x0 = Math.max(M.salle.bornes[0], q.x - 120), x1 = Math.min(M.salle.bornes[2], q.x + 120);
+      bande($, x0, y0, x1, y0 + 40, 1, 10, '#8a6a3a', 'BLOCS !');
+      $(attendre(1000)).then(() => {
+        const mur = [x0, y0 - 48, x1, y0 - 8];
+        M.salle.murs = [...(M.salle.murs || []), mur];
+        const pr = ajouterProp({ x: (x0 + x1) / 2, y: y0 - 8, brut: true, dessiner(g) { for (let x = x0; x < x1; x += 40) { g.fillStyle = '#5a3a1a'; g.fillRect(x, y0 - 2, 40, 42); g.fillStyle = '#58a838'; g.fillRect(x, y0 - 2, 40, 10); g.fillStyle = '#3a2410'; g.fillRect(x + 6, y0 + 16, 6, 6); g.fillRect(x + 24, y0 + 26, 6, 6); } } });
+        $(attendre(5000)).then(() => { retirer(pr); M.salle.murs = (M.salle.murs || []).filter(m => m !== mur); }).catch(() => { });
+      }).catch(() => { });
+    } else {
+      // le saut-écrasement : il saute, l'ombre suit, il retombe
+      e.cd = 2.2; const q = cibleProche(e); if (!q) return;
+      e.sautT = 1.2; e.invisible = true; texteFlottant(e.x, e.y - 90, 'HOP !', '#d8263a', 20); son('dash');
+      danger($, q.x, pied(q), 70, 1.1, 16, '#d8263a', 'BAM !');
+      const cx = q.x, cy = q.y;
+      $(attendre(1100)).then(() => { e.x = cx; e.y = cy; e.invisible = false; M.secousse = 12; }).catch(() => { });
+    }
+  };
+  poser(260, Y(330)); poser(260, Y(520));
+  e.plancher = e.vieMax * .05;
+  await $(quand(() => { barre(e, 'TORBJARIO FÉLISTEVE', tourelles.some(t => !t.mort) ? 'TOURELLES' : ''); return e.vie <= e.vieMax * .05; }));
+  e.invisible = false;
+  await $(battu($, e, lu, 'TORBJARIO FÉLISTEVE', [
+    N('Le marteau doré roule par terre. Torbjario s\'assoit sur son enclume, la barbe en bataille.'),
+    D('torb', 'Pfff. Bon boulot. Vraiment. (il ramasse un bloc cassé, le tourne) Tu sais ce que je construisais, avant ? Des maisons. Des petites. Carrées. Pour les gens.'),
+    D('torb', 'Le patron m\'a dit : « Construis-moi des canons. » J\'ai construit des canons. (il hausse les épaules) Un ouvrier, ça construit ce qu\'on lui dit.'),
+  ], 'Il tape trois fois sur le sol avec son marteau. Une trappe s\'ouvre. Il saute dedans, façon plombier.'));
+  await $(sortieSalle($, 'La salle des cartes ►'));
+}
+
+// ---- SALLE 7 : LA SALLE DES CARTES — NAVIRAZE -------------------------------------------------------
+async function cartes($) {
+  const S = SALLES.cartes;
+  const { lu, e } = await arriver($, S, 'naviraze', 'NAVIRAZE', 1000, [
+    N('Une salle de navigation. Au centre, une table-carte où flottent des mondes en hologramme. Une fille aux longs cheveux orange y fait tourner un bâton. Une petite bulle bleue souriante flotte à côté d\'elle. Et une fée.'),
+    D('navi', 'Dans deux cents mètres, tournez à droite. (sourire) Puis tombez dans le vide. Vous êtes arrivés à destination.'),
+    D('fricadelle', '(grésillement de la radio) …Ch\'te connais, ti, toi. Ch\'te connais, cha voix… (la radio coupe)'),
+    D('navi', '(une seconde de silence) Recalcul de l\'itinéraire.'),
+  ], { x: 640 });
+  objectif('Frappe Naviraze ! Pendant le « RECALCUL », tes commandes sont à l\'envers.');
+  e.cd = 1.4;
+  let fee = null;
+  e.ia = (e, dt) => {
+    if (!M.controle || e.stun > 0) return;
+    errer(e, 150, [200, 260, 780, 480]);
+    e.cd -= dt;
+    if (e.cd > 0) return;
+    const r = Math.random(), rage = e.vie < e.vieMax * .5;
+    if (r < .28 && performance.now() > (M.inverseFin || 0) + 3000) {
+      // RECALCUL : les commandes à l'envers
+      e.cd = 2; texteFlottant(e.x, e.y - 110, 'RECALCUL DE L\'ITINÉRAIRE…', '#5ac8f0', 18, { pop: 1.5 });
+      toast('RECALCUL ! Gauche ↔ droite, haut ↔ bas !', '#5ac8f0');
+      $(attendre(900)).then(() => { M.inverseFin = performance.now() + (rage ? 5000 : 4000); M.flash = .3; M.flashCouleur = '#5ac8f0'; son('sixpaths'); }).catch(() => { });
+    } else if (r < .55) {
+      // éclairs (le bâton) : sur chaque joueur
+      e.cd = 1.8; e.throwPoseT = .3; texteFlottant(e.x, e.y - 110, 'CLIMAT-TACT !', '#ffe060', 16);
+      for (const q of vivants()) danger($, q.x, pied(q), 52, 1.1, 12, '#ffe060', 'ZAP !');
+    } else if (r < .78) {
+      // murs-cartes : la carte se referme sur la salle
+      e.cd = 3; texteFlottant(e.x, e.y - 110, 'CARTE ! CARTE !', '#f0e8d0', 18);
+      const b = M.salle.bornes, ep = rage ? 240 : 180;
+      bande($, b[0] - 10, b[1] + 48, b[0] + ep, b[3] + 48, 1.2, 14, '#c8a060', 'CARTE !');
+      bande($, b[2] - ep, b[1] + 48, b[2] + 10, b[3] + 48, 1.2, 14, '#c8a060', 'CARTE !');
+    } else if (!fee) {
+      // la fée : elle colle à un joueur et lui brouille la vue
+      e.cd = 2; const q = auHasard(); if (!q) return;
+      texteFlottant(q.x, q.y - 100, 'HEY ! LISTEN !', '#9fe8ff', 20, { pop: 1.6 });
+      const fin = M.temps + 5;
+      fee = ajouterProp({ x: 0, y: 0, brut: true, dessiner(g, p, t) {
+        if (M.temps > fin || q.mort) { retirer(fee); fee = null; return; }
+        const x = q.x + Math.cos(t * 5) * 22, y = q.y - 60 + Math.sin(t * 7) * 12;
+        const gr = g.createRadialGradient(x, y, 4, x, y, 170);
+        gr.addColorStop(0, 'rgba(220,250,255,.95)'); gr.addColorStop(.35, 'rgba(160,230,255,.55)'); gr.addColorStop(1, 'rgba(160,230,255,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, 170, 0, Math.PI * 2); g.fill();
+      } });
+    } else { e.cd = 1.2; eventail(e, rage ? 5 : 3, .3, 320, { degats: 8, r: 9, forme: 'carte', couleur: '#f0e8d0' }); }
+  };
+  await $(quand(() => { barre(e, 'NAVIRAZE', performance.now() < (M.inverseFin || 0) ? 'RECALCUL' : ''); return e.vie <= e.vieMax * .5; }));
+  phaseBoss(e, 'NOUVEL ITINÉRAIRE !');
+  e.plancher = e.vieMax * .05;
+  await $(quand(() => { barre(e, 'NAVIRAZE', performance.now() < (M.inverseFin || 0) ? 'RECALCUL' : 'ITINÉRAIRE BIS'); return e.vie <= e.vieMax * .05; }));
+  M.inverseFin = 0;
+  await $(battu($, e, lu, 'NAVIRAZE', [
+    N('Les hologrammes de la table s\'éteignent un par un. Naviraze tient encore son bâton, mais la bulle bleue a l\'air inquiète.'),
+    D('navi', 'Vous avez quitté l\'itinéraire. (elle rit, un peu) Personne ne quitte jamais l\'itinéraire.'),
+    D('luminae', 'Le tien, c\'est qui qui l\'a tracé ?'),
+    D('navi', '…Lui. Toujours lui. Destination finale : là où il veut. (elle frappe la table : une carte s\'ouvre sous ses pieds) Bonne route.'),
+  ], 'Elle tombe à travers la carte comme à travers une trappe. La bulle bleue la suit en disant « recalcul ».'));
+  await $(sortieSalle($, 'L\'arsenal ►'));
+}
+
+// ---- SALLE 8 : L'ARSENAL — BOMB-USOPRAT ------------------------------------------------------------
+async function arsenal($) {
+  const S = SALLES.arsenal;
+  const { lu, e } = await arriver($, S, 'bomb_usoprat', 'BOMB-USOPRAT', 1000, [
+    N('L\'arsenal. Des caisses de poudre jusqu\'au plafond, des boulets en pyramide, et un grand maigre aux cheveux en flammes perché sur un canon. Un pneu dans le dos. Une visière ronde sur les yeux. Un nez en patate.'),
+    D('usoprat', 'HÉ HÉ HÉ ! Le grand capitaine Usoprat ! Huit mille hommes sous mes ordres ! (il en manque un peu) …Ils sont en pause. Huit mille bombes, par contre, ça, c\'est vrai.'),
+    D('usoprat', '(il allume une mèche avec ses cheveux) Celle-là, je ne mens pas. Elle va faire BOUM.'),
+  ], { x: 680 });
+  objectif('Frappe Bomb-Usoprat ! Les bombes explosent EN CROIX.');
+  const croix = (x, y) => {
+    // une bombe façon Bomberman : elle explose en croix (une bande horizontale, une verticale)
+    const b = M.salle.bornes, ys = y + 48;
+    const prop = ajouterProp({ x, y, brut: true, dessiner(g, p, t) { FORMES_PROJ.boulet(g, { x, y: y + 30 }, t); } });
+    bande($, b[0] - 20, ys - 18, b[2] + 20, ys + 18, 1.6, 12, '#ff6a1a', '');
+    bande($, x - 22, b[1] + 48, x + 22, b[3] + 48, 1.6, 12, '#ff6a1a', 'BOUM !');
+    $(attendre(1600)).then(() => retirer(prop)).catch(() => { });
+  };
+  e.cd = 1.3;
+  e.ia = (e, dt) => {
+    if (!M.controle || e.stun > 0) return;
+    errer(e, 140, [200, 260, 780, 480]);
+    e.cd -= dt;
+    if (e.cd > 0) return;
+    const r = Math.random(), rage = e.vie < e.vieMax * .5;
+    if (r < .45) {
+      e.cd = rage ? 1.6 : 2.1; e.throwPoseT = .3;
+      const q = cibleProche(e); if (!q) return;
+      croix(q.x + (Math.random() - .5) * 60, q.y);
+      if (rage) croix(200 + Math.random() * 560, M.salle.bornes[1] + 40 + Math.random() * 200);
+    } else if (r < .75) {
+      // le pneu roulant : gros, il rebondit sur les murs
+      e.cd = 2.4; texteFlottant(e.x, e.y - 110, 'PNEU-BOUM !', '#f0a020', 18); son('dash');
+      const q = cibleProche(e); if (!q) return;
+      const dx = q.x - e.x, dy = q.y - e.y, n = Math.hypot(dx, dy) || 1;
+      const p = tirEnnemi({ x: e.x, y: e.y - 20, vx: dx / n * 330, vy: dy / n * 330, degats: 16, r: 22, vie: 4, couleur: '#2a2a2a', forme: 'energie' });
+      p.rebond = 3;
+      const t0 = M.temps;
+      const suivi = setInterval(() => {
+        const b = M.salle.bornes;
+        if (p.mort || M.temps - t0 > 4) { clearInterval(suivi); if (!p.mort) { p.mort = true; } danger($, p.x, p.y + 48, 80, .01, 14, '#ff6a1a', 'BOUM !'); return; }
+        if (p.x < b[0] || p.x > b[2]) p.vx *= -1;
+        if (p.y < b[1] - 40 || p.y > b[3]) p.vy *= -1;
+      }, 50);
+    } else { e.cd = 1.2; eventail(e, rage ? 5 : 3, .28, 300, { degats: 8, r: 10, forme: 'boulet' }); }
+  };
+  // IL EXPLOSE ET REVIENT : à 66 % et à 33 %
+  const explose = async () => {
+    const ia = e.ia; e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.invuln = true;
+    texteFlottant(e.x, e.y - 120, '3… 2… 1…', '#ff6a1a', 24, { pop: 1.6 });
+    danger($, e.x, e.y + 48, 170, 1.5, 22, '#ff6a1a', 'KABOUUUM !');
+    await $(attendre(1500));
+    M.flash = .9; M.flashCouleur = '#ff6a1a'; M.secousse = 22;
+    for (const c of ['#ff6a1a', '#ffd83a', '#2a2a2a']) eclat(e.x, e.y - 40, c, 26, 420);
+    e.invisible = true;
+    await $(attendre(1800));
+    const b = M.salle.bornes;
+    e.x = b[0] + 100 + Math.random() * (b[2] - b[0] - 200); e.y = b[1] + 60 + Math.random() * (b[3] - b[1] - 120);
+    e.invisible = false; e.invuln = false; onde(e.x, e.y, '#f0a020', 90, .4);
+    texteFlottant(e.x, e.y - 120, 'MÊME PAS MAL ! (menteur)', '#f0a020', 18);
+    e.ia = ia;
+  };
+  await $(quand(() => { barre(e, 'BOMB-USOPRAT'); return e.vie <= e.vieMax * .66; }));
+  phaseBoss(e, 'IL VA EXPLOSER !'); await explose();
+  await $(quand(() => { barre(e, 'BOMB-USOPRAT'); return e.vie <= e.vieMax * .33; }));
+  phaseBoss(e, 'ENCORE ?!'); await explose();
+  e.plancher = e.vieMax * .05;
+  await $(quand(() => { barre(e, 'BOMB-USOPRAT', 'MÈCHE COURTE'); return e.vie <= e.vieMax * .05; }));
+  await $(battu($, e, lu, 'BOMB-USOPRAT', [
+    N('Usoprat est coincé tête la première dans son propre canon. Seules ses jambes dépassent. L\'une d\'elles est un tuyau.'),
+    D('usoprat', '(voix étouffée) J\'AI FAIT EXPRÈS ! C\'est une technique secrète ! La technique du… du canon… du canon qui gagne !'),
+    D('luminae', 'Tu mens.'),
+    D('usoprat', 'Je mens TOUJOURS ! (silence) …Sauf quand je dis que j\'ai peur du capitaine. Ça, c\'est vrai.'),
+  ], 'Une mèche s\'allume dans le canon. BOUM. Usoprat part en orbite par un hublot, en hurlant « J\'AI FAIT EXPRÈÈÈS ! »'));
+  donner(M.joueur, { credits: 40 });
+  await $(sortieSalle($, 'La ménagerie ►'));
+}
+
+// ---- SALLE 9 : LA MÉNAGERIE — KAIBAGRID ROCKETMONSTER ET SES CINQ MONSTRES -------------------------
+const MONSTRES = [
+  { ck: 'pikuriffleur', nom: 'PIKURIFFLEUR', vie: 160, taille: 1, coul: '#f8d838', seuil: .8 },
+  { ck: 'monstre_lucario', nom: 'LUCATIGRE CELTIQUE', vie: 260, taille: 1, coul: '#3a5ad0', seuil: .6 },
+  { ck: 'monstre_mewtwo', nom: 'MEWNARGA DÉTRAQUEUR', vie: 340, taille: 1, coul: '#b07aff', seuil: .4 },
+  { ck: 'monstre_rayquaza', nom: 'RAYLAGISLIFER', vie: 420, taille: 1, coul: '#2a8a4a', seuil: .2 },
+  { ck: 'monstre_exodia', nom: 'EXODIA DRAGON SUPRÊME', vie: 560, taille: 1, coul: '#f0c020', seuil: 0 },
+];
+function iaMonstre(m, i) {
+  m.cd = 1;
+  return (m, dt) => {
+    if (!M.controle || m.stun > 0) return;
+    m.cd -= dt;
+    const q = cibleProche(m); if (!q) return;
+    const dx = q.x - m.x, dy = q.y - m.y, n = Math.hypot(dx, dy) || 1;
+    m.face = dx >= 0 ? 1 : -1;
+    if (i === 0) {
+      // le petit : il court partout, vole tes pièces et lâche des étincelles
+      m.dep = { x: dx / n * 230 + Math.sin(M.temps * 6) * 120, y: dy / n * 230 + Math.cos(M.temps * 5) * 80 };
+      if (n < 50 && (q.voleCd || 0) < M.temps) { q.voleCd = M.temps + 1.5; blesserJoueur(6, m, q); texteFlottant(q.x, q.y - 80, 'VOLÉ ! (une pièce)', '#f8d838', 16); }
+      if (m.cd <= 0) { m.cd = 1.6; eventail(m, 6, 1.05, 240, { degats: 6, r: 8, forme: 'energie', couleur: '#f8d838' }); texteFlottant(m.x, m.y - 60, 'PIKU-PIKU !', '#f8d838', 14); }
+    } else if (i === 1) {
+      // rapide, corps à corps : il charge
+      if (m.chargeT > 0) { m.chargeT -= dt; return; }
+      m.dep = n > 90 ? { x: dx / n * 160, y: dy / n * 160 } : { x: 0, y: 0 };
+      if (m.cd <= 0) {
+        m.cd = 1.8; m.chargeT = .5; texteFlottant(m.x, m.y - 90, 'AURA-GRIFFE !', '#3a5ad0', 16);
+        $glob.then(() => { }).catch(() => { });
+        m.dep = { x: dx / n * 520, y: dy / n * 520 }; m.forceFr = 'dash';
+        setTimeout(() => { m.forceFr = null; }, 500);
+        if (Math.random() < .5) eventail(m, 1, 0, 420, { degats: 10, r: 14, forme: 'energie', couleur: '#5a8aff' });
+      }
+    } else if (i === 2) {
+      // télékinésie : il se téléporte et lance des boules d'ombre
+      m.dep = { x: 0, y: 0 };
+      if (m.cd <= 0) {
+        m.cd = 1.6;
+        if (Math.random() < .4) { const b = M.salle.bornes; eclat(m.x, m.y - 40, '#b07aff', 14, 240); m.x = b[0] + 80 + Math.random() * (b[2] - b[0] - 160); m.y = b[1] + 40 + Math.random() * (b[3] - b[1] - 80); onde(m.x, m.y, '#b07aff', 70, .3); }
+        else eventail(m, 5, .2, 300, { degats: 9, r: 11, forme: 'energie', couleur: '#8a3ad0' });
+      }
+    } else if (i === 3) {
+      // le serpent du ciel : il traverse la salle en vagues
+      errer(m, 170, [160, 240, 800, 480]);
+      if (m.cd <= 0) {
+        m.cd = 2.2; texteFlottant(m.x, m.y - 110, 'TEMPÊTE !', '#2a8a4a', 18);
+        const y = pied(q);
+        rayonG(y, 26, 1.2, 14, '#58e878', 'FOUDRE !');
+        if (Math.random() < .5) rayonG(y + (Math.random() < .5 ? -90 : 90), 26, 1.4, 12, '#58e878', '');
+      }
+    } else {
+      // le dernier : immobile, trois têtes, trois souffles ; puis l'OBLITÉRATION
+      m.dep = { x: (480 - m.x) * 2, y: (Y(330) - m.y) * 2 };
+      if (m.cd <= 0) {
+        if (Math.random() < .25) {
+          m.cd = 4; texteFlottant(m.x, m.y - 150, 'OBLITÉRATION INTERDITE !', '#f0c020', 22, { pop: 1.8 });
+          toast('Cours dans un des COINS dorés !', '#f0c020');
+          const b = M.salle.bornes;
+          const sauf = [[b[0] + 70, b[3] - 40], [b[2] - 70, b[3] - 40]];
+          const p = ajouterProp({ x: 0, y: 0, brut: true, sol: true, dessiner(g, pp, t) { for (const [x, y] of sauf) { g.save(); g.globalAlpha = .45 + Math.sin(t * 10) * .2; g.fillStyle = '#ffd83a'; g.beginPath(); g.ellipse(x, y + 48, 60, 24, 0, 0, Math.PI * 2); g.fill(); g.restore(); } } });
+          setTimeout(() => {
+            retirer(p); M.flash = 1; M.flashCouleur = '#f0c020'; M.secousse = 24; son('special');
+            for (const j of vivants()) if (!sauf.some(([x, y]) => Math.hypot(j.x - x, j.y - y) < 70)) blesserJoueur(26, m, j);
+          }, 2600);
+        } else {
+          m.cd = 2; m.throwPoseT = .4; texteFlottant(m.x, m.y - 140, 'TRIPLE SOUFFLE !', '#5ac8f0', 18);
+          for (const q2 of vivants()) rayonG(pied(q2), 24, 1.2, 12, '#5ac8f0', '');
+        }
+      }
+    }
+  };
+}
+let $glob = Promise.resolve();
+let rayonG = () => { };
+async function menagerie($) {
+  const S = SALLES.menagerie;
+  rayonG = (y, ep, d, deg, c, t) => rayon($, y, ep, d, deg, c, t);
+  const { lu, e } = await arriver($, S, 'kaibagrid_rocketmonster', 'KAIBAGRID ROCKETMONSTER', 1100, [
+    N('La ménagerie. Des cages vides, du foin, des griffures jusqu\'au plafond. Un grand homme mince en long manteau blanc attend au milieu, le menton levé. Un bébé monstre orange gigote sur son épaule.'),
+    D('kaiba', 'Préparez-vous aux ennuis ! Et plutôt deux fois qu\'une ! Afin de préserver le monde de la dévastation, afin de rallier tous les peuples à notre na—'),
+    L('heros', 'On a compris.'),
+    D('kaiba', '…JE N\'AVAIS PAS FINI ! (son manteau claque) Peu importe. Vous allez affronter ma collection. Cinq cages. Cinq fusions. La cinquième… vous ne la verrez pas. Vous serez partis avant.'),
+  ], { x: 720 });
+  objectif('Bats ses monstres ! Entre deux cages, frappe Kaibagrid.');
+  e.cd = 1.5; let monstre = null, idx = 0;
+  const lancerCage = async () => {
+    const def = MONSTRES[idx];
+    e.invuln = true; e.throwPoseT = .4;
+    texteFlottant(e.x, e.y - 120, 'GO, ' + def.nom + ' !', def.coul, 20, { pop: 1.6 });
+    const q = cibleProche(e) || M.joueur;
+    const cx = (e.x + q.x) / 2, cy = (e.y + q.y) / 2;
+    const p = tirEnnemi({ x: e.x, y: e.y - 30, vx: (cx - e.x) * 1.6, vy: (cy - e.y) * 1.6, degats: 0, r: 12, vie: .6, couleur: '#8a3ad0', forme: 'energie' });
+    void p;
+    await $(attendre(650));
+    M.flash = .5; M.flashCouleur = def.coul; son('sixpaths'); onde(cx, cy, def.coul, 120, .5); eclat(cx, cy - 30, def.coul, 20, 300);
+    monstre = ajouterEnnemi({ type: 'boss', ...dessin(def.ck), x: cx, y: cy, face: -1, vie: vieBoss(def.vie), entree: false, rayon: [22, 32, 40, 48, 64][idx], taille: def.taille, nom: def.nom, couleur: def.coul, lourd: idx >= 3 });
+    monstre.ia = iaMonstre(monstre, idx);
+    monstre.defIdx = idx;
+  };
+  e.ia = (e, dt) => {
+    if (!M.controle || e.stun > 0) return;
+    errer(e, 110, [560, 260, 840, 480]);
+    e.cd -= dt;
+    if (e.cd > 0) return;
+    e.cd = monstre && !monstre.mort ? 2.6 : 1.6;
+    eventail(e, 3, .3, 300, { degats: 7, r: 10, forme: 'carte', couleur: '#f0e8d0' });
+  };
+  let capture = false;
+  for (idx = 0; idx < MONSTRES.length; idx++) {
+    const def = MONSTRES[idx];
+    await lancerCage();
+    if (idx === 0) monstre.plancher = monstre.vieMax * .1;
+    await $(quand(() => { barreBoss(def.nom, Math.max(0, monstre.vie / monstre.vieMax)); return monstre.mort || (idx === 0 && monstre.vie <= monstre.vieMax * .1); }));
+    if (idx === 0 && !monstre.mort) {
+      // PIKURIFFLEUR : on ne le tue pas, il se rend… et nous choisit
+      monstre.ia = () => { }; monstre.dep = { x: 0, y: 0 }; monstre.invuln = true;
+      cine(true); cadrePerso(monstre, 1.9, .8);
+      await $(parler([
+        N('Le petit monstre s\'arrête net. Il regarde Kaibagrid, puis toi. Il crache une pièce à tes pieds. Une pièce à toi, volée tout à l\'heure.'),
+        D('kaiba', 'PIKURIFFLEUR ! Reviens dans ta cage !'),
+        N('Pikuriffleur saute dans ton sac. Il n\'en ressortira pas.', { fx: 'coeur' }),
+      ]));
+      cadre(null); cine(false);
+      finir(monstre); capture = true;
+      if (C.partie) C.partie.pikuriffleur = true;
+      toast('PIKURIFFLEUR REJOINT LE VAISSEAU (il vole des pièces à l\'équipage).', '#f8d838');
+    }
+    nettoyer();
+    if (idx < MONSTRES.length - 1) {
+      // la fenêtre : Kaibagrid est à découvert jusqu'au prochain seuil
+      e.invuln = false;
+      objectif('Kaibagrid est à découvert : FRAPPE-LE !');
+      texteFlottant(e.x, e.y - 120, 'IMPOSSIBLE !', '#e8e8f0', 18);
+      const seuil = e.vieMax * MONSTRES[idx].seuil;
+      e.vie = Math.max(e.vie, seuil + 1); e.plancher = seuil;
+      await $(quand(() => { barre(e, 'KAIBAGRID ROCKETMONSTER', 'CAGE ' + (idx + 2) + '/5'); return e.vie <= seuil; }));
+      objectif('Bats ses monstres ! Entre deux cages, frappe Kaibagrid.');
+    }
+  }
+  // la cinquième est tombée : il n'a plus rien
+  e.invuln = false;
+  phaseBoss(e, 'PLUS DE CAGES !');
+  objectif('Kaibagrid n\'a plus de monstres. Finis-le !');
+  e.plancher = e.vieMax * .04;
+  e.vie = Math.min(e.vie, e.vieMax * .2);
+  await $(quand(() => { barre(e, 'KAIBAGRID ROCKETMONSTER', 'SANS CARTES'); return e.vie <= e.vieMax * .04; }));
+  void capture;
+  await $(battu($, e, lu, 'KAIBAGRID ROCKETMONSTER', [
+    N('Kaibagrid tombe à genoux, le manteau en tas autour de lui. Le bébé monstre lui lèche la joue.'),
+    D('kaiba', 'Mon… mon dragon. Mon dieu de la dernière cage. Battu. Par un frisbee. (il serre le poing) C\'est… c\'est une erreur de règlement.'),
+    D('kaiba', '(plus bas, au bébé monstre) Ça va, toi ? Oui. Oui, ça va. Personne ne t\'a fait mal.'),
+  ], 'Il siffle. Le plafond s\'ouvre : un monstre-oiseau l\'attrape par le col et l\'emporte. On l\'entend encore crier « …ET PLUTÔT DEUX FOIS QU\'UNE ! »'));
+  await $(sortieSalle($, 'Le dojo du second ►'));
+}
+
+// ---- SALLE 10 : LE DOJO — RYLO ZORGETA -------------------------------------------------------------
+async function dojo($) {
+  const S = SALLES.dojo;
+  const { lu, e } = await arriver($, S, 'rylo_zorgeta', 'RYLO ZORGETA', 1150, [
+    N('Un dojo noir. Des sabres au mur, tous rangés pointe en l\'air. Au centre, un homme bras croisés, les cheveux noirs dressés comme une flamme. Deux sabres laser rouges pendent à sa ceinture. Un troisième, éteint, entre ses dents.'),
+    D('rylo', '(il ne bouge pas) Le cuistot. Le doc. Le petit. La navigatrice. L\'artificier. Le dresseur. (un temps) Des amateurs.'),
+    D('rylo', 'Moi, je suis le second. Le bras droit. Celui qui sera le premier, un jour. (le sabre de sa bouche s\'allume, rouge, instable) Et vous… vous êtes une marche.'),
+  ], { x: 680 });
+  objectif('Frappe Rylo Zorgeta ! Quand il lève les mains : SORS DE LA LIGNE.');
+  e.cd = 1.3; e.portailT = 0;
+  e.ia = (e, dt) => {
+    if (!M.controle || e.stun > 0) return;
+    if (e.portailT > 0) { e.portailT -= dt; e.dep = { x: 0, y: 0 }; return; }
+    const q = cibleProche(e); if (!q) return;
+    const dx = q.x - e.x, dy = q.y - e.y, n = Math.hypot(dx, dy) || 1;
+    e.face = dx >= 0 ? 1 : -1;
+    e.dep = n > 150 ? { x: dx / n * 170, y: dy / n * 170 } : { x: -dx / n * 60, y: 0 };
+    e.cd -= dt;
+    if (e.cd > 0) return;
+    const r = Math.random(), rage = e.vie < e.vieMax * .45;
+    if (r < .35) {
+      // les trois sabres : trois entailles en éventail devant lui
+      e.cd = 1.4; e.chargePoseT = .3; texteFlottant(e.x, e.y - 110, 'SANTÔRYÛ !', '#ff3a3a', 18); son('dash');
+      for (let k = -1; k <= 1; k++) danger($, e.x + e.face * 110, pied(e) + k * 70, 56, .55, 12, '#ff3a3a', k ? '' : 'SLASH !');
+    } else if (r < .62) {
+      // le portail des ténèbres : il disparaît, réapparaît derrière un joueur
+      e.cd = 1.8; e.portailT = .9; e.invisible = true; onde(e.x, e.y, '#3a1a5a', 80, .4); eclat(e.x, e.y - 40, '#3a1a5a', 16, 220);
+      const cib = auHasard(); if (!cib) return;
+      $(attendre(800)).then(() => {
+        e.x = Math.max(M.salle.bornes[0], Math.min(M.salle.bornes[2], cib.x - (cib.face || 1) * 70)); e.y = cib.y; e.invisible = false;
+        onde(e.x, e.y, '#8a3ad0', 80, .3); texteFlottant(e.x, e.y - 100, 'DERRIÈRE TOI.', '#b07aff', 16);
+        danger($, cib.x, pied(cib), 60, .45, 14, '#8a3ad0', 'TRANCHÉ !');
+      }).catch(() => { });
+    } else if (r < .85) {
+      // FINAL FLASH : il lève les mains, la ligne s'illumine, puis la décharge
+      e.cd = rage ? 2.6 : 3.2; e.chargePoseT = 1.4; e.portailT = 1.3;
+      texteFlottant(e.x, e.y - 120, 'FINAL… FLAAASH !', '#ffe060', 24, { pop: 1.8 });
+      rayon($, pied(e), 40, 1.4, 22, '#ffe060', 'FLASH !');
+      if (rage) rayon($, pied(e) + (pied(e) > 400 ? -110 : 110), 34, 1.7, 18, '#ffe060', '');
+    } else { e.cd = 1; eventail(e, rage ? 5 : 3, .2, 380, { degats: 9, r: 10, forme: 'energie', couleur: '#ff3a3a' }); }
+  };
+  await $(quand(() => { barre(e, 'RYLO ZORGETA'); return e.vie <= e.vieMax * .45; }));
+  phaseBoss(e, 'LAMES INSTABLES !');
+  e.plancher = e.vieMax * .05;
+  await $(quand(() => { barre(e, 'RYLO ZORGETA', 'INSTABLE'); return e.vie <= e.vieMax * .05; }));
+  e.invisible = false;
+  await $(battu($, e, lu, 'RYLO ZORGETA', [
+    N('Les sabres s\'éteignent l\'un après l\'autre. Celui de la bouche en dernier. Rylo reste debout. Il refuse de tomber.'),
+    D('rylo', 'Je… ne perds… pas. (il crache le sabre) Je suis le second. Le second ne perd pas. Il… attend son tour.'),
+    D('luminae', 'Ton tour de quoi ?'),
+    D('rylo', '(il regarde le plafond, vers le pont) Le capitaine attend celui du patron. Moi, j\'attends celui du capitaine. Tout le monde attend quelqu\'un, sur cette station. (un sourire, mauvais) Le capitaine vous attend, vous. Allez-y. Je veux voir.'),
+  ], 'Il ouvre un portail noir derrière lui et recule dedans, bras croisés, sans nous quitter des yeux.'));
+  await $(sortieSalle($, 'Sors sur la coque ►'));
+}
+
+// ---- SALLE 11 : LA COQUE — la course sous les canons -----------------------------------------------
+async function coque($) {
+  const S = SALLES.coque;
+  const E = ETAT(DCO); E.visee = [];
+  const j = entrerSalle(S); objectif('');
+  const lu = appelerLuminae(j);
+  cine(true);
+  await $(fondu(false));
+  titreSalle(S.titre, S.sous);
+  cadre(480, 280, 1.2, .6);
+  await $(parler([
+    N('Dehors. Le vide, les étoiles, et la coque noire de la station sous vos pieds. Au loin, notre vaisseau suit, prudemment. Toutes les tourelles de la coque se tournent vers vous en même temps.'),
+    D('luminae', 'Le pont est au bout. Ne t\'arrête pas. Les canons visent où tu ES, pas où tu VAS.'),
+  ]));
+  cadre(null); cine(false);
+  lacher(lu);
+  objectif('Cours ! Les canons tirent là où tu te tiens.');
+  let feu = true;
+  const canons = async () => {
+    while (feu) {
+      await $(attendre(650));
+      if (!feu || !M.controle) continue;
+      for (const q of vivants()) {
+        const x = q.x, y = pied(q);
+        E.visee.push({ x, y, t: M.temps });
+        danger($, x, y, 48, 1, 12, '#ff3a3a', 'BOUM !');
+        setTimeout(() => { E.visee = E.visee.filter(v => v.t !== undefined && M.temps - v.t < 1.1); }, 1100);
+      }
+    }
+  };
+  canons().catch(() => { });
+  await $(groupe($, { s: 3, c: 2 }, cote('d')));
+  await $(quand(() => debout() <= 1));
+  toast('Un sas s\'ouvre sur la coque : des renforts !', '#8a3ad0');
+  await $(groupe($, { k: 1, s: 2, c: 2 }, cote('h')));
+  await $(tousVaincus());
+  ouvrirSortie();
+  objectif('Le pont ! Fonce ►');
+  await $(sortir());
+  feu = false; E.visee = [];
+  await $(fondu(true));
+}
+
+// ---- SALLE 12 : LE PONT — DARK GANONDARA NOIRE -----------------------------------------------------
+async function pont_capitaine($) {
+  const S = SALLES.pont_capitaine;
+  const E = ETAT(DPC); E.phase = 'normal';
+  const { lu, e } = await arriver($, S, 'dark_ganondara', 'DARK GANONDARA NOIRE', 2300, [
+    N('Le pont. Une baie vitrée sur toutes les étoiles, une barre de gouvernail haute comme une porte, un trône face au vide. Le capitaine est debout devant la baie. Une cape noire jusqu\'au sol, une crinière noire jusqu\'aux genoux, un tricorne à plume violette. Il ne se retourne pas.'),
+    D('ganon', 'Huit têtes. Vous en avez coupé sept. (il se retourne : un visage vert, une barbe noire, une bouche où il manque des dents, un œil rouge qui tourne) L\'Hydre en a encore une. La plus grosse.'),
+    D('ganon', 'Je sers Kael Umbra depuis le premier jour. Avant les fusions. Avant les mondes recousus. (il caresse son crochet) Et le jour où il tombera… c\'est moi qui m\'assiérai à sa place. Pas vous. Pas elle.'),
+    D('luminae', '(elle s\'avance) Tu sais qui je suis.'),
+    D('ganon', 'La fille. (un rire, plein de trous) Il te cherche dans tous les mondes. Il ne sait pas que tu es là, à mon bord. (le sabre laser s\'allume) Je pourrais te lui ramener. Ou te garder. Comme garantie.'),
+  ], { x: 640, y: Y(340), rayon: 48 });
+  objectif('Bats le capitaine de l\'Hydre !');
+  const susano = { t: 0 };
+  const halo = ajouterProp({ x: 0, y: 0, brut: true, dessiner(g, p, t) {
+    if (e.mort || susano.t <= 0) return;
+    // le Susano noir : une cage thoracique violette autour de lui
+    g.save(); g.globalAlpha = .35 + Math.sin(t * 8) * .1; g.strokeStyle = '#8a3ad0'; g.lineWidth = 6;
+    for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(e.x, e.y - 50, 70 - k * 6, 90 - k * 14, 0, Math.PI * .15, Math.PI * .85); g.stroke(); g.beginPath(); g.ellipse(e.x, e.y - 50, 70 - k * 6, 90 - k * 14, 0, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
+    g.globalAlpha = .18; g.fillStyle = '#3a1a5a'; g.beginPath(); g.ellipse(e.x, e.y - 50, 84, 110, 0, 0, Math.PI * 2); g.fill();
+    g.restore();
+  } });
+  let trou = null;   // { x, y, fin }
+  const ouvrirTrou = (x, y, s) => {
+    trou = { x, y, fin: M.temps + s }; E.phase = 'trou';
+    texteFlottant(x, y - 80, 'KUROUZU !', '#3a1a5a', 22, { pop: 1.6 }); son('sixpaths');
+  };
+  const trouProp = ajouterProp({ x: 480, y: 0, brut: true, sol: true, dessiner(g, p, t) {
+    if (!trou) return;
+    const r = 70 + Math.sin(t * 6) * 6;
+    g.save(); g.globalAlpha = .9; g.fillStyle = '#05030a'; g.beginPath(); g.ellipse(trou.x, trou.y + 48, r, r * .45, 0, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = .6; g.strokeStyle = '#8a3ad0'; g.lineWidth = 3;
+    for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(trou.x, trou.y + 48, r + 10 + k * 16 + ((t * 40) % 16), (r + 10 + k * 16) * .45, 0, 0, Math.PI * 2); g.stroke(); }
+    g.restore();
+  } });
+  const majTrou = dt => {
+    if (!trou) return;
+    attirer(trou.x, trou.y, 140, dt);
+    // il mange les disques qui passent trop près
+    for (const p of M.projectiles) if (p.camp !== 'ennemi' && !p.mort && Math.hypot(p.x - trou.x, p.y - trou.y) < 80) { p.mort = true; eclat(p.x, p.y, '#8a3ad0', 6, 120); }
+    for (const q of vivants()) if (Math.hypot(q.x - trou.x, q.y - trou.y) < 50 && (q.trouCd || 0) < M.temps) { q.trouCd = M.temps + .6; blesserJoueur(8, trou, q); }
+    if (M.temps > trou.fin) { trou = null; if (E.phase === 'trou') E.phase = 'normal'; }
+  };
+  const etrangler = q => {
+    // l'étranglement de Force : le joueur est soulevé, étourdi, il perd de la vie
+    texteFlottant(q.x, q.y - 100, 'ÉTRANGLÉ !', '#b07aff', 20, { pop: 1.6 });
+    q.stun = Math.max(q.stun, 2);
+    let n = 0;
+    const t = setInterval(() => { if (q.mort || ++n > 4) { clearInterval(t); return; } blesserJoueur(5, e, q); eclat(q.x, q.y - 60, '#b07aff', 6, 120); }, 450);
+  };
+  const crochet = q => {
+    // le crochet : il attrape et tire vers lui, puis le sabre
+    texteFlottant(e.x, e.y - 120, 'À L\'ABORDAGE !', '#c8c8d0', 18); son('throw');
+    if (!q.distant) { const dx = e.x - q.x, dy = e.y - q.y, n = Math.hypot(dx, dy) || 1; q.recul = { x: dx / n * 900, y: dy / n * 500 }; }
+    danger($, e.x + e.face * 60, pied(e), 80, .7, 14, '#ff3a3a', 'TCHAK !');
+  };
+  e.cd = 1.4; e.phase = 1; susano.t = 0;
+  e.ia = (e, dt) => {
+    majTrou(dt);
+    if (susano.t > 0) { susano.t -= dt; if (susano.t <= 0) { e.invuln = false; } }
+    if (!M.controle || e.stun > 0) return;
+    const q = cibleProche(e); if (!q) return;
+    const dx = q.x - e.x, dy = q.y - e.y, n = Math.hypot(dx, dy) || 1;
+    e.face = dx >= 0 ? 1 : -1;
+    const v = e.phase >= 2 ? 150 : 115;
+    e.dep = n > 120 ? { x: dx / n * v, y: dy / n * v } : { x: 0, y: 0 };
+    e.cd -= dt;
+    if (e.cd > 0) return;
+    const r = Math.random();
+    if (e.phase === 1) {
+      if (r < .3) { e.cd = 1.6; crochet(q); }
+      else if (r < .5 && susano.t <= 0) { e.cd = 2.2; susano.t = 4; e.invuln = true; texteFlottant(e.x, e.y - 130, 'SUSANO NOIR !', '#8a3ad0', 20, { pop: 1.6 }); toast('Il est protégé : ESQUIVE en attendant que le Susano se brise.', '#8a3ad0'); }
+      else if (r < .7 && !trou) { e.cd = 2.4; ouvrirTrou(480, Y(400), 5); }
+      else { e.cd = 1.1; eventail(e, 3, .2, 380, { degats: 10, r: 10, forme: 'energie', couleur: '#ff3a3a' }); }
+    } else if (e.phase === 2) {
+      if (r < .3) { e.cd = 2; etrangler(q); }
+      else if (r < .55) {
+        // forme bête : il charge au crochet
+        e.cd = 1.8; texteFlottant(e.x, e.y - 130, 'GRAAAH !', '#5a8a3a', 22); e.forceFr = 'dash'; son('dash');
+        bande($, Math.min(e.x, q.x) - 40, pied(q) - 30, Math.max(e.x, q.x) + 40, pied(q) + 30, .8, 18, '#5a8a3a', 'CHARGE !');
+        $(attendre(800)).then(() => { e.x = Math.max(M.salle.bornes[0], Math.min(M.salle.bornes[2], q.x)); e.y = q.y; e.forceFr = null; M.secousse = 14; }).catch(() => { });
+      } else if (r < .75 && !trou) { e.cd = 2.2; ouvrirTrou(q.x, q.y, 4); }
+      else { e.cd = 1.4; crochet(q); }
+    } else {
+      // l'ultime : la station coule — astéroïdes, trou noir, crochet et sabre
+      if (r < .45) { e.cd = 1.2; for (let k = 0; k < 3; k++) danger($, 120 + Math.random() * 720, Y(300) + 48 + Math.random() * 280, 60, 1.2, 14, '#c86a2a', 'ASTÉROÏDE !'); }
+      else if (r < .65 && !trou) { e.cd = 2; ouvrirTrou(480, Y(420), 6); }
+      else if (r < .85) { e.cd = 1.3; crochet(q); }
+      else { e.cd = 1.4; etrangler(q); }
+    }
+  };
+  // PHASE 1 → 2
+  await $(quand(() => { barre(e, 'DARK GANONDARA NOIRE', susano.t > 0 ? 'SUSANO NOIR' : 'LE CAPITAINE'); return e.vie <= e.vieMax * .7; }));
+  phaseBoss(e, 'LA FORCE !');
+  susano.t = 0; e.invuln = false; e.phase = 2; e.taille = 1.12;
+  toast('Il soulève les joueurs à distance. Frappez-le à plusieurs !', '#b07aff');
+  await $(quand(() => { barre(e, 'DARK GANONDARA NOIRE', 'LA BÊTE'); return e.vie <= e.vieMax * .4; }));
+  // LA TRIFORCE TENGAI
+  phaseBoss(e, 'TRIFORCE TENGAI !');
+  const ia = e.ia; e.ia = () => { majTrou(1 / 60); }; e.dep = { x: 0, y: 0 }; e.invuln = true; calmer();
+  cine(true); cadrePerso(e, 1.5, .8);
+  await $(parler([D('ganon', '(il lève son crochet vers la baie : trois éclats de roche brûlante grandissent derrière la vitre) Trois météores. Trois triangles. Et quand le crocodile aura fini de compter… plus rien.')]));
+  cadre(null); cine(false);
+  ouvrirTrou(480, Y(420), 9);
+  const b = S.bornes;
+  const POINTES = [[480, b[1] + 30], [b[0] + 160, b[3] - 30], [b[2] - 160, b[3] - 30]];
+  const meteores = POINTES.map(([x, y]) => {
+    const m = ajouterEnnemi({ type: 'robot', ...dessin('matelot_costaud'), x, y, vie: 120, entree: false, nom: 'MÉTÉORE', couleur: '#c86a2a', invisible: true });
+    m.ia = mm => { mm.dep = { x: 0, y: 0 }; };
+    return m;
+  });
+  const metProp = ajouterProp({ x: 480, y: 0, brut: true, dessiner(g, p, t) {
+    // les trois météores-triangles et la Triforce noire qu'ils dessinent au sol
+    g.save();
+    g.globalAlpha = .25 + Math.sin(t * 8) * .1; g.strokeStyle = '#8a3ad0'; g.lineWidth = 4;
+    g.beginPath(); POINTES.forEach(([x, y], i) => { if (i) g.lineTo(x, y + 48); else g.moveTo(x, y + 48); }); g.closePath(); g.stroke();
+    g.globalAlpha = 1;
+    for (const m of meteores) {
+      if (m.mort) continue;
+      const s = 26 + Math.sin(t * 5 + m.x) * 2;
+      g.fillStyle = '#3a1a0a'; g.beginPath(); g.moveTo(m.x, m.y - 30 - s); g.lineTo(m.x - s, m.y - 30 + s * .7); g.lineTo(m.x + s, m.y - 30 + s * .7); g.closePath(); g.fill();
+      g.fillStyle = '#c86a2a'; g.beginPath(); g.moveTo(m.x, m.y - 24 - s * .7); g.lineTo(m.x - s * .65, m.y - 30 + s * .45); g.lineTo(m.x + s * .65, m.y - 30 + s * .45); g.closePath(); g.fill();
+      g.fillStyle = '#ffd83a'; g.fillRect(m.x - 3, m.y - 34, 6, 6);
+    }
+    g.restore();
+  } });
+  objectif('Brise un MÉTÉORE avant la fin du tic-tac !');
+  toast('TIC… TAC… Brisez au moins UN météore !', '#c86a2a');
+  // l'étranglement de Force sur un joueur pendant ce temps
+  const q0 = auHasard(); if (q0) etrangler(q0);
+  let tic = 0;
+  const ticTac = setInterval(() => { tic++; texteFlottant(480, 140, tic % 2 ? 'TIC…' : 'TAC…', '#5a8a3a', 22); son('throw'); }, 1000);
+  const t0 = M.temps;
+  await $(quand(() => { barreBoss('TRIFORCE TENGAI · ' + Math.max(0, Math.ceil(10 - (M.temps - t0))), Math.max(0, 1 - (M.temps - t0) / 10)); return meteores.some(m => m.mort) || M.temps - t0 > 10; }));
+  clearInterval(ticTac);
+  const casse = meteores.some(m => m.mort);
+  for (const m of meteores) finir(m);
+  retirer(metProp);
+  ralenti(.25, 1000);
+  M.flash = 1; M.flashCouleur = casse ? '#ffd83a' : '#3a1a5a'; M.secousse = 26; son('special');
+  if (casse) {
+    texteFlottant(480, 220, 'LA TRIFORCE SE BRISE !', '#ffd83a', 28, { pop: 2 });
+    e.vie -= e.vieMax * .08; e.stun = 2;
+  } else {
+    texteFlottant(480, 220, 'TENGAI !!!', '#8a3ad0', 34, { pop: 2.2 });
+    for (const j of vivants()) blesserJoueur(30, e, j);
+  }
+  trou = null; E.phase = 'normal';
+  e.invuln = false; e.ia = ia;
+  await $(quand(() => { barre(e, 'DARK GANONDARA NOIRE', 'LA BÊTE'); return e.vie <= e.vieMax * .2; }));
+  // L'ULTIME : il fait couler la station
+  phaseBoss(e, 'LE NAUFRAGE !');
+  e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.invuln = true; calmer();
+  cine(true); cadrePerso(e, 1.6, .8);
+  await $(parler([
+    D('ganon', 'ASSEZ ! (le sabre laser se plante dans le sol du pont ; tout penche) Si je ne peux pas avoir le trône… personne n\'aura la station. Qu\'elle coule ! Qu\'elle COULE avec vous !'),
+    N('Le Susano noir l\'enveloppe tout entier. Il grandit. Un crochet de lumière violette, un sabre rouge immense. Derrière la baie, des astéroïdes. Devant, un trou noir qui s\'ouvre dans le plancher.'),
+  ]));
+  E.phase = 'naufrage';
+  M.flash = 1; M.flashCouleur = '#8a3ad0'; son('sixpaths');
+  await $(impact('LE NAUFRAGE', '#8a3ad0'));
+  cadre(null); cine(false);
+  e.phase = 3; e.taille = 1.35; e.rayon = 60; susano.t = 0; e.invuln = false; e.ia = ia; e.cd = .8;
+  objectif('La station coule ! Abats le capitaine !');
+  e.plancher = e.vieMax * .03;
+  await $(quand(() => { barre(e, 'DARK GANONDARA NOIRE', 'LE NAUFRAGE'); return e.vie <= e.vieMax * .03; }));
+  retirer(halo); retirer(trouProp); trou = null;
+  defaiteBoss(e, 'DARK GANONDARA NOIRE');
+  e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.invuln = true; e.taille = 1; nettoyer(); figer(lu); barreBoss(null); M.boss = null;
+  cine(true);
+  cadrePerso(e, 1.7, .8);
+  await $(parler([
+    N('Le Susano noir se brise en éclats violets. Le capitaine tombe à genoux. Son tricorne roule jusqu\'aux pieds de Luminae.'),
+    D('ganon', '(il rit, sans force) Battu. Par une gamine et un lanceur de frisbee. (il ramasse son crochet) Tu sais ce qui est drôle ? Je ne l\'aurais jamais trahi. Jamais. Je voulais juste… être celui qui reste. Après lui.'),
+    D('luminae', 'Il ne t\'aurait rien laissé. Il ne laisse rien à personne.'),
+    D('ganon', '(il la regarde, longtemps) Tu as ses yeux, quand il était encore quelqu\'un. (il se relève) L\'Hydre ne meurt pas, petite. On se recoud. Et la prochaine fois, ce sera chez lui. Dans son monde. Pour la fin de tout.'),
+  ]));
+  M.flash = .9; M.flashCouleur = '#8a3ad0'; son('sixpaths');
+  N && null;
+  await $(parler([N('Toute la station tremble. Son cœur se détache, une énorme sphère noire avec une tête d\'hydre sculptée, et emporte le capitaine et son équipage vers un point violet, très loin. Le reste de la coque se disloque autour de vous.')]));
+  finir(e);
+  await $(impact('L\'HYDRE S\'ENFUIT', '#8a3ad0'));
+  await $(attendre(300));
+}
+
+// ---- LA FIN : l'appel radio --------------------------------------------------------------------
+async function fin($, entrerVaisseau) {
+  cine(true);
+  for (const p of M.projectiles) p.mort = true;
+  donner(M.joueur, { credits: 120 });
+  cadre(480, 380, 1.5, .6);
+  await $(parler([
+    N('Notre vaisseau plonge, récupère tout le monde au milieu des débris, et file. Derrière, la station finit de se disloquer en silence.'),
+    D('luminae', '(aux commandes, les mains qui tremblent un peu) Il sait, maintenant. Que je suis là. Que je viens.', { fx: 'revel' }),
+    L('heros', 'Alors on arrête de courir après lui. On va chez lui.'),
+  ]));
+  await $(fondu(true));
+  await $(entrerVaisseau(true));
+}
+
+export const SCRIPTS = { ouverture, hangar, quai, bar_hydre, cuisine, infirmerie, atelier, cartes, arsenal, menagerie, dojo, coque, pont_capitaine, fin };
+export const DEBLOCAGES = {
+  bar_hydre: [['bandeau', 'bandana']], arsenal: [['veste', 'gilet_pirate']], pont_capitaine: [['accessoire', 'cape']],
+};
+void blesserEnnemi; void cibleProche; void ralenti; void $glob;

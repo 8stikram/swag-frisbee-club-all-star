@@ -432,7 +432,11 @@ function dasher(j, dir) {
   son('dash');
 }
 export { dasher };
-function dirDe(j) { return j.local ? dirClavier() : { x: (j.entree && j.entree.dx) || 0, y: (j.entree && j.entree.dy) || 0 }; }
+function dirDe(j) {
+  const d = j.local ? dirClavier() : { x: (j.entree && j.entree.dx) || 0, y: (j.entree && j.entree.dy) || 0 };
+  // « recalcul de l'itinéraire » (ch. 9) : les commandes à l'envers
+  return j.local && performance.now() < (M.inverseFin || 0) ? { x: -d.x, y: -d.y } : d;
+}
 export function dirClavier() {
   let x = 0, y = 0;
   if (keys.has(getKey('moveUp')) || keys.has('ArrowUp')) y -= 1;

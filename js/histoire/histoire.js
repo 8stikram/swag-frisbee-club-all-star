@@ -27,6 +27,7 @@ import * as CH5 from './chapitre5.js';
 import * as CH6 from './chapitre6.js';
 import * as CH7 from './chapitre7.js';
 import * as CH8 from './chapitre8.js';
+import * as CH9 from './chapitre9.js';
 import { carteChapitre, carteFin } from './cinema.js';
 // Les chapitres : salles, ordre, scripts, salle du boss final, vêtements gagnés
 const CHAPS = {
@@ -38,8 +39,9 @@ const CHAPS = {
   6: { SALLES: CH6.SALLES, ORDRE: CH6.ORDRE, SCRIPTS: CH6.SCRIPTS, BOSS: CH6.BOSS_FINAL },
   7: { SALLES: CH7.SALLES, ORDRE: CH7.ORDRE, SCRIPTS: CH7.SCRIPTS, BOSS: CH7.BOSS_FINAL },
   8: { SALLES: CH8.SALLES, ORDRE: CH8.ORDRE, SCRIPTS: CH8.SCRIPTS, BOSS: CH8.BOSS_FINAL },
+  9: { SALLES: CH9.SALLES, ORDRE: CH9.ORDRE, SCRIPTS: CH9.SCRIPTS, BOSS: CH9.BOSS_FINAL },
 };
-const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH8.SALLES[p.progression.salle] ? 8 : CH7.SALLES[p.progression.salle] ? 7 : CH6.SALLES[p.progression.salle] ? 6 : CH5.SALLES[p.progression.salle] ? 5 : CH4.SALLES[p.progression.salle] ? 4 : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
+const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH9.SALLES[p.progression.salle] ? 9 : CH8.SALLES[p.progression.salle] ? 8 : CH7.SALLES[p.progression.salle] ? 7 : CH6.SALLES[p.progression.salle] ? 6 : CH5.SALLES[p.progression.salle] ? 5 : CH4.SALLES[p.progression.salle] ? 4 : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
 import { entrerVaisseau, sourisDeco, majDeco, toucheDeco, DECO, sortirMusiqueVaisseau } from './vaisseau.js';
 import { phaseFPS } from './fps.js';
 import { apparenceComplete, recevoir } from './machines.js';
@@ -509,6 +511,7 @@ const DEBLOCAGES = {
   ...CH6.DEBLOCAGES,
   ...CH7.DEBLOCAGES,
   ...CH8.DEBLOCAGES,
+  ...CH9.DEBLOCAGES,
 };
 function debloquer(id, discret) {
   for (const [cat, x] of DEBLOCAGES[id] || []) {
@@ -574,7 +577,19 @@ async function finVaisseau($, n = 1) {
   j.x = 640; j.y = 300; j.face = 1;
   cine(true);
   await $(fondu(false));
-  if (n === 8) {
+  if (n === 9) {
+    const { portraitHD } = await import('../render/hd/persos-hd.js');
+    const fc = k => { try { return portraitHD(k); } catch (e) { return null; } };
+    const LU = { qui: 'LUMINAE', face: fc('luminae'), couleur: '#f2d46a', droite: true };
+    await $(parler([
+      L(null, 'Plus tard. À bord du vaisseau. Tout le monde est réuni au poste de pilotage. Personne ne s\'assoit.'),
+      L(LU, 'Le cœur de la station est parti vers le point violet. Chez lui. On ne gagnera pas seuls, là-bas.'),
+      L('neegy', 'Alors on appelle. Tous ceux qu\'on a croisés. Tous ceux qu\'on a aidés.'),
+      L('heros', '(il prend la radio) Ici le vaisseau. À tous ceux qui nous entendent : on attaque Umbra. Chez lui. Si vous voulez en être… on vous attend.'),
+      L(null, 'Il relâche le bouton. La radio grésille. Puis rien. Juste le souffle des étoiles.'),
+      L(LU, '(elle pose la main sur la sienne) Ils viendront. Ou ils ne viendront pas. Nous, on y va.', { fx: 'coeur' }),
+    ]));
+  } else if (n === 8) {
     const { portraitHD } = await import('../render/hd/persos-hd.js');
     const fc = k => { try { return portraitHD(k); } catch (e) { return null; } };
     const LU = { qui: 'LUMINAE', face: fc('luminae'), couleur: '#f2d46a', droite: true };

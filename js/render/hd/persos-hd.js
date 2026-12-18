@@ -98,6 +98,23 @@ import { TOON_SBIRE_C_HD } from './donnees/toon_sbire_c.js';
 import { ENVAHISSEUR_B_HD } from './donnees/envahisseur_b.js';
 import { ENVAHISSEUR_C_HD } from './donnees/envahisseur_c.js';
 import { FANTOME_ROND_B_HD } from './donnees/fantome_rond_b.js';
+// chapitre 9 : l'Hydre d'Umbra
+import { MAJIN_REMINGO_B_HD } from './donnees/majin_remingo.js';
+import { DR_MARIEGGBOULER_C_HD } from './donnees/dr_marieggbouler.js';
+import { TORBJARIO_FELISTEVE_HD } from './donnees/torbjario_felisteve.js';
+import { NAVIRAZE_HD } from './donnees/naviraze.js';
+import { BOMB_USOPRAT_B_HD } from './donnees/bomb_usoprat.js';
+import { DARK_GANONDARA_H_HD } from './donnees/dark_ganondara.js';
+import { RYLO_ZORGETA_D_HD } from './donnees/rylo_zorgeta.js';
+import { KAIBAGRID_ROCKETMONSTER_D_HD } from './donnees/kaibagrid_rocketmonster.js';
+import { MATELOT_SABRE_HD } from './donnees/matelot_sabre.js';
+import { MATELOT_CANON_HD } from './donnees/matelot_canon.js';
+import { MATELOT_COSTAUD_HD } from './donnees/matelot_costaud.js';
+import { PIKURIFFLEUR_HD } from './donnees/pikuriffleur.js';
+import { MONSTRE_LUCARIO_HD } from './donnees/monstre_lucario.js';
+import { MONSTRE_MEWTWO_HD } from './donnees/monstre_mewtwo.js';
+import { MONSTRE_RAYQUAZA_HD } from './donnees/monstre_rayquaza.js';
+import { MONSTRE_EXODIA_HD } from './donnees/monstre_exodia.js';
 import { FANTOME_ROND_C_HD } from './donnees/fantome_rond_c.js';
 
 // Les trois autres Gardiens du Ch'Nord : le dessin HD de la Fricadelle,
@@ -129,7 +146,11 @@ export const DONNEES = {
   flo: FLO_HD, noe: NOE_HD, mata: MATA_HD, massine: MASSINE_HD, kyubi_smasher: KYUBI_SMASHER_HD, duolinguo: DUOLINGUO_HD, herisson_virus: HERISSON_VIRUS_HD, herisson_glitch: HERISSON_GLITCH_HD, joueur_laser: JOUEUR_LASER_HD, lion_meca: LION_MECA_HD, kad_pane: KAD_PANE_HD,
   mikratos: MIKRATOS_HD, mikratos_skin: MIKRATOS_SKIN_HD, vigile_casino: VIGILE_CASINO_HD, croupier_garde: CROUPIER_GARDE_HD, parieur: PARIEUR_HD, canard_course: CANARD_COURSE_HD,
   luminae: LUMINAE_HD, pac_mickelix: PAC_MICKELIX_HD, toon_sbire: TOON_SBIRE_HD, envahisseur: ENVAHISSEUR_HD, fantome_rond: FANTOME_ROND_HD,
-  toon_sbire_b: TOON_SBIRE_B_HD, toon_sbire_c: TOON_SBIRE_C_HD, envahisseur_b: ENVAHISSEUR_B_HD, envahisseur_c: ENVAHISSEUR_C_HD, fantome_rond_b: FANTOME_ROND_B_HD, fantome_rond_c: FANTOME_ROND_C_HD
+  toon_sbire_b: TOON_SBIRE_B_HD, toon_sbire_c: TOON_SBIRE_C_HD, envahisseur_b: ENVAHISSEUR_B_HD, envahisseur_c: ENVAHISSEUR_C_HD, fantome_rond_b: FANTOME_ROND_B_HD, fantome_rond_c: FANTOME_ROND_C_HD,
+  majin_remingo: MAJIN_REMINGO_B_HD, dr_marieggbouler: DR_MARIEGGBOULER_C_HD, torbjario_felisteve: TORBJARIO_FELISTEVE_HD, naviraze: NAVIRAZE_HD, bomb_usoprat: BOMB_USOPRAT_B_HD, dark_ganondara: DARK_GANONDARA_H_HD,
+  rylo_zorgeta: RYLO_ZORGETA_D_HD,
+  kaibagrid_rocketmonster: KAIBAGRID_ROCKETMONSTER_D_HD,
+  matelot_sabre: MATELOT_SABRE_HD, matelot_canon: MATELOT_CANON_HD, matelot_costaud: MATELOT_COSTAUD_HD, pikuriffleur: PIKURIFFLEUR_HD, monstre_lucario: MONSTRE_LUCARIO_HD, monstre_mewtwo: MONSTRE_MEWTWO_HD, monstre_rayquaza: MONSTRE_RAYQUAZA_HD, monstre_exodia: MONSTRE_EXODIA_HD,
 };
 
 const SCALE = 1.6;                 // celui de render.js

@@ -343,7 +343,8 @@ const CHAPITRES = [
   { n: 6, nom: 'LASER GAME', lieu: 'NEURAL ARENA · LE NORD', lat: 40, lon: 110 },
   { n: 7, nom: 'LA MAISON GAGNE TOUJOURS', lieu: 'TOUR JACKPOT · AU-DESSUS DES NUAGES', lat: -10, lon: -70 },
   { n: 8, nom: 'LE MONDE DES OUBLIÉS', lieu: 'FORGOTTEN WORLD · LA DÉCHARGE DES MONDES', lat: -40, lon: 40 },
-  { n: 9, nom: '???', lieu: 'BIENTÔT', lat: 20, lon: 120 },
+  { n: 9, nom: 'L\'HYDRE D\'UMBRA', lieu: 'LA STATION PIRATE · EN ORBITE', lat: 20, lon: 120 },
+  { n: 10, nom: '???', lieu: 'BIENTÔT', lat: -60, lon: -150 },
 ];
 // La carte : la planète en pixel art qui tourne dans l'espace ; on la fait
 // tourner à la souris (glisser) et les chapitres restent épinglés à leur ville
@@ -363,7 +364,7 @@ function carte(lancer) {
   const liste = e.querySelector('.hCarteListe');
   const viser = c => { cible = c.lon * Math.PI / 180 - .35; choisi = c; };
   const pins = CHAPITRES.map(c => {
-    const ok = c.n === 1 || (c.n <= 8 && p.progression.finis.includes(c.n - 1)), fini = p.progression.finis.includes(c.n);
+    const ok = c.n === 1 || (c.n <= 9 && p.progression.finis.includes(c.n - 1)), fini = p.progression.finis.includes(c.n);
     const etat = ok ? (fini ? 'vert' : 'jaune') : '';
     const b = el('button', 'hBtn petit hPin ' + etat, `${ok ? (fini ? '✔' : '▶') : '🔒'} CH.${c.n} · ${c.nom}<br><small>${c.lieu}</small>`);
     const l = el('button', 'hBtn hCarteCh ' + etat, `<b>${ok ? (fini ? '✔' : '▶') : '🔒'} CHAPITRE ${c.n}</b><span>${ok ? c.nom : '???'}</span><small>${c.lieu}${fini ? ' · REJOUER' : ''}</small>`);

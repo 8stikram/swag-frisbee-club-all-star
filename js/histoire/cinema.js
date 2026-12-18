@@ -55,6 +55,15 @@ export const CARTONS = {
   'LE PHYSIONOMISTE': { sous: 'Pas de baskets. Pas de héros. Pas ce soir.', c: '#c42a40' },
   'MIKRATOS': { sous: 'Une idole. Un dieu de la guerre. Les deux à la fois.', c: '#22d4c4' },
   'PAC-MICKELIX': { sous: 'Vieux cartoon. Vieille borne. Faim éternelle.', c: '#f2eee0' },
+  'MAJIN REMINGO': { sous: 'Cuistot de l\'Hydre. Plus tu tapes, plus il gonfle.', c: '#f0a0c0' },
+  'DR MARIEGGBOULER': { sous: 'Quatre docteurs. Zéro diplôme. Ça va buzzer.', c: '#e04080' },
+  'TORBJARIO FÉLISTEVE': { sous: 'Petit. Carré. Répare tout, sauf vous.', c: '#d8263a' },
+  'NAVIRAZE': { sous: 'Recalcul de l\'itinéraire. Destination : le vide.', c: '#5ac8f0' },
+  'BOMB-USOPRAT': { sous: 'Huit mille bombes. Une seule vérité.', c: '#f0a020' },
+  'KAIBAGRID ROCKETMONSTER': { sous: 'Cinq cages. Une devise. Jamais finie.', c: '#e8e8f0' },
+  'RYLO ZORGETA': { sous: 'Le second. Trois sabres. Aucune patience.', c: '#d8263a' },
+  'DARK GANONDARA NOIRE': { sous: 'Capitaine de l\'Hydre. Cinq légendes, une seule ambition.', c: '#8a3ad0' },
+  'EXODIA DRAGON SUPRÊME': { sous: 'La cinquième cage. Personne ne l\'avait vue s\'ouvrir.', c: '#f0c020' },
 };
 // La signature de chaque boss à son entrée et à sa mort : son cri, sa dernière phrase,
 // sa matière (ce qui gicle autour de lui).
@@ -84,6 +93,15 @@ const SIGNES = {
   'LE PHYSIONOMISTE': { geste: 'gonfle', cri: 'PAS CE SOIR !', mort: 'Bon… entrez…', mat: '#c42a40' },
   'MIKRATOS': { geste: 'charge', cri: 'POUR LA SCÈNE ! POUR SPARTE !', mort: '…enfin… le silence…', mat: '#22d4c4' },
   'PAC-MICKELIX': { geste: 'ricane', cri: 'WAKA WAKA… HA HA HA !', mort: 'Game… over…', mat: '#f2eee0' },
+  'MAJIN REMINGO': { geste: 'gonfle', cri: 'MIAM ! LE DÎNER EST SERVI !', mort: 'C\'était bon… quand même…', mat: '#ff7fd0' },
+  'DR MARIEGGBOULER': { geste: 'ricane', cri: 'LE DOCTEUR EST LÀ !', mort: 'Diagnostic… défaite…', mat: '#e04080' },
+  'TORBJARIO FÉLISTEVE': { geste: 'pietine', cri: 'AU BOULOT !', mort: 'Bon boulot… vraiment…', mat: '#ffd83a' },
+  'NAVIRAZE': { geste: 'tourne', cri: 'RECALCUL DE L\'ITINÉRAIRE !', mort: 'Vous avez… quitté l\'itinéraire…', mat: '#5ac8f0' },
+  'BOMB-USOPRAT': { geste: 'bonds', cri: 'HÉ HÉ HÉ ! BOUM !', mort: 'J\'ai fait exprès…', mat: '#ff6a1a' },
+  'KAIBAGRID ROCKETMONSTER': { geste: 'salut', cri: 'PRÉPAREZ-VOUS AUX ENNUIS !', mort: 'Une erreur… de règlement…', mat: '#e8e8f0' },
+  'RYLO ZORGETA': { geste: 'calme', cri: 'VOUS ÊTES UNE MARCHE.', mort: 'J\'attends… mon tour…', mat: '#ff3a3a' },
+  'DARK GANONDARA NOIRE': { geste: 'cabre', cri: 'À L\'ABORDAGE !', mort: 'L\'Hydre… se recoud…', mat: '#8a3ad0' },
+  'EXODIA DRAGON SUPRÊME': { geste: 'surgit', cri: 'OBLITÉRATION !', mort: '…', mat: '#f0c020' },
 };
 // Le moment où chaque geste « frappe » (en secondes), et ce qui arrive à cet instant
 const TEMPS_GESTE = { pietine: .45, salut: .55, surgit: .8, gonfle: .7, bonds: 1.0, charge: .9, cabre: .5, calme: .8, ricane: .4, tourne: .9 };
@@ -213,6 +231,7 @@ export const CHAPITRES = {
   6: ['LASER GAME', 'Le patron vous souhaite une bonne partie'],
   7: ['LA TOUR JACKPOT', 'Faites vos jeux'],
   8: ['FORGOTTEN WORLD', 'Le monde des oubliés'],
+  9: ['L\'HYDRE D\'UMBRA', 'Coupe une tête, elle se recoud'],
 };
 export async function carteChapitre(n) {
   const [titre, sous] = CHAPITRES[n] || ['', ''];

@@ -892,3 +892,5 @@ export const DEBLOCAGES = {
   decharge: [['haut', 'tunique']], arcade: [['lunettes', 'rondes']], ville_toon: [['bas', 'jupe']],
 };
 void ralenti; void marcher; void ajouterProp; void ennemiProche; void W;
+// pour le chapitre 9 : Luminae revient, et les mêmes outils de combat
+export { appelerLuminae, lacher, figer, danger, eventail, errer, ennemiProche, dessin as dessinCh8 };

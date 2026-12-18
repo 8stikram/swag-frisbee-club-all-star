@@ -500,7 +500,11 @@ def exporter():
           '// dessin validé), ses poses clés, et les images dessinées tirées de ces poses.\n'
           'export const ' + P.NOM_JS + ' = ' + json.dumps(donnees, ensure_ascii=False, separators=(',', ':')) + ';\n')
     # les données vivent dans le jeu (js/render/hd/donnees/<id du perso>.js)
-    ck = {'gardien': 'fricadelle'}.get(P.__name__[8:], P.__name__[8:])
+    ck = {'gardien': 'fricadelle',
+          # ch. 9 : la version validée prend le nom du perso
+          'majin_remingo_b': 'majin_remingo', 'dr_marieggbouler_c': 'dr_marieggbouler', 'bomb_usoprat_b': 'bomb_usoprat',
+          'dark_ganondara_h': 'dark_ganondara', 'kaibagrid_rocketmonster_d': 'kaibagrid_rocketmonster', 'rylo_zorgeta_d': 'rylo_zorgeta',
+          }.get(P.__name__[8:], P.__name__[8:])
     sortie = os.path.join(REPO, 'js', 'render', 'hd', 'donnees', ck + '.js')
     os.makedirs(os.path.dirname(sortie), exist_ok=True)
     io.open(sortie, 'w', encoding='utf-8', newline='\n').write(js)
