@@ -367,13 +367,14 @@ async function arcade($) {
   lacher(lu);
   objectif('La formation descend ! Détruis les envahisseurs');
   const b = S.bornes;
-  formation($, 3, Math.min(8, 4 + M.joueurs.length), b[0] + 120, b[1] + 10);
+  // le nombre d'envahisseurs ne grandit plus avec le groupe (leur vie, si) : à sept, on en avait 24 à l'écran
+  formation($, 3, 6, b[0] + 120, b[1] + 10);
   await $(attendre(1500));
   await $(quand(() => debout() <= 4));
   toast('Des fantômes sortent des bornes !', '#b48aea');
   await $(groupe($, { f: 4 }, bords));
   await $(tousVaincus());
-  formation($, 2, Math.min(9, 5 + M.joueurs.length), b[0] + 100, b[1] + 10);
+  formation($, 2, 7, b[0] + 100, b[1] + 10);
   await $(groupe($, { g: 2, f: 2 }, cote('g')));
   await $(tousVaincus());
   // LA BORNE GÉANTE

@@ -206,15 +206,23 @@ function uneLigne(l) {
       suite.textContent = n > 1 ? `▶ ESPACE · ${VOTE.qui.size}/${besoin}` : '▶ ESPACE';
       if (VOTE.surChange) VOTE.surChange(VOTE.qui.size, besoin);
     };
+    let minuteur = null;
+    const passer = () => {
+      clearTimeout(minuteur);
+      clearInterval(tic); ecoute = null; forcerLigne = null; d.remove(); VOTE.qui = new Set(); if (VOTE.surChange) VOTE.surChange(0, 0);
+      changer('dlg', null); cadrer(null); resolve();
+    };
     const avancer = (qui = 'moi') => {
       // seul : le 1er appui écrit tout, le 2e passe ; à plusieurs : la majorité fait passer
       if (VOTE.total() <= 1) { if (!fini) { finir(); return; } }
       else {
         VOTE.qui.add(qui); compte();
+        // à six ou sept, attendre la moitié du groupe à chaque réplique était long : dès qu'un
+        // joueur a appuyé, la réplique passe toute seule 4 s plus tard (le temps de la lire)
+        if (!minuteur) minuteur = setTimeout(() => { if (ecoute === avancer) passer(); }, 4000);
         if (VOTE.qui.size < Math.ceil(VOTE.total() / 2)) { if (qui === 'moi' && !fini) finir(); return; }
       }
-      clearInterval(tic); ecoute = null; forcerLigne = null; d.remove(); VOTE.qui = new Set(); if (VOTE.surChange) VOTE.surChange(0, 0);
-      changer('dlg', null); cadrer(null); resolve();
+      passer();
     };
     ecoute = avancer;
     forcerLigne = () => { clearInterval(tic); ecoute = null; forcerLigne = null; d.remove(); VOTE.qui = new Set(); if (VOTE.surChange) VOTE.surChange(0, 0); changer('dlg', null); cadrer(null); resolve(); };
