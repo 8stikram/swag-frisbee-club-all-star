@@ -266,6 +266,8 @@ export { blesserJoueur };
 
 export function blesserEnnemi(e, d, depuis) {
   if (e.mort || e.invuln) return false;
+  // une statue d'or (le Toucher d'or) se brise : +50 % sur elle
+  if (e.doreT > 0 && !(depuis && depuis.partage)) { d *= 1.5; if (Math.random() < .5) eclat(e.x, e.y - 30, '#ffd83a', 6, 200); }
   const reel = Math.max(0, Math.min(d, e.vie));
   e.vie -= d;
   // un boss à phases ne peut pas sauter sa phase (ni mourir) d'un seul gros coup
@@ -1414,78 +1416,757 @@ function frDe(p) {
   return 'idle';
 }
 
-// Les projectiles ennemis qui ne sont pas des disques : nommés, pour la coop
-export const FORMES_PROJ = {
-  // la chope de la Bière : verre ambré, mousse, anse
-  chope(g, p, t) {
-    g.save(); g.translate(p.x, p.y); g.rotate(p.rot * .5);
-    g.fillStyle = '#3a2008'; g.fillRect(-9, -11, 18, 22);
-    g.fillStyle = '#e09a2a'; g.fillRect(-7, -6, 14, 15); g.fillStyle = '#ffd27a'; g.fillRect(-5, -4, 3, 11);
-    g.fillStyle = '#fff8e8'; g.fillRect(-8, -12, 16, 7); g.fillRect(-5, -15, 6, 4);
-    g.strokeStyle = '#3a2008'; g.lineWidth = 3; g.beginPath(); g.arc(9, 1, 5, -1.3, 1.3); g.stroke();
-    g.restore();
-  },
-  // le ballon du VAFC, rouge et blanc
-  ballon(g, p, t) {
-    g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
-    g.fillStyle = '#14161c'; g.beginPath(); g.arc(0, 0, p.r + 2, 0, TAU); g.fill();
-    g.fillStyle = '#f4f4f6'; g.beginPath(); g.arc(0, 0, p.r, 0, TAU); g.fill();
-    g.fillStyle = '#e81e36'; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; g.beginPath(); g.arc(Math.cos(a) * p.r * .62, Math.sin(a) * p.r * .62, p.r * .28, 0, TAU); g.fill(); }
-    g.beginPath(); g.arc(0, 0, p.r * .3, 0, TAU); g.fill();
-    g.restore();
-  },
-  // un maroilles qui tourne, croûte orange
-  fromage(g, p, t) {
-    g.save(); g.translate(p.x, p.y); g.rotate(p.rot * .4);
-    const r = p.r;
-    g.fillStyle = '#5a2a08'; g.fillRect(-r - 2, -r - 2, 2 * r + 4, 2 * r + 4);
-    g.fillStyle = '#d4722a'; g.fillRect(-r, -r, 2 * r, 2 * r);
-    g.fillStyle = '#f0a050'; g.fillRect(-r, -r, 2 * r, 4); g.fillStyle = '#fff0c0'; g.fillRect(r * .1, r * .1, r * .8, r * .8);
-    g.restore();
-    g.save(); g.globalAlpha = .35; g.fillStyle = '#9ae04a'; g.beginPath(); g.arc(p.x, p.y - r - 6 - Math.sin(t * 6) * 3, 6, 0, TAU); g.fill(); g.restore();
-  },
-  // la bouffée d'odeur : un nuage vert qui traîne
-  odeur(g, p, t) {
-    g.save();
-    for (let i = 0; i < 5; i++) {
-      const a = t * 1.5 + i * 1.3, rr = p.r * (.55 + .2 * Math.sin(a * 1.7));
-      g.globalAlpha = .28; g.fillStyle = i % 2 ? '#9ae04a' : '#6ab02a';
-      g.beginPath(); g.arc(p.x + Math.cos(a) * p.r * .35, p.y + Math.sin(a) * p.r * .25, rr, 0, TAU); g.fill();
+// Les projectiles nommés (pour la coop) : ceux des pouvoirs et des alliés. Ceux des
+// méchants sont dans FORMES_ENNEMI, plus bas (cherchés d'abord pour un tir ennemi).
+export const FORMES_PROJ = {};
+// ======================================================================================
+// LES ATTAQUES DES MÉCHANTS, EN PIXEL ART
+// Tout tombe sur une grille de 2 unités (un pixel de jeu). Les projectiles sont des sprites
+// peints une fois dans une petite toile puis posés sans lissage (tournés, ils gardent de
+// gros pixels francs). Les zones au sol sont peintes en rangées de pixels.
+// Le dessin ne dépend que de ce que la coop envoie (forme, x, y, r, rot, vx, vy, couleur)
+// et du temps : jamais d'un état ajouté au projectile.
+// ======================================================================================
+const G2 = v => Math.round(v / 2) * 2;
+// un rectangle sur la grille
+export function PP(g, x, y, w, h, c) { if (c) g.fillStyle = c; g.fillRect(G2(x), G2(y), Math.max(2, G2(w)), Math.max(2, G2(h))); }
+// une ellipse pleine en rangées de pixels
+export function ovaleP(g, cx, cy, rx, ry, c) {
+  if (rx < 2 || ry < 1) return;
+  g.fillStyle = c; const X = G2(cx);
+  for (let y = -ry; y < ry; y += 2) { const k = 1 - ((y + 1) / ry) ** 2; if (k <= 0) continue; const l = G2(rx * Math.sqrt(k)); if (l > 0) g.fillRect(X - l, G2(cy + y), l * 2, 2); }
+}
+// un hasard qui ne bouge pas (même graine, même valeur : chez tous les joueurs)
+const hasard = s => { const v = Math.sin(s * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+// les tons d'une couleur : k < 0 vers le noir, k > 0 vers le blanc
+const RGB = h => { h = String(h || ''); if (h[0] !== '#') return [255, 216, 58]; if (h.length === 4) h = '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3]; return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) || 0); };
+export function ton(h, k) { return '#' + RGB(h).map(v => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k))).toString(16).padStart(2, '0')).join(''); }
+
+// ---- Les sprites ----------------------------------------------------------------------
+const SPR = new Map();
+function toileSpr(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; }
+// un sprite en caractères : un caractère = un pixel, la palette dit sa couleur ('.' : vide)
+export function sprite(cle, lignes, pal) {
+  let c = SPR.get(cle); if (c) return c;
+  c = toileSpr(Math.max(...lignes.map(l => l.length)), lignes.length);
+  const g = c.getContext('2d');
+  lignes.forEach((l, y) => { for (let x = 0; x < l.length; x++) { const v = pal[l[x]]; if (v) { g.fillStyle = v; g.fillRect(x, y, 1, 1); } } });
+  if (!pal.plat) try { c = affiner(c); ombrerSprite(c); } catch (e) { }
+  SPR.set(cle, c); return c;
+}
+// Plus de pixels : le sprite est doublé en Scale2x (les diagonales s'arrondissent au lieu de
+// faire des marches), puis son contour redevient fin (1 pixel au lieu de 2). Il se pose à
+// l'échelle 1 (c.fin) : même taille à l'écran, deux fois plus de détail (le volume suit).
+function affiner(c) {
+  const w = c.width, h = c.height, s = new Uint32Array(c.getContext('2d').getImageData(0, 0, w, h).data.buffer);
+  const P = (x, y) => s[Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))];
+  const W2 = w * 2, H2 = h * 2, c2 = toileSpr(W2, H2), g2 = c2.getContext('2d'), im = g2.createImageData(W2, H2), d = new Uint32Array(im.data.buffer);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const E = P(x, y), A = P(x, y - 1), B = P(x + 1, y), C = P(x - 1, y), D = P(x, y + 1), o = y * 2 * W2 + x * 2;
+    d[o] = C === A && C !== D && A !== B ? A : E; d[o + 1] = A === B && A !== C && B !== D ? B : E;
+    d[o + W2] = D === C && D !== B && C !== A ? C : E; d[o + W2 + 1] = B === D && B !== A && D !== C ? D : E;
+  }
+  // le contour de 2 pixels redevient fin : la couche intérieure prend la couleur de la matière
+  const sombre = v => (v >>> 24) > 0 && (.3 * (v & 255) + .59 * ((v >> 8) & 255) + .11 * ((v >> 16) & 255)) < 40;
+  const Q = (x, y) => x < 0 || y < 0 || x >= W2 || y >= H2 ? 0 : d[y * W2 + x], r = d.slice();
+  for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) {
+    const v = d[y * W2 + x]; if (!sombre(v)) continue;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (sombre(Q(x + dx, y + dy)) && !(Q(x + 2 * dx, y + 2 * dy) >>> 24) && Q(x - dx, y - dy) >>> 24 && !sombre(Q(x - dx, y - dy))) { r[y * W2 + x] = Q(x - dx, y - dy); break; }
     }
-    g.globalAlpha = .9; g.fillStyle = '#2a4a0a';
-    g.fillRect(p.x - 4, p.y - 2, 2, 2); g.fillRect(p.x + 3, p.y - 2, 2, 2); g.fillRect(p.x - 2, p.y + 3, 5, 1);
+  }
+  d.set(r); g2.putImageData(im, 0, 0); c2.fin = true; return c2;
+}
+// la taille d'un pixel de sprite à l'écran (1 pour un sprite affiné, 2 sinon)
+const tailleE = c => c.fin ? 1 : 2;
+// un sprite peint à la main (dans fn, 1 = un pixel de jeu)
+export function spriteFn(cle, w, h, fn) { let c = SPR.get(cle); if (c) return c; c = toileSpr(w, h); fn(c.getContext('2d')); SPR.set(cle, c); return c; }
+// poser un sprite centré en (x, y), tourné de a, étiré de sx/sy (un pixel = 2 unités)
+export function poser(g, c, x, y, a = 0, sx = 1, sy = 1) {
+  g.save(); g.translate(G2(x), G2(y)); if (a) g.rotate(a); g.scale(sx * tailleE(c), sy * tailleE(c));
+  g.imageSmoothingEnabled = false; g.drawImage(c, -c.width / 2, -c.height / 2); g.restore();
+}
+const R1 = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+// une ellipse pleine dans un sprite (en pixels)
+function ovPx(g, cx, cy, rx, ry, c) {
+  g.fillStyle = c;
+  for (let y = Math.floor(cy - ry); y < Math.ceil(cy + ry); y++) { const d = (y + .5 - cy) / ry, k = 1 - d * d; if (k <= 0) continue; const l = rx * Math.sqrt(k), a = Math.round(cx - l); g.fillRect(a, y, Math.round(cx + l) - a, 1); }
+}
+const q8 = a => Math.round(a / (Math.PI / 4)) * (Math.PI / 4);      // un angle parmi 8 (des images, pas un glissé)
+const q4 = a => Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
+const dirP = p => Math.atan2(p.vy || 0, p.vx || 1);
+const argF = (p, i) => String(p.forme || '').split('|')[i];
+const img = (t, n, v) => Math.floor(t * v) % n;                       // l'image courante d'une boucle
+// une boule d'énergie : frange qui crépite, cœur blanc (couleur, rayon, image)
+function orbe(c, r, f, sombre) {
+  const R = Math.max(3, Math.round(r / 2)), E = R + 4, n = 2 * E + 1;
+  return spriteFn('orbe' + c + R + f + (sombre ? 'n' : ''), n, n, g => {
+    g.fillStyle = c;
+    for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + f * .3, l = R + 1 + ((i * 5 + f * 2) % 3); g.fillRect(E + Math.round(Math.cos(a) * l), E + Math.round(Math.sin(a) * l), 1, 1); }
+    g.globalAlpha = .45; ovPx(g, E + .5, E + .5, R + 1.6, R + 1.6, c); g.globalAlpha = 1;
+    ovPx(g, E + .5, E + .5, R, R, sombre ? '#12081e' : c);
+    ovPx(g, E + .5, E + .5, R * .7, R * .7, sombre ? ton(c, -.55) : ton(c, .5));
+    ovPx(g, E + .5, E + .5, Math.max(1, R * .38), Math.max(1, R * .38), sombre ? c : '#ffffff');
+    if (!sombre) R1(g, E - Math.round(R * .45), E - Math.round(R * .5), 1, 1, '#ffffff');
+  });
+}
+// le frisbee d'un méchant (sa couleur, 4 images : la rayure tourne)
+function frisbee(c, f) {
+  return spriteFn('fr' + c + f, 16, 10, g => {
+    ovPx(g, 8, 5, 8, 5, '#1a1208'); ovPx(g, 8, 5, 7, 4, ton(c, -.38)); ovPx(g, 8, 4.4, 6, 3.2, c);
+    ovPx(g, 7, 3.6, 3.5, 1.4, ton(c, .45)); R1(g, 4, 3, 2, 1, '#ffffff');
+    const x = [3, 6, 9, 12][f]; R1(g, x, 2 + (f === 0 || f === 3 ? 1 : 0), 1, f === 0 || f === 3 ? 3 : 5, ton(c, -.22));
+  });
+}
+
+// ---- Les dessins des sprites (lignes de caractères) -----------------------------------------
+const SP = {
+  chope: ['..ww.ww.....', '.wwwwwwww...', 'wwwwwwwwww..', 'offwwwwffo..', 'ocbbbbbbaooo', 'ocbbbbbbao.o', 'ocbbbbbbao.o', 'ocbbbbbbao.o', 'ocbbbbbbao.o', 'ocbbbbbbaooo', 'ocbbbbbbao..', 'oaabbbbaao..', 'oooooooooo..'],
+  ballon: ['..oooooo..', '.owwrrwwo.', 'owwrrrrwso', 'orwwrrwwro', 'orrwwwwrro', 'owwwrrwwso', 'owwrrrrwso', 'orwwrrwsro', '.orwwssro.', '..oooooo..'],
+  fromage: ['oooooooooo', 'oLLLLLLLLo', 'oLccccccdo', 'oLcccooooo', 'oLccoyyyyo', 'oLccoyyyyo', 'oLccoywyyo', 'oLddoyyyyo', 'oddddyyyyo', 'oooooooooo'],
+  bouteille: ['..ff..', '.offo.', '.oggo.', '.oggo.', 'oggggo', 'ogLggo', 'oeeeeo', 'oeEEeo', 'oeeeeo', 'ogLggo', 'ogLgdo', 'ogggdo', 'oooooo'],
+  poisson: ['o....oooooooo..', 'oo.oogggggggoo.', 'odoggsssssssgwo', '.ddgsssssssssko', 'odoggyyyyyyygoo', 'oo.ooggggggoo..', 'o....oooooo....'],
+  fricadelle: ['..oooooooooo..', '.obbbbbbbbbbo.', 'obccccccccccbo', 'obbbbbbbbbbbao', '.oaaaaaaaaaao.', '..oooooooooo..'],
+  contrat: ['ooooooo..', 'owwwwwwo.', 'owgggwwwo', 'owwwwwwwo', 'owggggwwo', 'owwwwwwwo', 'owgggggwo', 'owwwwwwwo', 'owggwRRwo', 'owwwwRRwo', 'ooooooooo'],
+  plateau: ['......oo......', '.....oyyo.....', '...ooyyyyoo...', '..oywyyyyyyo..', '..oywyyyyyao..', '..oyyyyyyaao..', 'oooooooooooooo', 'oGGGGGGGGGGGGo', '.oddddddddddo.', '..oooooooooo..'],
+  ventouse: ['..........oooo..', '.........orrrro.', '.........orRRrro', 'oooooooooorRRrro', 'obbbbbbbborRRrro', 'ollllllllorRRrro', 'oooooooooorRRrro', '.........orRRrro', '.........orrrro.', '..........oooo..'],
+  eau: ['.....ooo...', '...oobbboo.', '..obbbbwwbo', 'oobbbbbbwbo', 'oobbbbbbbbo', '..obbbbbbbo', '...oobbboo.', '.....ooo...'],
+  acide1: ['...oooo...', '.oovvvvoo.', 'ovvvgvvvvo', 'ovvgGgvvvo', 'ovvvgvvVvo', 'ovvvvvvVVo', 'ovVvvvvvvo', '.oovvvvoo.', '...oooo...'],
+  acide2: ['...oooo...', '.oovvvvoo.', 'ovvvvvvgvo', 'ovVvvvgGgo', 'ovVVvvvgvo', 'ovvvvvvvvo', 'ovvvgvvVvo', '.oovvvvoo.', '...oooo...'],
+  banane: ['ok........', 'oyo.......', 'oyyo......', 'oyyyo.....', 'oyyyyoo...', '.oyyyyyoo.', '.oLyyyyyyo', '..oLLyyyyk', '...ooooook'],
+  boule: ['...oooo...', '.oowwwwoo.', '.owSwwwwo.', 'owSwwwwwbo', 'owwwwwwbbo', 'owwwwwbbbo', 'owwwwbbbbo', '.obbbbbbo.', '.oobbbboo.', '...oooo...'],
+  cadeau: ['..oo..oo..', '.oYYooYYo.', '..oYYYYo..', 'oooooooooo', 'orRrYYrrro', 'orrrYYrrro', 'oYYYYYYYYo', 'orrrYYrrro', 'orrrYYrrao', 'oaaaYYaaao', 'oooooooooo'],
+  note: ['....oo...', '....oco..', '....occo.', '....ocdco', '....oco.o', '....oco..', '....oco..', '....oco..', '.ooooco..', 'occccco..', 'ocwccco..', 'occccoo..', '.oooo....'],
+  queue: ['........oo..', '......ooyyo.', '.....oyyyyo.', '....oOOyyo..', '...oOOOoo...', '..oOOdOo....', '.oOOdOo.....', 'oOOdOo......', 'oOdOo.......', '.ooo........'],
+  moule: ['...oooooo...', '.oobbbbbboo.', 'obBBbbbbbbbo', 'oyyyyyyyyyyo', 'obbbbbbbbbbo', '.oobbbbbboo.', '...oooooo...'],
+  carte: ['ooooooooo', 'orwwwwwwo', 'owwwwwwwo', 'owwrwrwwo', 'owrrrrrwo', 'owrrrrrwo', 'owwrrrwwo', 'owwwrwwwo', 'owwwwwwwo', 'owwwwwwro', 'ooooooooo'],
+  dos: ['ooooooooo', 'obbbbbbbo', 'obdbbbdbo', 'obbbdbbbo', 'obbdbdbbo', 'obdbbbdbo', 'obbdbdbbo', 'obbbdbbbo', 'obdbbbdbo', 'obbbbbbbo', 'ooooooooo'],
+  tcg: ['ooooooooo', 'offfffffo', 'ofaaaaafo', 'ofaAAaafo', 'ofaAaaafo', 'ofaaaaafo', 'offfffffo', 'ofllllffo', 'offfffffo', 'ofllfllfo', 'ooooooooo'],
+  jeton: ['..oooooo..', '.owwccwwo.', 'owccccccwo', 'owcoooocwo', 'occoLLocco', 'occoLLocco', 'owcoooocwo', 'owccccccwo', '.owwccwwo.', '..oooooo..'],
+  lame: ['............ooo...', '.........oooyyyo..', '....ooooossswwyo..', 'oo.oocccosssssswyo', 'oaooccccosssssssso', 'oo.oocccossssssoo.', '....oooooorrrrro..', '.........ooooo....'],
+  gant: ['..o.o.o...', '.owowowo..', '.owowowo..', '.owwwwwoo.', 'oowwwwwwo.', 'owowwwwwo.', '.owwwwwwo.', '..owwwwo..', '..oCCCCo..', '..oooooo..'],
+  plat: ['...oooooo...', '.oowffffwoo.', 'owwfFFffffwo', 'owffffffffwo', 'owwffffffwwo', '.oowwwwwwoo.', '...oooooo...'],
+  pilule: ['..oooooooo..', '.oLaaaoBbbo.', 'oaaaaaobbbbo', 'oaaaaaobbbbo', '.oaaaaobbbo.', '..oooooooo..'],
+  boulet: ['.........ff', '........f..', '....oooof..', '..oobbbboo.', '.obwwbbbbdo', 'obwwbbbbbbo', 'obwbbbbbbbo', 'obbbbbbbbbo', 'obbbbbbbbdo', '.obbbbbbddo', '..oobbddoo.', '....oooo...'],
+  cage: ['..oooooo..', '.ovVvvvvo.', 'ovVvvvvvvo', 'ovvvvvvvvo', 'ooooWWoooo', 'owwwWWwwwo', 'owwwwwwwso', 'owwwwwwsso', '.owwwwsso.', '..oooooo..'],
+};
+const PAL = {
+  chope: { o: '#3a2008', w: '#fff8e8', f: '#e8d8b0', b: '#e09a2a', c: '#ffd27a', a: '#a8621a' },
+  ballon: { o: '#14161c', w: '#f4f4f6', r: '#e81e36', s: '#c4c4cc' },
+  fromage: { o: '#4a2006', L: '#f0a050', c: '#d4722a', d: '#9a4a14', y: '#fff0c0', w: '#ffffff' },
+  bouteille: { o: '#0e2a16', f: '#c8a060', g: '#3a9a5a', L: '#9ae0b0', d: '#1e6a3a', e: '#f4ead0', E: '#c84a3a' },
+  hareng: { o: '#2a1a0a', g: '#c8a050', s: '#e8d090', y: '#9a7030', d: '#7a5a28', w: '#ffffff', k: '#111111' },
+  poisson: { o: '#0a1a4a', g: '#3a7aff', s: '#8ab8ff', y: '#1a3a8a', d: '#1a3a8a', w: '#ffffff', k: '#f2698c' },
+  fricadelle: { o: '#4a2a0a', b: '#e8a94a', c: '#f6cc7a', a: '#a8682a' },
+  contrat: { o: '#1a1210', w: '#f4f0e6', g: '#8a8e99', R: '#d8262c' },
+  plateau: { o: '#2a2a33', y: '#dfe2ea', w: '#ffffff', a: '#8a8e99', G: '#ffd83a', d: '#a8780a' },
+  ventouse: { o: '#3a0a0a', r: '#d8262c', R: '#ff6a6a', b: '#8a5a2a', l: '#c08a4a' },
+  eau: { o: '#1a4aa0', b: '#3a9aff', w: '#d8f0ff' },
+  acide: { o: '#2a0a4a', v: '#7a2aff', V: '#4a10a8', g: '#5df08a', G: '#d0ffc0' },
+  banane: { o: '#7a5a08', k: '#3a2a08', y: '#ffd83a', L: '#fff2a0' },
+  boule: { o: '#5a6a8a', w: '#eef4fb', S: '#ffffff', b: '#a8bcda' },
+  cadeau: { o: '#3a0a0a', r: '#d42a2e', R: '#ff7a6a', a: '#8a1a1e', Y: '#f0c040' },
+  queue: { o: '#3a1204', O: '#ff7a1a', d: '#c84a0a', y: '#fff0c0' },
+  moule: { o: '#0a0a14', b: '#2a2a4a', B: '#6a6a9a', y: '#ffb02e' },
+  lame: { o: '#1a0a04', y: '#ffae48', w: '#e8ecf0', r: '#e0641a', c: '#7a4a2a', s: '#9a9aa8', a: '#c8c8d0' },
+  gant: { o: '#0c0c0c', w: '#f0ede4', C: '#cfcabc' },
+  boulet: { o: '#08070a', b: '#2a2834', w: '#6a6a7a', d: '#16141a', f: '#c8a060' },
+  cage: { o: '#1a1020', v: '#8a3ad0', V: '#d0a0ff', w: '#f4f4f6', s: '#c8c8d0', W: '#ffd83a' },
+};
+const spr = (nom, pal = PAL[nom], cle = nom) => sprite(cle, SP[nom], pal);
+
+// ---- Les gros objets qui tombent du ciel (zones) : plus de pixels, pas des pixels plus gros --------
+const GROS = {
+  cloche: () => spriteFn('gCloche', 18, 20, g => {
+    R1(g, 7, 0, 4, 3, '#3a2a10'); R1(g, 8, 1, 2, 1, '#e0a020');
+    const L = [[7, 4], [6, 6], [5, 8], [5, 8], [4, 10], [4, 10], [4, 10], [3, 12], [3, 12], [2, 14], [1, 16], [0, 18]];
+    L.forEach(([x, w], i) => { R1(g, x, 3 + i, w, 1, '#3a2a10'); R1(g, x + 1, 3 + i, w - 2, 1, '#e0a020'); R1(g, x + 1, 3 + i, 1, 1, '#fff2a0'); R1(g, x + w - 3, 3 + i, 2, 1, '#a86a10'); });
+    R1(g, 0, 15, 18, 2, '#3a2a10'); R1(g, 1, 15, 16, 1, '#a86a10'); R1(g, 7, 17, 4, 3, '#3a2a10'); R1(g, 8, 17, 2, 2, '#6a4a10');
+  }),
+  cadeau: () => spriteFn('gCadeau', 18, 18, g => {
+    R1(g, 1, 5, 16, 13, '#3a0a0a'); R1(g, 2, 6, 14, 11, '#d42a2e'); R1(g, 2, 6, 14, 2, '#ff7a6a'); R1(g, 2, 15, 14, 2, '#8a1a1e');
+    R1(g, 8, 6, 2, 11, '#f0c040'); R1(g, 2, 10, 14, 2, '#f0c040'); R1(g, 8, 6, 1, 11, '#fff2a0');
+    R1(g, 3, 1, 5, 4, '#3a0a0a'); R1(g, 4, 2, 3, 2, '#f0c040'); R1(g, 10, 1, 5, 4, '#3a0a0a'); R1(g, 11, 2, 3, 2, '#f0c040'); R1(g, 7, 3, 4, 3, '#3a0a0a'); R1(g, 8, 3, 2, 2, '#fff2a0');
+  }),
+  plateau: () => spriteFn('gPlateau', 26, 16, g => {
+    R1(g, 12, 0, 2, 2, '#2a2a33'); ovPx(g, 13, 11, 10, 10, '#2a2a33'); ovPx(g, 13, 11, 9, 9, '#dfe2ea');
+    g.clearRect(0, 11, 26, 5); R1(g, 6, 4, 2, 5, '#ffffff'); R1(g, 18, 5, 2, 6, '#9aa0b0');
+    R1(g, 0, 11, 26, 3, '#2a2a33'); R1(g, 1, 11, 24, 1, '#ffd83a'); R1(g, 2, 14, 22, 2, '#2a2a33'); R1(g, 3, 14, 20, 1, '#a8780a');
+  }),
+  chaise: () => spriteFn('gChaise', 14, 20, g => {
+    R1(g, 1, 0, 5, 13, '#3a2010'); R1(g, 2, 1, 3, 12, '#c09070'); R1(g, 2, 3, 3, 1, '#8a6040'); R1(g, 2, 6, 3, 1, '#8a6040');
+    R1(g, 1, 11, 13, 4, '#3a2010'); R1(g, 2, 12, 11, 2, '#c09070'); R1(g, 2, 12, 11, 1, '#e8c098');
+    R1(g, 1, 14, 4, 6, '#3a2010'); R1(g, 2, 15, 2, 4, '#8a6040'); R1(g, 10, 14, 4, 6, '#3a2010'); R1(g, 11, 15, 2, 4, '#8a6040');
+  }),
+  meteore: () => spriteFn('gMeteore', 16, 16, g => {
+    ovPx(g, 8, 8, 8, 8, '#1a0a04'); ovPx(g, 8, 8, 7, 7, '#6a3a1a'); ovPx(g, 7, 7, 5, 5, '#9a5a2a'); ovPx(g, 6, 6, 2, 2, '#c88a4a');
+    R1(g, 9, 9, 3, 1, '#ffd83a'); R1(g, 11, 10, 1, 2, '#ff8a1a'); R1(g, 4, 10, 2, 1, '#ff8a1a'); R1(g, 10, 4, 1, 2, '#ffd83a');
+  }),
+  poulet: () => spriteFn('gPoulet', 16, 14, g => {
+    R1(g, 9, 0, 3, 2, '#d8262c'); ovPx(g, 10, 5, 4, 4, '#1a3a08'); ovPx(g, 10, 5, 3, 3, '#c8ff3a'); R1(g, 14, 4, 2, 2, '#ff8a1a'); R1(g, 11, 4, 1, 1, '#111');
+    ovPx(g, 7, 9, 7, 5, '#1a3a08'); ovPx(g, 7, 9, 6, 4, '#c8ff3a'); ovPx(g, 6, 9, 3, 2, '#90e020'); R1(g, 3, 7, 2, 1, '#f0ffb0');
+    R1(g, 5, 13, 1, 1, '#ff8a1a'); R1(g, 9, 13, 1, 1, '#ff8a1a');
+  }),
+  glacon: () => spriteFn('gGlacon', 10, 22, g => {
+    for (let y = 0; y < 22; y++) { const w = Math.max(1, Math.round(10 * (1 - y / 22))), x = Math.round((10 - w) / 2); R1(g, x, y, w, 1, '#3a6a9a'); if (w > 2) R1(g, x + 1, y, w - 2, 1, '#bfe8ff'); if (w > 4) R1(g, x + 1, y, 1, 1, '#ffffff'); }
+  }),
+  larme: () => spriteFn('gLarme', 10, 14, g => {
+    for (let y = 0; y < 6; y++) { const w = 1 + y; R1(g, 5 - Math.ceil(w / 2), y, w, 1, '#1a4aa0'); }
+    ovPx(g, 5, 9, 5, 5, '#1a4aa0'); ovPx(g, 5, 9, 4, 4, '#5ab8ff'); R1(g, 3, 7, 2, 2, '#ffffff'); R1(g, 4, 3, 2, 3, '#5ab8ff');
+  }),
+  ventouse: () => spriteFn('gVentouse', 24, 12, g => {
+    R1(g, 9, 0, 6, 3, '#3a0a0a'); R1(g, 10, 0, 4, 3, '#8a5a2a');
+    for (let y = 0; y < 9; y++) { const w = 10 + y * 1.6 | 0, x = 12 - (w >> 1); R1(g, x, 3 + y, w, 1, '#3a0a0a'); R1(g, x + 1, 3 + y, w - 2, 1, '#d8262c'); R1(g, x + 2, 3 + y, 2, 1, '#ff7a6a'); }
+  }),
+  note: c => spriteFn('gNote' + c, 14, 22, g => {
+    R1(g, 9, 0, 3, 16, '#111318'); R1(g, 10, 1, 1, 15, c);
+    R1(g, 10, 0, 4, 9, '#111318'); R1(g, 11, 1, 2, 2, c); R1(g, 12, 3, 1, 3, c);
+    ovPx(g, 6, 16, 6, 4.5, '#111318'); ovPx(g, 6, 16, 5, 3.5, c); R1(g, 3, 15, 2, 1, '#ffffff'); R1(g, 2, 16, 1, 1, ton(c, .5));
+  }),
+  bloc: () => spriteFn('gBloc', 20, 20, g => {
+    R1(g, 0, 0, 20, 20, '#2a1a0a'); R1(g, 1, 1, 18, 18, '#7a5030'); R1(g, 1, 1, 18, 5, '#58a838'); R1(g, 1, 1, 18, 1, '#9ae060');
+    R1(g, 3, 6, 2, 2, '#58a838'); R1(g, 12, 6, 2, 3, '#58a838'); R1(g, 5, 11, 3, 3, '#4a2a14'); R1(g, 13, 14, 3, 2, '#4a2a14'); R1(g, 8, 16, 2, 2, '#a07040');
+  }),
+};
+const chuteDe = nom => (GROS[nom] ? GROS[nom]() : null);
+
+// ---- Les projectiles des méchants ----------------------------------------------------------
+export const FORMES_ENNEMI = {
+  // le disque d'un méchant (sans forme) : un vrai frisbee, à sa couleur, qui tourne
+  disque(g, p, t) { poser(g, frisbee(p.couleur || '#ffd83a', img(t * 1.3 + p.x * .01, 4, 16)), p.x, p.y); },
+  // la chope de la Bière : mousse, verre ambré, anse ; elle culbute
+  chope(g, p) { poser(g, spr('chope'), p.x, p.y, q8(p.rot * .5)); },
+  // le ballon du VAFC, rouge et blanc
+  ballon(g, p) { poser(g, spr('ballon'), p.x, p.y, q4(p.rot)); },
+  // un maroilles (croûte orange, pâte entamée) et ses ondes vertes qui puent
+  fromage(g, p, t) {
+    poser(g, spr('fromage'), p.x, p.y, q4(p.rot * .4));
+    g.save(); g.globalAlpha = .8;
+    for (let i = 0; i < 3; i++) { const ph = (t * 1.6 + i / 3) % 1, y = p.y - 14 - ph * 16; PP(g, p.x - 8 + i * 6 + (Math.floor(ph * 4) % 2) * 2, y, 2, 4, ph < .5 ? '#9ae04a' : '#6ab02a'); }
     g.restore();
   },
-  // la fricadelle lancée comme un kunaï, dorée, traînée rose
-  fricadelle(g, p, t) {
-    const a = Math.atan2(p.vy, p.vx);
-    g.save(); g.translate(p.x, p.y); g.rotate(a);
-    g.globalAlpha = .35; g.fillStyle = '#ff7fd0'; g.fillRect(-30, -4, 26, 8); g.globalAlpha = 1;
-    g.fillStyle = '#6d3f12'; g.beginPath(); g.roundRect(-13, -6, 26, 12, 6); g.fill();
-    g.fillStyle = '#e8a94a'; g.beginPath(); g.roundRect(-12, -5, 24, 10, 5); g.fill();
-    g.fillStyle = '#f6cc7a'; g.fillRect(-9, -4, 18, 2);
+  // la bouffée d'odeur : un nuage vert en boules de pixels, deux yeux en croix
+  odeur(g, p, t) {
+    g.save(); const r = p.r;
+    for (let i = 0; i < 5; i++) {
+      const a = t * 1.4 + i * 1.26, x = p.x + Math.cos(a) * r * .38, y = p.y + Math.sin(a) * r * .22, rr = r * (.5 + .14 * Math.sin(a * 1.7));
+      g.globalAlpha = .45; ovaleP(g, x, y, rr, rr * .8, i % 2 ? '#8ad03a' : '#5aa02a');
+    }
+    g.globalAlpha = .75; ovaleP(g, p.x, p.y, r * .55, r * .4, '#b0f060');
+    g.globalAlpha = 1; const c = '#1e3a08';
+    for (const s of [-1, 1]) { const x = p.x + s * 7; PP(g, x - 2, p.y - 4, 2, 2, c); PP(g, x + 2, p.y - 4, 2, 2, c); PP(g, x, p.y - 2, 2, 2, c); PP(g, x - 2, p.y, 2, 2, c); PP(g, x + 2, p.y, 2, 2, c); }
+    for (let i = 0; i < 5; i++) PP(g, p.x - 6 + i * 2 + 0, p.y + 5 + ((i + img(t, 2, 6)) % 2) * 2, 2, 2, c);
+    // les petites lignes qui ondulent au-dessus
+    for (let i = 0; i < 3; i++) { const ph = (t * 1.2 + i / 3) % 1; g.globalAlpha = 1 - ph; PP(g, p.x - 12 + i * 12 + (Math.floor(ph * 6) % 2) * 2, p.y - r * .6 - ph * 18, 2, 4, '#6ab02a'); }
     g.restore();
   },
-  // la bouteille d'un buveur, verte
-  bouteille(g, p, t) {
-    g.save(); g.translate(p.x, p.y); g.rotate(p.rot * .6);
-    g.fillStyle = '#123a1e'; g.fillRect(-5, -10, 10, 20); g.fillRect(-2, -15, 4, 6);
-    g.fillStyle = '#3a9a5a'; g.fillRect(-4, -9, 8, 17); g.fillStyle = '#9ae0b0'; g.fillRect(-3, -7, 2, 10);
-    g.fillStyle = '#f4ead0'; g.fillRect(-4, -2, 8, 5);
+  // la fricadelle lancée comme un kunaï, traînée rose
+  fricadelle(g, p) {
+    const a = dirP(p); g.save(); g.translate(G2(p.x), G2(p.y)); g.rotate(a);
+    for (let i = 0; i < 4; i++) { g.globalAlpha = .55 - i * .12; g.fillStyle = i % 2 ? '#ff7fd0' : '#ffb0e4'; g.fillRect(-16 - i * 6, -4 + (i % 2) * 2, 6, 6 - (i % 2) * 2); }
+    g.restore(); poser(g, spr('fricadelle'), p.x, p.y, a);
+  },
+  // la bouteille d'un buveur, verte, étiquette rouge
+  bouteille(g, p) { poser(g, spr('bouteille'), p.x, p.y, q8(p.rot * .6)); },
+  // un hareng saur (il frétille)
+  hareng(g, p, t) { poser(g, spr('poisson', PAL.hareng, 'hareng'), p.x, p.y, dirP(p) + (img(t, 2, 14) ? .18 : -.18)); },
+  poisson(g, p, t) { poser(g, spr('poisson'), p.x, p.y, dirP(p) + (img(t, 2, 14) ? .18 : -.18)); },
+  // le contrat du recruteur : une feuille qui papillonne, tampon rouge
+  contrat(g, p, t) { const s = Math.cos(t * 9 + p.x * .05); poser(g, spr('contrat'), p.x, p.y, q8((p.rot || 0) * .3), Math.max(.34, Math.round(Math.abs(s) * 3) / 3) * Math.sign(s || 1), 1); },
+  // le plateau du majordome : cloche d'argent sur plateau doré, il tangue
+  plateau(g, p, t) { poser(g, spr('plateau'), p.x, p.y, (img(t, 4, 10) - 1.5) * .12); },
+  // la ventouse : manche en bois, cloche rouge, droit devant
+  ventouse(g, p) { poser(g, spr('ventouse'), p.x, p.y, dirP(p)); },
+  // le jet de la chasse d'eau royale : une goutte et ses gouttelettes
+  eau(g, p, t) {
+    const a = dirP(p), c = Math.cos(a), s = Math.sin(a);
+    for (let i = 1; i <= 3; i++) { const k = (t * 6 + i * .33) % 1; g.globalAlpha = 1 - k * .7; PP(g, p.x - c * (10 + i * 6) - s * ((i % 2) * 4 - 2), p.y - s * (10 + i * 6) + c * ((i % 2) * 4 - 2), 4 - (i > 2 ? 2 : 0), 4 - (i > 2 ? 2 : 0), i % 2 ? '#3a9aff' : '#bfe6ff'); }
+    g.globalAlpha = 1; poser(g, spr('eau'), p.x, p.y, a);
+  },
+  // une balle de fusil : douille dorée, traçante
+  balle(g, p) {
+    const a = dirP(p); g.save(); g.translate(G2(p.x), G2(p.y)); g.rotate(a);
+    g.globalAlpha = .35; g.fillStyle = '#ffd83a'; g.fillRect(-24, -2, 14, 4); g.globalAlpha = .7; g.fillRect(-12, -2, 6, 4);
+    g.globalAlpha = 1; g.fillStyle = '#3a2a08'; g.fillRect(-6, -4, 14, 8); g.fillStyle = '#c8a040'; g.fillRect(-4, -2, 8, 4);
+    g.fillStyle = '#e07a3a'; g.fillRect(4, -2, 4, 4); g.fillStyle = '#fff2b0'; g.fillRect(-4, -2, 8, 2); g.restore();
+  },
+  // le glaire acide (violet, bulles vertes) qui goutte
+  acide(g, p, t) {
+    const f = img(t + p.x * .01, 2, 7); poser(g, sprite('acide' + f, SP['acide' + (f + 1)], PAL.acide), p.x, p.y);
+    const k = (t * 2 + p.y * .01) % 1; g.globalAlpha = 1 - k; PP(g, p.x + 4, p.y + 10 + k * 12, 2, 4, '#5df08a'); g.globalAlpha = 1;
+  },
+  // la banane-boomerang
+  banane(g, p) { poser(g, spr('banane'), p.x, p.y, q8(p.rot)); },
+  // la lumière éteinte de Ducoe Bue : une boule noire cerclée de violet, des rayons qui tournent
+  rayon(g, p, t) {
+    const c = p.couleur || '#a050ff', f = img(t + p.x * .01, 3, 12), a = q8(t * 4);
+    for (let i = 0; i < 4; i++) { const b = a + i * Math.PI / 2; PP(g, p.x + Math.cos(b) * (p.r + 6) - 2, p.y + Math.sin(b) * (p.r + 6) - 2, 4, 4, i % 2 ? c : '#e8d0ff'); }
+    poser(g, orbe(c, p.r, f, true), p.x, p.y);
+  },
+  // une boule de neige qui fume
+  boule(g, p, t) {
+    const a = dirP(p);
+    for (let i = 1; i <= 2; i++) { g.globalAlpha = .5 / i; PP(g, p.x - Math.cos(a) * (p.r + 4 + i * 6) - 2, p.y - Math.sin(a) * (p.r + 4 + i * 6) - 2 + (img(t, 2, 10) * 2), 6 - i * 2, 6 - i * 2, '#eef4fb'); }
+    g.globalAlpha = 1; poser(g, spr('boule'), p.x, p.y);
+  },
+  // un cadeau piégé (papier rouge, ruban d'or) qui culbute
+  cadeau(g, p) { poser(g, spr('cadeau'), p.x, p.y, q4(p.rot * .5)); },
+  // une vraie note de musique (croche) à la couleur du tir, qui danse
+  note(g, p, t) {
+    const c = p.couleur || '#ffd83a', d = Math.round(Math.sin(t * 10 + p.x * .05)) * 2;
+    poser(g, sprite('note' + c, SP.note, { o: '#111318', c, d: ton(c, -.35), w: '#ffffff' }), p.x, p.y + d - 4, img(t + p.x * .02, 2, 4) ? .2 : -.2);
+  },
+  // un tir de laser : trait de lumière, cœur blanc
+  laserTir(g, p, t) {
+    const c = p.couleur || '#ff2a4a', a = dirP(p);
+    poser(g, spriteFn('laser' + c, 16, 5, gg => { R1(gg, 4, 0, 11, 5, c); gg.clearRect(4, 0, 2, 1); gg.clearRect(4, 4, 2, 1); R1(gg, 0, 1, 4, 3, ton(c, -.3)); R1(gg, 3, 1, 13, 3, ton(c, .35)); R1(gg, 6, 2, 10, 1, '#ffffff'); gg.clearRect(15, 0, 1, 1); gg.clearRect(15, 4, 1, 1); }), p.x, p.y, a);
+  },
+  // une queue du démon renard (orange, bout crème) qui tournoie
+  queue(g, p, t) { poser(g, spr('queue'), p.x, p.y, q8(t * 9)); },
+  // une moule (coquille bleu nuit, chair orange) qui tourne
+  moule(g, p, t) { poser(g, spr('moule'), p.x, p.y, q8(t * 6)); },
+  // un mot qui frappe (forme « mot|AVOIR » : le mot voyage avec la forme)
+  mot(g, p) {
+    const m = argF(p, 1) || p.mot || 'LE';
+    g.save(); g.font = '900 14px "Archivo Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const w = G2(g.measureText(m).width + 14), x = G2(p.x - w / 2), y = G2(p.y - 10);
+    g.fillStyle = '#111318'; g.fillRect(x + 4, y + 4, w, 20); g.fillRect(x - 2, y - 2, w + 4, 24);
+    g.fillStyle = '#5ad83a'; g.fillRect(x, y, w, 20); g.fillStyle = '#9af07a'; g.fillRect(x, y, w, 4); g.fillStyle = '#2a8a1a'; g.fillRect(x, y + 16, w, 4);
+    g.fillStyle = '#111318'; g.fillText(m, G2(p.x) + 1, y + 11); g.fillStyle = '#ffffff'; g.fillText(m, G2(p.x), y + 10);
     g.restore();
   },
-  // un hareng saur, lancé par les pêcheurs en ciré
-  hareng(g, p, t) {
-    const a = Math.atan2(p.vy, p.vx);
-    g.save(); g.translate(p.x, p.y); g.rotate(a + Math.sin(t * 30) * .2);
-    g.fillStyle = '#3a2a14'; g.beginPath(); g.ellipse(0, 0, 14, 6, 0, 0, TAU); g.fill();
-    g.fillStyle = '#c8a050'; g.beginPath(); g.ellipse(0, 0, 12, 4.5, 0, 0, TAU); g.fill();
-    g.fillStyle = '#e8d090'; g.fillRect(-8, -2, 14, 2);
-    g.fillStyle = '#3a2a14'; g.beginPath(); g.moveTo(-12, 0); g.lineTo(-19, -6); g.lineTo(-19, 6); g.closePath(); g.fill();
-    g.fillStyle = '#111'; g.fillRect(8, -2, 2, 2);
+  // une carte qui vole et se retourne (poker : cœur à la couleur du tir ; Kaibagrid : carte de duel)
+  carte(g, p, t) {
+    const c = p.couleur || '#e5384f', s = Math.cos(t * 9 + p.x * .03), duel = c === '#f0e8d0';
+    const face = duel ? sprite('tcg', SP.tcg, { o: '#1a1020', f: c, a: '#8a3ad0', A: '#d0a0ff', l: '#8a7a5a' })
+      : sprite('carte' + c, SP.carte, { o: '#111318', w: '#f4f4f6', r: c });
+    const dos = sprite('dos' + (duel ? 'd' : ''), SP.dos, duel ? { o: '#1a1020', b: '#5a2a1a', d: '#c8a060' } : { o: '#111318', b: '#c42a40', d: '#ffd83a' });
+    poser(g, s >= 0 ? face : dos, p.x, p.y, q8(t * 3 + p.y * .01), Math.max(.34, Math.round(Math.abs(s) * 3) / 3), 1);
+  },
+  // un jeton de casino qui roule
+  jeton(g, p, t) { const c = p.couleur || '#c42a40', s = Math.cos(t * 9 + p.x * .03); poser(g, sprite('jeton' + c, SP.jeton, { o: '#111318', w: '#f4f4f6', c, L: ton(c, .45) }), p.x, p.y, 0, Math.max(.2, Math.round(Math.abs(s) * 5) / 5), 1); },
+  // une lame du chaos : lame recourbée incandescente, chaîne au bout (chez l'hôte)
+  lame(g, p, t) {
+    if (p.ancre) {
+      const ax = p.ancre.x, ay = p.ancre.y - 40, n = Math.max(1, Math.round(Math.hypot(p.x - ax, p.y - ay) / 8));
+      for (let i = 0; i <= n; i++) PP(g, ax + (p.x - ax) * i / n - 2, ay + (p.y - ay) * i / n - 2, 4, 4, i % 2 ? '#7a4a2a' : '#3a1a0a');
+    }
+    for (let i = 0; i < 3; i++) { const b = t * 7 + i * 2.1, k = (t * 3 + i / 3) % 1; g.globalAlpha = 1 - k; PP(g, p.x + Math.cos(b) * 14, p.y + Math.sin(b) * 8 - k * 10, 2, 4, k < .4 ? '#ffd83a' : '#ff7a1a'); }
+    g.globalAlpha = 1; poser(g, spr('lame'), p.x, p.y, q8(t * 16));
+  },
+  // un sabre laser rouge lancé qui tournoie (Vador) : poignée grise, lame et cœur blanc
+  sabre(g, p, t) {
+    const c = p.couleur || '#ff3a3a', a = t * 11 + p.x * .01;
+    g.save(); g.translate(G2(p.x), G2(p.y)); g.rotate(a);
+    g.globalAlpha = .35; g.fillStyle = c; g.fillRect(-30, -5, 50, 10);
+    g.globalAlpha = 1; g.fillRect(-26, -3, 44, 6); g.fillStyle = ton(c, .55); g.fillRect(-24, -2, 40, 4); g.fillStyle = '#ffffff'; g.fillRect(-22, -1, 36, 2);
+    g.fillStyle = '#111318'; g.fillRect(18, -4, 14, 8); g.fillStyle = '#8a8e99'; g.fillRect(20, -2, 10, 4); g.fillStyle = '#c9ccd4'; g.fillRect(20, -2, 10, 2); g.fillStyle = '#2a2a33'; g.fillRect(24, -2, 2, 4);
     g.restore();
+  },
+  // un gant blanc de vieux cartoon qui tourne
+  gant(g, p, t) { poser(g, spr('gant'), p.x, p.y, q4(t * 10)); },
+  // un tir d'envahisseur : l'éclair en zigzag de l'arcade (deux images)
+  pixel(g, p, t) {
+    const c = p.couleur || '#58d854', f = img(t, 2, 12), X = G2(p.x), Y = G2(p.y);
+    g.fillStyle = '#05030a'; g.fillRect(X - 6, Y - 10, 12, 20);
+    for (let i = 0; i < 4; i++) { g.fillStyle = i ? c : '#d8ffd0'; g.fillRect(X - 4 + (((i + f) % 2) ? 4 : 0), Y - 8 + i * 4, 4, 4); }
+  },
+  // un plat de Remingo : assiette blanche, la sauce à la couleur du tir
+  plat(g, p, t) { const c = p.couleur || '#e05a2a'; poser(g, sprite('plat' + c, SP.plat, { o: '#5a5048', w: '#ece8e0', f: c, F: ton(c, .45) }), p.x, p.y, q8(t * 12)); },
+  // une gélule en deux couleurs (forme « pilule|#f4f4f4 » : la seconde couleur voyage avec)
+  pilule(g, p, t) { const a = p.couleur || '#e04040', b = argF(p, 1) || p.couleur2 || '#f0d020'; poser(g, sprite('pil' + a + b, SP.pilule, { o: '#2a1020', a, L: ton(a, .55), b, B: ton(b, .55) }), p.x, p.y, q8(dirP(p) + t * 6)); },
+  // un boulet noir et sa mèche qui crépite
+  boulet(g, p, t) {
+    poser(g, spr('boulet'), p.x, p.y);
+    const f = img(t, 3, 18); PP(g, p.x + 9 + (f === 1 ? 2 : 0), p.y - 14 - (f === 2 ? 2 : 0), 4, 4, ['#ffd83a', '#ff6a1a', '#ffffff'][f]);
+    if (f === 2) PP(g, p.x + 14, p.y - 16, 2, 2, '#ffd83a');
+  },
+  // une boule d'énergie : frange qui crépite, cœur blanc, petite traînée
+  energie(g, p, t) {
+    const c = p.couleur || '#ffe060', a = dirP(p), v = Math.hypot(p.vx || 0, p.vy || 0), f = img(t + p.x * .01, 3, 14);
+    if (v > 20) for (let i = 1; i <= 3; i++) { g.globalAlpha = .55 - i * .13; const d = p.r * .8 + i * 7, w = Math.max(2, p.r * .9 - i * 3); PP(g, p.x - Math.cos(a) * d - w / 2, p.y - Math.sin(a) * d - w / 2, w, w, i === 1 ? ton(c, .4) : c); }
+    g.globalAlpha = 1; poser(g, orbe(c, p.r, f), p.x, p.y);
+  },
+  // le pneu-boum d'Usoprat : un pneu qui roule, mèche allumée
+  pneu(g, p, t) {
+    const f = img(t, 4, 14), R = Math.max(8, Math.round(p.r / 2));
+    poser(g, spriteFn('pneu' + R + f, 2 * R + 2, 2 * R + 2, gg => {
+      const C = R + 1; ovPx(gg, C, C, R + 1, R + 1, '#050505'); ovPx(gg, C, C, R, R, '#2a2a2e');
+      for (let i = 0; i < 10; i++) { const b = i / 10 * TAU + f * TAU / 40; R1(gg, Math.round(C + Math.cos(b) * (R - 1.5)) - 1, Math.round(C + Math.sin(b) * (R - 1.5)) - 1, 2, 2, '#4a4a52'); }
+      ovPx(gg, C, C, R * .55, R * .55, '#111114'); ovPx(gg, C, C, R * .4, R * .4, '#8a8e99'); ovPx(gg, C - 1, C - 1, R * .18, R * .18, '#c9ccd4');
+    }), p.x, p.y);
+    const s = img(t, 3, 18); PP(g, p.x - 2, p.y - p.r - 8, 2, 6, '#c8a060'); PP(g, p.x - 2 + (s - 1) * 2, p.y - p.r - 12, 4, 4, ['#ffd83a', '#ff6a1a', '#ffffff'][s]);
+  },
+  // la capsule de Kaibagrid (une cage à monstre lancée)
+  cage(g, p) { poser(g, spr('cage'), p.x, p.y, q8(p.rot * .5)); },
+};
+
+// ---- Les zones au sol ------------------------------------------------------------------------
+// La marque (toujours lisible) : la zone pâle, le remplissage qui dit le temps, un bord de
+// tirets de pixels qui tournent et clignote en blanc juste avant le coup.
+export const IMPACT = .6;
+function marque(g, x, y, r, c, k, t) {
+  const ry = r * .45;
+  g.globalAlpha = .12 + .05 * Math.sin(t * 20); ovaleP(g, x, y, r, ry, ton(c, -.45));
+  g.globalAlpha = .1; ovaleP(g, x, y, r * .78, ry * .78, c); g.globalAlpha = .1; ovaleP(g, x, y, r * .5, ry * .5, ton(c, .35));
+  g.globalAlpha = .3; ovaleP(g, x, y, r * k, ry * k, c);
+  g.globalAlpha = .95; const n = Math.max(16, Math.round(r * .5)), d = Math.floor(t * 10);
+  g.fillStyle = k > .75 && Math.floor(t * 16) % 2 ? '#ffffff' : c;
+  for (let i = 0; i < n; i++) if ((i + d) % 3) { const a = i / n * TAU; g.fillRect(G2(x + Math.cos(a) * r) - 2, G2(y + Math.sin(a) * ry) - 1, 4, 2); }
+  g.globalAlpha = 1;
+}
+// un trait de pixels d'un point à un autre (cœur plus clair si demandé)
+function trait(g, xa, ya, xb, yb, ep, c, coeur) {
+  const n = Math.max(1, Math.ceil(Math.hypot(xb - xa, yb - ya) / 2));
+  for (let s = 0; s <= n; s++) { const px = xa + (xb - xa) * s / n, py = ya + (yb - ya) * s / n; PP(g, px - ep / 2, py - 1, ep, 2, c); if (coeur) PP(g, px - ep / 4, py - 1, Math.max(2, ep / 2), 2, coeur); }
+}
+// des fissures qui partent du centre (longueur selon k), graine fixe
+function fissures(g, x, y, r, k, c, graine, n = 6, ry = .45) {
+  for (let i = 0; i < n; i++) {
+    let a = i / n * TAU + hasard(graine + i) * .8, px = x, py = y;
+    const L = r * k * (.6 + .4 * hasard(graine + i * 3));
+    for (let s = 0; s < L; s += 4) {
+      a += (hasard(graine + i * 31 + s) - .5) * .7;
+      px += Math.cos(a) * 4; py += Math.sin(a) * 4 * ry;
+      PP(g, px - 2, py - 1, 4, 2, '#120a06'); PP(g, px - 2, py - 3, 2, 2, c);
+    }
+  }
+}
+// un objet qui tombe du ciel et touche le sol à k = 1 ; son ombre grandit
+function chute(g, s, x, y, k, haut = 260, da = 0) {
+  if (!s) return;
+  const h = haut * (1 - k) * (1 - k), w = s.width * tailleE(s);
+  g.globalAlpha = .2 + .4 * k; ovaleP(g, x, y, w * (.3 + .3 * k), w * .14 * (.4 + .6 * k), '#05030a'); g.globalAlpha = 1;
+  if (k > .12) poser(g, s, x + da * (1 - k) * haut * .5, y - s.height * tailleE(s) / 2 - h);
+}
+// des éclats qui volent à l'impact (u : temps depuis le coup)
+function debris(g, x, y, r, u, c1, c2, graine, n = 10) {
+  g.globalAlpha = Math.max(0, 1 - u / IMPACT);
+  for (let i = 0; i < n; i++) { const a = hasard(graine + i) * Math.PI, v = 120 + hasard(graine + i * 7) * 160; PP(g, x + Math.cos(a) * r * .6 * (hasard(i + graine * 3) - .5) * 2 + Math.cos(a) * v * u * .4, y - Math.sin(a) * v * u + 500 * u * u, 4, 4, i % 2 ? c1 : c2); }
+  g.globalAlpha = 1;
+}
+// un éclair en zigzag, de haut en bas (graine : la forme du zigzag)
+function foudre(g, x, y0, y1, c, graine, ep) {
+  let px = x; const n = 8, h = (y1 - y0) / n;
+  for (let i = 0; i < n; i++) {
+    const nx = i === n - 1 ? x : x + (hasard(graine * 13 + i) - .5) * 40;
+    trait(g, px, y0 + i * h, nx, y0 + (i + 1) * h, ep, c, ep > 4 ? '#ffffff' : null);
+    px = nx;
+  }
+}
+// un nuage d'orage en pixels
+function nuage(g, x, y, w, c1, c2) {
+  ovaleP(g, x - w * .45, y + 4, w * .45, w * .26, c1); ovaleP(g, x + w * .4, y + 4, w * .5, w * .26, c1); ovaleP(g, x, y - 4, w * .55, w * .34, c1);
+  ovaleP(g, x - w * .1, y - 10, w * .3, w * .14, c2);
+}
+// une flaque qui bout (acide, bave, eau) : palette [fond, clair, bulle]
+function flaque(g, x, y, r, k, t, pal, graine) {
+  const rr = r * (.35 + .55 * k);
+  g.globalAlpha = .75; ovaleP(g, x, y, rr, rr * .42, pal[0]); ovaleP(g, x + rr * .35, y - 2, rr * .5, rr * .2, pal[0]);
+  ovaleP(g, x - rr * .3, y + 2, rr * .45, rr * .2, pal[0]);
+  g.globalAlpha = .9; ovaleP(g, x - rr * .2, y - rr * .08, rr * .35, rr * .1, pal[1]);
+  for (let i = 0; i < 4; i++) { const ph = (t * 1.5 + hasard(graine + i)) % 1, bx = x + (hasard(graine + i * 5) - .5) * rr * 1.3, by = y + (hasard(graine + i * 9) - .5) * rr * .5; g.globalAlpha = 1 - ph; PP(g, bx - 2, by - ph * 10 - 2, ph > .7 ? 6 : 4, ph > .7 ? 2 : 4, pal[2]); }
+  g.globalAlpha = 1;
+}
+
+// Les thèmes des zones rondes : g, x, y (le sol), r, couleur, k (0 → 1 : le temps),
+// t, u (null avant le coup ; sinon le temps depuis le coup, pour l'image d'impact)
+const ZR = {
+  // le sol se fend (piétinement, saut-écrasement, coup de poing au sol)
+  seisme(g, x, y, r, c, k, t, u) {
+    fissures(g, x, y, r, u === null ? k * .9 : 1, c, x * .7 + y * 1.3, 6);
+    if (u !== null) debris(g, x, y - 6, r, u, c, '#5a4a3a', x + y);
+  },
+  // le mégaphone : des ondes de son qui se resserrent, des « ! » qui sautent
+  cri(g, x, y, r, c, k, t, u) {
+    if (u === null) {
+      for (let i = 0; i < 3; i++) { const ph = (t * 1.3 + i / 3) % 1, rr = r * (1.25 - .95 * ph); g.globalAlpha = ph; const n = Math.max(12, Math.round(rr * .4)); g.fillStyle = c; for (let j = 0; j < n; j++) if (j % 2) { const a = j / n * TAU; g.fillRect(G2(x + Math.cos(a) * rr) - 2, G2(y + Math.sin(a) * rr * .45) - 2, 4, 4); } }
+      g.globalAlpha = 1; const b = Math.abs(Math.sin(t * 9)) * 8;
+      for (const s of [-1, 1]) { const ex = x + s * r * .45, ey = y - 34 - b; PP(g, ex - 4, ey - 4, 8, 20, '#111318'); PP(g, ex - 2, ey - 2, 4, 10, c); PP(g, ex - 2, ey + 10, 4, 4, c); }
+    } else { g.globalAlpha = 1 - u / IMPACT; const rr = r * (.6 + u * 3); g.fillStyle = '#ffffff'; for (let j = 0; j < 24; j++) { const a = j / 24 * TAU; g.fillRect(G2(x + Math.cos(a) * rr) - 3, G2(y + Math.sin(a) * rr * .45) - 3, 6, 6); } g.globalAlpha = 1; }
+  },
+  // la foudre : un nuage d'orage s'assombrit au-dessus, puis l'éclair
+  eclair(g, x, y, r, c, k, t, u) {
+    const ny = y - 200; g.globalAlpha = .55 + .45 * (u === null ? k : 1);
+    nuage(g, x, ny, 30 + 14 * (u === null ? k : 1), '#2a2440', '#5a5480'); g.globalAlpha = 1;
+    if (u === null) {
+      const f = Math.floor(t * 20); for (let i = 0; i < 3; i++) PP(g, x + (hasard(f + i) - .5) * r * 1.5, y + (hasard(f * 3 + i) - .5) * r * .6, 4, 2, i ? c : '#ffffff');
+      if (k > .82 && f % 3 === 0) foudre(g, x, ny + 8, y, c, f, 2);
+    } else {
+      g.globalAlpha = Math.max(0, 1 - u / IMPACT); foudre(g, x, ny + 8, y, c, Math.floor(t * 24), 8);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; trait(g, x, y, x + Math.cos(a) * r * .7, y + Math.sin(a) * r * .3, 4, c, '#ffffff'); }
+      g.globalAlpha = 1;
+    }
+  },
+  // un tir de laser du ciel : un viseur qui se resserre, puis la colonne de lumière
+  laser(g, x, y, r, c, k, t, u) {
+    if (u === null) {
+      const d = r * (1.3 - .65 * k), b = Math.floor(t * 12) % 2 ? '#ffffff' : c;
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) { PP(g, x + sx * d - (sx > 0 ? 8 : 0), y + sy * d * .45 - 1, 10, 2, b); PP(g, x + sx * d - 1, y + sy * d * .45 - (sy > 0 ? 6 : 0), 2, 8, b); }
+      PP(g, x - 2, y - 2, 4, 4, b);
+    } else {
+      g.globalAlpha = Math.max(0, 1 - u / IMPACT);
+      PP(g, x - 10, y - 320, 20, 320, c); PP(g, x - 6, y - 320, 12, 320, ton(c, .5)); PP(g, x - 2, y - 320, 4, 320, '#ffffff');
+      ovaleP(g, x, y, r * .7, r * .3, c); ovaleP(g, x, y, r * .4, r * .16, '#ffffff'); g.globalAlpha = 1;
+    }
+  },
+  // l'acide (violet, bulles vertes), la bave (vert), l'eau (geyser)
+  acide(g, x, y, r, c, k, t, u) { flaque(g, x, y, r, u === null ? k : 1, t, ['#5a1ab0', '#a070ff', '#5df08a'], x); if (u !== null) debris(g, x, y - 4, r, u, '#7a2aff', '#5df08a', x); },
+  bave(g, x, y, r, c, k, t, u) { flaque(g, x, y, r, u === null ? k : 1, t, ['#3a9a1a', '#b0ff7a', '#e0ffc0'], y); if (u !== null) debris(g, x, y - 4, r, u, c, '#e0ffc0', y); },
+  geyser(g, x, y, r, c, k, t, u) {
+    if (u === null) {
+      flaque(g, x, y, r, k, t, ['#1a6ad0', '#7ac0ff', '#ffffff'], x);
+      for (let i = 0; i < 2; i++) { const ph = (t * 1.4 + i / 2) % 1; g.globalAlpha = 1 - ph; const n = 18; g.fillStyle = '#bfe6ff'; for (let j = 0; j < n; j += 2) { const a = j / n * TAU; g.fillRect(G2(x + Math.cos(a) * r * ph) - 2, G2(y + Math.sin(a) * r * ph * .45) - 1, 4, 2); } }
+      g.globalAlpha = 1;
+    } else {
+      const H = 170 * Math.min(1, u * 9), w = r * .35;
+      g.globalAlpha = Math.max(0, 1 - u / IMPACT * .7);
+      PP(g, x - w, y - H, w * 2, H, '#3a9aff'); PP(g, x - w * .55, y - H, w * 1.1, H, '#9ad8ff');
+      for (let i = 0; i < 6; i++) PP(g, x - w + ((i * 7 + Math.floor(t * 30)) % (w * 2)), y - H + i * H / 6, 4, 6, '#ffffff');
+      ovaleP(g, x, y - H, w * 1.3, 10, '#d8f0ff'); debris(g, x, y - H, w * 2, u, '#bfe6ff', '#3a9aff', x, 8);
+      g.globalAlpha = 1;
+    }
+  },
+  // la ventouse géante qui descend du ciel
+  piston(g, x, y, r, c, k, t, u) {
+    const s = chuteDe('ventouse'), kk = u === null ? k : 1, h = 230 * (1 - kk) * (1 - kk), yb = y - s.height * tailleE(s) - h + (u === null ? 0 : 4);
+    g.globalAlpha = .2 + .4 * kk; ovaleP(g, x, y, r * (.35 + .35 * kk), r * .15, '#05030a'); g.globalAlpha = 1;
+    if (kk > .1) { PP(g, x - 6, yb - 400, 12, 402, '#3a0a0a'); PP(g, x - 4, yb - 400, 8, 400, '#8a5a2a'); PP(g, x - 4, yb - 400, 2, 400, '#c08a4a'); poser(g, s, x, yb + s.height, 0, u === null ? 1 : 1.15, u === null ? 1 : .8); }
+    if (u !== null) debris(g, x, y - 4, r, u, '#ff6a6a', '#ffffff', x, 8);
+  },
+  // un objet qui tombe : plateau, cadeau, cloche, chaise, poulet radioactif, glaçon, larme
+  plateau(g, x, y, r, c, k, t, u) { tombe(g, 'plateau', x, y, r, c, k, u); },
+  cadeau(g, x, y, r, c, k, t, u) { tombe(g, 'cadeau', x, y, r, c, k, u); if (u !== null) debris(g, x, y - 10, r, u, '#f0c040', '#d42a2e', x); },
+  cloche(g, x, y, r, c, k, t, u) { tombe(g, 'cloche', x, y, r, c, k, u); if (u !== null) { g.globalAlpha = 1 - u / IMPACT; for (let i = 0; i < 3; i++) { const rr = r * (.5 + u * 2.5 + i * .25); g.fillStyle = c; for (let j = 0; j < 20; j += 2) { const a = j / 20 * TAU; g.fillRect(G2(x + Math.cos(a) * rr) - 2, G2(y - 20 + Math.sin(a) * rr * .45) - 2, 4, 4); } } g.globalAlpha = 1; } },
+  chaise(g, x, y, r, c, k, t, u) { tombe(g, 'chaise', x, y, r, c, k, u); if (u !== null) debris(g, x, y - 8, r, u, '#c09070', '#3a2010', x); },
+  poulet(g, x, y, r, c, k, t, u) {
+    g.globalAlpha = .25 + .2 * Math.sin(t * 14); ovaleP(g, x, y, r * .8, r * .35, '#c8ff3a'); g.globalAlpha = 1;
+    tombe(g, 'poulet', x, y, r, c, k, u); if (u !== null) debris(g, x, y - 8, r, u, '#c8ff3a', '#ffffff', y);
+  },
+  note(g, x, y, r, c, k, t, u) {
+    const kk = u === null ? k : 1; chute(g, GROS.note(c), x, y, kk, 240);
+    if (u !== null) { g.globalAlpha = 1 - u / IMPACT; for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .4; poser(g, sprite('note' + c, SP.note, { o: '#111318', c, d: ton(c, -.35), w: '#ffffff' }), x + Math.cos(a) * (14 + u * 160), y - 30 - Math.abs(Math.sin(a)) * u * 120); } g.globalAlpha = 1; }
+  },
+  larme(g, x, y, r, c, k, t, u) {
+    if (u === null) chute(g, chuteDe('larme'), x, y, k, 240);
+    else { flaque(g, x, y, r, 1 - u / IMPACT, t, ['#1a6ad0', '#7ac0ff', '#ffffff'], x); debris(g, x, y - 4, r, u, '#5ab8ff', '#ffffff', x, 8); }
+  },
+  // le blizzard : des flocons qui tourbillonnent, le givre qui prend, un glaçon qui tombe
+  blizzard(g, x, y, r, c, k, t, u) {
+    g.globalAlpha = .35; ovaleP(g, x, y, r * (.3 + .6 * (u === null ? k : 1)), r * .4 * (.3 + .6 * (u === null ? k : 1)), '#dff6ff'); g.globalAlpha = 1;
+    for (let i = 0; i < 6; i++) { const a = t * 2.4 + i / 6 * TAU, fx = x + Math.cos(a) * r * .85, fy = y - 20 + Math.sin(a) * r * .35 - (i % 3) * 14; PP(g, fx - 4, fy - 1, 8, 2, '#ffffff'); PP(g, fx - 1, fy - 4, 2, 8, '#ffffff'); PP(g, fx - 1, fy - 1, 2, 2, c); }
+    if (u === null) chute(g, chuteDe('glacon'), x, y, k, 230);
+    else debris(g, x, y - 6, r, u, '#ffffff', '#9fe8ff', x, 12);
+  },
+  // l'astéroïde : un rocher en feu qui tombe en biais
+  meteore(g, x, y, r, c, k, t, u) {
+    const kk = u === null ? k : 1;
+    if (u === null && kk > .12) {
+      const h = 260 * (1 - kk) * (1 - kk), mx = x + h * .6, my = y - 32 - h;
+      for (let i = 1; i <= 5; i++) { const f = (Math.floor(t * 20) + i) % 2; g.globalAlpha = .9 - i * .15; PP(g, mx + i * 9 - 6 + f * 2, my - i * 15 - 6, 14 - i * 2, 14 - i * 2, i < 2 ? '#ffffff' : i < 3 ? '#ffd83a' : '#ff6a1a'); }
+      g.globalAlpha = 1;
+    }
+    chute(g, u === null ? chuteDe('meteore') : null, x, y, kk, 260, 1.2);
+    if (u !== null) { fissures(g, x, y, r, 1, '#ff8a1a', x + y, 7); debris(g, x, y - 6, r, u, '#ff6a1a', '#6a3a1a', y, 12); }
+  },
+  // une bombe : le cercle d'explosion à pointes, puis la boule de feu
+  bombe(g, x, y, r, c, k, t, u) {
+    if (u === null) {
+      const b = Math.floor(t * (6 + k * 14)) % 2 ? '#ffffff' : c;
+      for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + t * .5, r0 = r * .25, r1 = r * (.4 + .5 * k); trait(g, x + Math.cos(a) * r0, y + Math.sin(a) * r0 * .45, x + Math.cos(a) * r1, y + Math.sin(a) * r1 * .45, 2, i % 2 ? b : c); }
+    } else {
+      const v = 1 - u / IMPACT, rr = r * (.5 + u * 2.2);
+      g.globalAlpha = v; ovaleP(g, x, y - rr * .25, rr, rr * .7, '#ff6a1a'); ovaleP(g, x, y - rr * .28, rr * .72, rr * .5, '#ffd83a'); ovaleP(g, x, y - rr * .3, rr * .4, rr * .28, '#ffffff');
+      for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; PP(g, x + Math.cos(a) * rr * 1.05 - 4, y - rr * .25 + Math.sin(a) * rr * .72 - 4, 8, 8, i % 2 ? '#ff6a1a' : '#3a2a2a'); }
+      g.globalAlpha = 1;
+    }
+  },
+  // une entaille de lame : deux traits fins qui se croisent, puis le vrai coup
+  lame(g, x, y, r, c, k, t, u) {
+    const a0 = hasard(x * .13 + y) * .6 - .3, L = r * 1.05;
+    for (let i = 0; i < 2; i++) {
+      const a = (i ? -.55 : .55) + a0, dx = Math.cos(a) * L, dy = Math.sin(a) * L * .45;
+      if (u === null) { const e = k * 2; g.globalAlpha = .4 + .6 * k; trait(g, x - dx * Math.min(1, e), y - dy * Math.min(1, e) - 8, x + dx * Math.min(1, e), y + dy * Math.min(1, e) - 8, 2, Math.floor(t * 14) % 2 && k > .75 ? '#ffffff' : c); }
+      else { g.globalAlpha = Math.max(0, 1 - u / IMPACT); const s = 1 + u * 1.5; trait(g, x - dx * s, y - dy * s - 8, x + dx * s, y + dy * s - 8, 10 * (1 - u / IMPACT) + 2, c, '#ffffff'); }
+    }
+    g.globalAlpha = 1;
+  },
+  // la colère du Spartiate : le sol se fend, des flammes lèchent le bord
+  sparte(g, x, y, r, c, k, t, u) {
+    fissures(g, x, y, r, u === null ? k : 1, '#ff8a1a', x + 3 * y, 9);
+    const n = 14, kk = u === null ? k : 1 - u / IMPACT;
+    for (let i = 0; i < n; i++) { const a = i / n * TAU, h = (8 + 18 * kk) * (.6 + .4 * hasard(i + Math.floor(t * 12))), fx = x + Math.cos(a) * r, fy = y + Math.sin(a) * r * .45; PP(g, fx - 4, fy - h, 8, h, '#ff3a1a'); PP(g, fx - 2, fy - h * .7, 4, h * .7, '#ffd83a'); }
+    if (u !== null) debris(g, x, y - 6, r, u, '#ff6a1a', '#ffd83a', x, 14);
   },
 };
+// l'objet qui tombe, puis écrasé au sol un instant
+function tombe(g, nom, x, y, r, c, k, u) {
+  const s = chuteDe(nom); if (!s) return;
+  if (u === null) chute(g, s, x, y, k);
+  else { g.globalAlpha = Math.max(0, 1 - u / IMPACT); poser(g, s, x, y - s.height * tailleE(s) * .425, 0, 1.15, .85); g.globalAlpha = 1; }
+}
+// le genre d'une zone, d'après le mot qu'elle crie (ou donné par le chapitre)
+const GENRE_ZONE = {
+  'PROMO !': 'cri', 'SERVI !': 'plateau', 'eau': 'geyser', 'piston': 'piston', 'BLURP !': 'acide', 'POULET RADIOACTIF !': 'poulet',
+  'HO HO !': 'cadeau', 'BLIZZARD !': 'blizzard', 'DONG !': 'cloche', 'BAVE !': 'bave', 'BZZZT !': 'laser', 'ÉCLAIR DE GRAMMAIRE !': 'eclair',
+  'SNIF !': 'larme', '♪ !': 'note', 'SPARTE !': 'sparte', 'CHAISE !': 'chaise', 'ZAP !': 'eclair', 'BOUM !': 'bombe', 'KABOUUUM !': 'bombe',
+  'SLASH !': 'lame', 'TRANCHÉ !': 'lame', 'TCHAK !': 'lame', 'ASTÉROÏDE !': 'meteore',
+};
+export const genreZone = texte => GENRE_ZONE[texte] || 'seisme';
+// Une zone ronde (centre au sol x, y ; rayon r) lancée à t0 pour `duree` secondes :
+// la marque, puis le thème ; l'image d'impact reste IMPACT secondes après le coup.
+export function zoneRondeAttaque(g, x, y, r, c, t0, duree, genre, t) {
+  const k = Math.max(0, Math.min(1, (t - t0) / duree)), u = t - t0 - duree;
+  if (u > IMPACT) return;
+  g.save();
+  if (u < 0) marque(g, x, y, r, c, k, t);
+  try { (ZR[genre] || ZR.seisme)(g, x, y, r, c, k, t, u >= 0 ? u : null); if (u >= 0) eclatCoup(g, x, y, r, c, u, genre); } catch (e) { }
+  g.restore();
+}
+
+// Les bandes (rectangles au sol) : même idée. horiz : la bande est plus large que haute.
+const ZB = {
+  // FINAL FLASH : un fil de lumière et des arcs électriques, puis le faisceau jaune à éclairs
+  flash(g, B, c, k, t, u, o) {
+    const [x0, y0, x1, y1] = B, cy = (y0 + y1) / 2, h = y1 - y0, f = Math.floor(t * 18), elec = o.elec !== false;
+    if (u === null) {
+      g.globalAlpha = .5 + .5 * k; PP(g, x0, cy - 1 - k * 3, x1 - x0, 2 + k * 6, f % 2 ? '#ffffff' : c);
+      if (elec) for (let a = 0; a < 3; a++) { let px = x0, py = cy; g.globalAlpha = k; for (let s = 0; px < x1; s++) { const nx = px + 24, ny = cy + (hasard(f * 7 + a * 101 + s) - .5) * h * .9; trait(g, px, py, nx, ny, 2, a ? c : '#ffffff'); px = nx; py = ny; } }
+      else for (let i = 0; i < 14; i++) { const ph = (t * .9 + i / 14) % 1; g.globalAlpha = k * (1 - ph); PP(g, x0 + ((i * 97) % (x1 - x0)) + ph * 60, cy + (hasard(i) - .5) * h * .8, 6, 4, i % 3 ? c : '#ffffff'); }
+    } else {
+      const v = Math.max(0, 1 - u / IMPACT); g.globalAlpha = v;
+      for (let x = x0; x < x1; x += 8) { const j = hasard(x * .1 + f) * 8; PP(g, x, y0 - 6 - j, 8, h + 12 + j * 2, c); }
+      PP(g, x0, y0 + h * .2, x1 - x0, h * .6, ton(c, .5)); PP(g, x0, cy - h * .12, x1 - x0, h * .24, '#ffffff');
+      if (elec) for (let a = 0; a < 4; a++) { let px = x0, py = y0 + (a % 2 ? h : 0); for (let s = 0; px < x1; s++) { const nx = px + 30, ny = (a % 2 ? y1 : y0) + (hasard(f * 3 + a * 57 + s) - .5) * 40; trait(g, px, py, nx, ny, 4, '#ffffff', null); px = nx; py = ny; } }
+      g.globalAlpha = 1;
+    }
+  },
+  // le rayon bonbon : des vermicelles qui filent, puis un faisceau rayé rose et blanc
+  bonbon(g, B, c, k, t, u) {
+    const [x0, y0, x1, y1] = B, h = y1 - y0, C = ['#ff7fd0', '#ffffff', '#7af0c8', '#ffd83a', '#a070ff'];
+    if (u === null) { for (let i = 0; i < 24; i++) { const x = x0 + ((i * 53 + t * 140) % (x1 - x0)), y = y0 + 4 + hasard(i) * (h - 8); g.globalAlpha = k; PP(g, x, y, 6, 2, C[i % 5]); } }
+    else { g.globalAlpha = Math.max(0, 1 - u / IMPACT); PP(g, x0, y0, x1 - x0, h, '#ff7fd0'); for (let x = x0 - h + ((t * 120) % 24); x < x1; x += 24) for (let s = 0; s < h; s += 2) PP(g, x + s, y0 + s, 8, 2, '#ffffff'); }
+    g.globalAlpha = 1;
+  },
+  // les gélules qui pleuvent dans la colonne
+  pilule(g, B, c, k, t, u) {
+    const [x0, y0, x1, y1] = B, cx = (x0 + x1) / 2, h = y1 - y0, s = sprite('pil' + c + '#f4f4f4', SP.pilule, { o: '#2a1020', a: c, L: ton(c, .55), b: '#f4f4f4', B: '#ffffff' });
+    if (u === null) for (let i = 0; i < 4; i++) { const y = y0 - 60 + ((t * 260 + i * (h + 60) / 4) % (h + 60)); g.globalAlpha = .5 + .5 * k; poser(g, s, cx + (i % 2 ? 10 : -10), y, Math.PI / 2 + (i % 2 ? .4 : -.4)); }
+    else { g.globalAlpha = Math.max(0, 1 - u / IMPACT); PP(g, x0 + 6, y0, x1 - x0 - 12, h, c); PP(g, cx - 6, y0, 12, h, '#ffffff'); }
+    g.globalAlpha = 1;
+  },
+  // le mur de blocs : les blocs tombent du ciel sur la rangée
+  blocs(g, B, c, k, t, u) {
+    const [x0, y0, x1, y1] = B, s = chuteDe('bloc');
+    if (u === null) for (let x = x0 + 20; x < x1; x += 40) { const h = 280 * (1 - k) * (1 - k); g.globalAlpha = .3 + .3 * k; PP(g, x - 18, y0 + 4, 36, 30, '#05030a'); g.globalAlpha = 1; if (k > .15) poser(g, s, x, y0 + 20 - h); }
+    else debris(g, (x0 + x1) / 2, y0 + 20, (x1 - x0) / 2, u, '#7a5030', '#58a838', x0);
+  },
+  // la carte qui se referme : de grandes cartes se dressent le long du bord
+  carte(g, B, c, k, t, u) {
+    const [x0, y0, x1, y1] = B, w = x1 - x0, s = sprite('dosd', SP.dos, { o: '#1a1020', b: '#5a2a1a', d: '#c8a060' }), haut = s.height * tailleE(s);
+    for (let y = y0 + 20; y < y1; y += 34) {
+      const kk = u === null ? k : 1, x = x0 + w / 2;
+      g.globalAlpha = u === null ? .4 + .6 * k : Math.max(0, 1 - u / IMPACT);
+      poser(g, s, x + (hasard(y) - .5) * w * .5, y - haut * .5 * kk, 0, Math.max(1, w / 30), Math.max(.2, kk));
+    }
+    g.globalAlpha = 1;
+  },
+  // la mèche de la bombe : l'étincelle court le long de la croix, puis les flammes
+  meche(g, B, c, k, t, u, o) {
+    const [x0, y0, x1, y1] = B, horiz = x1 - x0 >= y1 - y0, bx = o.cx ?? (x0 + x1) / 2, by = o.cy ?? (y0 + y1) / 2, f = Math.floor(t * 16);
+    if (u === null) {
+      for (const s of [-1, 1]) {
+        const L = horiz ? (s > 0 ? x1 - bx : bx - x0) : (s > 0 ? y1 - by : by - y0), d = L * k;
+        for (let e = 0; e < L; e += 8) { const px = horiz ? bx + s * e : bx, py = horiz ? by : by + s * e; PP(g, px - 2, py - 2, 4, 4, e < d ? '#3a2a2a' : '#c8a060'); }
+        const sx = horiz ? bx + s * d : bx, sy = horiz ? by : by + s * d;
+        PP(g, sx - 4, sy - 4, 8, 8, f % 2 ? '#ffd83a' : '#ffffff'); PP(g, sx - 2 + (f % 3 - 1) * 6, sy - 8, 4, 4, '#ff6a1a');
+      }
+    } else {
+      g.globalAlpha = Math.max(0, 1 - u / IMPACT); const hh = horiz ? y1 - y0 : x1 - x0;
+      for (let e = horiz ? x0 : y0; e < (horiz ? x1 : y1); e += 12) {
+        const j = hasard(e + f) * hh * .3;
+        if (horiz) { PP(g, e, y0 - j, 12, hh + 2 * j, '#ff3a1a'); PP(g, e, y0 + hh * .2, 12, hh * .6, '#ffd83a'); PP(g, e, y0 + hh * .4, 12, hh * .2, '#ffffff'); }
+        else { PP(g, x0 - j, e, hh + 2 * j, 12, '#ff3a1a'); PP(g, x0 + hh * .2, e, hh * .6, 12, '#ffd83a'); PP(g, x0 + hh * .4, e, hh * .2, 12, '#ffffff'); }
+      }
+      g.globalAlpha = 1;
+    }
+  },
+  // la charge de la bête : des chevrons qui filent vers la cible, de la poussière
+  charge(g, B, c, k, t, u, o) {
+    const [x0, y0, x1, y1] = B, cy = (y0 + y1) / 2, h = y1 - y0, d = o.dir || 1;
+    if (u === null) {
+      for (let x = x0 + ((t * 160 * d) % 40 + 40) % 40; x < x1; x += 40) { g.globalAlpha = .4 + .6 * k; const b = d > 0 ? x : x1 - (x - x0); for (let s = 0; s < h * .35; s += 2) { PP(g, b - s * d * .6, cy - s, 6, 2, c); PP(g, b - s * d * .6, cy + s, 6, 2, c); } }
+      for (let i = 0; i < 6; i++) { const ph = (t * 1.8 + i / 6) % 1; g.globalAlpha = (1 - ph) * k; PP(g, x0 + hasard(i) * (x1 - x0), y1 - 6 - ph * 18, 6 + ph * 6, 4, '#a89878'); }
+    } else { g.globalAlpha = Math.max(0, 1 - u / IMPACT); for (let x = x0; x < x1; x += 10) PP(g, x, cy - h * .3 + hasard(x) * h * .2, 10, h * .4, x % 20 ? '#a89878' : '#d8c8a8'); }
+    g.globalAlpha = 1;
+  },
+  // le Susano parfait : l'ombre de la lame au sol, la lame qui se forme au-dessus et descend,
+  // puis elle s'abat : entaille lumineuse qui noircit, fissures (l'onde : eclatBande)
+  susano(g, B, c, k, t, u) {
+    const [x0, y0, x1, y1] = B, cx = (x0 + x1) / 2, w = Math.min(84, (x1 - x0) * .3), H = y1 - y0;
+    if (u === null) {
+      g.globalAlpha = .22 + .4 * k;
+      for (let y = y0 + 8; y < y1 - 6; y += 2) { const f = (y - y0) / H, hw = w * .4 * (f > .85 ? (1 - f) / .15 : 1); PP(g, cx - hw, y, hw * 2, 2, (y >> 1) % 2 ? ton(c, -.8) : ton(c, -.65)); }
+      const lev = (1 - k) * 150 + 26;
+      dessinerLameSusano(g, cx, y0 - 120 - lev, cx, y1 - 10 - lev, w, c, .25 + .65 * k * k, t);
+    } else {
+      const v = Math.max(0, 1 - u / IMPACT);
+      PP(g, cx - 8, y0 + 4, 16, H - 8, ton(c, -.8));
+      g.globalAlpha = v; PP(g, cx - 4, y0 + 4, 8, H - 8, '#ffffff'); PP(g, cx - 8, y0 + 4, 2, H - 8, ton(c, .4)); PP(g, cx + 6, y0 + 4, 2, H - 8, ton(c, .4));
+      g.globalAlpha = 1; for (let y = y0 + 40; y < y1 - 20; y += 90) fissures(g, cx, y, Math.min(90, w * .9), 1, c, y + cx, 4, .7);
+      dessinerLameSusano(g, cx, y0 - 120 + 8 * Math.sin(Math.min(1, u * 8) * Math.PI), cx, y1 - 10, w, c, v, t);
+    }
+    g.globalAlpha = 1;
+  },
+
+  // le crocodile (tic-tac) : deux mâchoires dentées se referment sur la ligne
+  croc(g, B, c, k, t, u) {
+    const [x0, y0, x1, y1] = B, cy = (y0 + y1) / 2, h = y1 - y0, kk = u === null ? k * k : 1, ouv = (h / 2 + 26) * (1 - kk);
+    g.globalAlpha = u === null ? .55 + .45 * k : Math.max(0, 1 - u / IMPACT);
+    for (const s of [-1, 1]) {
+      const yb = cy + s * ouv;
+      PP(g, x0, s < 0 ? yb - 26 : yb, x1 - x0, 26, ton(c, -.35)); PP(g, x0, s < 0 ? yb - 22 : yb + 4, x1 - x0, 14, c);
+      for (let x = x0 + (s < 0 ? 0 : 12); x < x1; x += 24) PP(g, x + 6, s < 0 ? yb - 18 : yb + 8, 6, 4, ton(c, .3));
+      for (let x = x0 + (s < 0 ? 0 : 12); x < x1; x += 24) for (let d = 0; d < 12; d += 2) PP(g, x + d / 2, s < 0 ? yb + d : yb - d - 2, 12 - d, 2, '#f4f0e0');
+    }
+    if (u === null) { const ex = x0 + 60; PP(g, ex - 10, cy - ouv - 40, 20, 14, ton(c, -.35)); PP(g, ex - 6, cy - ouv - 36, 12, 8, '#ffd83a'); PP(g, ex - 2, cy - ouv - 36, 4, 8, '#111318'); }
+    g.globalAlpha = 1;
+  },
+  // GURA GURA : l'air se fend comme une vitre, des fêlures blanches, puis l'onde
+  gura(g, B, c, k, t, u) {
+    const [x0, y0, x1, y1] = B, cy = (y0 + y1) / 2, cx = (x0 + x1) / 2, h = y1 - y0, kk = u === null ? k : 1;
+    for (const s of [-1, 1]) {
+      let px = cx, py = cy;
+      for (let i = 0; i < 40 && Math.abs(px - cx) < (x1 - x0) / 2 * kk; i++) {
+        const nx = px + s * 24, ny = cy + (hasard(i * 11 + s * 3 + cx) - .5) * h * .9;
+        trait(g, px, py, nx, ny, 4, '#2a2a40', null); trait(g, px, py - 2, nx, ny - 2, 2, c, null);
+        if (i % 3 === 1) trait(g, nx, ny, nx + s * 10, ny + (hasard(i + 5) > .5 ? 1 : -1) * h * .45, 2, c, null);
+        px = nx; py = ny;
+      }
+    }
+    if (u === null) { for (let i = 0; i < 6; i++) { const f = Math.floor(t * 10) + i; g.globalAlpha = k; PP(g, cx + (hasard(f) - .5) * (x1 - x0) * kk, cy + (hasard(f * 3) - .5) * h, 4, 4, '#ffffff'); } }
+    else { const v = Math.max(0, 1 - u / IMPACT); g.globalAlpha = v * .7; PP(g, x0, y0, x1 - x0, h, '#ffffff'); g.globalAlpha = v; for (let i = 0; i < 3; i++) { const yy = cy + (i - 1) * h * .5 * (1 + u * 4); PP(g, x0, yy - 2, x1 - x0, 4, c); } }
+    g.globalAlpha = 1;
+  },
+};
+const GENRE_BANDE = { 'EN GÂTEAU !': 'bonbon', 'PILULE !': 'pilule', 'BLOCS !': 'blocs', 'CARTE !': 'carte', 'BOUM !': 'meche', 'CHARGE !': 'charge', 'TRANCHÉ !': 'susano', 'FLASH !': 'flash', 'CROC !': 'croc', 'CRAC !': 'gura' };
+export const genreBande = texte => GENRE_BANDE[texte] || 'flash';
+// Une bande au sol [x0, y0, x1, y1] : la marque (fond, bord en tirets), puis le thème
+export function bandeAttaque(g, B, c, t0, duree, genre, t, o = {}) {
+  const k = Math.max(0, Math.min(1, (t - t0) / duree)), u = t - t0 - duree;
+  if (u > IMPACT) return;
+  const [x0, y0, x1, y1] = B;
+  g.save();
+  if (u < 0) {
+    g.globalAlpha = .1 + .2 * k + (k > .8 ? Math.sin(t * 40) * .06 : 0); PP(g, x0, y0, x1 - x0, y1 - y0, c);
+    g.globalAlpha = .95; g.fillStyle = k > .75 && Math.floor(t * 16) % 2 ? '#ffffff' : c; const d = Math.floor(t * 20) * 2 % 12;
+    for (let x = x0 + d; x < x1 - 4; x += 12) { g.fillRect(G2(x), G2(y0), 6, 2); g.fillRect(G2(x), G2(y1) - 2, 6, 2); }
+    for (let y = y0 + d; y < y1 - 4; y += 12) { g.fillRect(G2(x0), G2(y), 2, 6); g.fillRect(G2(x1) - 2, G2(y), 2, 6); }
+    g.globalAlpha = 1;
+  }
+  try { (ZB[genre] || ZB.flash)(g, B, c, k, t, u >= 0 ? u : null, o); if (u >= 0) eclatBande(g, B, c, u, genre); } catch (e) { }
+  g.restore();
+}
 
 // Le Susanoo dans le dos d'un Gardien (chapitre 2) : il est branché ici par
 // chapitre2.js (pour ne pas charger son dessin dans le chapitre 1).
@@ -1507,9 +2188,232 @@ export const FX = {
   },
 };
 
+// ---- La lame du Susano (capitaine ch. 9, Gardien ch. 2) ------------------------------------
+// Une grande épée d'énergie translucide, peinte une fois par taille et par couleur : pommeau à
+// gemme, poignée tressée tenue par une main spectrale, garde recourbée, lame large au
+// tranchant blanc, gorge sombre à runes, pointe. Couchée vers +x (la pointe à droite).
+function lameSusanoSprite(c, L, W) {
+  L = Math.max(48, Math.round(L / 8) * 8); W = Math.max(8, Math.round(W / 2) * 2);
+  const H = Math.round(W * 1.9) + 2, cy = H / 2;
+  return spriteFn('susano' + c + L + 'x' + W, L, H, g => {
+    const O = ton(c, -.72), D = ton(c, -.38), B = c, Lt = ton(c, .38), LL = ton(c, .72);
+    const px = (x, y, col, a) => { g.globalAlpha = a; g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+    const pom = Math.max(4, Math.round(W * .45)), poi = Math.round(W * 1.05), gw = Math.max(3, Math.round(W * .28)), b0 = pom + poi + gw, pt = Math.round(W * 1.3);
+    for (let x = b0; x < L; x++) {
+      const hw = x > L - pt ? (W / 2) * (L - x) / pt : W / 2;
+      for (let y = Math.floor(cy - hw - 1); y <= Math.ceil(cy + hw); y++) {
+        const d = (y + .5 - cy) / Math.max(.6, hw), ad = Math.abs(d);
+        if (ad > 1.15) continue;
+        if (ad > .9) px(x, y, O, .95);
+        else if (ad > .72) px(x, y, d < 0 ? '#ffffff' : LL, .95);
+        else if (ad < .14) px(x, y, (x - b0) % 14 < 2 ? '#ffffff' : D, .72);
+        else if (ad < .26 && d < 0) px(x, y, LL, .78);
+        else px(x, y, d < 0 ? Lt : B, d < 0 ? .72 : .62);
+      }
+    }
+    const gh = Math.round(W * .95), g0 = pom + poi;
+    for (let x = g0; x < b0; x++) for (let y = Math.round(cy - gh); y < Math.round(cy + gh); y++) {
+      const e = Math.abs(y + .5 - cy) / gh;
+      if (e > .7 && (x - g0) < (e - .7) / .3 * gw) continue;
+      px(x, y, x === g0 || x === b0 - 1 || e > .9 ? O : y < cy ? Lt : D, .95);
+    }
+    const ph = Math.max(2, Math.round(W * .22));
+    for (let x = pom; x < g0; x++) for (let y = Math.round(cy - ph); y < Math.round(cy + ph); y++)
+      px(x, y, y === Math.round(cy - ph) || y === Math.round(cy + ph) - 1 ? O : (x + y) % 4 < 2 ? D : B, .95);
+    const mx = pom + Math.round(poi * .25), mw = Math.max(4, Math.round(poi * .5)), mh = Math.max(3, Math.round(W * .5));
+    for (let x = mx; x < mx + mw; x++) for (let y = Math.round(cy - mh); y < Math.round(cy + mh); y++) {
+      const ex = (x + .5 - mx - mw / 2) / (mw / 2), ey = (y + .5 - cy) / mh, r2 = ex * ex + ey * ey; if (r2 > 1) continue;
+      px(x, y, r2 > .7 ? O : (x - mx) % Math.max(3, Math.round(mw / 4)) === 0 ? D : ey < 0 ? LL : Lt, .62);
+    }
+    for (let x = 0; x < pom; x++) for (let y = Math.round(cy - pom / 2); y < Math.round(cy + pom / 2); y++) {
+      const d = Math.abs(x + .5 - pom / 2) + Math.abs(y + .5 - cy); if (d > pom / 2) continue;
+      px(x, y, d > pom / 2 - 1.2 ? O : d < pom / 5 ? '#ffffff' : Lt, .95);
+    }
+  });
+}
+// pose la lame du pommeau (xa, ya) à la pointe (xb, yb), large de « larg » : sa lueur additive,
+// un reflet qui file le long de la lame, des flammèches au bord (a : opacité, t : le temps)
+export function dessinerLameSusano(g, xa, ya, xb, yb, larg, c, a, t) {
+  if (a <= 0) return;
+  const L = Math.hypot(xb - xa, yb - ya), s = lameSusanoSprite(c, L / 2, larg / 2), W = s.height * 2, ang = Math.atan2(yb - ya, xb - xa);
+  g.save(); g.translate(G2(xa), G2(ya)); g.rotate(ang);
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (let i = 3; i >= 1; i--) { g.globalAlpha = a * .08; g.fillStyle = c; g.fillRect(L * .25, -larg * .32 - i * 6, L * .72, larg * .64 + i * 12); }
+  g.restore();
+  g.globalAlpha = a; g.imageSmoothingEnabled = false; g.drawImage(s, 0, -W / 2, s.width * 2, W);
+  g.globalCompositeOperation = 'lighter';
+  const f = (t * .9) % 1, xr = L * (.3 + .62 * f); g.globalAlpha = a * .7 * Math.sin(f * Math.PI); g.fillStyle = '#ffffff'; g.fillRect(G2(xr), -larg * .25, 4, larg * .5);
+  const fr = Math.floor(t * 12);
+  for (let i = 0; i < 10; i++) { const h = hasard(fr * 5 + i), x = L * (.3 + .62 * hasard(i * 7 + fr)); g.globalAlpha = a * .8 * (1 - h); g.fillStyle = i % 2 ? '#ffffff' : ton(c, .5); g.fillRect(G2(x), G2((i % 2 ? -1 : 1) * (larg * .26 + 2 + h * 12)), 2, 4); }
+  g.restore();
+}
+
+// ---- La finition : volume, ombre au sol, lueur, traînée, éclats du coup, sons ----------
+// Le volume des sprites en caractères, calculé une fois à leur création : reflet chaud sur le
+// bord haut-gauche, ombre propre froide en bas à droite, dégradé de haut en bas (lumière
+// chaude, ombre froide : le décalage de teinte), et contour sélectif (côté lumière, le
+// contour prend la teinte sombre de la matière au lieu du noir).
+const CHAUD = [255, 236, 190], FROID = [36, 30, 92];
+const melange = (a, b, k) => [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * k));
+function ombrerSprite(c) {
+  const w = c.width, h = c.height; if (w < 4 || h < 4) return;
+  const g = c.getContext('2d'), im = g.getImageData(0, 0, w, h), s = im.data, d = new Uint8ClampedArray(s);
+  const A = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : s[(y * w + x) * 4 + 3];
+  const L = i => .3 * s[i] + .59 * s[i + 1] + .11 * s[i + 2];
+  const bord = (x, y) => !A(x, y) || L((y * w + x) * 4) < 40;
+  let y0 = h, y1 = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (A(x, y)) { if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4; if (!s[i + 3]) continue;
+    if (L(i) < 40) {
+      if (!A(x - 1, y) || !A(x, y - 1)) for (const [dx, dy] of [[1, 0], [0, 1]]) if (A(x + dx, y + dy) && !bord(x + dx, y + dy)) { const j = ((y + dy) * w + x + dx) * 4, q = melange([s[j], s[j + 1], s[j + 2]], FROID, .62); d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; break; }
+      continue;
+    }
+    const v = (y - y0) / Math.max(1, y1 - y0), p = [s[i], s[i + 1], s[i + 2]];
+    let q = v < .5 ? melange(p, CHAUD, (.5 - v) * .18) : melange(p, FROID, (v - .5) * .34);
+    if (bord(x - 1, y) || bord(x, y - 1)) q = melange(q, CHAUD, .32);
+    else if (bord(x + 1, y) || bord(x, y + 1)) q = melange(q, FROID, .3);
+    d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2];
+  }
+  im.data.set(d); g.putImageData(im, 0, 0);
+}
+// l'ombre portée au sol : un ovale en dégradé (paliers de plus en plus clairs, tramé au bord)
+function ombreSol(r) {
+  const rx = Math.max(4, Math.min(22, Math.round(r / 2))), ry = Math.max(2, Math.round(rx * .4));
+  return spriteFn('ombre' + rx, rx * 2, ry * 2, g => {
+    for (let y = 0; y < ry * 2; y++) for (let x = 0; x < rx * 2; x++) {
+      const d = Math.hypot((x + .5 - rx) / rx, (y + .5 - ry) / ry); if (d >= 1) continue;
+      const a = d < .45 ? .4 : d < .7 ? .28 : d < .88 ? .16 : ((x + y) % 2 ? .1 : 0);
+      if (a) { g.fillStyle = `rgba(16,10,44,${a})`; g.fillRect(x, y, 1, 1); }
+    }
+  });
+}
+// une lueur en paliers (à poser en mode « lighter ») : pas une boule floue, des anneaux nets
+export function lueur(c, r) {
+  r = Math.max(4, Math.min(48, Math.round(r / 2)));
+  return spriteFn('lueur' + c + r, r * 2, r * 2, g => {
+    const [R, G, B] = RGB(c);
+    for (let y = 0; y < r * 2; y++) for (let x = 0; x < r * 2; x++) {
+      const d = Math.hypot(x + .5 - r, y + .5 - r) / r; if (d >= 1) continue;
+      const a = Math.round((1 - d) ** 2.4 * .6 * 6) / 6; if (a > 0) { g.fillStyle = `rgba(${R},${G},${B},${a})`; g.fillRect(x, y, 1, 1); }
+    }
+  });
+}
+function poserLueur(g, c, r, x, y, a) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a; poser(g, lueur(c, r), x, y); g.restore(); }
+// les tirs qui brillent (énergie, laser, magie…) et la couleur de leur lueur
+const BRILLE = { energie: 1, rayon: .9, laserTir: 1, sabre: 1, pixel: .8, note: .7, acide: .6, eau: .45, cage: .6, boulet: .35, pneu: .35, lame: .5, queue: .5 };
+const COUL_LUEUR = { boulet: '#ff8a2a', pneu: '#ff8a2a', lame: '#ff7a1a', queue: '#ff9a2a', rayon: '#a050ff', acide: '#7af07a', eau: '#6ac8ff', cage: '#c890ff', bouteille: '#9ae0b0', mot: '#5ad83a' };
+const SANS_TRAINEE = { cadeau: 1, plat: 1, moule: 1, plateau: 1, chope: 1, fromage: 1, ventouse: 1, fricadelle: 1, hareng: 1, odeur: 1, mot: 1, bouteille: 1, contrat: 1 };
+// sous le tir : son ombre au sol, sa traînée, sa lueur
+function finitionAvant(g, p, fk, t) {
+  const vx = p.vx || 0, vy = p.vy || 0, sp = Math.hypot(vx, vy), b = BRILLE[fk] || 0, c = COUL_LUEUR[fk] || p.couleur || '#ffd83a', r = p.r || 9;
+  poser(g, ombreSol(r * 1.6), p.x, p.y + 52 + r * .4);
+  // la traînée : à la couleur du tir, elle s'affine et s'estompe vers l'arrière (pas pour
+  // les objets lourds et lents : cadeaux, plats, moules…)
+  if (sp > 60 && !SANS_TRAINEE[fk]) {
+    const ux = vx / sp, uy = vy / sp, L = r * (b ? 3.4 : 2.4), n = Math.ceil(L / 3), cs = [ton(c, .45), c, ton(c, -.2)];
+    g.save(); if (b) g.globalCompositeOperation = 'lighter';
+    for (let i = 1; i <= n; i++) { const f = i / n, s = Math.max(2, r * 1.1 * (1 - f)), d = r * .4 + i * 3; g.globalAlpha = (b ? .5 : .32) * (1 - f) ** 1.4; PP(g, p.x - ux * d - s / 2, p.y - uy * d - s / 2, s, s, cs[Math.min(2, Math.floor(f * 3))]); }
+    g.restore();
+  }
+  if (b) poserLueur(g, c, r * 2.5, p.x, p.y, b * (.5 + .2 * Math.sin(t * 14 + p.x * .05)));
+}
+// sur le tir : des étincelles qui scintillent
+function finitionApres(g, p, fk, t) {
+  const b = BRILLE[fk]; if (!b) return;
+  const r = p.r || 9, f = Math.floor(t * 12);
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 2; i++) {
+    const h = hasard(f * 3 + i * 17 + Math.round(p.x * .1)), a = h * TAU, d = r * (.8 + hasard(f + i * 5) * .9), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
+    g.globalAlpha = b; PP(g, x - 1, y - 1, 2, 2, '#ffffff'); g.globalAlpha = b * .6; PP(g, x - 4, y - 1, 2, 2, COUL_LUEUR[fk] || p.couleur); PP(g, x + 2, y - 1, 2, 2, COUL_LUEUR[fk] || p.couleur); PP(g, x - 1, y - 4, 2, 2, COUL_LUEUR[fk] || p.couleur); PP(g, x - 1, y + 2, 2, 2, COUL_LUEUR[fk] || p.couleur);
+  }
+  g.restore();
+}
+// la fumée qui se dissipe : des bouffées en paliers (sombre froid, clair, reflet)
+// une volute de fumée à la couleur de l'attaque : quelques pixels tramés, irréguliers, qui
+// s'étirent en montant et se dissipent (k : 0 au coup, 1 à la fin)
+function volute(g, x, y, c, k, graine) {
+  if (k >= 1) return;
+  const a = (k < .15 ? k / .15 : 1) * (1 - k), ts = [ton(c, .55), ton(c, .2), ton(c, -.25)];
+  for (let i = 0; i < 7; i++) {
+    const h1 = hasard(graine + i * 13), h2 = hasard(graine * 3 + i * 7);
+    const px = x + (h1 - .5) * 14 * (1 + k * 1.5) + Math.sin(k * 6 + i) * 4 * k, py = y - i * 3 - k * 26 + (h2 - .5) * 6;
+    if ((i + Math.floor(k * 10)) % 3 === 2 && k > .4) continue;     // la trame : des trous qui grandissent
+    g.globalAlpha = a * (i < 3 ? .8 : .55); PP(g, px, py, i % 3 ? 2 : 4, 2, ts[i % 3]);
+  }
+}
+// les éclats d'un coup, petits (2-4 px) et dans le thème : roche, cristal, note, plume, étoile
+const ECLATS = { eclair: 'cristal', laser: 'cristal', flash: 'cristal', gura: 'cristal', blizzard: 'cristal', larme: 'goutte', geyser: 'goutte', acide: 'goutte', bave: 'goutte',
+  note: 'note', cloche: 'etoile', cri: 'etoile', sparte: 'etoile', cadeau: 'etoile', bonbon: 'etoile', poulet: 'plume', chaise: 'roche', plateau: 'etoile', susano: 'cristal', lame: 'cristal' };
+function eclats(g, x, y, r, u, c, genre, graine, n) {
+  const v = Math.max(0, 1 - u / IMPACT), sorte = ECLATS[genre] || 'roche', cl = ton(c, .5), cf = ton(c, -.4);
+  for (let i = 0; i < n; i++) {
+    const a = hasard(graine + i) * Math.PI, vit = 90 + hasard(graine + i * 7) * 150, d0 = (hasard(i + graine * 3) - .5) * r;
+    const px = x + d0 + Math.cos(a) * vit * u * .5, py = y - Math.sin(a) * vit * u + (sorte === 'plume' ? 60 : 380) * u * u;
+    g.globalAlpha = v;
+    if (sorte === 'cristal') { PP(g, px, py - 2, 2, 6, cl); PP(g, px, py, 2, 2, '#ffffff'); }
+    else if (sorte === 'goutte') { PP(g, px, py, 2, 4, cl); PP(g, px, py + 2, 2, 2, cf); }
+    else if (sorte === 'note') { PP(g, px, py, 4, 2, c); PP(g, px + 2, py - 6, 2, 6, c); }
+    else if (sorte === 'plume') { PP(g, px + Math.sin(u * 12 + i) * 4, py, 2, 4, '#f4f4f0'); PP(g, px + Math.sin(u * 12 + i) * 4, py + 4, 2, 2, cl); }
+    else if (sorte === 'etoile') { const f = (i + Math.floor(u * 16)) % 2; PP(g, px, py, 2, 2, '#ffffff'); if (f) { PP(g, px - 2, py, 2, 2, cl); PP(g, px + 2, py, 2, 2, cl); PP(g, px, py - 2, 2, 2, cl); PP(g, px, py + 2, 2, 2, cl); } }
+    else { PP(g, px, py, i % 3 ? 2 : 4, 2, i % 2 ? cf : ton(c, -.15)); PP(g, px, py, 2, 2, i % 2 ? ton(c, -.15) : cl); }
+  }
+  g.globalAlpha = 1;
+}
+// les gros coups ont une lueur additive et un anneau plus marqué
+const ENERGIE_COUP = { eclair: 1, laser: 1, flash: 1, bombe: 1, meteore: 1, sparte: 1, meche: 1, bonbon: 1, gura: .6, susano: .7, note: .6 };
+// l'éclat d'un coup rond : flash, anneaux de choc, débris, fumée (u : temps depuis le coup)
+function eclatCoup(g, x, y, r, c, u, genre) {
+  const v = Math.max(0, 1 - u / IMPACT), graine = Math.round(x * .37 + y * .11), en = ENERGIE_COUP[genre] || 0;
+  g.save();
+  if (u < .08) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .75 * (1 - u / .08); ovaleP(g, x, y, r * 1.05, r * .47, '#ffffff'); g.globalCompositeOperation = 'source-over'; }
+  if (en) poserLueur(g, ton(c, .2), r * 2, x, y - r * .2, en * v * .8);
+  for (const [k, e] of [[1, 1], [.62, .55]]) {
+    const R = r * (.55 + u / IMPACT * 1.25 * k), n = Math.max(14, Math.round(R * .55)); g.globalAlpha = v * e;
+    for (let i = 0; i < n; i++) if (i % 4 !== 3) { const a = i / n * TAU; PP(g, x + Math.cos(a) * R - 2, y + Math.sin(a) * R * .45 - 1, 4, 2, i % 2 ? '#ffffff' : ton(c, .45)); }
+  }
+  const nv = r > 70 ? 5 : r > 45 ? 3 : 2;
+  for (let i = 0; i < nv; i++) { const a = hasard(graine + i) * TAU, d = r * (.35 + .45 * hasard(graine + i * 3)); volute(g, x + Math.cos(a) * d, y + Math.sin(a) * d * .45, c, u / IMPACT, graine + i * 31); }
+  eclats(g, x, y - 6, r, u, c, genre, graine + 5, r > 45 ? 9 : 6);
+  g.restore();
+}
+// l'éclat d'un coup en bande : flash, lignes de choc qui s'écartent, fumée, débris
+function eclatBande(g, B, c, u, genre) {
+  const [x0, y0, x1, y1] = B, w = x1 - x0, h = y1 - y0, horiz = w >= h, v = Math.max(0, 1 - u / IMPACT), en = ENERGIE_COUP[genre] || 0, graine = Math.round(x0 * .3 + y0 * .7);
+  g.save();
+  if (u < .08) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .6 * (1 - u / .08); PP(g, x0, y0, w, h, '#ffffff'); g.globalCompositeOperation = 'source-over'; }
+  if (en) { g.save(); g.globalCompositeOperation = 'lighter'; for (let s = 3; s >= 1; s--) { g.globalAlpha = en * v * .14; if (horiz) PP(g, x0, y0 - s * 10, w, h + s * 20, ton(c, .2)); else PP(g, x0 - s * 10, y0, w + s * 20, h, ton(c, .2)); } g.restore(); }
+  const e = u / IMPACT * 46; g.globalAlpha = v * .9;
+  if (horiz) for (let x = x0; x < x1; x += 16) { PP(g, x, y0 - 6 - e, 8, 2, '#ffffff'); PP(g, x + 8, y1 + 4 + e, 8, 2, ton(c, .45)); }
+  else for (let y = y0; y < y1; y += 16) { PP(g, x0 - 6 - e, y, 2, 8, '#ffffff'); PP(g, x1 + 4 + e, y + 8, 2, 8, ton(c, .45)); }
+  const n = Math.min(14, Math.max(3, Math.round((horiz ? w : h) / 70)));
+  for (let i = 0; i < n; i++) {
+    const f = (i + .5) / n, px = horiz ? x0 + f * w : (x0 + x1) / 2 + (hasard(graine + i) - .5) * w * .6, py = horiz ? (y0 + y1) / 2 + (hasard(graine + i) - .5) * h * .6 : y0 + f * h;
+    if (i % 2 === 0) volute(g, px, py, c, u / IMPACT, graine + i * 31);
+    eclats(g, px, py, 30, u, c, genre, graine + i * 9, 3);
+  }
+  g.restore();
+}
+// les sons d'une attaque : au départ (télégraphe) et au coup, avec les sons du jeu. Plusieurs
+// zones lancées ensemble (une par joueur) ne font qu'un son.
+const SONS_ATTAQUE = {
+  eclair: ['charge', 'stun'], laser: ['charge', 'hack'], meteore: ['bjWhoosh', 'bjExplosion'], bombe: [null, 'bjExplosion'], cloche: [null, 'bell'], note: [null, 'bell'],
+  acide: [null, 'splat'], bave: [null, 'splat'], poulet: [null, 'splat'], larme: [null, 'splat'], geyser: ['vent', 'splat'], lame: ['swish', 'swish'], sparte: ['roar', null],
+  blizzard: ['vent', null], cri: ['roar', null], chaise: ['bjWhoosh', null], plateau: ['bjWhoosh', null], cadeau: ['bjWhoosh', null], piston: [null, 'wall'],
+  flash: ['charge', 'special'], susano: ['susanoo', 'swish'], croc: ['rlTic', 'roar'], gura: ['charge', 'stun'], meche: ['bjTension', 'bjExplosion'], charge: ['roar', 'skid'],
+  bonbon: ['charge', 'superthrow'], pilule: [null, 'splat'], blocs: ['rlChute', null], carte: ['bjCarte', 'bjCarte'],
+};
+const dernierSon = new Map();
+export function sonAttaque(genre, coup) {
+  const k = (SONS_ATTAQUE[genre] || [])[coup ? 1 : 0]; if (!k) return;
+  const n = performance.now(); if (n - (dernierSon.get(k) || 0) < 120) return;
+  dernierSon.set(k, n); son(k);
+}
+
+// (exporté pour les planches d'essai)
+export { dessinerProjectile as dessinerTir };
 function dessinerProjectile(g, p) {
   const fk = p.forme && String(p.forme).split('|')[0];
-  if (p.camp !== 'ennemi' && fk && FORMES_PROJ[fk]) { FORMES_PROJ[fk](g, p, M.temps); return; }
+  if (p.camp !== 'ennemi' && fk && (FORMES_PROJ[fk] || FORMES_ENNEMI[fk])) { (FORMES_PROJ[fk] || FORMES_ENNEMI[fk])(g, p, M.temps); return; }
   if (p.camp === 'joueur' || p.camp === 'nova' || p.camp === 'meteore') {
     // le disque du héros, à son skin de disque
     if (p.camp === 'joueur' && p.charge > .5) {
@@ -1522,15 +2426,10 @@ function dessinerProjectile(g, p) {
     return;
   }
   if (p.dessiner) { p.dessiner(g, p, M.temps); return; }
-  if (p.forme && FORMES_PROJ[p.forme]) { FORMES_PROJ[p.forme](g, p, M.temps); return; }
-  // un disque doré ennemi
-  g.save();
-  g.shadowColor = p.couleur; g.shadowBlur = 10;
-  g.fillStyle = p.couleur; g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r * .6, 0, 0, TAU); g.fill();
-  g.shadowBlur = 0;
-  g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(p.x - p.r * .25, p.y - p.r * .2, p.r * .35, p.r * .18, 0, 0, TAU); g.fill();
-  g.strokeStyle = '#8a5a10'; g.lineWidth = 2; g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r * .6, 0, 0, TAU); g.stroke();
-  g.restore();
+  // un tir de méchant : sa forme en pixel art (FORMES_ENNEMI d'abord : « note », « carte »…
+  // y sont uniques), sinon un frisbee à sa couleur
+  const f = fk && (FORMES_ENNEMI[fk] || FORMES_PROJ[fk]);
+  try { finitionAvant(g, p, fk, M.temps); (f || FORMES_ENNEMI.disque)(g, p, M.temps); finitionApres(g, p, fk, M.temps); } catch (e) { }
 }
 
 function dessinerButin(g, b) {

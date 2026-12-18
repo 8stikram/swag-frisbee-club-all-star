@@ -16,7 +16,7 @@
 // Chaque salle est un script (async). Si le héros tombe, le contrôleur relance
 // la salle depuis son début ; `$()` coupe net un script devenu périmé.
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, pantin, blesserJoueur, cibleProche, son, selonGroupe, FORMES_PROJ } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, pantin, blesserJoueur, cibleProche, son, selonGroupe, zoneRondeAttaque, genreZone, sonAttaque } from './moteur.js';
 import { cadre, cadrePerso, impact, onomato, ralenti } from './cinema.js';
 import { debloquerPouvoir } from './pouvoirs.js';
 import * as DCV from './decors-hd/centreville.js';
@@ -118,14 +118,8 @@ export const DESSINS_PROPS = {
   // les 300 px, chacune peint la même chose : voir bande())
   trainA(g, p, t, t0, reste, dx) { g.save(); g.translate(dx, 0); train(g, t, t0, reste); g.restore(); },
   // une zone qui va exploser (cercle qui se remplit)
-  zoneDanger(g, p, t, x, y, r, coul, t0, duree) {
-    const k = Math.min(1, (t - t0) / duree);
-    g.save(); g.translate(x, y); g.scale(1, .45);
-    g.globalAlpha = .16 + .1 * Math.sin(t * 28); g.fillStyle = coul; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
-    g.globalAlpha = .5; g.beginPath(); g.arc(0, 0, r * k, 0, Math.PI * 2); g.fill();
-    g.globalAlpha = .9; g.strokeStyle = coul; g.lineWidth = 4; g.setLineDash([10, 8]); g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
-    g.restore();
-  },
+  // une zone qui va frapper : en pixel art, selon l'attaque (genre : voir moteur.js)
+  zoneDanger(g, p, t, x, y, r, coul, t0, duree, genre = 'seisme') { zoneRondeAttaque(g, x, y, r, coul, t0, duree, genre, t); },
   // une clim qui tombe d'une fenêtre, puis ses morceaux au sol
   climChute(g, p, t, x, y, t0, delai) {
     const k = (t - t0) / delai;
@@ -199,11 +193,8 @@ function etatLaser(t, x0, mode, t0) {
   const trouY = 400 + 130 * Math.sin(k * 1.1 + x0);
   return { x: x0 + 110 * Math.sin(k * .9 + x0 * .01), on: true, trou: [trouY - 50, trouY + 50] };
 }
-// Les projectiles du chapitre : les contrats du recruteur, les plateaux du majordome
-Object.assign(FORMES_PROJ, {
-  contrat(g, p) { g.save(); g.translate(p.x, p.y); g.rotate((p.rot || 0) * .4); g.fillStyle = '#1a1210'; g.fillRect(-9, -11, 18, 22); g.fillStyle = '#f4f0e6'; g.fillRect(-8, -10, 16, 20); g.fillStyle = '#8a8e99'; for (let i = 0; i < 4; i++) g.fillRect(-6, -7 + i * 4, 12, 1); g.fillStyle = '#d8262c'; g.fillRect(2, 5, 4, 3); g.restore(); },
-  plateau(g, p) { g.save(); g.translate(p.x, p.y); g.scale(1, .55); g.rotate(p.rot || 0); g.fillStyle = '#5a3a08'; g.beginPath(); g.arc(0, 0, p.r + 2, 0, Math.PI * 2); g.fill(); g.fillStyle = '#ffd83a'; g.beginPath(); g.arc(0, 0, p.r, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff2b0'; g.fillRect(-p.r * .6, -2, p.r * .5, 3); g.restore(); },
-});
+// Les projectiles du chapitre (les contrats du recruteur, les plateaux du majordome) sont
+// dessinés en pixel art dans moteur.js (FORMES_ENNEMI).
 // Les objets qui cassent sous le disque (le moteur les pose à chaque salle)
 M.creerCassable = ([type, x, y]) => propDessine('cassable', [type], { x, y, cassable: true, rayon: type === 'borne' ? 18 : 26, type });
 // Le logo d'Umbra collé au mur (y : sa hauteur à l'écran ; il passe derrière tout le monde)
@@ -301,10 +292,12 @@ function bande(nom, args, y, o = {}, x0 = 0, x1 = largeur()) {
 function retirer(l) { for (const p of [].concat(l)) { const i = M.props.indexOf(p); if (i >= 0) M.props.splice(i, 1); } }
 // une zone qui explose après `delai` secondes (centre au sol : les pieds)
 function danger($, x, y, r, delai, degats, coul, texte = 'BAM !') {
-  const prop = propDessine('zoneDanger', [x, y, r, coul, M.temps, delai], { x, y: y + 20, sol: true });
+  const genre = genreZone(texte); sonAttaque(genre, 0);
+  const prop = propDessine('zoneDanger', [x, y, r, coul, M.temps, delai, genre], { x, y: y + 20, sol: true });
   return $(attendre(delai * 1000)).then(() => {
-    retirer(prop);
-    M.secousse = Math.max(M.secousse, 8); son('bigbounce');
+    // le dessin garde l'image du coup un instant (aucun effet de jeu)
+    setTimeout(() => retirer(prop), 600);
+    M.secousse = Math.max(M.secousse, ['bombe', 'meteore', 'sparte', 'eclair'].includes(genre) ? 12 : 8); son('bigbounce'); sonAttaque(genre, 1);
     onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, coul, 14, 260);
     if (texte) texteFlottant(x, y - 60, texte, coul, 18);
     for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - x, (j.y + 48 - y) / .45) < r + 10) blesserJoueur(degats, { x, y }, j);

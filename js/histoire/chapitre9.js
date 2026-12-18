@@ -19,14 +19,14 @@
 //     la station. L'Hydre s'enfuit dans le cœur de la station (ch. 10).
 // Fin : l'appel radio pour le raid. On ne sait pas qui viendra.
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_ENNEMI, bandeAttaque, genreBande, PP, ovaleP, sonAttaque } from './moteur.js';
 import { L, parler, cine, attendre, entrerSalle, C } from './contexte.js';
 import { hdDe, faceDe, APPARENCES } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss } from './ui.js';
 import { logoUmbra, donner } from './chapitre1.js';
 import { appelerLuminae, lacher, figer, danger, eventail, errer } from './chapitre8.js';
 import { SALLE_VAISSEAU } from './vaisseau.js';
-import { portraitHD, hdDe as hdPerso } from '../render/hd/persos-hd.js';
+import { portraitHD, hdDe as hdPerso, prechargerPerso } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
 import { cadre, cadrePerso, impact, ralenti, defaiteBoss, phaseBoss } from './cinema.js';
 import * as DHA from './decors-hd/hangar.js';
@@ -125,44 +125,8 @@ const D = (k, texte, plus) => L(G_(k), texte, plus);
 const N = (texte, plus) => L(null, texte, plus);
 
 // ---- PROJECTILES ---------------------------------------------------------------------------------
-Object.assign(FORMES_PROJ, {
-  // une assiette (les plats de Remingo)
-  plat(g, p, t) {
-    g.save(); g.translate(p.x, p.y); g.rotate(t * 12);
-    g.fillStyle = '#e8e4dc'; g.beginPath(); g.ellipse(0, 0, 12, 7, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = p.couleur || '#e05a2a'; g.beginPath(); g.ellipse(0, -1, 7, 4, 0, 0, Math.PI * 2); g.fill();
-    g.restore();
-  },
-  // une pilule deux couleurs (Dr Marieggbouler)
-  pilule(g, p, t) {
-    g.save(); g.translate(p.x, p.y); g.rotate(Math.atan2(p.vy, p.vx) + t * 6);
-    g.fillStyle = p.couleur || '#e04040'; g.beginPath(); g.arc(-5, 0, 6, Math.PI / 2, Math.PI * 1.5); g.rect(-5, -6, 5, 12); g.fill();
-    g.fillStyle = p.couleur2 || '#f0d020'; g.beginPath(); g.arc(5, 0, 6, -Math.PI / 2, Math.PI / 2); g.rect(0, -6, 5, 12); g.fill();
-    g.restore();
-  },
-  // une carte (Kaibagrid, Naviraze)
-  carte(g, p, t) {
-    g.save(); g.translate(p.x, p.y); g.rotate(t * 9);
-    g.fillStyle = '#1a1020'; g.fillRect(-8, -11, 16, 22);
-    g.fillStyle = p.couleur || '#f0e8d0'; g.fillRect(-7, -10, 14, 20);
-    g.fillStyle = '#8a3ad0'; g.fillRect(-3, -4, 6, 8);
-    g.restore();
-  },
-  // un boulet noir à mèche (l'arsenal)
-  boulet(g, p, t) {
-    g.fillStyle = '#16141a'; g.beginPath(); g.arc(p.x, p.y, 10, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#4a4a5a'; g.fillRect(p.x - 5, p.y - 6, 3, 3);
-    g.fillStyle = (t * 20 | 0) & 1 ? '#ffd83a' : '#ff6a1a'; g.fillRect(p.x + 4, p.y - 14, 3, 4);
-  },
-  // une boule d'énergie (Final Flash, monstres)
-  energie(g, p, t) {
-    g.save(); g.globalAlpha = .35; g.fillStyle = p.couleur || '#ffe060';
-    g.beginPath(); g.arc(p.x, p.y, p.r * 1.8, 0, Math.PI * 2); g.fill();
-    g.globalAlpha = 1; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(p.x, p.y, p.r * .45, 0, Math.PI * 2); g.fill();
-    g.restore();
-  },
-});
+// (les plats, les gélules, les cartes, les boulets, les boules d'énergie, le pneu, la capsule et
+// les sabres de Vador : en pixel art dans moteur.js, FORMES_ENNEMI ; les zones : bandeAttaque)
 
 // ---- OUTILS DE COMBAT ----------------------------------------------------------------------------
 const hote = () => !(M.reseau && M.reseau.role === 'invite');
@@ -175,19 +139,16 @@ const nettoyer = () => { for (const e of M.ennemis) if (!e.mort && !e.boss) { e.
 const finir = e => { e.vie = 0; e.mort = true; e.cache = true; e.invisible = true; };
 const debout = () => M.ennemis.filter(e => !e.mort && !e.boss).length;
 const pied = j => j.y + 48;
-// une bande au sol (rectangle, coordonnées du sol) qui frappe après un délai
-function bande($, x0, y0, x1, y1, delai, degats, coul, texte = '') {
-  const t0 = M.temps;
-  const p = ajouterProp({ x: (x0 + x1) / 2, y: y1 - 48, brut: true, sol: true, zone: [x0, y0, x1, y1], dessiner(g, pp, t) {
-    const k = Math.min(1, (M.temps - t0) / delai);
-    g.save(); g.globalAlpha = .12 + .3 * k + (k > .8 ? Math.sin(t * 40) * .08 : 0); g.fillStyle = coul;
-    g.fillRect(x0, y0, x1 - x0, y1 - y0);
-    g.globalAlpha = .85; g.strokeStyle = coul; g.lineWidth = 2; g.strokeRect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2);
-    g.restore();
-  } });
+// une bande au sol (rectangle, coordonnées du sol) qui frappe après un délai ; le dessin dit
+// l'attaque (genre : voir bandeAttaque dans moteur.js ; o : la bombe, le sens de la charge…)
+function bande($, x0, y0, x1, y1, delai, degats, coul, texte = '', genre = genreBande(texte), o = {}) {
+  const t0 = M.temps, B = [x0, y0, x1, y1]; sonAttaque(genre, 0);
+  const p = ajouterProp({ x: (x0 + x1) / 2, y: y1 - 48, brut: true, sol: true, zone: B, dessiner(g, pp, t) { bandeAttaque(g, B, coul, t0, delai, genre, M.temps, o); } });
   return $(attendre(delai * 1000)).then(() => {
-    retirer(p);
-    M.secousse = Math.max(M.secousse, 7); son('bigbounce');
+    // le dessin garde l'image du coup un instant (aucun effet de jeu)
+    setTimeout(() => retirer(p), 600);
+    // les gros coups secouent plus fort (Final Flash, Gura Gura, la bombe, le Susano)
+    M.secousse = Math.max(M.secousse, ['flash', 'gura', 'meche', 'susano', 'croc'].includes(genre) ? 15 : 7); son('bigbounce'); sonAttaque(genre, 1);
     const n = Math.max(2, Math.round((x1 - x0) / 80));
     for (let i = 0; i < n; i++) eclat(x0 + (i + .5) * (x1 - x0) / n, (y0 + y1) / 2 - 30, coul, 5, 220);
     if (texte) texteFlottant((x0 + x1) / 2, (y0 + y1) / 2 - 70, texte, coul, 18);
@@ -195,7 +156,7 @@ function bande($, x0, y0, x1, y1, delai, degats, coul, texte = '') {
   }).catch(() => { });
 }
 // une ligne de tir : trait fin qui prévient, puis la décharge (horizontal, sur un sol y)
-const rayon = ($, ysol, ep, delai, degats, coul, texte) => bande($, M.salle.bornes[0] - 40, ysol - ep, M.salle.bornes[2] + 40, ysol + ep, delai, degats, coul, texte);
+const rayon = ($, ysol, ep, delai, degats, coul, texte, genre, o) => bande($, M.salle.bornes[0] - 40, ysol - ep, M.salle.bornes[2] + 40, ysol + ep, delai, degats, coul, texte, genre, o);
 // attirer les joueurs vers un point (aspiration, trou noir) : le joueur local ici, les coéquipiers
 // en ligne le reçoivent dans la photo (coop.js) et le subissent chez eux
 function attirer(x, y, force, dt) {
@@ -515,7 +476,7 @@ async function infirmerie($) {
       e.cd = 2.2; robots++;
       const rb = ajouterEnnemi({ type: 'robot', ...dessin('matelot_canon'), x: e.x, y: e.y + 40, couleur: '#d8263a', vie: 40, entree: true, projForme: 'energie', projCouleur: '#d8263a', nom: 'ROBOT' });
       void rb; texteFlottant(e.x, e.y - 110, 'MES ROBOTS !', '#d8263a', 16);
-    } else { e.cd = 1.3; eventail(e, 3, .25, 320, { degats: 8, r: 9, forme: 'pilule', couleur: '#e04040', couleur2: '#f4f4f4' }); }
+    } else { e.cd = 1.3; eventail(e, 3, .25, 320, { degats: 8, r: 9, forme: 'pilule|#f4f4f4', couleur: '#e04040', couleur2: '#f4f4f4'}); }
   };
   // L'OPÉRATION : deux fois dans le combat (à 70 % et à 40 %)
   const operation = async () => {
@@ -713,9 +674,10 @@ async function arsenal($) {
   const croix = (x, y) => {
     // une bombe façon Bomberman : elle explose en croix (une bande horizontale, une verticale)
     const b = M.salle.bornes, ys = y + 48;
-    const prop = ajouterProp({ x, y, brut: true, dessiner(g, p, t) { FORMES_PROJ.boulet(g, { x, y: y + 30 }, t); } });
-    bande($, b[0] - 20, ys - 18, b[2] + 20, ys + 18, 1.6, 12, '#ff6a1a', '');
-    bande($, x - 22, b[1] + 48, x + 22, b[3] + 48, 1.6, 12, '#ff6a1a', 'BOUM !');
+    const prop = ajouterProp({ x, y, brut: true, dessiner(g, p, t) { FORMES_ENNEMI.boulet(g, { x, y: y + 30 }, t); } });
+    // la mèche court le long de la croix depuis la bombe, puis les flammes
+    bande($, b[0] - 20, ys - 18, b[2] + 20, ys + 18, 1.6, 12, '#ff6a1a', '', 'meche', { cx: x, cy: ys });
+    bande($, x - 22, b[1] + 48, x + 22, b[3] + 48, 1.6, 12, '#ff6a1a', 'BOUM !', 'meche', { cx: x, cy: ys });
     $(attendre(1600)).then(() => retirer(prop)).catch(() => { });
   };
   e.cd = 1.3;
@@ -735,7 +697,7 @@ async function arsenal($) {
       e.cd = 2.4; texteFlottant(e.x, e.y - 110, 'PNEU-BOUM !', '#f0a020', 18); son('dash');
       const q = cibleProche(e); if (!q) return;
       const dx = q.x - e.x, dy = q.y - e.y, n = Math.hypot(dx, dy) || 1;
-      const p = tirEnnemi({ x: e.x, y: e.y - 20, vx: dx / n * 330, vy: dy / n * 330, degats: 16, r: 22, vie: 4, couleur: '#2a2a2a', forme: 'energie' });
+      const p = tirEnnemi({ x: e.x, y: e.y - 20, vx: dx / n * 330, vy: dy / n * 330, degats: 16, r: 22, vie: 4, couleur: '#2a2a2a', forme: 'pneu' });
       p.rebond = 3;
       const t0 = M.temps;
       const suivi = setInterval(() => {
@@ -843,7 +805,7 @@ function iaMonstre(m, i) {
           }, 2600);
         } else {
           m.cd = 2; m.throwPoseT = .4; texteFlottant(m.x, m.y - 140, 'TRIPLE SOUFFLE !', '#5ac8f0', 18);
-          for (const q2 of vivants()) rayonG(pied(q2), 24, 1.2, 12, '#5ac8f0', '');
+          for (const q2 of vivants()) rayonG(pied(q2), 24, 1.2, 12, '#5ac8f0', '', 'flash', { elec: false });
         }
       }
     }
@@ -853,7 +815,7 @@ let $glob = Promise.resolve();
 let rayonG = () => { };
 async function menagerie($) {
   const S = SALLES.menagerie;
-  rayonG = (y, ep, d, deg, c, t) => rayon($, y, ep, d, deg, c, t);
+  rayonG = (y, ep, d, deg, c, t, gn, o) => rayon($, y, ep, d, deg, c, t, gn, o);
   const { lu, e } = await arriver($, S, 'kaibagrid_rocketmonster', 'KAIBAGRID ROCKETMONSTER', 1100, [
     N('La ménagerie. Des cages vides, du foin, des griffures jusqu\'au plafond. Un grand homme mince en long manteau blanc attend au milieu, le menton levé. Un bébé monstre orange gigote sur son épaule.'),
     D('kaiba', 'Préparez-vous aux ennuis ! Et plutôt deux fois qu\'une ! Afin de préserver le monde de la dévastation, afin de rallier tous les peuples à notre na—'),
@@ -868,7 +830,7 @@ async function menagerie($) {
     texteFlottant(e.x, e.y - 120, 'GO, ' + def.nom + ' !', def.coul, 20, { pop: 1.6 });
     const q = cibleProche(e) || M.joueur;
     const cx = (e.x + q.x) / 2, cy = (e.y + q.y) / 2;
-    const p = tirEnnemi({ x: e.x, y: e.y - 30, vx: (cx - e.x) * 1.6, vy: (cy - e.y) * 1.6, degats: 0, r: 12, vie: .6, couleur: '#8a3ad0', forme: 'energie' });
+    const p = tirEnnemi({ x: e.x, y: e.y - 30, vx: (cx - e.x) * 1.6, vy: (cy - e.y) * 1.6, degats: 0, r: 12, vie: .6, couleur: '#8a3ad0', forme: 'cage' });
     void p;
     await $(attendre(650));
     M.flash = .5; M.flashCouleur = def.coul; son('sixpaths'); onde(cx, cy, def.coul, 120, .5); eclat(cx, cy - 30, def.coul, 20, 300);
@@ -955,7 +917,7 @@ async function dojo($) {
     if (r < .35) {
       // les trois sabres : trois entailles en éventail devant lui
       e.cd = 1.4; e.chargePoseT = .3; texteFlottant(e.x, e.y - 110, 'SANTÔRYÛ !', '#ff3a3a', 18); son('dash');
-      for (let k = -1; k <= 1; k++) danger($, e.x + e.face * 110, pied(e) + k * 70, 56, .55, 12, '#ff3a3a', k ? '' : 'SLASH !');
+      for (let k = -1; k <= 1; k++) danger($, e.x + e.face * 110, pied(e) + k * 70, 56, .55, 12, '#ff3a3a', k ? '' : 'SLASH !', 'lame');
     } else if (r < .62) {
       // le portail des ténèbres : il disparaît, réapparaît derrière un joueur
       e.cd = 1.8; e.portailT = .9; e.invisible = true; onde(e.x, e.y, '#3a1a5a', 80, .4); eclat(e.x, e.y - 40, '#3a1a5a', 16, 220);
@@ -970,7 +932,7 @@ async function dojo($) {
       e.cd = rage ? 2.6 : 3.2; e.chargePoseT = 1.4; e.portailT = 1.3;
       texteFlottant(e.x, e.y - 120, 'FINAL… FLAAASH !', '#ffe060', 24, { pop: 1.8 });
       rayon($, pied(e), 40, 1.4, 22, '#ffe060', 'FLASH !');
-      if (rage) rayon($, pied(e) + (pied(e) > 400 ? -110 : 110), 34, 1.7, 18, '#ffe060', '');
+      if (rage) rayon($, pied(e) + (pied(e) > 400 ? -110 : 110), 34, 1.7, 18, '#ffe060', '', 'flash');
     } else { e.cd = 1; eventail(e, rage ? 5 : 3, .2, 380, { degats: 9, r: 10, forme: 'energie', couleur: '#ff3a3a' }); }
   };
   await $(quand(() => { barre(e, 'RYLO ZORGETA'); return e.vie <= e.vieMax * .45; }));
@@ -989,6 +951,7 @@ async function dojo($) {
 
 // ---- SALLE 11 : LA COQUE — la course sous les canons -----------------------------------------------
 async function coque($) {
+  prechargerPerso('dark_ganondara_ultime');   // on prend de l'avance sur le gros dessin du pont
   const S = SALLES.coque;
   const E = ETAT(DCO); E.visee = [];
   const j = entrerSalle(S); objectif('');
@@ -1035,6 +998,7 @@ async function coque($) {
 // directement (sinon il refaisait les quatre phases depuis le début)
 let REPRISE_CAP = false;
 async function pont_capitaine($) {
+  prechargerPerso('dark_ganondara_ultime');   // le gros dessin de sa forme ultime (chargé à part)
   const S = SALLES.pont_capitaine;
   const E = ETAT(DPC); E.phase = 'normal';
   const direct = !!REPRISE_CAP && performance.now() - REPRISE_CAP < 600000;   // dix minutes : pas pour une partie reprise plus tard
@@ -1116,7 +1080,7 @@ async function pont_capitaine($) {
       else if (r < .55) {
         // forme bête : il charge au crochet
         e.cd = 1.8; texteFlottant(e.x, e.y - 130, 'GRAAAH !', '#5a8a3a', 22); e.forceFr = 'dash'; son('dash');
-        bande($, Math.min(e.x, q.x) - 40, pied(q) - 30, Math.max(e.x, q.x) + 40, pied(q) + 30, .8, 18, '#5a8a3a', 'CHARGE !');
+        bande($, Math.min(e.x, q.x) - 40, pied(q) - 30, Math.max(e.x, q.x) + 40, pied(q) + 30, .8, 18, '#5a8a3a', 'CHARGE !', 'charge', { dir: q.x >= e.x ? 1 : -1 });
         $(attendre(800)).then(() => { e.x = Math.max(M.salle.bornes[0], Math.min(M.salle.bornes[2], q.x)); e.y = q.y; e.forceFr = null; M.secousse = 14; }).catch(() => { });
       } else if (r < .75 && !trou) { e.cd = 2.2; ouvrirTrou(q.x, q.y, 4); }
       else { e.cd = 1.4; crochet(q); }
@@ -1252,15 +1216,15 @@ async function pont_capitaine($) {
     if (r < .2) {
       // SUSANO PARFAIT : l'épée géante coupe une moitié du pont
       e.cd = 2; e.forceFr = 'throw'; e.throwPoseT = .6;
-      texteFlottant(e.x, e.y - 170, 'SUSANO PARFAIT !', '#8a3ad0', 22, { pop: 1.6 });
+      texteFlottant(e.x, e.y - 170, 'SUSANO PARFAIT !', '#ff2a3a', 22, { pop: 1.6 });
       // une large tranche verticale sur la cible (essai à sept : la moitié du pont en 1,1 s, personne n'en sortait)
       const x0 = Math.max(b[0] - 40, q.x - 150), x1 = Math.min(b[2] + 40, q.x + 150);
-      bande($, x0, b[1] + 48, x1, b[3] + 48, 1.35, 20, '#8a3ad0', 'TRANCHÉ !');
+      bande($, x0, b[1] + 48, x1, b[3] + 48, 1.35, 20, '#ff2a3a', 'TRANCHÉ !');
     } else if (r < .38 && !lames.length) {
       // LES SABRES DE VADOR : deux lames rouges qui tournent autour de lui
       e.cd = 1.6; son('dash');
       texteFlottant(e.x, e.y - 170, 'VVVRMMM…', '#ff3a3a', 20);
-      for (let k = 0; k < (rage ? 3 : 2); k++) lames.push({ a: k * Math.PI * 2 / (rage ? 3 : 2), va: rage ? 3.4 : 2.6, r: 150, p: tirEnnemi({ x: e.x, y: e.y, vx: 0, vy: 0, degats: 12, r: 16, vie: 1, couleur: '#ff3a3a', forme: 'lame', indestructible: true }) });
+      for (let k = 0; k < (rage ? 3 : 2); k++) lames.push({ a: k * Math.PI * 2 / (rage ? 3 : 2), va: rage ? 3.4 : 2.6, r: 150, p: tirEnnemi({ x: e.x, y: e.y, vx: 0, vy: 0, degats: 12, r: 16, vie: 1, couleur: '#ff3a3a', forme: 'sabre', indestructible: true }) });
       for (const l of lames) if (l.p) l.p.ancre = e;
       lames.fin = M.temps + 6;
     } else if (r < .55) {
@@ -1268,7 +1232,7 @@ async function pont_capitaine($) {
       e.cd = 2.4; texteFlottant(e.x, e.y - 170, 'GRAAAAH !', '#5a8a3a', 24); son('dash');
       const charge = (cible, delai) => $(attendre(delai)).then(() => {
         if (e.mort || e.phase !== 4) return;
-        bande($, Math.min(e.x, cible.x) - 60, pied(cible) - 40, Math.max(e.x, cible.x) + 60, pied(cible) + 40, .7, 20, '#5a8a3a', 'CHARGE !');
+        bande($, Math.min(e.x, cible.x) - 60, pied(cible) - 40, Math.max(e.x, cible.x) + 60, pied(cible) + 40, .7, 20, '#5a8a3a', 'CHARGE !', 'charge', { dir: cible.x >= e.x ? 1 : -1 });
         return $(attendre(700)).then(() => { e.x = Math.max(b[0], Math.min(b[2], cible.x)); e.y = cible.y; M.secousse = 16; });
       }).catch(() => { });
       charge(q, 0); const q2 = auHasard(); if (q2) charge(q2, 1500);

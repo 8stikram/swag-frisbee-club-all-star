@@ -23,7 +23,7 @@
 //     déteste Kael. La chaîne casse : Jingle est libre. Une ombre aux cheveux
 //     d'argent regarde tout ça depuis l'écran de la scène.
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, cibleProche, son, selonGroupe, FORMES_PROJ } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, cibleProche, son, selonGroupe, genreZone, sonAttaque } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss } from './ui.js';
@@ -102,45 +102,8 @@ const D = (k, texte, plus) => L(G_(k), texte, plus);
 const N = (texte, plus) => L(null, texte, plus);
 
 // ---- PROJECTILES ET ACCESSOIRES ----------------------------------------------------------------
-Object.assign(FORMES_PROJ, {
-  // une carte à jouer qui tourne (les croupiers)
-  carte(g, p, t) {
-    g.save(); g.translate(p.x, p.y); g.rotate(t * 14 + (p.vx || 0) * .01);
-    g.fillStyle = '#111318'; g.fillRect(-7, -10, 15, 21);
-    g.fillStyle = '#f4f4f6'; g.fillRect(-6, -9, 12, 18);
-    g.fillStyle = p.couleur || '#e5384f'; g.fillRect(-2, -3, 4, 6);
-    g.restore();
-  },
-  // un jeton de casino qui roule
-  jeton(g, p, t) {
-    g.save(); g.translate(p.x, p.y); g.scale(Math.abs(Math.cos(t * 9)) * .7 + .3, 1);
-    g.fillStyle = '#111318'; g.beginPath(); g.arc(0, 0, p.r + 2, 0, Math.PI * 2); g.fill();
-    g.fillStyle = p.couleur || '#c42a40'; g.beginPath(); g.arc(0, 0, p.r, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#f4f4f6'; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.fillRect(Math.cos(a) * p.r * .75 - 1.5, Math.sin(a) * p.r * .75 - 1.5, 3, 3); }
-    g.restore();
-  },
-  // une note de musique turquoise (la phase idole de Mikratos)
-  note(g, p, t) {
-    g.save(); g.translate(p.x, p.y + Math.sin(t * 10 + p.x) * 2);
-    g.globalAlpha = .35; g.fillStyle = p.couleur || '#22d4c4'; g.beginPath(); g.arc(0, 0, p.r * 1.6, 0, Math.PI * 2); g.fill();
-    g.globalAlpha = 1; g.fillStyle = '#111318'; g.beginPath(); g.ellipse(-2, 4, 7, 5, -.4, 0, Math.PI * 2); g.fill(); g.fillRect(3, -12, 3, 16);
-    g.fillStyle = p.couleur || '#22d4c4'; g.beginPath(); g.ellipse(-2, 4, 5.5, 3.6, -.4, 0, Math.PI * 2); g.fill(); g.fillRect(4, -11, 1.5, 14); g.fillRect(4, -11, 7, 3);
-    g.restore();
-  },
-  // une lame du chaos qui tourne au bout de sa chaîne
-  lame(g, p, t) {
-    g.save();
-    if (p.ancre) {
-      g.strokeStyle = '#6a3a1a'; g.lineWidth = 3; g.setLineDash([6, 4]);
-      g.beginPath(); g.moveTo(p.ancre.x, p.ancre.y - 40); g.lineTo(p.x, p.y); g.stroke(); g.setLineDash([]);
-    }
-    g.translate(p.x, p.y); g.rotate(t * 16);
-    g.globalAlpha = .4; g.fillStyle = '#ff7a1a'; g.beginPath(); g.arc(0, 0, p.r * 1.5, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
-    g.fillStyle = '#111318'; g.beginPath(); g.moveTo(-p.r - 2, 0); g.lineTo(0, -6); g.lineTo(p.r + 2, 0); g.lineTo(0, 6); g.closePath(); g.fill();
-    g.fillStyle = '#ffae48'; g.beginPath(); g.moveTo(-p.r, 0); g.lineTo(0, -4); g.lineTo(p.r, 0); g.lineTo(0, 4); g.closePath(); g.fill();
-    g.restore();
-  },
-});
+// (les cartes, les jetons, les notes de Mikratos et les lames du chaos : en pixel art dans
+// moteur.js, FORMES_ENNEMI)
 // La table d'un mini-jeu : un halo doré au sol et une étiquette tant qu'on n'y a pas joué
 DESSINS_PROPS.tableJeu = (g, p, t, x, y, nom) => {
   if (p.fait) return;
@@ -213,10 +176,12 @@ const nettoyer = () => { for (const e of M.ennemis) if (!e.mort && !e.boss) { e.
 const finir = e => { e.vie = 0; e.mort = true; e.cache = true; e.invisible = true; };
 const retirer = p => { const i = M.props.indexOf(p); if (i >= 0) M.props.splice(i, 1); };
 function danger($, x, y, r, delai, degats, coul, texte = 'PAF !') {
-  const prop = propDessine('zoneRond', [x, y, r, coul, M.temps, delai], { x, y: 0, sol: true });
+  const genre = genreZone(texte); sonAttaque(genre, 0);
+  const prop = propDessine('zoneRond', [x, y, r, coul, M.temps, delai, genre], { x, y: 0, sol: true });
   $(attendre(delai * 1000)).then(() => {
-    retirer(prop);
-    M.secousse = Math.max(M.secousse, 8); son('bigbounce');
+    // le dessin garde l'image du coup un instant (aucun effet de jeu)
+    setTimeout(() => retirer(prop), 600);
+    M.secousse = Math.max(M.secousse, ['bombe', 'meteore', 'sparte', 'eclair'].includes(genre) ? 12 : 8); son('bigbounce'); sonAttaque(genre, 1);
     onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, coul, 14, 260);
     texteFlottant(x, y - 60, texte, coul, 18);
     for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10) blesserJoueur(degats, { x, y }, j);

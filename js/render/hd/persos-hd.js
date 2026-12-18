@@ -451,9 +451,21 @@ export function brancherChromas(fn, nature) { lireChroma = fn; if (nature) lireN
 // d'origine et les chromas ; une tenue redessinée n'a pas encore son 64×80)
 export const tenueEnHD = (ck, tenue) => !tenue || lireNature(ck, tenue) !== 'tenue';
 
+// Les très gros dessins (la forme ultime du capitaine : 3,8 Mo) ne se chargent
+// qu'au moment où on en a besoin : le premier appel lance le chargement et
+// répond null, le dessin arrive une fraction de seconde après.
+const PARESSEUX = {
+  dark_ganondara_ultime: () => import('./donnees/dark_ganondara_ultime.js').then(m => m.DARK_GANONDARA_ULTIME_HD),
+};
+const enCharge = new Set();
+export function prechargerPerso(ck) {
+  if (DONNEES[ck] || !PARESSEUX[ck] || enCharge.has(ck)) return;
+  enCharge.add(ck);
+  PARESSEUX[ck]().then(D => enregistrerHD(ck, D)).catch(() => enCharge.delete(ck));
+}
 export function hdDe(ck, skin) {
   const D = DONNEES[ck];
-  if (!D) return null;
+  if (!D) { prechargerPerso(ck); return null; }
   const ch = skin ? lireChroma(ck, skin) : null;
   const cle = ck + '|' + (ch ? skin : '');
   let H = PERSOS.get(cle);

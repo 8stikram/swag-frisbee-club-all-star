@@ -225,28 +225,34 @@ function crier(x, y, texte, couleur = '#fff', taille = 16) { texteFlottant(x, y,
 
 const ACTIONS = {
   // TOUCHER D'OR : tout ce qui touche devient statue (les potes aussi : le gag)
+  // (essai à sept : sa portée de 92 px ne touchait presque jamais rien dans un jeu de lancer)
   or(j) {
     let n = 0;
+    const R = 165;
     for (const e of ennemisVivants()) {
-      if (Math.hypot(e.x - j.x, (e.y - j.y) * 1.4) > 92) continue;
-      const t = e.boss ? .9 : 3.2;
-      e.doreT = Math.max(e.doreT || 0, t); e.stun = Math.max(e.stun || 0, t);
-      blesserEnnemi(e, j.degats * .6, { x: j.x, y: j.y, owner: j });
-      eclat(e.x, e.y - 30, '#ffd83a', 12, 220); n++;
+      if (Math.hypot(e.x - j.x, (e.y - j.y) * 1.4) > R) continue;
+      const t = e.boss ? 1.6 : 3.6;
+      e.doreT = Math.max(e.doreT || 0, t); e.stun = Math.max(e.stun || 0, e.boss ? .6 : t);
+      blesserEnnemi(e, j.degats * .8, { x: j.x, y: j.y, owner: j });
+      eclat(e.x, e.y - 30, '#ffd83a', 14, 240); eclat(e.x, e.y - 50, '#fff6c8', 6, 120); n++;
     }
+    // les rayons d'or qui partent du héros
+    for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; M.particules.push({ x: j.x + Math.cos(a) * 20, y: j.y - 24 + Math.sin(a) * 12, vx: Math.cos(a) * 520, vy: Math.sin(a) * 300, vie: .32, t: 0, couleur: k % 2 ? '#ffd83a' : '#fff6c8', r: 5 }); }
     for (const o of M.joueurs) {
       if (o === j || o.mort || Math.hypot(o.x - j.x, (o.y - j.y) * 1.4) > 70) continue;
       o.doreT = 1.4; o.stun = Math.max(o.stun || 0, 1.4);
       crier(o.x, o.y - 100, 'OUPS. DORÉ.', '#ffd83a', 14);
     }
-    onde(j.x, j.y - 20, '#ffd83a', 110, .45); onde(j.x, j.y - 20, '#fff6c8', 60, .3);
+    onde(j.x, j.y - 20, '#ffd83a', R, .5); onde(j.x, j.y - 20, '#fff6c8', R * .55, .35);
     eclat(j.x, j.y - 30, '#ffd83a', 18, 260);
-    crier(j.x, j.y - 104, n ? 'TOUCHER D\'OR !' : 'TOUCHER D\'OR… (dans le vide)', '#ffd83a', n ? 20 : 13);
+    crier(j.x, j.y - 104, n ? 'TOUCHER D\'OR !' + (n > 2 ? ' ×' + n : '') : 'TOUCHER D\'OR… (dans le vide)', '#ffd83a', n ? 20 : 13);
     M.secousse = Math.max(M.secousse, 6); son('coGain');
   },
   // SUSANO : 9 s de géant spectral
   susano(j, v, P) {
-    j.susT = 9; j.susCoupT = .4;
+    j.susT = 10; j.susCoupT = .3;
+    // la colonne de lumière qui monte quand il sort du dos
+    for (let k = 0; k < 26; k++) M.particules.push({ x: j.x + rand(-40, 40), y: j.y + rand(-10, 30), vx: rand(-30, 30), vy: -rand(260, 620), vie: rand(.4, .8), t: 0, couleur: k % 3 ? P.couleur[2] : '#ffffff', r: rand(3, 6) });
     j.fx = 'sush|' + [P.couleur[0], P.tete[0], P.cheveux[0], P.epaules[0], P.corps[0], P.epee[0]].join('|');
     fxEcran(j, .5, P.couleur[2], 12, .15);
     onde(j.x, j.y - 30, P.couleur[2], 200, .6); eclat(j.x, j.y - 40, P.couleur[2], 30, 360);
@@ -424,7 +430,7 @@ function majMachine(p, dt) {
     if (p.t > 1.3) {
       p.etat = 'fini'; p.t = 0;
       const r = Math.random(), j = p.owner;
-      p.res = r < .38 ? 'nul' : r < .63 ? 'cerises' : r < .87 ? 'bar' : '777';
+      p.res = r < .22 ? 'nul' : r < .5 ? 'cerises' : r < .8 ? 'bar' : '777';   // « perdu » moins souvent : il servait une fois sur trois à rien
       if (p.res === 'nul') { crier(p.x, p.y - 110, 'PERDU… PFF', '#9aa0b8', 18); son('wall'); }
       else if (p.res === 'cerises') {
         for (const o of vivants()) if (Math.hypot(o.x - p.x, o.y - p.y) < 260) { o.vie = Math.min(o.vieMax, o.vie + 28); crier(o.x, o.y - 90, '+28', '#5df08a', 16); }
@@ -473,25 +479,67 @@ function majPouvoirs(dt) {
   }
   majSlots();
 }
+// CHAQUE ARME DU SUSANO SE JOUE DIFFÉREMMENT (avant : toutes faisaient la même chose)
+//   arc : un grand coup en croissant devant lui ; estoc : une ligne droite très longue ;
+//   onde : le coup + une vague d'énergie qui traverse tout ; zone : tout autour, avec un effet
+const ARMES_SUS = {
+  A: { forme: 'arc', R: 230, k: 1.6, cd: .85, cri: null },                         // lame fricadelle
+  B: { forme: 'arc', R: 240, k: 1.25, cd: .55, cri: null },                        // katana fricadelle : vif
+  C: { forme: 'arc', R: 280, k: 2.6, cd: 1.5, cri: 'ESPADON !', choc: true },       // espadon : lent, énorme
+  D: { forme: 'estoc', R: 380, k: 1.9, cd: .95, cri: null },                       // brochette : l'estoc
+  E: { forme: 'onde', R: 220, k: 1.3, cd: 1.1, cri: null },                        // lame d'énergie : la vague
+  BIERE: { forme: 'zone', R: 210, k: 1.4, cd: 1.2, cri: 'SANTÉ !', effet: 'lent' }, // la bière : tout autour, ralentit
+  VAFC: { forme: 'arc', R: 270, k: 1.3, cd: 1, cri: 'ALLEZ VA !', recul: true },   // le drapeau : balaie et repousse
+  MAROILLES: { forme: 'zone', R: 230, k: 1.1, cd: 1.1, cri: 'ÇA PUE !', effet: 'puant' },
+  FRITE: { forme: 'estoc', R: 320, k: 1.05, cd: .45, cri: null },                  // la frite : piques rapides
+  KATANA: { forme: 'arc', R: 250, k: 1.3, cd: .5, cri: null, double: true },       // le katana : deux coups croisés
+};
 function coupSusano(j) {
-  const arme = 'epee', coul = couleurSus(j.fx);
-  const devant = ennemisVivants().filter(e => Math.hypot(e.x - j.x, (e.y - j.y) * 1.3) < (arme === 'arc' ? 520 : 190));
-  if (!devant.length) { j.susCoupT = .25; return; }
-  const c = devant.sort((a, b) => Math.hypot(a.x - j.x, a.y - j.y) - Math.hypot(b.x - j.x, b.y - j.y))[0];
+  const parts = String(j.fx).split('|'), coul = couleurSus(j.fx);
+  const A = ARMES_SUS[parts[6]] || ARMES_SUS.A;
+  const portee = A.forme === 'estoc' ? A.R : A.R + 20;
+  const proches = ennemisVivants().filter(e => Math.hypot(e.x - j.x, (e.y - j.y) * 1.3) < portee + 60);
+  if (!proches.length) { j.susCoupT = .2; return; }
+  const c = proches.sort((a, b) => Math.hypot(a.x - j.x, a.y - j.y) - Math.hypot(b.x - j.x, b.y - j.y))[0];
   j.face = c.x >= j.x ? 1 : -1;
-  if (arme === 'arc') {
-    const n = norm(c.x - j.x, c.y - 30 - (j.y - 80));
-    M.projectiles.push({ camp: 'pouvoir', owner: j, x: j.x + j.face * 40, y: j.y - 80, vx: n.x * 900, vy: n.y * 900, r: 12, rot: Math.atan2(n.y, n.x), forme: 'fleche|' + String(j.fx).split('|')[1], vie: 1, degats: j.degats * 1.7, touches: new Set(), maj: majBalle });
-    j.susCoupT = .8; son('throw'); return;
+  const ox = j.x + j.face * 20, oy = j.y - 30, ang = Math.atan2(c.y - 30 - oy, c.x - ox);
+  const touche = [];
+  for (const e of proches) {
+    const dx = e.x - ox, dy = e.y - 30 - oy, d = Math.hypot(dx, dy * 1.3);
+    if (A.forme === 'zone') { if (d < A.R) touche.push(e); continue; }
+    if (A.forme === 'estoc') {
+      const s = dx * Math.cos(ang) + dy * Math.sin(ang), l = Math.abs(dx * Math.sin(ang) - dy * Math.cos(ang));
+      if (s > -20 && s < A.R && l < 46 + (e.rayon || 30) * .6) touche.push(e);
+      continue;
+    }
+    let da = Math.abs(Math.atan2(dy, dx) - ang); if (da > Math.PI) da = TAU - da;
+    if (d < A.R && da < 1.25) touche.push(e);
   }
-  const R = arme === 'fricadelle' ? 170 : arme === 'poings' ? 140 : arme === 'bouclier' ? 120 : 190;
-  const k = arme === 'fricadelle' ? 2.1 : arme === 'poings' ? .9 : arme === 'bouclier' ? 1 : 1.5;
-  for (const e of devant) if (Math.hypot(e.x - j.x, (e.y - j.y) * 1.3) < R && (arme !== 'epee' || (e.x - j.x) * j.face > -30)) blesserEnnemi(e, j.degats * k, { x: j.x, y: j.y, owner: j, plein: arme === 'fricadelle' });
-  onde(j.x + j.face * 50, j.y - 30, coul, R, .35);
+  for (const e of touche) {
+    blesserEnnemi(e, j.degats * A.k, { x: j.x, y: j.y, owner: j, plein: A.k >= 2 });
+    if (A.effet === 'lent') e.lentT = Math.max(e.lentT || 0, 3);
+    if (A.effet === 'puant') { e.lentT = Math.max(e.lentT || 0, 2); e.stun = Math.max(e.stun || 0, e.boss ? 0 : .5); }
+    if (A.recul && !e.lourd) { const n = norm(e.x - j.x, e.y - j.y); e.recul = { x: n.x * 900, y: n.y * 520 }; }
+  }
+  // le dessin du coup : un croissant, une ligne d'estoc, ou un anneau
+  const VFX = (a0, sens) => M.projectiles.push({ camp: 'pouvoir', owner: j, x: ox, y: oy, vx: 0, vy: 0, r: 0, rot: a0, sens, forme: 'entaille|' + coul + '|' + A.forme + '|' + Math.round(A.R) + '|' + sens + '|' + M.temps.toFixed(2), vie: .26, maj: (p, dt) => { p.vie -= dt; if (p.vie <= 0) p.mort = true; } });
+  VFX(ang, 1);
+  if (A.double) setTimeout(() => { if (j.susT > 0) { VFX(ang, -1); for (const e of touche) if (!e.mort) blesserEnnemi(e, j.degats * A.k * .6, { x: j.x, y: j.y, owner: j }); } }, 140);
+  if (A.forme === 'onde') {
+    const n = { x: Math.cos(ang), y: Math.sin(ang) };
+    M.projectiles.push({ camp: 'pouvoir', owner: j, x: ox + n.x * 40, y: oy + n.y * 40, vx: n.x * 760, vy: n.y * 760, r: 34, rot: ang, forme: 'vague|' + coul, vie: .9, degats: j.degats * 1.1, touches: new Set(touche), maj: majVague });
+  }
+  if (A.choc || A.forme === 'zone') { M.secousse = Math.max(M.secousse, A.choc ? 10 : 6); onde(A.forme === 'zone' ? j.x : c.x, A.forme === 'zone' ? j.y - 20 : c.y - 30, coul, A.forme === 'zone' ? A.R : 90, .35); }
+  if (A.cri && touche.length && Math.random() < .5) crier(c.x, c.y - 90, A.cri, coul, 15);
   j.susFrappe = .25;
-  if (arme === 'fricadelle') { crier(c.x, c.y - 90, pick(['FRICADELLE !', 'BILOUTE !', 'CH\'EST CHAUD !']), coul, 16); M.secousse = Math.max(M.secousse, 8); }
-  j.susCoupT = arme === 'poings' ? .45 : arme === 'fricadelle' ? 1.3 : 1;
-  son('bigbounce');
+  j.susCoupT = A.cd;
+  son(A.k >= 2 ? 'bigbounce' : 'throw');
+}
+// la vague de la lame d'énergie : elle traverse tout
+function majVague(p, dt) {
+  p.x += p.vx * dt; p.y += p.vy * dt; p.vie -= dt;
+  for (const e of ennemisVivants()) if (!p.touches.has(e) && Math.hypot(e.x - p.x, e.y - 30 - p.y) < (e.rayon || 32) + p.r) { p.touches.add(e); blesserEnnemi(e, p.degats, p); }
+  if (p.vie <= 0) p.mort = true;
 }
 
 // ---- Les touches 1 à 5 ---------------------------------------------------------
@@ -515,7 +563,7 @@ function couleurSus(fx) { const c = String(fx).split('|')[1]; return /^#[0-9a-f]
 FX.sush = function (g, p, t, avant) {
   if (!avant) return;
   const [, coul, tete, cheveux, epaules, corps, epee] = String(p.fx).split('|');
-  const k = Math.min(1, (9 - (p.susT || 0)) * 4, (p.susT || 9) * 2);   // apparaît et s'efface
+  const k = Math.min(1, (10 - (p.susT || 0)) * 4, (p.susT || 10) * 2);   // apparaît et s'efface (il dure 10 s)
   const f = p.face || 1, fr = p.susFrappe > 0 ? p.susFrappe / .25 : 0;
   // au repos l'arme est levée sur le côté ; au coup elle s'abat et remonte
   const sabre = fr > 0 ? -1.15 + 2.9 * Math.pow(fr, .6) : -1.15 + Math.sin(t * 1.3) * .1;
@@ -617,6 +665,41 @@ FORMES_PROJ.machine = function (g, p, t) {
   P(g, 30, -80, 6, 30, '#c9ccd4'); P(g, 28, p.etat === 'tourne' ? -58 : -88, 10, 10, '#ff3a3a');
   for (let i = 0; i < 5; i++) P(g, -26 + i * 12, -46, 6, 6, Math.floor(t * 10 + i) % 2 ? '#ffd83a' : '#ff3a6a');
   P(g, -24, -32, 48, 8, '#111318'); P(g, -20, -30, 40, 4, '#ffd83a');
+  g.restore();
+};
+// le coup du Susano : un croissant lumineux (arc), une ligne d'estoc, ou un anneau (zone)
+FORMES_PROJ.entaille = function (g, p) {
+  // tout est dans « forme » (couleur, type, portée, sens, naissance) : les coéquipiers en ligne le dessinent pareil
+  const c = arg(p, 1), f = arg(p, 2), R = +arg(p, 3) || 220, k = Math.max(0, Math.min(1, 1 - (M.temps - (+arg(p, 5) || M.temps)) / .26)), av = 1 - k;
+  g.save(); g.translate(p.x, p.y); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  if (f === 'zone') {
+    g.globalAlpha = k * .8; g.strokeStyle = c; g.lineWidth = 18 * k + 2;
+    g.beginPath(); g.ellipse(0, 20, R * (.5 + av * .55), R * (.5 + av * .55) * .45, 0, 0, TAU); g.stroke();
+    g.globalAlpha = k * .5; g.strokeStyle = '#ffffff'; g.lineWidth = 4;
+    g.beginPath(); g.ellipse(0, 20, R * (.45 + av * .5), R * (.45 + av * .5) * .45, 0, 0, TAU); g.stroke();
+  } else if (f === 'estoc') {
+    g.rotate(p.rot); const L = R * (.4 + av * .7);
+    g.globalAlpha = k; g.shadowColor = c; g.shadowBlur = 18;
+    g.fillStyle = c; g.beginPath(); g.moveTo(10, -14 * k - 3); g.lineTo(L, 0); g.lineTo(10, 14 * k + 3); g.closePath(); g.fill();
+    g.fillStyle = '#ffffff'; g.fillRect(10, -2, L - 20, 4);
+  } else {
+    // le croissant : il balaie de haut en bas (ou l'inverse pour le second coup du katana)
+    const s = +arg(p, 4) || 1, a0 = p.rot - 1.1 * s, a1 = p.rot - 1.1 * s + 2.2 * s * Math.min(1, av * 3);
+    g.shadowColor = c; g.shadowBlur = 22;
+    for (const [w, col, al] of [[26, c, .55], [12, c, .9], [4, '#ffffff', 1]]) {
+      g.globalAlpha = al * k; g.strokeStyle = col; g.lineWidth = w * (.5 + k * .5);
+      g.beginPath(); g.ellipse(0, 0, R * .6, R * .38, 0, Math.min(a0, a1), Math.max(a0, a1)); g.stroke();
+    }
+  }
+  g.restore();
+};
+FORMES_PROJ.vague = function (g, p, t) {
+  const c = arg(p, 1);
+  g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.globalCompositeOperation = 'lighter';
+  g.shadowColor = c; g.shadowBlur = 24; g.globalAlpha = p.vie != null ? Math.min(1, p.vie * 3) : 1;
+  g.strokeStyle = c; g.lineWidth = 12; g.beginPath(); g.ellipse(0, 0, 18, 42, 0, -1.3, 1.3); g.stroke();
+  g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.beginPath(); g.ellipse(2, 0, 16, 36, 0, -1.2, 1.2); g.stroke();
+  for (let k = 0; k < 3; k++) { g.globalAlpha = .4 - k * .12; g.strokeStyle = c; g.lineWidth = 6; g.beginPath(); g.ellipse(-14 - k * 14, 0, 14, 34 - k * 6, 0, -1.2, 1.2); g.stroke(); }
   g.restore();
 };
 FORMES_PROJ.piece = function (g, p) { P(g, p.x - 7, p.y - 7, 14, 14, '#ffd83a'); P(g, p.x - 3, p.y - 5, 4, 10, '#fff2b0'); P(g, p.x + 5, p.y - 7, 2, 14, '#a8780a'); };

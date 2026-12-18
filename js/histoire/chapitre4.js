@@ -12,7 +12,7 @@
 // Ton : n'importe quoi assumé, cartoon. Les blagues de derrière restent des
 // blagues : on comprend, on ne montre rien.
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ, zoneRondeAttaque, genreZone, sonAttaque } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe, apparenceRobot } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, choix } from './ui.js';
@@ -83,29 +83,12 @@ const D = (k, texte, plus) => L(G_(k), texte, plus);
 const N = (texte, plus) => L(null, texte, plus);
 
 // ---- LES PROJECTILES ------------------------------------------------------------------------------
+// (la balle, l'acide, la banane, la lumière éteinte de Ducoe Bue et le poisson : en pixel art
+// dans moteur.js, FORMES_ENNEMI ; reste ici le tir de l'allié)
 Object.assign(FORMES_PROJ, {
-  balle(g, p) { const a = Math.atan2(p.vy || 0, p.vx || 1); g.save(); g.translate(p.x, p.y); g.rotate(a); g.fillStyle = '#c8a040'; g.fillRect(-6, -2, 10, 4); g.fillStyle = '#fff2b0'; g.fillRect(-6, -2, 10, 1); g.fillStyle = '#ffd83a'; g.globalAlpha = .5; g.fillRect(-18, -1, 12, 2); g.restore(); },
   gale(g, p) { g.save(); g.fillStyle = '#5df08a'; g.globalAlpha = .85; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill(); g.fillStyle = '#c8ffb0'; g.fillRect(p.x - 3, p.y - 4, 3, 3); g.fillRect(p.x + 2, p.y + 1, 2, 2); g.restore(); },
-  acide(g, p) { g.save(); g.fillStyle = '#7a2aff'; g.globalAlpha = .8; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill(); g.fillStyle = '#5df08a'; g.beginPath(); g.arc(p.x - p.r * .3, p.y - p.r * .3, p.r * .4, 0, Math.PI * 2); g.fill(); g.restore(); },
-  banane(g, p) { g.save(); g.translate(p.x, p.y); g.rotate(p.rot || 0); g.strokeStyle = '#ffd83a'; g.lineWidth = 6; g.beginPath(); g.arc(0, 4, 10, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); g.fillStyle = '#5a3a10'; g.fillRect(-9, -2, 3, 3); g.restore(); },
-  rayon(g, p) { g.save(); g.fillStyle = '#2a0a4a'; g.beginPath(); g.arc(p.x, p.y, p.r + 3, 0, Math.PI * 2); g.fill(); g.fillStyle = '#a050ff'; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill(); g.restore(); },
-  poisson(g, p) {
-    const a = Math.atan2(p.vy || 0, p.vx || 1);
-    g.save(); g.translate(p.x, p.y); g.rotate(a);
-    g.fillStyle = '#3a7aff'; g.beginPath(); g.ellipse(0, 0, 14, 7, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#1a3a8a'; g.beginPath(); g.moveTo(-12, 0); g.lineTo(-22, -8); g.lineTo(-22, 8); g.closePath(); g.fill();
-    g.fillStyle = '#f2698c'; g.fillRect(6, -2, 4, 4); g.fillStyle = '#ffd83a'; g.fillRect(-6, -9, 2, 4); g.fillRect(-2, -9, 2, 3);
-    g.restore();
-  },
 });
-if (!DESSINS_PROPS.zoneRond) DESSINS_PROPS.zoneRond = (g, p, t, x, y, r, coul, t0, duree) => {
-  const k = Math.min(1, (t - t0) / duree);
-  g.save(); g.translate(x, y); g.scale(1, .45);
-  g.globalAlpha = .16 + .1 * Math.sin(t * 28); g.fillStyle = coul; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
-  g.globalAlpha = .5; g.beginPath(); g.arc(0, 0, r * k, 0, Math.PI * 2); g.fill();
-  g.globalAlpha = .9; g.strokeStyle = coul; g.lineWidth = 4; g.setLineDash([10, 8]); g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
-  g.restore();
-};
+if (!DESSINS_PROPS.zoneRond) DESSINS_PROPS.zoneRond = (g, p, t, x, y, r, coul, t0, duree, genre = 'seisme') => zoneRondeAttaque(g, x, y, r, coul, t0, duree, genre, t);
 // le mur de « boules » translucides de Marco (on ne pose pas de questions)
 DESSINS_PROPS.murBoules = (g, p, t, x) => {
   g.save();
@@ -147,10 +130,12 @@ DESSINS_PROPS.champignon = (g, p, t, x, y, t0) => {
 };
 
 function danger($, x, y, r, delai, degats, coul, texte = 'SPLOTCH !') {
-  const prop = propDessine('zoneRond', [x, y, r, coul, M.temps, delai], { x, y: 0, sol: true });
+  const genre = genreZone(texte); sonAttaque(genre, 0);
+  const prop = propDessine('zoneRond', [x, y, r, coul, M.temps, delai, genre], { x, y: 0, sol: true });
   $(attendre(delai * 1000)).then(() => {
-    const i = M.props.indexOf(prop); if (i >= 0) M.props.splice(i, 1);
-    M.secousse = Math.max(M.secousse, 8); son('bigbounce');
+    // le dessin garde l'image du coup un instant (aucun effet de jeu)
+    setTimeout(() => { const i = M.props.indexOf(prop); if (i >= 0) M.props.splice(i, 1); }, 600);
+    M.secousse = Math.max(M.secousse, ['bombe', 'meteore', 'sparte', 'eclair'].includes(genre) ? 12 : 8); son('bigbounce'); sonAttaque(genre, 1);
     onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, coul, 14, 260);
     texteFlottant(x, y - 60, texte, coul, 18);
     for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10) blesserJoueur(degats, { x, y }, j);

@@ -14,7 +14,7 @@
 // Ton : épique et tragique, un peu absurde au début. Mamie Trayette passe en
 // livreuse à la mitraillette. Le Père Noël s'enfuit (on le reverra).
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, cibleProche, son, selonGroupe, FORMES_PROJ } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, cibleProche, son, selonGroupe, zoneRondeAttaque, genreZone, sonAttaque } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, choix } from './ui.js';
@@ -87,20 +87,8 @@ const D = (k, texte, plus) => L(G_(k), texte, plus);
 const N = (texte, plus) => L(null, texte, plus);
 
 // ---- PROJECTILES ET ACCESSOIRES DU PÔLE ---------------------------------------------------
-Object.assign(FORMES_PROJ, {
-  boule(g, p) { g.save(); g.fillStyle = '#eef4fb'; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill(); g.fillStyle = '#a8bcda'; g.beginPath(); g.arc(p.x + p.r * .3, p.y + p.r * .3, p.r * .55, 0, Math.PI * 2); g.fill(); g.fillStyle = '#ffffff'; g.fillRect(p.x - p.r * .5, p.y - p.r * .5, 3, 3); g.restore(); },
-  cadeau(g, p) { g.save(); g.translate(p.x, p.y); g.rotate(p.rot || 0); g.fillStyle = '#d42a2e'; g.fillRect(-8, -8, 16, 16); g.fillStyle = '#f0c040'; g.fillRect(-2, -8, 4, 16); g.fillRect(-8, -2, 16, 4); g.restore(); },
-  note(g, p) { g.save(); g.fillStyle = '#ffd83a'; g.beginPath(); g.ellipse(p.x, p.y, p.r * .7, p.r * .55, -.4, 0, Math.PI * 2); g.fill(); g.fillRect(p.x + p.r * .45, p.y - p.r * 1.6, 3, p.r * 1.6); g.fillRect(p.x + p.r * .45, p.y - p.r * 1.6, p.r * .8, 3); g.restore(); },
-  balle(g, p) { const a = Math.atan2(p.vy || 0, p.vx || 1); g.save(); g.translate(p.x, p.y); g.rotate(a); g.fillStyle = '#c8a040'; g.fillRect(-6, -2, 10, 4); g.fillStyle = '#ffd83a'; g.globalAlpha = .5; g.fillRect(-18, -1, 12, 2); g.restore(); },
-});
-if (!DESSINS_PROPS.zoneRond) DESSINS_PROPS.zoneRond = (g, p, t, x, y, r, coul, t0, duree) => {
-  const k = Math.min(1, (t - t0) / duree);
-  g.save(); g.translate(x, y); g.scale(1, .45);
-  g.globalAlpha = .16 + .1 * Math.sin(t * 28); g.fillStyle = coul; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
-  g.globalAlpha = .5; g.beginPath(); g.arc(0, 0, r * k, 0, Math.PI * 2); g.fill();
-  g.globalAlpha = .9; g.strokeStyle = coul; g.lineWidth = 4; g.setLineDash([10, 8]); g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
-  g.restore();
-};
+// (la boule de neige, le cadeau piégé, la note et la balle : en pixel art dans moteur.js, FORMES_ENNEMI)
+if (!DESSINS_PROPS.zoneRond) DESSINS_PROPS.zoneRond = (g, p, t, x, y, r, coul, t0, duree, genre = 'seisme') => zoneRondeAttaque(g, x, y, r, coul, t0, duree, genre, t);
 // Une ancre de la chaîne du Croupier, plantée dans la glace, et sa chaîne
 // tendue jusqu'au cœur de Jingle (on retrouve Jingle dans la liste des
 // ennemis : la coop la dessine aussi chez les coéquipiers)
@@ -127,10 +115,12 @@ DESSINS_PROPS.ancreChaine = (g, p, t, x, y) => {
 };
 
 function danger($, x, y, r, delai, degats, coul, texte = 'DING !') {
-  const prop = propDessine('zoneRond', [x, y, r, coul, M.temps, delai], { x, y: 0, sol: true });
+  const genre = genreZone(texte); sonAttaque(genre, 0);
+  const prop = propDessine('zoneRond', [x, y, r, coul, M.temps, delai, genre], { x, y: 0, sol: true });
   $(attendre(delai * 1000)).then(() => {
-    const i = M.props.indexOf(prop); if (i >= 0) M.props.splice(i, 1);
-    M.secousse = Math.max(M.secousse, 8); son('bigbounce');
+    // le dessin garde l'image du coup un instant (aucun effet de jeu)
+    setTimeout(() => { const i = M.props.indexOf(prop); if (i >= 0) M.props.splice(i, 1); }, 600);
+    M.secousse = Math.max(M.secousse, ['bombe', 'meteore', 'sparte', 'eclair'].includes(genre) ? 12 : 8); son('bigbounce'); sonAttaque(genre, 1);
     onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, coul, 14, 260);
     texteFlottant(x, y - 60, texte, coul, 18);
     for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10) blesserJoueur(degats, { x, y }, j);

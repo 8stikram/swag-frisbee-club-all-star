@@ -16,7 +16,7 @@
 // et les combats sont posés à la main le long du chemin (des POINTS DE PASSAGE :
 // si l'équipe tombe, elle repart du dernier, pas du début de la salle).
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ, FX } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, zoneRondeAttaque, FX, sonAttaque } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle, C as CTX } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss } from './ui.js';
@@ -92,34 +92,14 @@ function crier(e, p = .35) { if (!e.mort && Math.random() < p) texteFlottant(e.x
 const DERNIERS = ['bwah…', 'BWAH… MAMAN…', 'pas juste… bwah', 'BWAAAH… (il fait le mort)', 'RANCUNE ! BWAH !'];
 
 // ---- LES PROJECTILES DES LAPINS -------------------------------------------------------------
-Object.assign(FORMES_PROJ, {
-  // la ventouse : manche en bois, cloche rouge
-  ventouse(g, p) {
-    const a = Math.atan2(p.vy || 0, p.vx || 1);
-    g.save(); g.translate(p.x, p.y); g.rotate(a);
-    g.fillStyle = '#8a5a2a'; g.fillRect(-14, -2, 16, 4); g.fillStyle = '#c08a4a'; g.fillRect(-14, -2, 16, 1);
-    g.fillStyle = '#7a0a14'; g.fillRect(2, -8, 4, 16); g.fillStyle = '#d8262c'; g.fillRect(4, -9, 6, 18); g.fillStyle = '#ff6a6a'; g.fillRect(5, -7, 2, 6);
-    g.restore();
-  },
-  // le jet de la chasse d'eau royale
-  eau(g, p) {
-    g.save(); g.globalAlpha = .9; g.fillStyle = '#3a9aff'; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#bfe6ff'; g.fillRect(p.x - p.r * .4, p.y - p.r * .5, p.r * .5, p.r * .4); g.restore();
-  },
-});
+// (la ventouse et le jet de la chasse d'eau royale : en pixel art dans moteur.js, FORMES_ENNEMI)
 
 // ---- CE QUI SE DESSINE AU SOL ----------------------------------------------------------------
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const px2 = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, Math.round(w / 2) * 2, Math.round(h / 2) * 2); };
-DESSINS_PROPS.zoneRond = (g, p, t, x, y, r, coul, t0, duree) => {
-  const k = Math.min(1, (t - t0) / duree);
-  g.save(); g.translate(x, y); g.scale(1, .45);
-  g.globalAlpha = .16 + .1 * Math.sin(t * 28); g.fillStyle = coul; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
-  g.globalAlpha = .5; g.beginPath(); g.arc(0, 0, r * k, 0, Math.PI * 2); g.fill();
-  g.globalAlpha = .9; g.strokeStyle = coul; g.lineWidth = 4; g.setLineDash([10, 8]); g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
-  g.restore();
-};
+// une zone qui va frapper (chapitres 3 à 9) : en pixel art, selon l'attaque (genre : voir moteur.js)
+DESSINS_PROPS.zoneRond = (g, p, t, x, y, r, coul, t0, duree, genre = 'seisme') => zoneRondeAttaque(g, x, y, r, coul, t0, duree, genre, t);
 // La rubalise des lapins : « on ne passe pas tant qu'il reste des lapins »
 DESSINS_PROPS.rubalise = (g, p, t, x) => {
   const y0 = 262, y1 = 586;
@@ -161,10 +141,12 @@ function wagonFou_(g, t, y, t0, sens, x0, x1) {
 
 // Une zone marquée au sol qui se remplit puis frappe. Lancée sans attendre.
 function danger($, x, y, r, delai, degats, coul, quoi = 'piston') {
-  const prop = propDessine('zoneRond', [x, y, r, coul, M.temps, delai], { x, y: y + 20, sol: true });
+  const genre = quoi === 'eau' ? 'geyser' : 'piston'; sonAttaque(genre, 0);
+  const prop = propDessine('zoneRond', [x, y, r, coul, M.temps, delai, genre], { x, y: 0, sol: true });
   $(attendre(delai * 1000)).then(() => {
-    const i = M.props.indexOf(prop); if (i >= 0) M.props.splice(i, 1);
-    M.secousse = Math.max(M.secousse, quoi === 'piston' ? 10 : 6); son('bigbounce');
+    // le dessin garde l'image du coup un instant (aucun effet de jeu)
+    setTimeout(() => { const i = M.props.indexOf(prop); if (i >= 0) M.props.splice(i, 1); }, 600);
+    M.secousse = Math.max(M.secousse, quoi === 'piston' ? 10 : 6); son('bigbounce'); sonAttaque(genre, 1);
     onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, quoi === 'piston' ? '#d8262c' : '#bfe6ff', 14, 260);
     texteFlottant(x, y - 60, quoi === 'piston' ? 'PLOP !' : 'SPLASH !', quoi === 'piston' ? '#ff6a6a' : '#bfe6ff', 20);
     for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10) blesserJoueur(degats, { x, y }, j);

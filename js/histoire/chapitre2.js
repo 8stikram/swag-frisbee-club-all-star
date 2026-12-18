@@ -16,7 +16,7 @@
 // ---------------------------------------------------------------------------
 import { cadre, cadrePerso, ralenti, onomato, choc } from './cinema.js';
 import { debloquerPouvoir } from './pouvoirs.js';
-import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, cibleProche, son, selonGroupe, SUSANO } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, cibleProche, son, selonGroupe, SUSANO, ton, dessinerLameSusano } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss } from './ui.js';
@@ -167,16 +167,43 @@ SUSANO.dessiner = (g, e, t, theme) => {
 // Dessinée par un accessoire NOMMÉ : la coop la montre aussi aux coéquipiers.
 Object.assign(DESSINS_PROPS, {
   zoneCoup(g, p, t, x0, y0, x1, y1, larg, coul, t0, duree, a0 = 0, a1 = 1) {
+    // le Susanoo du Gardien est bleu ciel : la zone et la lame prennent sa couleur
+    const cs = '#6ac8ff';
     const k = Math.min(1, (t - t0) / duree), a = Math.atan2(y1 - y0, x1 - x0), L2 = Math.hypot(x1 - x0, y1 - y0);
-    const u0 = L2 * a0, u1 = L2 * a1, kk = Math.max(u0, Math.min(u1, L2 * k));
+    const u0 = L2 * a0, u1 = L2 * a1, kk = Math.max(u0, Math.min(u1, L2 * k)), h = larg / 2, uc = t - t0 - duree;
+    const ux = (x1 - x0) / (L2 || 1), uy = (y1 - y0) / (L2 || 1), lw = larg * .55 * .85;
     g.save(); g.translate(x0, y0); g.rotate(a); g.scale(1, .55);
-    g.globalAlpha = .18 + .12 * Math.sin(t * 30); g.fillStyle = coul; g.fillRect(u0, -larg / 2, u1 - u0, larg);
-    g.globalAlpha = .5; if (kk > u0) g.fillRect(u0, -larg / 2, kk - u0, larg);
-    g.globalAlpha = .9; g.fillRect(u0, -larg / 2, u1 - u0, 3); g.fillRect(u0, larg / 2 - 3, u1 - u0, 3);
-    if (a0 === 0) g.fillRect(0, -larg / 2, 3, larg);
-    if (a1 === 1) g.fillRect(L2 - 3, -larg / 2, 3, larg);
+    if (uc >= 0) {
+      // le coup : l'entaille au sol (fente blanche qui noircit), les fissures, l'onde qui s'écarte
+      const v = Math.max(0, 1 - uc / .45), e = uc / .45 * 50;
+      if (v > 0) {
+        g.globalAlpha = Math.min(1, v * 1.6); g.fillStyle = '#10182a'; g.fillRect(u0, -6, u1 - u0, 12);
+        g.globalAlpha = v; g.fillStyle = '#ffffff'; g.fillRect(u0, -3, u1 - u0, 6); g.fillStyle = ton(cs, .4); g.fillRect(u0, -8, u1 - u0, 2); g.fillRect(u0, 6, u1 - u0, 2);
+        g.fillStyle = '#10182a';
+        for (let q = u0 + 20; q < u1; q += 46) { const s1 = Math.sin(q * 12.9898) * 43758.5453 % 1, dir = s1 > 0 ? 1 : -1; for (let s = 0; s < 6; s++) g.fillRect(q + s * 4 * dir, (s1 > .5 || s1 < -.5 ? 1 : -1) * (6 + s * 5), 4, 4); }
+        g.globalAlpha = v * .9;
+        for (let u = u0; u < u1; u += 16) { g.fillStyle = '#ffffff'; g.fillRect(u, -h - 6 - e, 8, 4); g.fillStyle = ton(cs, .45); g.fillRect(u + 8, h + 2 + e, 8, 4); }
+        for (let i = 0; i < 6; i++) { const ex = u0 + (u1 - u0) * ((i + .5) / 6), ey = (i % 2 ? 1 : -1) * (10 + uc * (130 + 20 * i)); g.fillStyle = i % 2 ? ton(cs, .5) : '#ffffff'; g.fillRect(ex, ey - 3, 2, 6); }
+      }
+      g.restore();
+      // la lame plantée, qui s'efface (dessinée une fois, par le premier morceau)
+      if (a0 === 0 && v > 0) dessinerLameSusano(g, x0 - ux * 60, y0 - uy * 60 - 6, x1 + ux * 10, y1 + uy * 10 - 6, lw, cs, v, t);
+      return;
+    }
+    g.globalAlpha = .14 + .06 * Math.sin(t * 30); g.fillStyle = cs; g.fillRect(u0, -h, u1 - u0, larg);
+    g.globalAlpha = .28; if (kk > u0) g.fillRect(u0, -h, kk - u0, larg);
+    // l'ombre de la lame au sol, qui se précise
+    g.globalAlpha = .2 + .35 * k; g.fillStyle = '#0c1430'; g.fillRect(u0, -h * .32, u1 - u0, h * .64);
+    // le bord : des tirets qui filent vers la cible (blancs juste avant le coup)
+    g.globalAlpha = .95; g.fillStyle = k > .75 && Math.floor(t * 16) % 2 ? '#ffffff' : cs;
+    for (let u = u0 - 16 + (t * 80) % 16; u < u1; u += 16) { const ua = Math.max(u0, u), ub = Math.min(u1, u + 8); if (ub > ua) { g.fillRect(ua, -h, ub - ua, 4); g.fillRect(ua, h - 4, ub - ua, 4); } }
+    if (a0 === 0) g.fillRect(0, -h, 4, larg);
+    if (a1 === 1) g.fillRect(L2 - 4, -h, 4, larg);
     g.restore();
+    // la lame spectrale se forme au-dessus de la zone et descend (dessinée par le premier morceau)
+    if (a0 === 0) { const lev = (1 - k) * 70 + 14; dessinerLameSusano(g, x0 - ux * 60, y0 - uy * 60 - lev, x1 + ux * 10, y1 + uy * 10 - lev, lw, cs, .25 + .65 * k * k, t); }
   },
+
   // le halo d'un sceau à briser (les âmes des Gardiens, au Beffroi)
   cercleSceau(g, p, t, x, y, coul) {
     g.save(); g.globalAlpha = .35 + .2 * Math.sin(t * 4); g.strokeStyle = coul; g.lineWidth = 3;
@@ -208,7 +235,8 @@ function majCoup(e, dt) {
   if (!c.fait) e.sabre = -1.1 - .6 * Math.min(1, c.t / c.delai);
   if (!c.fait && c.t >= c.delai) {
     c.fait = true; e.sabre = .9; e.trace = 1;
-    retirer(c.props);
+    // le dessin garde l'image du coup un instant (aucun effet de jeu)
+    { const l = c.props; setTimeout(() => retirer(l), 450); }
     M.secousse = Math.max(M.secousse, 12); M.flash = .12; M.flashCouleur = c.coul;
     son('bigbounce');
     for (let k = 0; k <= 6; k++) eclat(c.x0 + (c.x1 - c.x0) * k / 6, c.y0 - 20 + (c.y1 - c.y0) * k / 6, c.coul, 6, 200);

@@ -20,7 +20,7 @@
 // Ton : chaos absolu, absurde, épique déjanté. À la fin, les quatre montent
 // dans le vaisseau.
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ, genreZone, sonAttaque } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, choix } from './ui.js';
@@ -110,26 +110,10 @@ const D = (k, texte, plus) => L(G_(k), texte, plus);
 const N = (texte, plus) => L(null, texte, plus);
 
 // ---- PROJECTILES ET ACCESSOIRES ----------------------------------------------------------------
+// (le tir laser, les queues du renard, les moules et les mots : en pixel art dans moteur.js,
+// FORMES_ENNEMI ; reste ici la balle d'or de l'allié)
 Object.assign(FORMES_PROJ, {
-  laserTir(g, p) {
-    const a = Math.atan2(p.vy || 0, p.vx || 1), c = p.couleur || '#ff2a4a';
-    g.save(); g.translate(p.x, p.y); g.rotate(a);
-    g.globalAlpha = .35; g.fillStyle = c; g.fillRect(-26, -4, 34, 8);
-    g.globalAlpha = 1; g.fillRect(-22, -2, 28, 4); g.fillStyle = '#ffffff'; g.fillRect(-14, -1, 18, 2);
-    g.restore();
-  },
   balleOr(g, p) { const a = Math.atan2(p.vy || 0, p.vx || 1); g.save(); g.translate(p.x, p.y); g.rotate(a); g.fillStyle = '#ffd83a'; g.fillRect(-6, -2, 10, 4); g.globalAlpha = .5; g.fillRect(-18, -1, 12, 2); g.restore(); },
-  queue(g, p, t) { g.save(); g.translate(p.x, p.y); g.rotate(t * 9); g.fillStyle = '#ff7a1a'; g.beginPath(); g.ellipse(0, 0, p.r * 1.3, p.r * .7, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#ffd83a'; g.beginPath(); g.ellipse(p.r * .5, 0, p.r * .5, p.r * .35, 0, 0, Math.PI * 2); g.fill(); g.restore(); },
-  moule(g, p, t) { g.save(); g.translate(p.x, p.y); g.rotate(t * 6); g.fillStyle = '#1a1a2a'; g.beginPath(); g.ellipse(0, 0, p.r * 1.2, p.r * .6, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#ffb02e'; g.fillRect(-p.r * .6, -2, p.r * 1.2, 4); g.restore(); },
-  mot(g, p) {
-    g.save(); g.font = '900 15px "Archivo Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const w = g.measureText(p.mot || 'LE').width + 14;
-    g.fillStyle = '#111318'; g.fillRect(p.x - w / 2 + 3, p.y - 10 + 3, w, 20);
-    g.fillStyle = '#5ad83a'; g.fillRect(p.x - w / 2, p.y - 10, w, 20);
-    g.strokeStyle = '#111318'; g.lineWidth = 2; g.strokeRect(p.x - w / 2, p.y - 10, w, 20);
-    g.fillStyle = '#ffffff'; g.fillText(p.mot || 'LE', p.x, p.y + 1);
-    g.restore();
-  },
 });
 // Une bulle de notification qui couvre un bout d'écran (on ne voit plus rien)
 DESSINS_PROPS.notifBulle = (g, p, t, x, y, texte, t0) => {
@@ -188,11 +172,13 @@ DESSINS_PROPS.dalleOr = (g, p, t, i, j) => {
   g.restore();
 };
 
-function danger($, x, y, r, delai, degats, coul, texte = 'PAF !') {
-  const prop = propDessine('zoneRond', [x, y, r, coul, M.temps, delai], { x, y: 0, sol: true });
+function danger($, x, y, r, delai, degats, coul, texte = 'PAF !', genre = genreZone(texte)) {
+  const prop = propDessine('zoneRond', [x, y, r, coul, M.temps, delai, genre], { x, y: 0, sol: true });
+  sonAttaque(genre, 0);
   $(attendre(delai * 1000)).then(() => {
-    const i = M.props.indexOf(prop); if (i >= 0) M.props.splice(i, 1);
-    M.secousse = Math.max(M.secousse, 8); son('bigbounce');
+    // le dessin garde l'image du coup un instant (aucun effet de jeu)
+    setTimeout(() => { const i = M.props.indexOf(prop); if (i >= 0) M.props.splice(i, 1); }, 600);
+    M.secousse = Math.max(M.secousse, ['bombe', 'meteore', 'sparte', 'eclair'].includes(genre) ? 12 : 8); son('bigbounce'); sonAttaque(genre, 1);
     onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, coul, 14, 260);
     texteFlottant(x, y - 60, texte, coul, 18);
     for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10) blesserJoueur(degats, { x, y }, j);
@@ -614,7 +600,7 @@ async function arene($) {
       else if (r < .55) {
         // le laser bras-canon : une ligne de zones vers la cible
         const q = cibleProche(e);
-        if (q) { const dx = q.x - e.x, dy = q.y + 40 - (e.y + 40), n = Math.hypot(dx, dy) || 1; for (let k = 1; k <= 6; k++) danger($, e.x + dx / n * k * 90, e.y + 40 + dy / n * k * 90 * .8, 44, .7 + k * .06, 11, '#ff3a4a', k === 6 ? 'BZZZT !' : ''); }
+        if (q) { const dx = q.x - e.x, dy = q.y + 40 - (e.y + 40), n = Math.hypot(dx, dy) || 1; for (let k = 1; k <= 6; k++) danger($, e.x + dx / n * k * 90, e.y + 40 + dy / n * k * 90 * .8, 44, .7 + k * .06, 11, '#ff3a4a', k === 6 ? 'BZZZT !' : '', 'laser'); }
       }
       else if (r < .8) lancerRuee(e);
       else eventail(e, rage ? 7 : 5, .18, 360, { degats: 9, r: 9, couleur: '#ff3a4a', forme: 'laserTir' });
@@ -899,11 +885,11 @@ async function ciel($) {
       const r = Math.random();
       if (r < .5) {
         // il crache des mots
-        const q = cibleProche(e); if (q) { const a0 = Math.atan2(q.y - e.y, q.x - e.x); for (let i = 0; i < (coince ? 5 : 3); i++) { const a = a0 + (i - (coince ? 2 : 1)) * .25; tirEnnemi({ x: e.x, y: e.y - 40, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, degats: 10, r: 12, couleur: '#5ad83a', forme: 'mot', mot: MOTS[Math.floor(Math.random() * MOTS.length)] }); } }
+        const q = cibleProche(e); if (q) { const a0 = Math.atan2(q.y - e.y, q.x - e.x); for (let i = 0; i < (coince ? 5 : 3); i++) { const a = a0 + (i - (coince ? 2 : 1)) * .25; tirEnnemi({ x: e.x, y: e.y - 40, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, degats: 10, r: 12, couleur: '#5ad83a', forme: 'mot|' + MOTS[Math.floor(Math.random() * MOTS.length)] }); } }
         e.throwPoseT = .3; son('throw');
       } else if (r < .8) {
         for (const q of M.joueurs) if (!q.mort) danger($, q.x, q.y + 40, 62, 1, 13, coince ? '#5ab8ff' : '#5ad83a', coince ? 'SNIF !' : 'ÉCLAIR DE GRAMMAIRE !');
-      } else couronne(e, coince ? 14 : 10, 220, { degats: 9, r: 10, couleur: '#5ad83a', forme: 'mot', mot: 'AVOIR' }, M.temps);
+      } else couronne(e, coince ? 14 : 10, 220, { degats: 9, r: 10, couleur: '#5ad83a', forme: 'mot|AVOIR' }, M.temps);
     }
   };
   let vu = 3;

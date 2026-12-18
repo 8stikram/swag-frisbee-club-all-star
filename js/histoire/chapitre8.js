@@ -21,7 +21,7 @@
 //     son camp), BRIQUES (les blocs tombent et restent en murs), LABYRINTHE
 //     (il est invincible… sauf après une super-pastille).
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ, genreZone, sonAttaque } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, choix } from './ui.js';
@@ -124,21 +124,8 @@ const D = (k, texte, plus) => L(G_(k), texte, plus);
 const N = (texte, plus) => L(null, texte, plus);
 
 // ---- PROJECTILES ---------------------------------------------------------------------------------
+// (le gant de cartoon et le tir d'envahisseur : en pixel art dans moteur.js, FORMES_ENNEMI)
 Object.assign(FORMES_PROJ, {
-  // un gant blanc de vieux cartoon qui tourne
-  gant(g, p, t) {
-    g.save(); g.translate(p.x, p.y); g.rotate(t * 10);
-    g.fillStyle = '#0c0c0c'; g.beginPath(); g.ellipse(0, 0, 11, 9, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#f0ede4'; g.beginPath(); g.ellipse(0, 0, 9, 7, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#0c0c0c'; g.fillRect(-3, -6, 1.5, 6); g.fillRect(1, -6, 1.5, 6);
-    g.restore();
-  },
-  // un pixel de lumière verte (les envahisseurs)
-  pixel(g, p, t) {
-    const c = Math.floor(t * 12) & 1;
-    g.fillStyle = '#05030a'; g.fillRect(p.x - 5, p.y - 9, 10, 18);
-    g.fillStyle = p.couleur || '#58d854'; g.fillRect(p.x - 3, p.y - 7 + (c ? 2 : 0), 6, 12);
-  },
   // le disque de lumière de Luminae
   disqueLumiere(g, p, t) {
     g.save(); g.translate(p.x, p.y);
@@ -242,11 +229,13 @@ const calmer = () => { for (const p of M.projectiles) if (p.camp === 'ennemi') p
 const nettoyer = () => { for (const e of M.ennemis) if (!e.mort && !e.boss) { e.vie = 0; e.mort = true; } calmer(); };
 const finir = e => { e.vie = 0; e.mort = true; e.cache = true; e.invisible = true; };
 const retirer = p => { const i = M.props.indexOf(p); if (i >= 0) M.props.splice(i, 1); };
-function danger($, x, y, r, delai, degats, coul, texte = 'PAF !') {
-  const prop = propDessine('zoneRond', [x, y, r, coul, M.temps, delai], { x, y: 0, sol: true });
+function danger($, x, y, r, delai, degats, coul, texte = 'PAF !', genre = genreZone(texte)) {
+  const prop = propDessine('zoneRond', [x, y, r, coul, M.temps, delai, genre], { x, y: 0, sol: true });
+  sonAttaque(genre, 0);
   $(attendre(delai * 1000)).then(() => {
-    retirer(prop);
-    M.secousse = Math.max(M.secousse, 8); son('bigbounce');
+    // le dessin garde l'image du coup un instant (aucun effet de jeu)
+    setTimeout(() => retirer(prop), 600);
+    M.secousse = Math.max(M.secousse, ['bombe', 'meteore', 'sparte', 'eclair'].includes(genre) ? 12 : 8); son('bigbounce'); sonAttaque(genre, 1);
     onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, coul, 14, 260);
     texteFlottant(x, y - 60, texte, coul, 18);
     for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10) blesserJoueur(degats, { x, y }, j);

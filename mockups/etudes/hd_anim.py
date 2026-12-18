@@ -180,7 +180,52 @@ def remplir_caches(pieces, pas=3):
                     neuf[q] = c
             cache.update(neuf)
         p['cache'] = cache
+        if p['nom'] in getattr(P, 'CAPES', CAPES): remplir_cape(p, i, devant)
     return pieces
+
+
+# LES CAPES (19/12/2026) : une cape est un tissu DERRIÈRE le perso, plein. Au
+# repos on n'en voit que les bords (le corps et les jambes la couvrent) ; la
+# pièce découpée n'avait donc que ces bords, et dès qu'une jambe bougeait on
+# voyait le fond à travers. On la remplit partout où le corps la cache, entre
+# ses bords, ligne par ligne et colonne par colonne, de la couleur de son bord
+# le plus proche (un cran vers l'intérieur si ce bord est un trait).
+CAPES = ('cape', 'manteau', 'manteau_bas', 'pans', 'pan')
+
+
+def remplir_cape(p, i, devant):
+    px, cache = p['px'], p['cache']
+    tout = dict(px); tout.update(cache)
+    plein = lambda c: c and c not in P.CONTOURS
+    neuf = {}
+    for axe in (0, 1):
+        lignes = {}
+        for (x, y) in tout:
+            k, v = (y, x) if axe == 0 else (x, y)
+            lignes.setdefault(k, []).append(v)
+        for k, vs in lignes.items():
+            vs.sort()
+            for a, b in zip(vs, vs[1:]):
+                if b - a < 2: continue
+                for v in range(a + 1, b):
+                    q = (v, k) if axe == 0 else (k, v)
+                    if q in tout or q in neuf or devant.get(q, -1) <= i: continue
+                    # la couleur : le bord le plus proche, pris un cran à l'intérieur
+                    src = a if v - a <= b - v else b
+                    pas = 1 if src == a else -1
+                    c = None
+                    for d in range(0, 4):
+                        s = src - pas * d
+                        qq = (s, k) if axe == 0 else (k, s)
+                        if plein(tout.get(qq)): c = tout[qq]; break
+                    if c is None:
+                        for d in range(1, 4):
+                            s = src + pas * d
+                            qq = (s, k) if axe == 0 else (k, s)
+                            if plein(tout.get(qq)): c = tout[qq]; break
+                    if c is None: c = tout[(src, k) if axe == 0 else (k, src)]
+                    neuf[q] = c
+    cache.update(neuf)
 
 
 # ---------------------------------------------------------------------------
