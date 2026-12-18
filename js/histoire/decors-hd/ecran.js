@@ -13,9 +13,16 @@
 // MATIÈRES : velours rouge des rideaux (plis profonds), or du cadre de scène,
 // plancher de bois ciré, toile de l'écran (grain), sièges rouges au fond.
 //
+// CE QUI BOUGE : l'écran (selon la phase) et SA LUMIÈRE, qui papillote comme
+// un vieux projecteur sur le plancher et la tranche des rideaux (calques, un
+// par couleur de phase) ; le faisceau du projecteur et sa poussière ; les
+// deux poursuites qui balaient la scène ; les ampoules de la rampe qui
+// scintillent une à une.
+//
 // ETAT.phase : 'toon' | 'pong' | 'tetris' | 'pac' (tenu par le script).
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, VELOURS, ROUILLE, texte, halo, forme, remplir, cone, bloc, carreBloc, COUL_BLOCS, ombreSol, Toile, fbm, hacher } from './oublie.js';
+import { W, H, PAL, C, VELOURS, ROUILLE, texte, halo, forme, remplir, cone, bloc, carreBloc, COUL_BLOCS, ombreSol, Toile, fbm, hacher, lisse } from './oublie.js';
+import { calque } from './vivant.js';
 
 export const BORNES = [50, 262, 910, 588];
 export const SORTIE = null;
@@ -29,8 +36,10 @@ function peindreSalle(t) {
   remplir(t, 0, 0, W, SOL, (x, y) => (((x >> 3) + (y >> 3)) & 1 ? C.d1 : C.k));
   for (const [a, b] of [[0, 150], [810, 960]]) {
     remplir(t, a, 0, b, SOL, (x, y) => {
-      const pli = Math.sin((x - a) * .22) * .5 + .5, v = 30 + pli * 70 + (y / SOL) * 10 + (fbm(x * .02, y * .02, 2, 851) - .5) * 10;
-      return VELOURS.tramer(v * 1.5, v * .3, v * .4, x, y, 1.5);
+      // des plis ronds : crête claire, creux presque noir, le bas qui s'évase
+      const ph = (x - a) * .2 + Math.sin(y * .02 + x * .01) * .4 + (y / SOL) ** 3 * .8, pli = Math.sin(ph) * .5 + .5;
+      const v = 16 + pli ** 1.6 * 84 + (y / SOL) * 8 + (fbm(x * .02, y * .02, 2, 851) - .5) * 8 + (Math.cos(ph) > .85 ? 14 : 0);
+      return VELOURS.tramer(v * 1.5, v * .3, v * .4, x, y, 1.6);
     });
   }
   // la cantonnière en haut, à franges
@@ -47,15 +56,14 @@ function peindreSol(t) {
     const v = 70 + (hacher(planche, 0, 852) - .5) * 24 + (fbm(u * .3, y * .02, 2, 853 + planche) - .5) * 18 - p * 18;
     return ROUILLE.tramer(v * 1.6, v * 1.05, v * .7, x, y, 1.4);
   });
-  // la lumière de l'écran posée sur le plancher, plus forte au fond
+  // le plancher hors de la lumière de l'écran (la lumière est un calque)
   for (let y = SOL; y < H; y++) for (let x = 0; x < W; x++) {
     const d = Math.hypot((x - 480) / 420, (y - SOL) / 230);
-    if (d < 1) t.teinte(x, y, PAL, C.o6, .22 * (1 - d));
     const nuit = Math.min(1, Math.max(0, (d - .75) / .5));
     if (nuit > 0) t.teinte(x, y, PAL, C.k, .32 * nuit);
   }
   // la rampe : les ampoules au bord avant de la scène
-  for (let x = 20; x < W; x += 26) { t.rect(x, H - 14, 6, 6, C.o5); t.rect(x + 1, H - 13, 3, 2, C.o6); halo(t, x + 3, H - 12, 24, C.o5, .22); }
+  for (let x = 20; x < W; x += 26) { halo(t, x + 3, H - 12, 24, C.o5, .22); t.rect(x - 1, H - 8, 8, 3, C.o2); t.rect(x, H - 14, 6, 6, C.o4); t.rect(x + 1, H - 13, 3, 2, C.o6); }
 }
 // Les accessoires de la scène : deux vieilles enceintes, un micro sur pied, des marques de scotch au sol
 function accessoires(t) {
@@ -69,13 +77,32 @@ function accessoires(t) {
   // les croix de scotch blanc (les marques des comédiens)
   for (const [x, y] of [[200, 380], [760, 380], [480, 470], [300, 540], [660, 540]]) { t.ligne(x - 7, y - 4, x + 7, y + 4, C.g6); t.ligne(x - 7, y + 4, x + 7, y - 4, C.g6); }
 }
-let FOND = null;
+let FOND = null, LUMIERE = null, FAISCEAU = null;
+// la lumière de l'écran : sur le plancher (plus forte au fond), et sur la tranche des rideaux
+function lumiereEcran(c, coul) {
+  for (let y = SOL; y < H; y++) for (let x = 0; x < W; x++) {
+    const d = Math.hypot((x - 480) / 420, (y - SOL) / 230);
+    if (d < 1) c.teinte(x, y, PAL, coul, .26 * (1 - d));
+  }
+  for (const xe of [EC.x0 - 12, EC.x1 + 12]) for (let y = 22; y < SOL; y++) for (let x = xe - 70; x < xe + 70; x++) {
+    const d = Math.abs(x - xe) / 70;
+    if (d < 1) c.teinte(x, y, PAL, coul, .24 * (1 - d) ** 2);
+  }
+}
 function peindreFond() {
   const t = new Toile(W, H);
   peindreSalle(t);
   peindreSol(t);
   accessoires(t);
   FOND = t;
+  LUMIERE = { blanc: calque(t, c => lumiereEcran(c, C.o6)), cyan: calque(t, c => lumiereEcran(c, C.c2)), jaune: calque(t, c => lumiereEcran(c, C.j2)) };
+  // le faisceau du projecteur : de la cabine (en haut à droite) vers l'écran
+  FAISCEAU = calque(t, c => {
+    for (let k = 0; k < 1; k += .0025) {
+      const x = 950 - k * 470, y = 6 + k * 120, r = 3 + k * 70;
+      for (let d = -r; d <= r; d += 1) { const yy = Math.round(y + d * .5), xx = Math.round(x + d * .3); if (yy < SOL && ((xx + yy) & 1)) c.teinte(xx, yy, PAL, C.o6, .1 * (1 - Math.abs(d) / r) * (1 - k * .5)); }
+    }
+  });
 }
 // ---- l'écran, selon la phase -------------------------------------------------------
 function grain(t, temps, x0, y0, x1, y1, c, n) {
@@ -121,13 +148,16 @@ export function creer() {
   const t = new Toile(W, H);
   function image(temps) {
     t.copier(FOND);
+    // la lumière de l'écran papillote comme un vieux projecteur
+    const pap = .78 + .14 * Math.sin(temps * 23) * Math.sin(temps * 7.3) + (hacher(Math.floor(temps * 12), 0, 859) < .08 ? -.3 : 0);
+    ({ tetris: LUMIERE.cyan, pac: LUMIERE.jaune }[ETAT.phase] || LUMIERE.blanc).poser(t, pap);
+    FAISCEAU.poser(t, .7 + .3 * pap);
     const f = { toon: ecranToon, pong: ecranPong, tetris: ecranTetris, pac: ecranPac }[ETAT.phase] || ecranToon;
     f(t, temps);
-    // le faisceau du projecteur, depuis la cabine en haut à droite, et sa poussière
-    for (let i = 0; i < 40; i++) { const a = hacher(i, 0, 858), d = (temps * .05 + hacher(i, 1, 858)) % 1; t.pt(900 - d * 420 + a * 60, 10 + d * 120 + a * 40, C.o6); }
-    // la lumière de l'écran sur les rideaux
-    const coul = { toon: C.g7, pong: C.g7, tetris: C.c2, pac: C.j2 }[ETAT.phase] || C.g7;
-    halo(t, EC.x0, 130, 90, coul, .18); halo(t, EC.x1, 130, 90, coul, .18);
+    // la poussière qui danse dans le faisceau
+    for (let i = 0; i < 46; i++) { const k = (temps * .04 + hacher(i, 1, 858)) % 1, d = (hacher(i, 0, 858) - .5) * 2 * (3 + k * 70); t.pt(Math.round(950 - k * 470 + d * .3 + Math.sin(temps + i) * 3), Math.round(6 + k * 120 + d * .5), (i & 3) ? C.o5 : C.o6); }
+    // les ampoules de la rampe scintillent une à une
+    for (let x = 20, i = 0; x < W; x += 26, i++) if (Math.sin(temps * 3 + i * 1.7) > .8) { t.rect(x, H - 14, 6, 6, C.o6); t.rect(x + 1, H - 13, 3, 2, C.w); }
     // au sol, la phase se dessine sur le plancher
     if (ETAT.phase === 'pong') for (let y = SOL + 10; y < H - 20; y += 22) t.rect(478, y, 4, 12, C.g6);
     if (ETAT.phase === 'pac') {

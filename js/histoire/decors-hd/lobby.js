@@ -14,10 +14,17 @@
 // blanc en damier, tapis rouge à liseré d'or, laiton de la caisse et sa
 // grille, plastique chromé des machines.
 //
+// CE QUI BOUGE : les rouleaux des machines (et leur jackpot), les pampilles
+// des lustres qui scintillent et jettent des éclats de lumière qui dansent
+// sur le velours, les enseignes JACKPOT et JETONS (calques qui grésillent),
+// le cadre d'ampoules qui court, la lueur rose et cyan de la salle des jeux
+// qui respire dans l'arche et sur le marbre. Le marbre ciré reflète tout.
+//
 // Plan : machines x 60-330, lustres x 300 et 640, caisse x 420-640,
 // arche x 740-910 (sortie à droite), tapis du bas vers l'arche.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, VELOURS, OR, MARBRE, texte, largeurTexte, halo, forme, tube, texteNeon, gresille, ampoules, damas, marbre, vignette, ombreSol, remplir, cone, pilastre, N_ROSE, N_CYAN, N_OR, Toile, fbm, hacher } from './casino.js';
+import { W, H, PAL, C, VELOURS, OR, MARBRE, texte, largeurTexte, halo, forme, tube, texteNeon, gresille, ampoules, damas, marbre, vignette, ombreSol, remplir, cone, pilastre, N_ROSE, N_CYAN, N_OR, Toile, fbm, hacher, lisse } from './casino.js';
+import { calque } from './vivant.js';
 
 export const BORNES = [50, 262, 910, 588];
 export const SORTIE = [870, 300, 960, 520];
@@ -126,36 +133,52 @@ function ecrans(t, temps) {
     else halo(t, x0 + 29, 165, 34, C.c3, .12);
   });
 }
+// les lustres : la lumière qui tombe est peinte une fois dans le fond
+function lumiereLustres(t) {
+  for (const cx of [300, 640]) {
+    halo(t, cx, 50, 130, C.l4, .22);
+    cone(t, cx, 70, SOL + 90, 40, 150, C.l3, .07);
+    halo(t, cx, SOL + 70, 130, C.l4, .1, 3);
+  }
+}
 function lustres(t, temps) {
   for (const cx of [300, 640]) {
-    tube(t, cx, 0, cx, 34, [C.o2, C.o3, C.o4], 1, 1);
+    const bal = Math.round(Math.sin(temps * .8 + cx) * 1.2);
+    t.vl(cx, 0, 34, C.o3); t.vl(cx + 1, 0, 34, C.o2);
     // les étages de pampilles
     for (let e = 0; e < 3; e++) {
       const y = 38 + e * 10, r = 30 - e * 8;
       for (let x = cx - r; x <= cx + r; x += 3) {
         const s = hacher(x, Math.floor(temps * 8) + e, 703) > .82;
-        t.rect(x, y, 2, 5 + ((x >> 1) & 1) * 2, s ? C.w : C.o5);
+        t.rect(x + bal, y, 2, 5 + ((x >> 1) & 1) * 2, s ? C.w : C.o5);
       }
-      t.hl(cx - r - 2, cx + r + 2, y - 1, C.o3);
+      t.hl(cx - r - 2 + bal, cx + r + 2 + bal, y - 1, C.o3);
     }
-    halo(t, cx, 50, 120, C.l4, .22);
-    cone(t, cx, 70, SOL + 90, 40, 150, C.l3, .07);
-    ombreSol(t, cx, SOL + 80, 110, 22, -.0, C.k);
-    halo(t, cx, SOL + 70, 130, C.l4, .1, 3);
+    // les éclats de lumière des cristaux, qui dansent sur le velours
+    for (let i = 0; i < 16; i++) {
+      const a = hacher(i, cx, 704) * 6.28 + Math.sin(temps * .5 + i) * .3, d = 50 + hacher(i, 1, 704) * 110;
+      const x = Math.round(cx + Math.cos(a) * d), y = Math.round(70 + Math.sin(a) * d * .55);
+      if (y < 32 || y > SOL - 14) continue;
+      const k = Math.sin(temps * (2 + hacher(i, 2, 704) * 3) + i * 1.7);
+      if (k > .3) { t.pt(x, y, k > .85 ? C.w : C.o6); if (k > .7) { t.pt(x - 1, y, C.o5); t.pt(x + 1, y, C.o5); t.pt(x, y - 1, C.o5); t.pt(x, y + 1, C.o5); } }
+    }
   }
 }
 function enseigne(t, temps) {
   forme(t, 744, 22, 916, 60, () => C.n0, C.o3);
   ampoules(t, 748, 26, 912, 56, temps);
-  texteNeon(t, 'JACKPOT', 770, 32, N_ROSE, 4, gresille(temps, 7));
-  texteNeon(t, 'JETONS', 492, 120, N_CYAN, 3, gresille(temps, 11));
-  // la lueur de la salle des jeux par l'arche
-  const k = .5 + .5 * Math.sin(temps * 2.2);
-  halo(t, 830, 190, 70, C.r3, .18 + k * .1); halo(t, 830, 190, 70, C.c3, .1 + (1 - k) * .1);
-  halo(t, 830, SOL + 40, 110, C.p3, .12, 3);
+  CAL.jackpot.poser(t, gresille(temps, 7));
+  CAL.jetons.poser(t, gresille(temps, 11));
 }
-
-let FOND = null;
+// le marbre ciré : il reflète ce qui est posé au mur (un miroir terni)
+function refleter(t, x0, x1, prof, k) {
+  for (let y = SOL + 1; y < SOL + prof; y++) {
+    const ys = 2 * SOL - y - 12, f = k * (1 - (y - SOL) / prof) ** 1.5;
+    if (ys < 0) continue;
+    for (let x = x0; x < x1; x++) if ((x + y) & 1 || f > .2) t.teinte(x, y, PAL, t.px[ys * W + x], f);
+  }
+}
+let FOND = null, CAL = null;
 function peindreFond() {
   const t = new Toile(W, H);
   peindreMur(t);
@@ -163,14 +186,29 @@ function peindreFond() {
   peindreMachines(t);
   peindreCaisse(t);
   peindreArche(t);
+  refleter(t, 60, 340, 70, .4);
+  refleter(t, 420, 650, 60, .35);
+  refleter(t, 744, 916, 40, .3);
+  lumiereLustres(t);
   vignette(t, C.n0, .45);
+  texteNeon(t, 'JACKPOT', 770, 32, N_ROSE, 4, 0);
+  texteNeon(t, 'JETONS', 492, 120, N_CYAN, 3, 0);
   FOND = t;
+  CAL = {
+    jackpot: calque(t, c => { texteNeon(c, 'JACKPOT', 770, 32, N_ROSE, 4, 1); for (let y = SOL + 2; y < SOL + 40; y++) for (let x = 760; x < 900; x++) c.teinte(x, y, PAL, C.r3, .2 * (1 - (y - SOL) / 40)); }),
+    jetons: calque(t, c => texteNeon(c, 'JETONS', 492, 120, N_CYAN, 3, 1)),
+    // la lueur de la salle des jeux par l'arche : rose, puis cyan
+    rose: calque(t, c => { halo(c, 830, 190, 72, C.r3, .3); halo(c, 830, SOL + 50, 130, C.r3, .16, 2.6); }),
+    cyan: calque(t, c => { halo(c, 830, 190, 72, C.c3, .24); halo(c, 830, SOL + 50, 130, C.c3, .14, 2.6); }),
+  };
 }
 export function creer() {
   if (!FOND) peindreFond();
   const t = new Toile(W, H);
   function image(temps) {
     t.copier(FOND);
+    const k = .5 + .5 * Math.sin(temps * 2.2);
+    CAL.rose.poser(t, k); CAL.cyan.poser(t, (1 - k) * .9);
     ecrans(t, temps);
     lustres(t, temps);
     enseigne(t, temps);
@@ -178,4 +216,4 @@ export function creer() {
   }
   return { image };
 }
-void PAL; void OR; void MARBRE; void largeurTexte; void fbm; void N_OR;
+void PAL; void OR; void MARBRE; void largeurTexte; void fbm; void N_OR; void tube; void lisse; void ombreSol;

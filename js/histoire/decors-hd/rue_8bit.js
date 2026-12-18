@@ -10,6 +10,13 @@
 // fendent puis tombent, tuyaux verts, blocs « ? », nuages et collines en
 // aplats, drapeau d'arrivée.
 //
+// CE QUI BOUGE (toujours en aplats, en gros pixels) : les nuages qui
+// glissent, les collines qui clignent des yeux, les blocs « ? » qui sautent
+// et crachent une pièce, LE VIDE qui fuit en profondeur (deux grilles qui
+// défilent à des vitesses différentes, des étoiles qui scintillent, des
+// éclats de dalles qui tombent au loin en rapetissant), le drapeau du
+// château, les pièces, les dalles qui tremblent puis tombent.
+//
 // Le chemin : départ en briques (colonnes 0-1), arrivée en briques (12-13),
 // entre les deux des dalles solides « S » et des dalles qui tombent « C ».
 // Un tuyau mène du départ à l'îlot du milieu. ETAT.dalles est tenu par le
@@ -50,13 +57,7 @@ export const centreCase = (c, r) => [CASE.x0 + c * CASE.l + CASE.l / 2, CASE.y0 
 
 function peindreCiel(t) {
   remplir(t, 0, 0, W, SOL, () => C.b3);
-  // les nuages en aplats (blanc, contour bleu clair)
-  for (const [cx, cy, n] of [[120, 40, 3], [420, 70, 2], [700, 34, 4], [880, 90, 2]]) {
-    forme(t, cx - n * 16, cy - 10, cx + n * 16, cy + 12, (x, y) => {
-      const bosse = Math.sin((x - cx) / 16 * Math.PI) * 6;
-      return y > cy - 6 - Math.abs(bosse) ? (y > cy + 6 ? C.b4 : C.w) : 0;
-    }, C.b2);
-  }
+  // (les nuages glissent : ils sont dessinés à l'image)
   // les collines vertes, rondes, avec leurs yeux de buisson
   for (const [cx, r] of [[180, 90], [560, 60], [760, 110]]) {
     forme(t, cx - r, SOL - r * .8, cx + r, SOL, (x, y) => (Math.hypot((x - cx) / r, (y - SOL) / (r * .8)) < 1 ? (((x + y) >> 3) % 5 === 0 ? C.e1 : C.e2) : 0), C.k);
@@ -69,6 +70,14 @@ function peindreCiel(t) {
   for (let x = 840; x < 940; x += 20) t.rect(x, 96, 12, 14, C.i2);
   forme(t, 876, 196, 904, SOL, () => C.k);
 }
+const NUAGES = [[120, 40, 3, 6], [420, 70, 2, 9], [700, 34, 4, 4], [880, 90, 2, 7]];
+function nuage(t, cx, cy, n) {
+  cx = Math.round(cx);
+  forme(t, cx - n * 16, cy - 10, cx + n * 16, cy + 12, (x, y) => {
+    const bosse = Math.sin((x - cx) / 16 * Math.PI) * 6;
+    return y > cy - 6 - Math.abs(bosse) ? (y > cy + 6 ? C.b4 : C.w) : 0;
+  }, C.b2);
+}
 function brique(t, x, y, l, h) { t.rect(x, y, l, h, C.k); t.rect(x + 1, y + 1, l - 2, h - 2, C.i2); t.rect(x + 1, y + 1, l - 2, 1, C.i3); }
 function blocQ(t, x, y, vide = false) {
   t.rect(x, y, 24, 24, C.k); t.rect(x + 1, y + 1, 22, 22, vide ? C.i1 : C.j2);
@@ -77,12 +86,8 @@ function blocQ(t, x, y, vide = false) {
   if (!vide) texte(t, '?', x + 9, y + 7, C.i1, 2);
 }
 function peindreSol(t) {
-  // LE VIDE : un bleu nuit, une grille qui fuit vers le bas, des étoiles
-  remplir(t, 0, SOL, W, H, (x, y) => {
-    const p = (y - SOL) / (H - SOL), u = (x - 480) * (1.2 - p * .5) + 480;
-    if (((u % 40) + 40) % 40 < 1.2 || (((y - SOL) * (1.5 - p) % 30) < 1)) return p > .3 ? C.u3 : C.u2;
-    return hacher(x, y, 831) > .996 ? C.u6 : C.u0;
-  });
+  // LE VIDE (redessiné à chaque image : il défile en profondeur)
+  vide(t, 0);
   // le départ et l'arrivée : du sol en briques
   for (const [c0, c1] of [[0, 2], [12, 14]]) {
     const x0 = CASE.x0 + c0 * CASE.l - (c0 ? 0 : CASE.x0), x1 = c1 === 14 ? W : CASE.x0 + c1 * CASE.l;
@@ -95,6 +100,43 @@ function peindreSol(t) {
   forme(t, 60, 262, 108, 290, () => C.i3, C.k); t.rect(82, 290, 4, 22, C.i1); texte(t, '1-1', 70, 270, C.k, 3);
   // le drapeau d'arrivée
   t.rect(892, 270, 3, 150, C.e1); forme(t, 886, 262, 900, 276, () => C.e3);
+}
+// LE VIDE : un bleu nuit, deux grilles qui fuient vers le bas à des vitesses
+// différentes (la lointaine, sombre et lente ; la proche, plus claire), des
+// étoiles qui scintillent. Les cases du vide font 3 px au moins : l'écran
+// passe en gros pixels.
+const VX0 = CASE.x0 + 2 * CASE.l, VX1 = CASE.x0 + 12 * CASE.l;
+const ETOILES = [];
+for (let i = 0; i < 150; i++) ETOILES.push([Math.floor(hacher(i, 1, 831) * W), SOL + 4 + Math.floor(hacher(i, 2, 831) * (H - SOL - 8))]);
+function vide(t, temps, x0 = 0, x1 = W) {
+  const d1 = temps * 10, d2 = temps * 26, px = t.px;
+  for (let y = SOL; y < H; y++) {
+    const p = (y - SOL) / (H - SOL), ech = 1.2 - p * .5, r = y * W;
+    const v1 = ((((y - SOL) * (1.5 - p) * .6 + d1) % 30) + 30) % 30 < 1.4, v2 = ((((y - SOL) * (1.5 - p) + d2) % 40) + 40) % 40 < 2.4;
+    const proche = p > .3 ? C.u3 : C.u2;
+    px.fill(v2 ? proche : v1 ? C.u1 : C.u0, r + x0, r + x1);
+    if (v2) continue;
+    // les lignes qui fuient : la grille lointaine (pas de 50) puis la proche (pas de 40)
+    for (const [pas, l, c] of [[50, 2.4, C.u1], [40, 2.4, proche]]) {
+      const k0 = Math.ceil(((x0 - 480) * ech + 480 - pas) / pas), k1 = Math.floor(((x1 - 480) * ech + 480) / pas);
+      for (let k = k0; k <= k1; k++) {
+        const a = Math.max(x0, Math.ceil(480 + (k * pas - 480) / ech)), b = Math.min(x1, Math.ceil(480 + (k * pas + l - 480) / ech));
+        if (b > a) px.fill(c, r + a, r + b);
+      }
+    }
+  }
+  // les étoiles, qui scintillent
+  const sc = Math.floor(temps * 2);
+  for (const [x, y] of ETOILES) if (x >= x0 && x < x1 && px[y * W + x] === C.u0) { const c = hacher(x, y + sc, 832) > .4 ? C.u6 : C.u3; t.rect(x, y, 2, 2, c); }
+}
+// des éclats de dalles qui tombent très loin dans le vide, en rapetissant
+function eclats(t, temps) {
+  for (let i = 0; i < 7; i++) {
+    const per = 3 + hacher(i, 1, 833) * 2, q = ((temps + hacher(i, 2, 833) * per) % per) / per;
+    const x0 = VX0 + 30 + hacher(i, 3, 833) * (VX1 - VX0 - 60), y = SOL + 20 + q * 300, s = Math.max(1, Math.round((1 - q) * 6));
+    const x = Math.round(x0 + (x0 - 480) * q * .3);
+    t.rect(x, Math.round(y), s * 2, s, (i & 1) ? C.j1 : C.i1);
+  }
 }
 let FOND = null;
 function peindreFond() {
@@ -141,8 +183,25 @@ export function creer() {
   const t = new Toile(W, H);
   function image(temps) {
     t.copier(FOND);
-    // les blocs « ? » du fond tournent leur point d'interrogation
-    for (const x of [260, 300, 340, 620]) if ((Math.floor(temps * 3) + x) % 4 === 0) blocQ(t, x, SOL - 80, false);
+    vide(t, temps, VX0, VX1);
+    eclats(t, temps);
+    // les nuages glissent ; ils repassent derrière les collines et les briques
+    for (const [cx, cy, n, v] of NUAGES) { const x = ((cx + temps * v) % (W + 160) + W + 160) % (W + 160) - 80; nuage(t, x, cy, n); }
+    for (let i = 0; i < W * (SOL - 50); i++) if (FOND.px[i] !== C.b3) t.px[i] = FOND.px[i];
+    // les collines clignent des yeux
+    for (const [cx, r] of [[180, 90], [560, 60], [760, 110]]) if ((temps + cx * .013) % 4 < .18) { t.rect(cx - 6, SOL - r * .5, 3, 8, C.e2); t.rect(cx + 4, SOL - r * .5, 3, 8, C.e2); t.rect(cx - 7, SOL - r * .5 + 4, 15, 2, C.k); }
+    // les blocs « ? » sautent à tour de rôle et crachent une pièce
+    [260, 300, 340, 620].forEach((x, i) => {
+      const q = (temps * .5 + i * .27) % 1.6;
+      if (q < .5) {
+        const sb = Math.round(Math.sin(Math.min(1, q / .15) * Math.PI) * 6);
+        if (q < .15) { t.rect(x, SOL - 80 - 8, 24, 32, C.b3); blocQ(t, x, SOL - 80 - sb, false); }
+        const cy = SOL - 92 - Math.sin(q / .5 * Math.PI) * 40, l = Math.max(1, Math.round(Math.abs(Math.cos(temps * 12)) * 5));
+        t.rect(x + 12 - l - 1, Math.round(cy) - 7, l * 2 + 2, 14, C.k); t.rect(x + 12 - l, Math.round(cy) - 6, l * 2, 12, C.j2);
+      } else if ((Math.floor(temps * 3) + x) % 4 === 0) blocQ(t, x, SOL - 80, false);   // le point d'interrogation qui tourne
+    });
+    // le fanion du château
+    { const o = Math.round(Math.sin(temps * 5) * 2); t.rect(888, 70, 2, 26, C.k); forme(t, 890, 70 + o, 906, 80 - o, (x, y) => (x - 890 < (10 - Math.abs(y - 75)) * 1.6 ? C.w : 0), C.k); }
     const tri = [...ETAT.dalles].sort((a, b) => a.r - b.r);
     for (const d of tri) dalle(t, d, temps);
     for (const p of TUYAUX) tuyau(t, p.c, p.r, temps);

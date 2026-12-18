@@ -13,11 +13,17 @@
 // vert des tables, bois laqué des bords, jetons empilés, laiton de la roue,
 // plastique de la grosse machine, eau du canal.
 //
+// CE QUI BOUGE : la fumée de cigare qui s'enroule dans le cône des lampes
+// (et la poussière qui y danse), les cartes que le sabot distribue au
+// blackjack, la roue et sa bille, les canards, les rouleaux et les ampoules
+// de la 777, les néons du plafond et FAITES VOS JEUX (calques qui grésillent).
+//
 // Plan : machine 777 x 50-210, écran des canards x 540-910 y 50-190 et sa
 // borne x 720-800, blackjack centré (250, 410), roulette centrée (600, 430).
 // Sortie à droite : la porte de service.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, VELOURS, OR, TAPIS, BOIS, texte, halo, forme, tube, texteNeon, gresille, ampoules, vignette, ombreSol, remplir, cone, N_ROSE, N_CYAN, N_OR, Toile, fbm, hacher } from './casino.js';
+import { W, H, PAL, C, VELOURS, OR, TAPIS, BOIS, texte, halo, forme, tube, texteNeon, gresille, ampoules, vignette, ombreSol, remplir, cone, N_ROSE, N_CYAN, N_OR, Toile, fbm, hacher, lisse } from './casino.js';
+import { calque, champ, fumee } from './vivant.js';
 
 export const BORNES = [50, 262, 910, 588];
 export const SORTIE = [870, 300, 960, 520];
@@ -27,8 +33,10 @@ const SOL = 250;
 
 function peindreMur(t) {
   remplir(t, 0, 0, W, SOL, (x, y) => {
-    let v = 26 + (fbm(x * .01, y * .02, 3, 711) - .5) * 8 + (y / SOL) * 10;
+    let v = 26 + (fbm(x * .01, y * .02, 3, 711) - .5) * 8 + (y / SOL) * 10 + lisse(60, 0, y) * 12;
     if ((x % 80) < 2) v += 10;                        // les joints des panneaux
+    if ((x % 80) === 2) v -= 6;
+    if (y > 196 && y < 200) v += 14;                  // la cimaise
     return PAL.sous(['k', 'n0', 'n1', 'n2', 'n3', 'n4']).tramer(v * .9, v * .7, v * 1.4, x, y, 1.4);
   });
   forme(t, 0, SOL - 10, W, SOL, (x, y) => (y < SOL - 7 ? C.o4 : C.b2), 0);
@@ -146,20 +154,47 @@ function canards(t, temps) {
   }
   t.vl(810, 72, 186, (Math.floor(temps * 4) & 1) ? C.w : C.m5);   // la ligne d'arrivée
 }
-function lampes(t, temps) {
+// les deux lampes de table : leur lumière est peinte une fois dans le fond
+function lumiereLampes(t) {
   for (const [cx, cy] of [BJ, ROU]) {
     const ly = cy - 150;
     t.vl(cx, 0, ly, C.m3);
-    forme(t, cx - 34, ly, cx + 34, ly + 16, (x, y) => (y < ly + 4 ? C.t4 : y > ly + 13 ? C.l4 : C.t2));
     cone(t, cx, ly + 16, cy + 20, 30, 118, C.l4, .16);
     halo(t, cx, cy, 120, C.l3, .16, 2.4);
+    forme(t, cx - 34, ly, cx + 34, ly + 16, (x, y) => (y < ly + 4 ? C.t4 : y > ly + 13 ? C.l4 : y === ly + 4 ? C.t5 : C.t2));
+    t.hl(cx - 30, cx + 30, ly + 15, C.w);
   }
-  tube(t, 0, 8, W, 8, N_ROSE, gresille(temps, 3), 2);
-  tube(t, 0, 40, 500, 40, N_CYAN, gresille(temps, 9), 1);
-  texteNeon(t, 'FAITES VOS JEUX', 260, 120, N_OR, 3, gresille(temps, 13));
+}
+const FUMEE = champ(.05, 712);
+function cigare(t, temps) {
+  for (const [cx, cy] of [BJ, ROU]) {
+    const ly = cy - 134;
+    fumee(t, PAL, FUMEE, [cx - 110, ly, cx + 110, cy - 20], temps * 5 + cx, temps * 9, .56, 1.1, C.m7, 1.2, (x, y) => {
+      const p = (y - ly) / (cy - 20 - ly), r = 30 + p * 80, d = Math.abs(x - cx - Math.sin(y * .03 + temps) * 8) / r;
+      return d < 1 ? .7 + .5 * (1 - d * d) : 0;
+    });
+    // la poussière qui danse dans le cône
+    for (let i = 0; i < 12; i++) {
+      const q = (temps * (.03 + hacher(i, cx, 713) * .04) + hacher(i, 1, 713)) % 1, y = Math.round(ly + 10 + q * 120);
+      const x = Math.round(cx + (hacher(i, 2, 713) - .5) * (40 + q * 140) + Math.sin(temps + i) * 5);
+      if (Math.sin(q * Math.PI) > .3) t.teinte(x, y, PAL, C.l4, .8);
+    }
+  }
+}
+// le sabot distribue : une carte glisse vers chaque case de joueur, puis on ramasse
+function cartes(t, temps) {
+  const [bx, by] = BJ, cyc = temps % 12, n = Math.min(5, Math.floor(cyc / 1.2));
+  if (cyc > 9.5) return;
+  for (let i = 0; i <= n && i < 5; i++) {
+    const a = Math.PI * (.15 + i * .175), tx = bx + Math.cos(a) * 62, ty = by + Math.sin(a) * 18;
+    const q = i < n ? 1 : Math.min(1, (cyc - i * 1.2) / .4), sx = bx + 58, sy = by - 12;
+    const x = Math.round(sx + (tx - sx) * q) - 4, y = Math.round(sy + (ty - sy) * q - Math.sin(q * Math.PI) * 6) - 5;
+    t.rect(x, y, 9, 11, C.k); t.rect(x + 1, y + 1, 7, 9, q < 1 ? C.v3 : C.m7);
+    if (q >= 1) { t.rect(x + 2, y + 2, 2, 2, (i & 1) ? C.r3 : C.k); t.rect(x + 5, y + 7, 2, 2, (i & 1) ? C.r3 : C.k); }
+  }
 }
 
-let FOND = null;
+let FOND = null, CAL = null;
 function peindreFond() {
   const t = new Toile(W, H);
   peindreMur(t);
@@ -167,18 +202,28 @@ function peindreFond() {
   peindreMachine777(t);
   peindreEcranCanards(t);
   peindreTables(t);
+  lumiereLampes(t);
   vignette(t, C.n0, .5);
+  tube(t, 0, 8, W, 8, N_ROSE, 0, 2); tube(t, 0, 40, 500, 40, N_CYAN, 0, 1);
+  texteNeon(t, 'FAITES VOS JEUX', 260, 120, N_OR, 3, 0);
   FOND = t;
+  CAL = {
+    rose: calque(t, c => tube(c, 0, 8, W, 8, N_ROSE, 1, 2)),
+    cyan: calque(t, c => tube(c, 0, 40, 500, 40, N_CYAN, 1, 1)),
+    jeux: calque(t, c => texteNeon(c, 'FAITES VOS JEUX', 260, 120, N_OR, 3, 1)),
+  };
 }
 export function creer() {
   if (!FOND) peindreFond();
   const t = new Toile(W, H);
   function image(temps) {
     t.copier(FOND);
+    CAL.rose.poser(t, gresille(temps, 3)); CAL.cyan.poser(t, gresille(temps, 9)); CAL.jeux.poser(t, gresille(temps, 13));
     rouleaux(t, temps);
     canards(t, temps);
     roue(t, temps);
-    lampes(t, temps);
+    cartes(t, temps);
+    cigare(t, temps);
     return t;
   }
   return { image };

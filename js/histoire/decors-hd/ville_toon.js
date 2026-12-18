@@ -11,6 +11,10 @@
 // rideaux, réverbères qui se penchent, pavés ronds cernés d'encre, le
 // CINÉMA au bout (marquise à ampoules, affiches), un hydrant qui rigole.
 //
+// CE QUI BOUGE AUSSI : un dirigeable de dessin animé qui passe au loin
+// derrière les toits, des oiseaux en « m » qui battent des ailes, un chat qui
+// passe la tête à une fenêtre puis se cache, la flaque qui miroite.
+//
 // Plan : façades x 0-720, le cinéma x 720-960 (la sortie à droite, par
 // ses portes) ; un hydrant et un réverbère en obstacles.
 // ---------------------------------------------------------------------------
@@ -129,6 +133,36 @@ function maison(t, [x0, w, h, type, enseigne], temps, i) {
   forme(t, px, SOL - 40, px + 24, SOL - 1, (x, y) => (Math.hypot(x - px - 12, y - (SOL - 28)) < 12 || y > SOL - 28 ? C.g1 : 0), C.g0);
   t.rect(px + 17, SOL - 20, 3, 3, C.g6);
 }
+// le dirigeable : un gros cigare gris qui respire, sa nacelle, son hélice
+function dirigeable(t, temps) {
+  const x = ((temps * 8) % (W + 260)) - 130, y = 132 + Math.sin(temps * .8) * 3, s = 1 + Math.sin(temps * 3) * .03;
+  forme(t, x - 48 * s, y - 15, x + 48 * s, y + 15, (a, b) => {
+    const d = Math.hypot((a - x) / (48 * s), (b - y) / 15);
+    return d < 1 ? (b > y + 6 ? C.g4 : Math.abs(a - x) % 16 < 2 ? C.g5 : C.g6) : 0;
+  }, C.g0);
+  forme(t, x - 44 * s, y - 14, x - 34 * s, y + 14, (a, b) => (Math.abs(b - y) < 13 - (a - x + 44 * s) * .3 ? C.g3 : 0), C.g0);
+  t.rect(Math.round(x - 10), Math.round(y + 16), 20, 6, C.g1); t.rect(Math.round(x - 8), Math.round(y + 17), 3, 2, C.w); t.rect(Math.round(x + 1), Math.round(y + 17), 3, 2, C.w);
+  const h = Math.round(Math.cos(temps * 20) * 6); t.rect(Math.round(x - 52 * s) - 2, Math.round(y) - Math.abs(h), 2, Math.abs(h) * 2 + 1, C.g0);
+}
+// des oiseaux en « m » qui battent des ailes
+function oiseaux(t, temps) {
+  for (let i = 0; i < 4; i++) {
+    const x = ((temps * (22 + i * 5) + i * 230) % (W + 60)) - 30, y = 30 + i * 14 + Math.sin(temps * 1.3 + i) * 6, a = Math.sin(temps * 9 + i * 2) > 0 ? -3 : 1;
+    t.ligne(x - 6, y + a, x - 3, y - 1, C.g0); t.ligne(x - 3, y - 1, x, y + 1, C.g0); t.ligne(x, y + 1, x + 3, y - 1, C.g0); t.ligne(x + 3, y - 1, x + 6, y + a, C.g0);
+  }
+}
+// un chat passe la tête à une fenêtre éteinte, puis se cache
+function chat(t, temps) {
+  const q = temps % 9;
+  if (q > 3) return;
+  const sort = Math.round(Math.min(1, q / .4, (3 - q) / .4) * 10);
+  const [x0, w, h] = MAISONS[0], s = Math.sin(temps * 4), hh = Math.round(h * (1 + s * .03)), ww = w * (1 - s * .015);
+  const fx = Math.round(x0 + (w - ww) / 2 + ww * .2), fy = SOL - hh + 40 + 24;
+  const y = fy - sort;
+  forme(t, fx + 3, y, fx + 17, fy - 1, (a, b) => (b < fy ? C.g0 : 0), 0);
+  t.rect(fx + 3, y - 3, 3, 3, C.g0); t.rect(fx + 14, y - 3, 3, 3, C.g0);
+  if (sort > 6) { t.rect(fx + 6, y + 3, 3, 3, C.w); t.rect(fx + 11, y + 3, 3, 3, C.w); t.pt(fx + 7 + (Math.floor(temps * 2) & 1), y + 4, C.g0); t.pt(fx + 12 + (Math.floor(temps * 2) & 1), y + 4, C.g0); }
+}
 function soleil(t, temps) {
   const cx = 90, cy = 60, r = 34 + Math.sin(temps * 4) * 2;
   for (let k = 0; k < 12; k++) {
@@ -201,8 +235,13 @@ export function creer() {
   function image(temps) {
     t.copier(FOND);
     soleil(t, temps);
+    oiseaux(t, temps);
+    dirigeable(t, temps);
     nuage(t, 300, 50, temps, 0); nuage(t, 560, 78, temps, 1);
     MAISONS.forEach((m, i) => maison(t, m, temps, i));
+    chat(t, temps);
+    // la flaque miroite
+    { const q = (temps * .5) % 1, x = Math.round(530 + q * 60); t.hl(x - 4, x + 4, 526, C.w); t.hl(x - 2, x + 2, 527, C.g6); }
     cinema(t, temps);
     // l'ombre des façades, en aplat noir franc, sur le trottoir
     for (let y = SOL; y < SOL + 22; y++) for (let x = 0; x < 724; x++) if ((x + y) % 3 === 0) t.pt(x, y, C.g1);

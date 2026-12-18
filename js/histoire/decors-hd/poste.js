@@ -15,28 +15,43 @@
 // beige et gris mouillé par les semelles, casiers de tri en bois clair,
 // sacs de courrier en toile jaune, colis en carton kraft.
 //
+// CE QUI BOUGE : la pluie derrière les vitres et les gouttes qui coulent
+// dessus, les réverbères qui tremblent dans les flaques, l'ORAGE (un éclair
+// blanchit les fenêtres et jette leur lumière sur le carrelage mouillé), le
+// néon fatigué qui grésille (sa lumière sur le mur s'éteint avec lui), une
+// fuite au plafond qui goutte dans la flaque près du panneau « sol glissant »
+// (ronds dans l'eau), le tapis de tri, le numéro d'attente, l'horloge.
+//
 // Plan : mur 0-250. Fenêtres x 30-250, guichets x 290-650 avec l'enseigne
 // (470, 40), casiers de tri x 680-900, tapis de tri au sol x 650-960
 // y 262-296. Sortie à droite (vers Lille).
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, NUIT, BETON, OR, BRIQUE, BOIS, POSTAL, CHAUD, texte, halo, forme, tube, gresille, vignette, ombreSol, remplir, preparerPluie, pluie, Toile, fbm, hacher } from './neon.js';
+import { W, H, PAL, C, NUIT, BETON, OR, BRIQUE, BOIS, POSTAL, CHAUD, texte, halo, forme, tube, gresille, vignette, ombreSol, remplir, preparerPluie, pluie, Toile, fbm, hacher, lisse } from './neon.js';
+import { calque } from './vivant.js';
 
 export const BORNES = [50, 262, 910, 588];
 export const SORTIE = [870, 300, 960, 520];
 export const OBSTACLES = [];
 const SOL = 250;
-const CREME = PAL.sous(['g4', 'g5', 'g6', 'g7', 'l4', 'o5', 'b4']);
+const CREME = PAL.sous(['g4', 'g5', 'g6', 'g7', 'l4', 'o5']);
+const TUBES = [60, 330, 600, 820];
+// la lumière froide des néons du plafond sur le mur : une nappe sous chaque tube
+function lumTubes(x, y, sauf = -1) {
+  let l = 0;
+  for (const x0 of TUBES) { if (x0 === sauf) continue; const dx = Math.max(0, Math.abs(x - x0 - 60) - 50); l += Math.exp(-((dx / 70) ** 2)) * Math.exp(-y / 140); }
+  return Math.min(1, l);
+}
 const CARRO = PAL.sous(['g2', 'g3', 'g4', 'g5', 'g6', 'g7']);
 const N_BLANC = [C.g7, C.g7, C.w];
 
 function peindreMur(t) {
   remplir(t, 0, 0, W, SOL, (x, y) => {
     if (y > 176) {                                                       // le lambris
-      const v = 90 + (fbm(x * .3, y * .02, 2, 101) - .5) * 26 - ((x % 46) < 2 ? 40 : 0) - (y < 180 ? -30 : 0);
+      const v = 90 + (fbm(x * .3, y * .02, 2, 101) - .5) * 26 - ((x % 46) < 2 ? 40 : 0) + ((x % 46) === 2 ? 22 : 0) - (y < 180 ? -30 : 0) - lisse(205, 244, y) * 22;
       return BOIS.tramer(v * 1.2, v * .78, v * .5, x, y, 1.4);
     }
-    const v = 170 + (fbm(x * .01, y * .02, 3, 102) - .5) * 20 - y * .12;
-    return CREME.tramer(v * 1.02, v * .96, v * .82, x, y, 1.4);
+    const v = 150 + lumTubes(x, y, 600) * 52 + (fbm(x * .01, y * .02, 3, 102) - .5) * 16 - y * .1 + (fbm(x * .2, y * .2, 1, 111) - .5) * 4;
+    return CREME.tramer(v * 1.03, v * .98, v * .84, x, y, 1.6);
   });
   t.hl(0, W - 1, 176, C.b2); t.hl(0, W - 1, 177, C.b4);
   t.rect(0, SOL - 6, W, 6, C.b1);
@@ -146,6 +161,9 @@ function peindreSol(t) {
     if (fl > .62) v += 14;
     t.px[y * W + x] = CARRO.tramer(v * 1.0, v * .97, v * .9, x, y, 1.2);
   }
+  // le carrelage est mouillé : il reflète les fenêtres (bleu-gris), la lampe du
+  // guichet (une traînée chaude) et les néons, plus fort dans les flaques
+  reflets(t, 1);
   // les traces de semelles mouillées qui vont aux guichets
   for (let i = 0; i < 46; i++) {
     const k = i / 46, x = 80 + k * 380 + Math.sin(i) * 20 + (i & 1) * 12, y = 560 - k * 280;
@@ -154,6 +172,33 @@ function peindreSol(t) {
   // le panneau « sol glissant »
   forme(t, 150, 300, 176, 342, (x, y) => { const u = Math.abs(x - 163) / 13, v = (y - 300) / 42; return u < v * .9 + .1 ? (Math.abs(v - .55) < .12 ? C.k : C.o4) : 0; });
   ombreSol(t, 163, 344, 18, 4, .5, C.k);
+}
+// le reflet d'un néon du plafond sur le carrelage ciré : une bande pâle qui s'efface vers nous
+function refletTube(t, x0, k) {
+  for (let y = SOL + 2; y < SOL + 90; y++) {
+    const p = (y - SOL) / 90, d = 60 * (1 + p * .5);
+    for (let x = Math.round(x0 + 60 - d); x < x0 + 60 + d; x++) {
+      const bord = 1 - Math.abs(x - x0 - 60) / d;
+      if (bord > 0) t.teinte(x, y, PAL, C.w, k * (1 - p) * (1 - p) * Math.min(1, bord * 3) * (fbm(x * .008, y * .03, 3, 109) > .62 ? 1 : .55));
+    }
+  }
+}
+function reflets(t, k, eclair = false) {
+  if (!eclair) for (const x0 of TUBES) if (x0 !== 600) refletTube(t, x0, .32);
+  for (let y = SOL + 1; y < H; y++) {
+    const p = (y - SOL) / (H - SOL);
+    for (let x = 0; x < W; x++) {
+      const fl = fbm(x * .008, y * .03, 3, 109), mouille = fl > .62 ? 1 : .45;
+      let a = 0, cible = C.g7;
+      // les fenêtres (x 30-130 et 140-250), étirées vers nous
+      const fen = (x > 30 && x < 130) || (x > 140 && x < 250);
+      if (fen && p < .55) { a = (1 - p / .55) * .42 * mouille; cible = eclair ? C.w : C.g6; }
+      // la lampe du guichet
+      const dl = Math.abs(x - 459);
+      if (!eclair && dl < 14 && p < .4) { a = Math.max(a, (1 - dl / 14) * (1 - p / .4) * .5 * mouille); cible = a > .2 && dl < 14 ? C.l3 : cible; }
+      if (a > .04) t.teinte(x, y, PAL, cible, a * k);
+    }
+  }
 }
 // Le tapis de tri : sa bande avance et emporte des colis
 function tapis(t, temps) {
@@ -169,18 +214,30 @@ function tapis(t, temps) {
     forme(t, x, y - 14 - (i % 2) * 6, x + 20 + (i % 3) * 4, y + 6, (xx, yy) => (Math.abs(xx - x - 10) < 2 ? C.o4 : CHAUD.tramer(150, 100, 50, xx, yy, 1.2)));
   }
 }
-function plafond(t, temps) {
-  for (const [x0, g] of [[60, 11], [330, 12], [600, 13], [820, 14]]) {
-    const k = g === 13 ? gresille(temps * 1.6, g) : 1;
-    tube(t, x0, 4, x0 + 120, 4, N_BLANC, k, 3);
-    if (k > .5) for (let y = 8; y < 250; y += 3) for (let x = x0 - 20; x < x0 + 140; x += 3) if (((x + y) & 3) === 0) t.teinte(x, y, PAL, C.w, .025);
+// La fuite au plafond : une goutte tombe dans la flaque près du panneau
+const FUITE = [214, 352];
+function fuite(t, temps) {
+  const per = 1.7, q = (temps % per) / per, yc = q * q * (FUITE[1] + 20) - 20;
+  if (yc < FUITE[1]) { const y = Math.round(yc); t.rect(FUITE[0], y, 2, 3, C.g7); t.pt(FUITE[0], y + 3, C.w); }
+  // les ronds dans l'eau, puis une petite couronne d'éclaboussure
+  const r0 = ((temps - FUITE[1] / (FUITE[1] + 20) * per) % per + per) % per;
+  for (const d of [0, .45]) {
+    const r = (r0 - d) * 26; if (r < 1 || r > 22) continue;
+    for (let a = 0; a < 6.3; a += .12) t.teinte(Math.round(FUITE[0] + Math.cos(a) * r), Math.round(FUITE[1] + Math.sin(a) * r * .32), PAL, C.g7, .7 * (1 - r / 22));
   }
+  if (r0 < .12) for (const dx of [-3, 3, 0]) t.pt(FUITE[0] + dx, FUITE[1] - 2 - Math.round(r0 * 40) + (dx ? 1 : 0), C.w);
 }
 const GOUTTES = preparerPluie(120, 110);
 function dehors(t, temps) {
   for (const [x0, x1] of [[30, 130], [140, 250]]) {
     pluie(t, temps, GOUTTES, [x0, 36, x1, 170], C.g5);
     // les réverbères qui tremblent dans les flaques
+    // des gouttes qui coulent lentement sur la vitre (en traînant un sillon)
+    for (let g = 0; g < 4; g++) {
+      const gx = x0 + 8 + Math.floor(hacher(g, x0, 112) * (x1 - x0 - 16)), q = (temps * (.05 + hacher(g, x0, 113) * .06) + hacher(g, x0, 114)) % 1, gy = 40 + Math.round(q * q * 124);
+      for (let k = 1; k < 10; k++) if (gy - k > 38) t.teinte(gx, gy - k, PAL, C.g6, .35 * (1 - k / 10));
+      t.rect(gx, gy, 2, 2, C.g7);
+    }
     for (const rx of [x0 + 22, x1 - 26]) { t.rect(rx, 120, 2, 30, C.n0); t.rect(rx - 2, 118, 6, 3, C.l3); halo(t, rx, 120, 14, C.l3, .4); if (Math.sin(temps * 9 + rx) > -.3) t.rect(rx - 2, 158 + Math.round(Math.sin(temps * 3) * 1), 6, 1, C.l2); }
   }
 }
@@ -194,7 +251,7 @@ function numero(t, temps) {
   for (const [l, a] of [[7, temps * .02], [10, temps * .25]]) for (let k = 0; k < l; k++) t.pt(Math.round(cx + Math.sin(a) * k), Math.round(cy - Math.cos(a) * k), C.k);
 }
 
-let FOND = null;
+let FOND = null, NEON3 = null, ECLAIR = null;
 function peindreFond() {
   const t = new Toile(W, H);
   peindreMur(t);
@@ -203,18 +260,41 @@ function peindreFond() {
   peindreTri(t);
   peindreAffiches(t);
   peindreSol(t);
+  // la flaque de la fuite
+  forme(t, FUITE[0] - 26, FUITE[1] - 7, FUITE[0] + 26, FUITE[1] + 7, (x, y) => (Math.hypot((x - FUITE[0]) / 26, (y - FUITE[1]) / 7) + (hacher(x >> 2, y >> 1, 115) - .5) * .2 < 1 ? (y < FUITE[1] - 2 ? C.g7 : C.g6) : 0), 0);
   vignette(t, C.n1, .35);
+  // trois néons tiennent bon, le quatrième (x 600) est un calque qui grésille
+  for (const x0 of TUBES) tube(t, x0, 4, x0 + 120, 4, N_BLANC, x0 === 600 ? 0 : 1, 3);
   FOND = t;
+  NEON3 = calque(t, c => {
+    tube(c, 600, 4, 720, 4, N_BLANC, 1, 3);
+    for (let y = 8; y < 176; y++) for (let x = 520; x < 800; x++) { const l = lumTubes(x, y) - lumTubes(x, y, 600); if (l > .04) c.teinte(x, y, PAL, C.w, l * .3); }
+    refletTube(c, 600, .32);
+  });
+  // l'éclair : le ciel blanchit derrière les vitres, sa lumière entre et glisse sur le carrelage
+  ECLAIR = calque(t, c => {
+    for (const [x0, x1] of [[30, 130], [140, 250]]) for (let y = 36; y < 150; y++) for (let x = x0; x < x1; x++) {
+      const v = c.px[y * W + x];
+      if (v !== C.n1 && v !== C.n2 && v !== C.g5 && v !== C.g6) c.px[y * W + x] = (fbm(x * .05, y * .05, 2, 116) > .55) ? C.w : (x + y) & 1 ? C.c5 : C.g7;
+    }
+    halo(c, 140, 110, 260, C.c5, .22, .9);
+    reflets(c, 1.2, true);
+  });
 }
 export function creer() {
   if (!FOND) peindreFond();
   const t = new Toile(W, H);
   function image(temps) {
     t.copier(FOND);
+    // l'orage : un double éclair toutes les neuf secondes environ
+    const e = temps % 9.3;
+    const ke = e < .08 ? 1 : e < .16 ? .3 : e < .26 ? .85 : e < .6 ? .85 * (1 - (e - .26) / .34) : 0;
+    if (ke > 0) ECLAIR.poser(t, ke);
+    NEON3.poser(t, gresille(temps * 1.6, 13));
     dehors(t, temps);
     tapis(t, temps);
     numero(t, temps);
-    plafond(t, temps);
+    fuite(t, temps);
     return t;
   }
   return { image };

@@ -15,11 +15,21 @@
 // chaînes), marbre blanc et or de l'arène, méandre grec au bord, caissons
 // d'enceintes noirs, verre des baies, bannières de velours rouge.
 //
+// PROFONDEUR : derrière les vitres, trois plans de tours (les plus lointaines
+// noyées dans la brume violette), et tout en bas une mer de nuages où l'on
+// devine la ville ; reflets en biais sur le verre.
+//
+// CE QUI BOUGE : la mer de nuages qui dérive sous la tour, les feux rouges
+// d'obstacle qui clignotent au sommet des tours, un avion qui passe au loin,
+// des fenêtres qui s'allument et s'éteignent, l'écran de LED et sa lueur
+// (calques), les anneaux de l'arène au tempo, les projecteurs, les braseros.
+//
 // Plan : baies x 0-960 y 0-230, colonnes x 70 / 210 / 750 / 890, scène
 // x 300-660 y 140-250 et fronton au-dessus, braseros x 150 et 810, arène
 // centrée (480, 420). Pas de sortie : on se bat ici.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, VELOURS, OR, MARBRE, texte, halo, forme, tube, texteNeon, vignette, ombreSol, remplir, cone, N_MIKU, N_ROSE, Toile, fbm, hacher } from './casino.js';
+import { W, H, PAL, C, VELOURS, OR, MARBRE, texte, halo, forme, tube, texteNeon, vignette, ombreSol, remplir, cone, N_MIKU, N_ROSE, Toile, fbm, hacher, lisse } from './casino.js';
+import { calque, champ, fumee } from './vivant.js';
 
 export const BORNES = [50, 262, 910, 588];
 export const SORTIE = null;
@@ -28,29 +38,43 @@ export const ETAT = { phase: 1 };
 export const BPM = 140 / 60;
 const SOL = 236;
 
+// les tours : trois plans, du plus lointain (pâle, dans la brume) au plus proche
+const TOURS = [];
+for (const [plan, n, g] of [[0, 34, 731], [1, 26, 741], [2, 16, 751]]) for (let i = 0; i < n; i++) {
+  const x0 = Math.floor(hacher(i, 0, g) * W) - 10, l = 12 + plan * 6 + Math.floor(hacher(i, 1, g) * (16 + plan * 10)), h = 40 + plan * 20 + Math.floor(hacher(i, 2, g) * (70 + plan * 30));
+  TOURS.push({ plan, x0, l, h, g: g + i });
+}
 function peindreVille(t) {
   remplir(t, 0, 0, W, SOL, (x, y) => {
-    const v = 14 + y * .1;
+    const v = 14 + y * .1 + lisse(120, 220, y) * 10;
     return PAL.sous(['k', 'n0', 'n1', 'n2', 'n3', 'n4']).tramer(v * .8, v * .7, v * 1.8, x, y, 1.2);
   });
-  // les tours de la ville, en contrebas : fenêtres allumées
-  for (let i = 0; i < 40; i++) {
-    const x0 = Math.floor(hacher(i, 0, 731) * W), l = 14 + Math.floor(hacher(i, 1, 731) * 30), h = 30 + Math.floor(hacher(i, 2, 731) * 120);
-    for (let y = SOL - h; y < SOL; y++) for (let x = x0; x < x0 + l; x++) {
-      const f = (x - x0) % 4 === 1 && (y % 5) === 2 && hacher(x, y, 732) < .55;
-      t.pt(x, y, f ? (hacher(x, y, 733) < .7 ? C.l3 : C.c4) : C.n1);
+  for (const T of TOURS) {
+    const bas = SOL - 18 + T.plan * 6, haut = bas - T.h;
+    const corps = [C.n3, C.n2, C.n1][T.plan], brume = [.45, .2, 0][T.plan];
+    for (let y = haut; y < bas; y++) for (let x = T.x0; x < T.x0 + T.l; x++) {
+      if (x < 0 || x >= W) continue;
+      const fen = (x - T.x0) % (3 + T.plan) === 1 && (y - haut) % (4 + T.plan) === 2 && hacher(x, y, T.g) < .5;
+      let c = fen ? (hacher(x, y, 733) < .75 ? C.l3 : C.c4) : (x === T.x0 + T.l - 1 ? C.n0 : corps);
+      if (fen && T.plan === 0) c = C.l2;
+      t.pt(x, y, c);
+      if (brume > 0) t.teinte(x, y, PAL, C.n4, brume * lisse(haut, bas, y));
     }
+    if (T.plan === 2 && T.h > 120) { t.vl(T.x0 + (T.l >> 1), haut - 14, haut, C.n1); }   // l'antenne
   }
-  // les montants des baies vitrées
-  for (let x = 0; x < W; x += 120) t.rect(x, 0, 6, SOL, C.m2);
+  // les montants des baies vitrées, et les reflets en biais sur le verre
+  for (let x = 0; x < W; x += 120) { t.rect(x, 0, 6, SOL, C.m2); t.vl(x + 1, 0, SOL, C.m4); }
+  for (let y = 10; y < SOL; y++) for (let x = 0; x < W; x++) { const b = ((x + y * .6) % 120 + 120) % 120; if (b > 30 && b < 36 || b > 40 && b < 42) t.teinte(x, y, PAL, C.c4, .1); }
   t.rect(0, 0, W, 10, C.m1);
 }
 function colonne(t, x0) {
   forme(t, x0, 20, x0 + 44, SOL + 10, (x, y) => {
     if (y < 34) return (y & 1) ? C.o4 : C.o5;                                 // le chapiteau
     if (y > SOL - 6) return C.o3;                                              // la base
-    const u = (x - x0) % 8;
-    return u === 0 ? C.o2 : u < 3 ? C.o5 : u < 6 ? C.o4 : C.o3;               // les cannelures
+    const u = (x - x0) % 8, r = (x - x0) / 44;
+    if (r > .82) return u === 0 ? C.o1 : u < 4 ? C.o3 : C.o2;                 // le côté dans l'ombre
+    if (r < .12) return u < 3 ? C.o4 : C.o3;
+    return u === 0 ? C.o2 : u < 3 ? (r > .3 && r < .5 ? C.o6 : C.o5) : u < 6 ? C.o4 : C.o3;   // les cannelures
   });
   t.hl(x0 - 6, x0 + 50, 18, C.o6); forme(t, x0 - 6, 10, x0 + 50, 19, () => C.o4);
   ombreSol(t, x0 + 22, SOL + 14, 34, 6, .6, C.k);
@@ -103,7 +127,6 @@ function ecran(t, temps) {
     const c = rage ? (k > .6 ? C.r3 : k > .3 ? C.v3 : C.v1) : (k > .6 ? C.q4 : k > .3 ? C.q3 : C.q1);
     t.rect(x, y, 2, 2, c);
   }
-  halo(t, 480, 143, 220, rage ? C.r3 : C.q3, .1 + b * .12);
 }
 function projecteurs(t, temps) {
   const rage = ETAT.phase > 1, b = battement(temps);
@@ -133,31 +156,61 @@ function braseros(t, temps) {
     halo(t, bx, SOL - 20, 90, C.l3, .3 + .08 * Math.sin(temps * 13));
   }
 }
+const ANNEAUX = [];   // les pixels de chaque anneau de l'arène (un sur deux)
+for (let n = 0; n < 9; n++) ANNEAUX.push([]);
+for (let y = SOL; y < H; y += 2) for (let x = (y >> 1) & 1; x < W; x += 2) {
+  const d = Math.hypot((x - 480) / 400, (y - 430) / 150);
+  if (d < .98) ANNEAUX[Math.floor(d * 9)].push(y * W + x);
+}
 function sol(t, temps) {
   const b = battement(temps), rage = ETAT.phase > 1;
   // les anneaux de l'arène s'allument au tempo, du centre vers le bord
-  const n = Math.floor(temps * BPM) % 8;
-  for (let y = SOL; y < H; y += 2) for (let x = (y >> 1) & 1; x < W; x += 2) {
-    const d = Math.hypot((x - 480) / 400, (y - 430) / 150);
-    if (d < .98 && Math.floor(d * 9) === n) t.teinte(x, y, PAL, rage ? C.r3 : C.q3, .22 * (.4 + b));
+  const n = Math.floor(temps * BPM) % 8, cible = rage ? C.r3 : C.q3, k = .22 * (.4 + b);
+  for (const i of ANNEAUX[n]) t.px[i] = PAL.teinter(t.px[i], cible, k, i % W, (i / W) | 0);
+}
+// la mer de nuages sous la tour, qui dérive (seulement sur le ciel, derrière tout)
+const NUAGES = champ(.03, 737);
+let CIEL = null;
+function nuages(t, temps) {
+  fumee(t, PAL, NUAGES, [0, 140, W, SOL], temps * 4, 0, .34, 1.5, C.m5, 2.4, (x, y) => (CIEL[y * W + x] ? .4 + lisse(140, 226, y) * .8 : 0));
+  // les feux d'obstacle au sommet des plus hautes tours
+  const on = (temps % 1.6) < .5;
+  for (const T of TOURS) if (T.plan === 2 && T.h > 120) { const x = T.x0 + (T.l >> 1), y = SOL - 18 + 12 - T.h - 14; if (CIEL[y * W + x] !== undefined && on) { t.pt(x, y, C.r4); t.teinte(x - 1, y, PAL, C.r3, .6); t.teinte(x + 1, y, PAL, C.r3, .6); t.teinte(x, y - 1, PAL, C.r3, .6); } }
+  // un avion, très loin, qui traverse lentement
+  const ax = ((temps * 9) % (W + 200)) - 100, ay = 56 + Math.sin(temps * .1) * 4;
+  if (ax > 0 && ax < W && CIEL[Math.round(ay) * W + Math.round(ax)]) { t.pt(Math.round(ax), Math.round(ay), C.m6); if ((temps * 2 % 1) < .3) t.pt(Math.round(ax) - 3, Math.round(ay), C.r4); }
+  // des fenêtres qui s'allument et s'éteignent
+  for (let i = 0; i < 20; i++) {
+    const T = TOURS[(i * 7) % TOURS.length], c = Math.floor(temps * .4 + i * .37);
+    const x = T.x0 + 1 + ((hacher(i, c, 738) * T.l) | 0), y = SOL - 18 + T.plan * 6 - 4 - ((hacher(i, c, 739) * (T.h - 8)) | 0);
+    if (x >= 0 && x < W && CIEL[y * W + x]) t.pt(x, y, hacher(i, c, 740) < .5 ? C.l4 : C.n1);
   }
 }
 
-let FOND = null;
+let FOND = null, LUEUR = null;
 function peindreFond() {
   const t = new Toile(W, H);
   peindreVille(t);
+  const ville = t.px.slice(0, W * SOL);
   peindreArene(t);
   peindreScene(t);
   for (const x of [48, 188, 728, 868]) colonne(t, x);
+  // ce qui est encore la ville, derrière les vitres (les nuages ne passent que là)
+  CIEL = new Uint8Array(W * SOL);
+  for (let k = 0; k < W * SOL; k++) CIEL[k] = t.px[k] === ville[k] ? 1 : 0;
   vignette(t, C.n0, .45);
   FOND = t;
+  // la lueur de l'écran sur la scène, le fronton et l'arène
+  const lueur = c0 => calque(t, c => { halo(c, 480, 143, 230, c0, .22); halo(c, 480, 300, 260, c0, .12, 2.4); });
+  LUEUR = { miku: lueur(C.q3), rage: lueur(C.r3) };
 }
 export function creer() {
   if (!FOND) peindreFond();
   const t = new Toile(W, H);
   function image(temps) {
     t.copier(FOND);
+    (ETAT.phase > 1 ? LUEUR.rage : LUEUR.miku).poser(t, .45 + battement(temps) * .55);
+    nuages(t, temps);
     ecran(t, temps);
     sol(t, temps);
     braseros(t, temps);
@@ -166,4 +219,4 @@ export function creer() {
   }
   return { image };
 }
-void VELOURS; void tube; void texteNeon; void N_MIKU; void N_ROSE; void cone; void fbm;
+void VELOURS; void tube; void texteNeon; void N_MIKU; void N_ROSE; void cone; void fbm; void OR; void MARBRE; void texte; void ombreSol;

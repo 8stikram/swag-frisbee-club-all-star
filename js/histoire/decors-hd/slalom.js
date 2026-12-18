@@ -14,11 +14,17 @@
 // berceau, tags, caissons de basses en contreplaqué noir, grille de métal
 // de la cabine, dalles de plexiglas de la piste, rollers sur leur étagère.
 //
+// CE QUI BOUGE : le mur de LED (sa lumière, peinte une fois par couleur,
+// éclaire la voûte, la cabine et se reflète sur le béton ciré du sol), les
+// dalles de la piste, les lasers dans la fumée qui roule, les membranes des
+// caissons qui cognent au tempo, l'ampoule de bunker, les néons qui grésillent.
+//
 // Plan : voûte et mur 0-250, mur de LED x 350-610 y 40-150, cabine du DJ
 // x 330-630 y 150-250, caissons x 60-180 et 780-900, étagère à rollers
 // x 200-300, piste au sol x 250-710 y 300-520. Sortie à droite (l'escalier).
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, NUIT, BETON, ROUGE, VERT, MAGENTA, BLEU, OR, texte, halo, forme, tube, texteNeon, gresille, vignette, ombreSol, remplir, N_VERT, N_MAGENTA, N_ROUGE, Toile, fbm, hacher } from './neon.js';
+import { W, H, PAL, C, NUIT, BETON, ROUGE, VERT, MAGENTA, BLEU, OR, texte, halo, forme, tube, texteNeon, gresille, vignette, ombreSol, remplir, N_VERT, N_MAGENTA, N_ROUGE, Toile, fbm, hacher, lisse } from './neon.js';
+import { calque, champ, fumee as brume } from './vivant.js';
 
 export const BORNES = [50, 262, 910, 588];
 export const SORTIE = [870, 300, 960, 520];
@@ -65,8 +71,9 @@ function peindreCaissons(t) {
     const y0 = 150 + k * 50;
     forme(t, x0, y0, x0 + 56, y0 + 48, (x, y) => {
       const d = Math.hypot(x - x0 - 28, y - y0 - 24);
-      if (d < 18) return d < 6 ? C.g3 : d < 16 ? C.g1 : C.g4;
-      return C.n1;
+      if (d < 18) return d < 6 ? C.g3 : d < 16 ? (y - y0 - 24 < -(d * .5) ? C.g2 : C.g1) : d < 17 ? C.g5 : C.g4;
+      if (x - x0 < 2 || y - y0 < 2) return C.n3;                            // l'arête du contreplaqué
+      return (x + y) % 5 ? C.n1 : C.n2;
     });
   }
   ombreSol(t, 120, 252, 70, 6, .6, C.k); ombreSol(t, 840, 252, 70, 6, .6, C.k);
@@ -107,16 +114,16 @@ function peindreSol(t) {
 }
 // ---- ce qui bouge ---------------------------------------------------------------
 function battement(temps) { const b = (temps * BPM) % 1; return Math.max(0, 1 - b * 3); }
+const COULS = [[C.p3, C.p4], [C.v2, C.v3], [C.c3, C.c4], [C.r3, C.r4]];
 function murLed(t, temps) {
   const beat = battement(temps), mesure = Math.floor(temps * BPM / 4) % 4;
-  const couls = [[C.p3, C.p4], [C.v2, C.v3], [C.c3, C.c4], [C.r3, C.r4]][mesure];
+  const couls = COULS[mesure];
   for (let y = 42; y < 150; y += 4) for (let x = 352; x < 610; x += 4) {
     const u = (x - 480) / 130, v = (y - 96) / 54;
     const onde = Math.sin(Math.hypot(u, v) * 7 - temps * 6) * .5 + .5;
     const k = onde * (.4 + beat * .6);
     t.rect(x, y, 3, 3, k > .66 ? couls[1] : k > .33 ? couls[0] : C.n1);
   }
-  halo(t, 480, 96, 220, couls[0], .14 + beat * .14, .9);
 }
 function piste(t, temps) {
   const { x0, x1, y0, y1 } = PISTE, n = 8, m = 5, beat = battement(temps);
@@ -137,31 +144,35 @@ function piste(t, temps) {
     }
   }
 }
+const FUMEE = champ(.028, 128);
 function lasers(t, temps) {
-  const beat = battement(temps);
+  const beat = battement(temps), ox = (temps * 9) | 0;
   for (let i = 0; i < 9; i++) {
     const a = Math.PI / 2 + (i - 4) * .22 + Math.sin(temps * 1.3) * .25;
     for (let k = 10; k < 700; k += 1) {
       const x = Math.round(480 + Math.cos(a) * k), y = Math.round(150 + Math.sin(a) * k * .7);
       if (y >= H || x < 0 || x >= W) break;
-      if (fbm(x * .02 + temps * .3, y * .03, 2, 127) > .47 || k % 4 === 0) t.teinte(x, y, PAL, C.v3, .3 + beat * .4);
+      if (FUMEE[(((y >> 1) & 255) << 8) | ((x + ox) & 255)] > .5 || k % 4 === 0) t.teinte(x, y, PAL, C.v3, .3 + beat * .4);
     }
   }
 }
 function fumee(t, temps) {
-  for (let y = 120; y < H; y += 2) for (let x = (y >> 1) & 1; x < W; x += 2) {
-    const f = fbm(x * .007 + temps * .06, y * .014 - temps * .03, 3, 128);
-    if (f > .55) t.teinte(x, y, PAL, C.g5, (f - .55) * .3);
+  brume(t, PAL, FUMEE, [0, 120, W, H], temps * 7, -temps * 3, .55, .3, C.g5, 1.6);
+}
+// les membranes des caissons cognent au tempo
+function caissons(t, temps) {
+  const b = battement(temps);
+  for (const x0 of [60, 120, 780, 840]) for (let k = 0; k < 2; k++) {
+    const cx = x0 + 28, cy = 150 + k * 50 + 24, r = 6 + Math.round(b * 3);
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const d = Math.hypot(x, y); if (d <= r) t.pt(cx + x, cy + y, d < 3 ? C.g5 : d > r - 1 ? C.g1 : C.g3); }
   }
 }
 function ampoule(t, temps) {
   const k = .6 + .4 * Math.sin(temps * 1.7);
   t.rect(918, 40, 6, 8, C.r3); t.pt(920, 42, C.r5); halo(t, 921, 46, 50, C.r3, .35 * k);
-  tube(t, 40, 40, 40, 230, N_VERT, gresille(temps, 21), 2);
-  tube(t, 920, 90, 920, 230, N_ROUGE, 1, 2);
 }
 
-let FOND = null;
+let FOND = null, LED = null, TUBES = null;
 function peindreFond() {
   const t = new Toile(W, H);
   peindreBunker(t);
@@ -171,14 +182,32 @@ function peindreFond() {
   peindreEntree(t);
   peindreSol(t);
   vignette(t, C.n0, .5);
+  tube(t, 40, 40, 40, 230, N_VERT, 0, 2); tube(t, 920, 90, 920, 230, N_ROUGE, 0, 2);
   FOND = t;
+  // la lumière du mur de LED, une par couleur : la voûte, la cabine, et le
+  // reflet sur le béton ciré (une nappe étirée sous la cabine)
+  LED = COULS.map(([c0]) => calque(t, c => {
+    halo(c, 480, 96, 330, c0, .3, 1);
+    for (let y = SOL + 2; y < H; y++) for (let x = 260; x < 700; x++) {
+      const p = (y - SOL) / (H - SOL), d = Math.abs(x - 480) / (170 + p * 50);
+      if (d < 1) c.teinte(x, y, PAL, c0, .5 * (1 - d) * (1 - p) ** 1.5);
+    }
+  }));
+  TUBES = [
+    calque(t, c => { tube(c, 40, 40, 40, 230, N_VERT, 1, 2); for (let y = SOL + 2; y < SOL + 70; y++) for (let x = 30; x < 52; x++) c.teinte(x, y, PAL, C.v2, .3 * (1 - (y - SOL) / 70) * (1 - Math.abs(x - 41) / 11)); }),
+    calque(t, c => { tube(c, 920, 90, 920, 230, N_ROUGE, 1, 2); for (let y = SOL + 2; y < SOL + 70; y++) for (let x = 908; x < 932; x++) c.teinte(x, y, PAL, C.r2, .3 * (1 - (y - SOL) / 70) * (1 - Math.abs(x - 921) / 12)); }),
+  ];
 }
 export function creer() {
   if (!FOND) peindreFond();
   const t = new Toile(W, H);
   function image(temps) {
     t.copier(FOND);
+    const beat = battement(temps), mesure = Math.floor(temps * BPM / 4) % 4;
+    LED[mesure].poser(t, .45 + beat * .55);
+    TUBES[0].poser(t, gresille(temps, 21)); TUBES[1].poser(t, 1);
     murLed(t, temps);
+    caissons(t, temps);
     piste(t, temps);
     fumee(t, temps);
     lasers(t, temps);
@@ -187,4 +216,4 @@ export function creer() {
   }
   return { image };
 }
-void NUIT; void ROUGE; void VERT; void MAGENTA; void BLEU; void OR;
+void NUIT; void ROUGE; void VERT; void MAGENTA; void BLEU; void OR; void lisse; void fbm;

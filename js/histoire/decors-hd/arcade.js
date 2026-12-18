@@ -12,10 +12,17 @@
 // bois mélaminé noir des bornes, plastique des boutons, vitres des écrans
 // (reflet en biais), sticker d'arcade sur les flancs.
 //
+// CE QUI BOUGE : les écrans (chacun son jeu) et leur lueur, les bandes néon
+// du plafond et PLAYER 2 (calques qui grésillent), les deux spots qui
+// respirent (de la poussière danse dans leur cône), la moquette qui ressort
+// par vagues sous la lumière noire, le chenillard d'ampoules autour du
+// comptoir à lots, la pince, le palet de hockey, la borne géante.
+//
 // Plan : bornes au mur du fond x 40-720 ; la borne géante x 740-940 ;
 // deux îlots de bornes (dos à dos) au milieu, en obstacles.
 // ---------------------------------------------------------------------------
-import { W, H, PAL, C, VIDE, texte, halo, forme, texteNeon, gresille, vignette, ombreSol, remplir, cone, bloc, N_ROSE, N_CYAN, N_JAUNE, Toile, fbm, hacher } from './oublie.js';
+import { W, H, PAL, C, VIDE, texte, halo, forme, texteNeon, gresille, vignette, ombreSol, remplir, cone, bloc, N_ROSE, N_CYAN, N_JAUNE, Toile, fbm, hacher, lisse } from './oublie.js';
+import { calque } from './vivant.js';
 
 export const BORNES = [50, 262, 910, 588];
 export const SORTIE = [870, 300, 960, 520];
@@ -50,8 +57,11 @@ function borne(t, x0, y0, w, h, ecranCoul) {
     const u = (x - x0) / w;
     if (y < y0 + 14) return C.g1;                                     // le fronton
     if (y > y0 + 18 && y < y0 + 18 + h * .38 && u > .14 && u < .86) return C.k;   // l'écran (rempli à l'image)
-    if (y > y0 + h * .58 && y < y0 + h * .68) return u < .5 ? C.g2 : C.g3;   // le pupitre
-    return u < .08 || u > .92 ? C.u3 : C.g1;
+    if (y > y0 + 16 && y < y0 + 20 + h * .38 && u > .11 && u < .89) return (u < .14 || y < y0 + 18) ? C.g3 : C.g0;   // le cadre biseauté
+    if (y > y0 + h * .58 && y < y0 + h * .68) return y < y0 + h * .58 + 2 ? C.g4 : u < .5 ? C.g2 : C.g3;   // le pupitre
+    if (u < .04) return C.u4;                                          // le flanc qui prend la lumière
+    if (u < .08 || u > .92) return u > .96 ? C.u1 : C.u3;
+    return y > y0 + h * .9 ? C.g0 : C.g1;
   });
   t.rect(x0 + 4, y0 + 3, w - 8, 8, ecranCoul);                          // le fronton lumineux
   t.rect(x0 + w * .3, y0 + h * .6, 4, 4, C.r2); t.rect(x0 + w * .55, y0 + h * .6, 4, 4, C.b3); t.rect(x0 + w * .7, y0 + h * .61, 4, 4, C.j2);
@@ -103,9 +113,15 @@ function peindreBornes(t) {
   texte(t, 'ARCADE', 840, 36, C.p2, 2, C.k);
   for (const [x, c] of [[790, C.r2], [826, C.b3], [862, C.j2], [898, C.e3]]) forme(t, x, 256, x + 14, 270, () => c);
 }
-function peindreSol(t) {
-  // la moquette d'arcade : bleu nuit, petits motifs fluo serrés (planètes, éclairs, triangles)
+function moquette(t, vif) {
   remplir(t, 0, SOL, W, H, (x, y) => {
+    const c = motif(x, y);
+    if (!vif) return c || (((x + y) & 3) === 0 ? C.u1 : C.u0);
+    return c === C.p1 ? C.p2 : c === C.c1 ? C.c2 : c === C.c2 ? C.c3 : c === C.j1 ? C.j2 : c === C.e2 ? C.e3 : c === C.u5 ? C.u6 : 0;
+  });
+}
+function motif(x, y) {
+  {
     const p = (y - SOL) / (H - SOL), u = (x - 480) / (.7 + p * .6) + 480, v = (y - SOL) / (.45 + p * .7);
     const T = 30, iu = Math.floor(u / T), iv = Math.floor(v / T), cel = hacher(iu, iv, 872) * 6 | 0, ou = (hacher(iu, iv, 873) - .5) * 10, ov = (hacher(iu, iv, 874) - .5) * 10, cu = ((u % T) + T) % T - ou, cv = ((v % T) + T) % T - ov;
     if (cel === 0 && Math.abs(cv - 15 - Math.sin(cu * .5) * 5) < 1.4) return C.p1;
@@ -113,8 +129,12 @@ function peindreSol(t) {
     if (cel === 2 && cu > 11 && cu < 19 && cv > 8 && cv < 22 && Math.abs((cu - 15) + (cv - 15) * .5) < 1.5) return C.j1;
     if (cel === 3 && Math.abs(cu - 15) < (cv - 8) * .5 && cv < 20 && cv > 8) return (Math.abs(cu - 15) > (cv - 8) * .5 - 1.5 || cv > 18.5) ? C.e2 : 0;
     if (cel === 4 && Math.hypot(cu - 15, cv - 15) < 2) return C.u5;
-    return ((x + y) & 3) === 0 ? C.u1 : C.u0;
-  });
+    return 0;
+  }
+}
+function peindreSol(t) {
+  // la moquette d'arcade : bleu nuit, petits motifs fluo serrés (planètes, éclairs, triangles)
+  moquette(t, false);
   // des tickets et des jetons tombés par terre
   for (let i = 0; i < 26; i++) {
     const x = 60 + hacher(i, 1, 871) * 840 | 0, y = SOL + 20 + hacher(i, 2, 871) * 320 | 0;
@@ -127,15 +147,48 @@ function peindreSol(t) {
   for (let y = SOL + 70; y < H; y++) for (let x = 700; x < 960; x++) t.teinte(x, y, PAL, C.u5, .14 * (1 - Math.abs(x - 842) / 160) * (1 - (y - SOL - 70) / 280));
   for (let y = SOL; y < H; y++) for (let x = 0; x < W; x++) t.teinte(x, y, PAL, C.k, .3 * (1 - (y - SOL) / (H - SOL)));
 }
-let FOND = null;
+let FOND = null, CAL = null;
+function neons(t, k1, k2) {
+  for (let x = 0; x < 740; x += 2) { t.rect(x, 8, 2, 3, k1 > .5 ? C.p2 : C.p1); t.rect(x, 16, 2, 3, k2 > .5 ? C.c2 : C.c1); }
+  if (k1 > .5) for (let x = 40; x < 740; x += 80) halo(t, x, 10, 40, C.p2, .1);
+  if (k2 > .5) for (let x = 0; x < 740; x += 80) halo(t, x, 18, 40, C.c2, .1);
+}
 function peindreFond() {
   const t = new Toile(W, H);
   peindreMur(t);
   plafond(t);
   peindreSol(t);
+  const sol = t.px.slice();
   peindreBornes(t);
+  const libre = new Uint8Array(W * H);          // la moquette qu'aucun meuble ne couvre
+  for (let i = W * SOL; i < W * H; i++) libre[i] = sol[i] === t.px[i] ? 1 : 0;
   vignette(t, C.u0, .45);
+  neons(t, 0, 0);
+  texteNeon(t, 'PLAYER 2', 770, 286, N_ROSE, 2, 0);
   FOND = t;
+  const spot = (x, c0) => calque(t, c => { cone(c, x, 46, SOL + 150, 6, 70, c0, .1); halo(c, x, SOL + 150, 70, c0, .12, 2.4); });
+  CAL = {
+    rose: calque(t, c => neons(c, 1, 0)), cyan: calque(t, c => neons(c, 0, 1)),
+    p2: calque(t, c => texteNeon(c, 'PLAYER 2', 770, 286, N_ROSE, 2, 1)),
+    spot1: spot(300, C.p2), spot2: spot(660, C.c2),
+    // sous la lumière noire, les motifs de la moquette ressortent par vagues
+    uv: calque(t, c => { const m = new Toile(W, H); moquette(m, true); for (let i = W * SOL; i < W * H; i++) if (libre[i] && m.px[i]) c.px[i] = m.px[i]; }),
+  };
+}
+const LUT = new Float32Array(H);
+// le chenillard d'ampoules autour du comptoir à lots
+function chenillard(t, temps) {
+  const k0 = Math.floor(temps * 10);
+  let i = 0;
+  for (let x = 246; x <= 418; x += 8, i++) { const on = (i + k0) % 3 === 0; t.rect(x, 72, 2, 2, on ? C.j3 : C.j1); }
+  for (let y = 80; y <= 196; y += 8, i++) for (const x of [242, 420]) { const on = (i + k0) % 3 === 0; t.rect(x, y, 2, 2, on ? C.j3 : C.j1); }
+}
+function poussiere(t, temps) {
+  for (const [x0, c] of [[300, C.p2], [660, C.c2]]) for (let i = 0; i < 14; i++) {
+    const q = (temps * (.03 + hacher(i, x0, 875) * .04) + hacher(i, 1, 875)) % 1, y = Math.round(50 + q * 300);
+    const x = Math.round(x0 + (hacher(i, 2, 875) - .5) * (10 + q * 120) + Math.sin(temps * .7 + i) * 4);
+    if (Math.sin(q * Math.PI) > .35) t.teinte(x, y, PAL, c, .9);
+  }
 }
 // ---- ce qui bouge : les écrans ------------------------------------------------------
 function ecran(t, jeu, x0, y0, w, h, temps, i) {
@@ -172,21 +225,22 @@ export function creer() {
   const t = new Toile(W, H);
   function image(temps) {
     t.copier(FOND);
+    for (let y = SOL; y < H; y++) LUT[y] = .25 + .75 * Math.max(0, Math.sin(y * .03 - temps * 1.6)) ** 3;
+    CAL.uv.poserLignes(t, LUT);
+    CAL.spot1.poser(t, .6 + .4 * Math.sin(temps * 2 + 300)); CAL.spot2.poser(t, .6 + .4 * Math.sin(temps * 2 + 660));
+    CAL.rose.poser(t, gresille(temps, 4) > .5 ? 1 : 0); CAL.cyan.poser(t, gresille(temps, 13) > .5 ? 1 : 0);
+    CAL.p2.poser(t, gresille(temps, 21));
+    chenillard(t, temps);
+    poussiere(t, temps);
     MUR.forEach((x, i) => {
       const x0 = x - 26 + 8, w = 40, y0 = 124, h = 55;
       ecran(t, JEUX[i], x0, y0, w, h, temps, i);
       halo(t, x + 2, y0 + 28, 46, COUL[JEUX[i]], .14 + .05 * Math.sin(temps * 3 + i));
     });
-    for (const [x, c] of [[300, C.p2], [660, C.c2]]) { cone(t, x, 46, SOL + 150, 6, 70, c, .07 + .03 * Math.sin(temps * 2 + x)); halo(t, x, SOL + 150, 70, c, .1, 2.4); }
     { const px = 452 + (Math.sin(temps * .9) * .5 + .5) * 70, py = 112 + (Math.max(0, Math.sin(temps * 1.7)) * 46);
       t.vl(px, 110, py, C.g4); forme(t, px - 7, py, px + 7, py + 8, (a, b) => (b > py + 4 && Math.abs(a - px) < 3 ? 0 : C.g5)); }
     { const hx = 470 + Math.sin(temps * 3.1) * 50, hy = 351 + Math.sin(temps * 4.3) * 12; t.rect(Math.round(hx) - 3, Math.round(hy) - 2, 7, 5, C.k); t.rect(Math.round(hx) - 2, Math.round(hy) - 1, 5, 3, C.r3); }
     t.rect(784, 476, 26, 16, (Math.floor(temps * 6) & 1) ? C.r3 : C.j2);
-    // les néons du plafond
-    const k1 = gresille(temps, 4), k2 = gresille(temps, 13);
-    for (let x = 0; x < 740; x += 2) { t.rect(x, 8, 2, 3, k1 > .5 ? C.p2 : C.p1); t.rect(x, 16, 2, 3, k2 > .5 ? C.c2 : C.c1); }
-    if (k1 > .5) for (let x = 40; x < 740; x += 80) halo(t, x, 10, 40, C.p2, .1);
-    if (k2 > .5) for (let x = 0; x < 740; x += 80) halo(t, x, 18, 40, C.c2, .1);
     // les îlots du milieu (bornes vues de face, petites)
     for (const [cx, cy] of ILOTS) {
       borne(t, cx - 40, cy - 104, 38, 104, C.p2); borne(t, cx + 2, cy - 104, 38, 104, C.c2);
@@ -204,7 +258,6 @@ export function creer() {
       texte(t, 'HI-SCORE 999999', ex + 22, ey + 16, C.r3, 1);
       halo(t, ex + ew / 2, ey + eh / 2, 120, C.j2, .1);
     }
-    texteNeon(t, 'PLAYER 2', 770, 286, N_ROSE, 2, gresille(temps, 21));
     halo(t, 840, SOL + 60, 120, C.u5, .12, 2);
     return t;
   }
