@@ -178,7 +178,7 @@ const pied = j => j.y + 48;
 // une bande au sol (rectangle, coordonnées du sol) qui frappe après un délai
 function bande($, x0, y0, x1, y1, delai, degats, coul, texte = '') {
   const t0 = M.temps;
-  const p = ajouterProp({ x: (x0 + x1) / 2, y: y1 - 48, brut: true, sol: true, dessiner(g, pp, t) {
+  const p = ajouterProp({ x: (x0 + x1) / 2, y: y1 - 48, brut: true, sol: true, zone: [x0, y0, x1, y1], dessiner(g, pp, t) {
     const k = Math.min(1, (M.temps - t0) / delai);
     g.save(); g.globalAlpha = .12 + .3 * k + (k > .8 ? Math.sin(t * 40) * .08 : 0); g.fillStyle = coul;
     g.fillRect(x0, y0, x1 - x0, y1 - y0);
@@ -1031,10 +1031,17 @@ async function coque($) {
 }
 
 // ---- SALLE 12 : LE PONT — DARK GANONDARA NOIRE -----------------------------------------------------
+// le point de reprise du capitaine : un groupe qui tombe pendant sa forme ultime la reprend
+// directement (sinon il refaisait les quatre phases depuis le début)
+let REPRISE_CAP = false;
 async function pont_capitaine($) {
   const S = SALLES.pont_capitaine;
   const E = ETAT(DPC); E.phase = 'normal';
-  const { lu, e } = await arriver($, S, 'dark_ganondara', 'DARK GANONDARA NOIRE', 2300, [
+  const direct = !!REPRISE_CAP && performance.now() - REPRISE_CAP < 600000;   // dix minutes : pas pour une partie reprise plus tard
+  const { lu, e } = await arriver($, S, 'dark_ganondara', 'DARK GANONDARA NOIRE', 2300, direct ? [
+    N('Le pont penche. Le trou noir respire au milieu du plancher. Le capitaine se relève encore.'),
+    D('ganon', 'Encore vous ? (il rit) Alors on reprend. Là où je vous ai noyés.'),
+  ] : [
     N('Le pont. Une baie vitrée sur toutes les étoiles, une barre de gouvernail haute comme une porte, un trône face au vide. Le capitaine est debout devant la baie. Une cape noire jusqu\'au sol, une crinière noire jusqu\'aux genoux, un tricorne à plume violette. Il ne se retourne pas.'),
     D('ganon', 'Huit têtes. Vous en avez coupé sept. (il se retourne : un visage vert, une barbe noire, une bouche où il manque des dents, un œil rouge qui tourne) L\'Hydre en a encore une. La plus grosse.'),
     D('ganon', 'Je sers Kael Umbra depuis le premier jour. Avant les fusions. Avant les mondes recousus. (il caresse son crochet) Et le jour où il tombera… c\'est moi qui m\'assiérai à sa place. Pas vous. Pas elle.'),
@@ -1085,6 +1092,7 @@ async function pont_capitaine($) {
     { const dx = e.x - q.x, dy = e.y - q.y, n = Math.hypot(dx, dy) || 1; q.recul = { x: dx / n * 900, y: dy / n * 500 }; if (q.distant) q.reculNet = { n: ((q.reculNet && q.reculNet.n) || 0) + 1, x: q.recul.x, y: q.recul.y }; }
     danger($, e.x + e.face * 60, pied(e), 80, .7, 14, '#ff3a3a', 'TCHAK !');
   };
+  const lames = [];
   e.cd = 1.4; e.phase = 1; susano.t = 0;
   e.ia = (e, dt) => {
     majTrou(dt);
@@ -1120,6 +1128,7 @@ async function pont_capitaine($) {
       else { e.cd = 1.4; etrangler(q); }
     }
   };
+  if (!direct) {
   // PHASE 1 → 2
   await $(quand(() => { barre(e, 'DARK GANONDARA NOIRE', susano.t > 0 ? 'SUSANO NOIR' : 'LE CAPITAINE'); return e.vie <= e.vieMax * .7; }));
   phaseBoss(e, 'LA FORCE !');
@@ -1195,8 +1204,95 @@ async function pont_capitaine($) {
   objectif('La station coule ! Abats le capitaine !');
   e.plancher = e.vieMax * .03;
   await $(quand(() => { barre(e, 'DARK GANONDARA NOIRE', 'LE NAUFRAGE'); return e.vie <= e.vieMax * .03; }));
-  retirer(halo); retirer(trouProp); trou = null;
-  defaiteBoss(e, 'DARK GANONDARA NOIRE');
+  }
+  // ---- LA FORME ULTIME : la vie à zéro, il se relève, transformé, avec toute sa vie ----
+  e.ia = () => { majTrou(1 / 60); }; e.dep = { x: 0, y: 0 }; e.invuln = true; nettoyer(); trou = null; for (const l of lames) if (l.p) l.p.mort = true; lames.length = 0;
+  if (!direct) { defaiteBoss(e, 'DARK GANONDARA NOIRE'); await $(attendre(1400)); }
+  cine(true); cadrePerso(e, 1.5, .9);
+  if (direct) await $(parler([N('Les ténèbres remontent du trou et l\'enveloppent à nouveau.')]));
+  else await $(parler([
+    N('Le capitaine tombe. Le pont se tait. Puis, dans le trou noir du plancher, quelque chose respire.'),
+    D('ganon', '(la voix vient de partout) Vous croyiez… que l\'Hydre n\'avait que huit têtes ?'),
+    N('Les ténèbres remontent du trou et l\'enveloppent. Le Susano se referme sur lui comme une armure, ses défenses de bête percent la barbe, deux sabres rouges s\'allument de chaque côté. Une main tient un tourbillon noir, l\'autre une bulle qui craque comme du verre.', { fx: 'choc' }),
+  ]));
+  ralenti(.25, 1400);
+  M.flash = 1; M.flashCouleur = '#8a3ad0'; M.secousse = 34; son('sixpaths');
+  const ult = dessin('dark_ganondara_ultime');
+  if (ult.ck) { e.ck = ult.ck; e.hd = null; e.taille = 1; } else e.taille = 1.9;   // le dessin géant s'il est prêt, sinon l'ancien agrandi
+  e.rayon = 84; e.vie = e.vieMax; e.nom = 'GANONDARA SUPRÊME'; e.nomCine = 'GANONDARA SUPRÊME'; e.plancher = null;
+  await $(impact('GANONDARA SUPRÊME', '#ff3a3a'));
+  cadre(null); cine(false);
+  objectif('Sa forme ultime ! Abats-le une bonne fois pour toutes !');
+  REPRISE_CAP = performance.now(); if (!direct) toast('✔ Point de reprise', '#5df08a');
+  toast('Il a toute sa vie. Esquivez ses coups larges, frappez à plusieurs !', '#ff3a3a');
+  E.phase = 'naufrage';
+  e.phase = 4; e.invuln = false; e.cd = 1.2; e.tic = M.temps + 18;
+  e.ia = (e, dt) => {
+    majTrou(dt);
+    // les deux sabres de Vador tournent autour de lui
+    for (let k = lames.length - 1; k >= 0; k--) if (!lames[k].p || lames[k].p.mort) lames.splice(k, 1);
+    for (const l of lames) { l.a += l.va * dt; l.p.x = e.x + Math.cos(l.a) * l.r; l.p.y = e.y - 30 + Math.sin(l.a) * l.r * .55; l.p.vie = 1; l.p.vx = 0; l.p.vy = 0; }
+    if (lames.length && M.temps > lames.fin) { for (const l of lames) if (l.p) l.p.mort = true; lames.length = 0; }
+    if (!M.controle || e.stun > 0) return;
+    const q = cibleProche(e); if (!q) return;
+    const dx = q.x - e.x, dy = q.y - e.y, n = Math.hypot(dx, dy) || 1, rage = e.vie < e.vieMax * .5;
+    e.face = dx >= 0 ? 1 : -1;
+    e.dep = n > 170 ? { x: dx / n * 95, y: dy / n * 70 } : { x: 0, y: 0 };
+    // LE TIC-TAC : le crocodile du crochet traverse le pont, sur la ligne de chacun
+    if (M.temps > e.tic) {
+      e.tic = M.temps + (rage ? 13 : 18);
+      texteFlottant(480, 150, 'TIC… TAC… LE CROCODILE !', '#5a8a3a', 24, { pop: 1.6 });
+      const lignes = [...new Set(vivants().map(j => Math.round(pied(j) / 60) * 60))].slice(0, 4);
+      for (const y of lignes) rayon($, y, 34, 1.5, 18, '#5a8a3a', 'CROC !');
+      return;
+    }
+    e.cd -= dt * (rage ? 1.3 : 1);
+    if (e.cd > 0) return;
+    const r = Math.random(), b = M.salle.bornes;
+    if (r < .2) {
+      // SUSANO PARFAIT : l'épée géante coupe une moitié du pont
+      e.cd = 2; e.forceFr = 'throw'; e.throwPoseT = .6;
+      texteFlottant(e.x, e.y - 170, 'SUSANO PARFAIT !', '#8a3ad0', 22, { pop: 1.6 });
+      // une large tranche verticale sur la cible (essai à sept : la moitié du pont en 1,1 s, personne n'en sortait)
+      const x0 = Math.max(b[0] - 40, q.x - 150), x1 = Math.min(b[2] + 40, q.x + 150);
+      bande($, x0, b[1] + 48, x1, b[3] + 48, 1.35, 20, '#8a3ad0', 'TRANCHÉ !');
+    } else if (r < .38 && !lames.length) {
+      // LES SABRES DE VADOR : deux lames rouges qui tournent autour de lui
+      e.cd = 1.6; son('dash');
+      texteFlottant(e.x, e.y - 170, 'VVVRMMM…', '#ff3a3a', 20);
+      for (let k = 0; k < (rage ? 3 : 2); k++) lames.push({ a: k * Math.PI * 2 / (rage ? 3 : 2), va: rage ? 3.4 : 2.6, r: 150, p: tirEnnemi({ x: e.x, y: e.y, vx: 0, vy: 0, degats: 12, r: 16, vie: 1, couleur: '#ff3a3a', forme: 'lame', indestructible: true }) });
+      for (const l of lames) if (l.p) l.p.ancre = e;
+      lames.fin = M.temps + 6;
+    } else if (r < .55) {
+      // LA BÊTE : deux charges de sanglier à la suite
+      e.cd = 2.4; texteFlottant(e.x, e.y - 170, 'GRAAAAH !', '#5a8a3a', 24); son('dash');
+      const charge = (cible, delai) => $(attendre(delai)).then(() => {
+        if (e.mort || e.phase !== 4) return;
+        bande($, Math.min(e.x, cible.x) - 60, pied(cible) - 40, Math.max(e.x, cible.x) + 60, pied(cible) + 40, .7, 20, '#5a8a3a', 'CHARGE !');
+        return $(attendre(700)).then(() => { e.x = Math.max(b[0], Math.min(b[2], cible.x)); e.y = cible.y; M.secousse = 16; });
+      }).catch(() => { });
+      charge(q, 0); const q2 = auHasard(); if (q2) charge(q2, 1500);
+    } else if (r < .72) {
+      // LE SÉISME (le pirate des ténèbres) : l'air se fissure, trois ondes balaient le pont
+      e.cd = 2.2; M.secousse = 22; son('bigbounce');
+      texteFlottant(e.x, e.y - 170, 'GURA GURA !', '#e8e0ff', 24, { pop: 1.8 });
+      const ys = [b[1] + 70, (b[1] + b[3]) / 2 + 48, b[3] + 20];
+      ys.forEach((y, k) => $(attendre(450 * k)).then(() => rayon($, y, 30, 1, 15, '#e8e0ff', 'CRAC !')).catch(() => { }));
+    } else if (r < .85 && !trou) {
+      // LES TÉNÈBRES : un trou noir sous les pieds du plus éloigné
+      e.cd = 2; const loin = vivants().sort((a, c) => Math.hypot(c.x - e.x, c.y - e.y) - Math.hypot(a.x - e.x, a.y - e.y))[0] || q;
+      ouvrirTrou(loin.x, loin.y, 5);
+    } else {
+      // les astéroïdes : un sur chacun
+      e.cd = 1.4;
+      for (const j of vivants()) danger($, j.x, pied(j), 62, 1.2, 14, '#c86a2a', 'ASTÉROÏDE !');
+    }
+  };
+  e.plancher = e.vieMax * .03;
+  await $(quand(() => { barre(e, 'GANONDARA SUPRÊME', e.vie < e.vieMax * .5 ? 'LA RAGE' : 'FORME ULTIME'); return e.vie <= e.vieMax * .03; }));
+  for (const l of lames) if (l.p) l.p.mort = true; lames.length = 0;
+  retirer(halo); retirer(trouProp); trou = null; REPRISE_CAP = false;
+  defaiteBoss(e, 'GANONDARA SUPRÊME');
   e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.invuln = true; e.taille = 1; nettoyer(); figer(lu); barreBoss(null); M.boss = null;
   cine(true);
   cadrePerso(e, 1.7, .8);

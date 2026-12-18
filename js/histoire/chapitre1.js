@@ -1155,6 +1155,7 @@ async function bureau($) {
   logoUmbra(860, 170, .7, .5);
   const VIE = 900;
   const neegy = ajouterEnnemi({ type: 'boss', boss: true, x: 480, y: 270, hd: hdDe(APPARENCES.neegy), face: -1, vie: VIE, entree: false, lourd: true, rayon: 36, nom: 'NEEGY' });
+  const kVie = neegy.vieMax / VIE;
   neegy.ia = () => { };
   neegy.invuln = true;
   cine(true);
@@ -1215,7 +1216,7 @@ async function bureau($) {
   neegy.fx = 'halo';          // le halo lumineux qui flotte derrière eux
   await $(attendre(900));
   await $(parler([L('fusion', 'Je suis bien plus fort qu\'à notre dernière rencontre. J\'ai survécu, et tu ne la retrouveras pas : tu la cherches au mauvais endroit.')]));
-  neegy.vieMax = VIE * .7; neegy.vie = neegy.vieMax; neegy.invuln = false;
+  neegy.vieMax = VIE * .7 * kVie; neegy.vie = neegy.vieMax; neegy.invuln = false;   // kVie : le bonus du groupe et de la difficulté
   cine(false);
   objectif('Bats la fusion — ton ultime est prêt quand la jauge brille');
   for (const q of M.joueurs) q.ulti = Math.max(q.ulti, 70);

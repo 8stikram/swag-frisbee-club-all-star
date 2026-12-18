@@ -182,8 +182,9 @@ export function ajouterProp(o) { M.props.push(o); return o; }
 // 'boss' (un comportement fourni : o.ia)
 export function ajouterEnnemi(o) {
   const base = TYPES[o.type] || {};
-  // à plusieurs, les ennemis sont PLUS FORTS (pas plus nombreux) : +50 % de vie par joueur en plus
-  const groupe = 1 + .5 * Math.max(0, M.joueurs.length - 1);
+  // à plusieurs, les ennemis sont PLUS FORTS (pas plus nombreux) : +50 % de vie par joueur en plus.
+  // Les boss : +85 % (essai à sept : avec +50 %, un boss tombait en 20 à 35 s, sans moment fort)
+  const groupe = 1 + (o.boss || o.type === 'boss' ? .85 : .5) * Math.max(0, M.joueurs.length - 1);
   const vie = (o.vie || base.vie || 30) * M.difficulte.vie * (1 + .045 * Math.max(0, M.niveau - 10)) * groupe;
   const e = pantin({
     side: 2, face: -1, ...base, ...o, vie, vieMax: vie, ennemi: true, etat: 'approche', t: 0, cd: rand(.4, 1.2),
