@@ -29,7 +29,7 @@ import { propDessine, logoUmbra, donner } from './chapitre1.js';
 import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD, hdDe as hdPerso } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
-import { cadre, cadrePerso, impact, ralenti } from './cinema.js';
+import { cadre, cadrePerso, impact, ralenti, defaiteBoss, phaseBoss } from './cinema.js';
 import { BLOCS } from './decors-hd/oublie.js';
 import * as DD from './decors-hd/decharge.js';
 import * as DA from './decors-hd/arcade.js';
@@ -120,8 +120,8 @@ const GENS = {
 };
 const memo = new Map();
 const G_ = k => { if (!memo.has(k)) memo.set(k, GENS[k]()); return memo.get(k); };
-const D = (k, texte) => L(G_(k), texte);
-const N = texte => L(null, texte);
+const D = (k, texte, plus) => L(G_(k), texte, plus);
+const N = (texte, plus) => L(null, texte, plus);
 
 // ---- PROJECTILES ---------------------------------------------------------------------------------
 Object.assign(FORMES_PROJ, {
@@ -554,14 +554,14 @@ async function ville_toon($) {
     N('La bobine se dévide toute seule. Le film monte dans l\'air et se projette sur la façade du cinéma. Il n\'y a pas de son. Juste le cliquetis.'),
     D('film', '(à l\'image) Un salon. Une borne de palets dans un coin. Une petite fille aux cheveux d\'argent qui rit. Et un homme, très grand, qui la porte sur ses épaules.'),
     D('film', '(à l\'image) L\'homme se retourne vers la caméra. Les mêmes cheveux d\'argent. Le même regard calme. Il dit quelque chose. On lit sur ses lèvres : « Lumi. »'),
-    D('luminae', '(très bas) …C\'est moi. La petite fille, c\'est moi.'),
+    D('luminae', '(très bas) …C\'est moi. La petite fille, c\'est moi.', { fx: 'coeur' }),
     D('kael', '(à l\'image, il pose une pièce dans la petite main) « Garde-la. Un jour, je te recoudrai un monde entier. Rien que pour toi. »'),
     N('Luminae ouvre la main. La pièce est là. La même. Elle ne l\'a jamais quittée.'),
-    D('luminae', 'Cheveux d\'argent. Une seule aile. La silhouette du casino. (elle se tourne vers le héros) C\'est lui. Kael Umbra. C\'est… mon père.'),
+    D('luminae', 'Cheveux d\'argent. Une seule aile. La silhouette du casino. (elle se tourne vers le héros) C\'est lui. Kael Umbra. C\'est… mon père.', { fx: 'revel' }),
   ]));
   M.flash = .5; M.flashCouleur = '#3a0a4a'; son('sixpaths');
   await $(parler([
-    D('mata', '(la radio grésille) …Vous m\'entendez ? J\'ai tout vu, la bobine émet sur toutes les fréquences. La fille du patron d\'Umbra. À bord. Depuis le début.'),
+    D('mata', '(la radio grésille) …Vous m\'entendez ? J\'ai tout vu, la bobine émet sur toutes les fréquences. La fille du patron d\'Umbra. À bord. Depuis le début.', { fx: 'choc' }),
     L('neegy', '(à la radio, derrière Mata) Ce n\'est pas sa faute. …Si ?'),
     D('jingle', '(à la radio) Silence. Laissez-la parler.'),
     D('luminae', 'Je ne savais pas. Je le jure. Je ne me souvenais que des cheveux, et de la main. (elle serre la pièce) Si vous voulez que je descende du vaisseau… je comprendrai.'),
@@ -760,6 +760,7 @@ async function ecran($) {
     }
   };
   await $(quand(() => { bar('PALETS'); return pk.vie <= pk.vieMax * .66; }));
+  phaseBoss(pk, 'CHANGEMENT DE JEU !');
   BL.vivante = false; retirer(pb);
   // TRANSITION
   pk.ia = () => { }; pk.dep = { x: 0, y: 0 }; nettoyer(); figer(lu); barreBoss(null);
@@ -792,6 +793,7 @@ async function ecran($) {
   };
   pk.plancher = pk.vieMax * .33;
   await $(quand(() => { bar('BRIQUES'); return pk.vie <= pk.vieMax * .33; }));
+  phaseBoss(pk, 'DERNIER NIVEAU !');
   pk.ia = () => { }; pk.dep = { x: 0, y: 0 }; pk.invuln = true; nettoyer(); figer(lu); barreBoss(null);
   cine(true);
   cadrePerso(pk, 1.6, .8);
@@ -845,6 +847,7 @@ async function ecran($) {
   rodeurs().catch(() => { });
   pk.plancher = pk.vieMax * .05;
   await $(quand(() => { bar(bleuT > 0 ? 'BLEU !' : 'LABYRINTHE'); return pk.vie <= pk.vieMax * .05; }));
+  defaiteBoss(pk, 'PAC-MICKELIX');
   // BATTU
   pk.ia = () => { }; pk.dep = { x: 0, y: 0 }; pk.invuln = true; pk.forceFr = null; nettoyer(); figer(lu); barreBoss(null); M.boss = null;
   retirer(halo); for (const p of pastilles) retirer(p);
@@ -876,7 +879,7 @@ async function fin($, entrerVaisseau) {
   cadre(480, 380, 1.5, .6);
   await $(parler([
     N('Forgotten World se calme. Les coutures ne luisent plus. Bouh flotte au-dessus de la décharge, une pastille dans les mains.'),
-    D('luminae', 'Je garde la bobine. (elle la serre contre elle) Pas pour lui. Pour la petite fille.'),
+    D('luminae', 'Je garde la bobine. (elle la serre contre elle) Pas pour lui. Pour la petite fille.', { fx: 'coeur' }),
     L('heros', 'La station. L\'Hydre. On y va ?'),
     D('luminae', 'On y va. Et cette fois, c\'est moi qui pilote.'),
   ]));

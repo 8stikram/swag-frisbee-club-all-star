@@ -28,7 +28,7 @@ import { DESSINS_PROPS, propDessine, logoUmbra } from './chapitre1.js';
 import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD, hdDe as hdPerso } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
-import { cadre, cadrePerso, impact, ralenti } from './cinema.js';
+import { cadre, cadrePerso, impact, ralenti, defaiteBoss, phaseBoss } from './cinema.js';
 import { debloquerPouvoir } from './pouvoirs.js';
 import * as DA from './decors-hd/accueil.js';
 import * as DR from './decors-hd/arene.js';
@@ -106,8 +106,8 @@ const GENS = {
 };
 const memo = new Map();
 const G_ = k => { if (!memo.has(k)) memo.set(k, GENS[k]()); return memo.get(k); };
-const D = (k, texte) => L(G_(k), texte);
-const N = texte => L(null, texte);
+const D = (k, texte, plus) => L(G_(k), texte, plus);
+const N = (texte, plus) => L(null, texte, plus);
 
 // ---- PROJECTILES ET ACCESSOIRES ----------------------------------------------------------------
 Object.assign(FORMES_PROJ, {
@@ -522,10 +522,12 @@ async function accueil($) {
   groupe($, { j: 2, h: 2 }, bords).catch(() => { });
   li.plancher = li.vieMax * .5;
   await $(quand(() => { barre(); return li.vie <= li.vieMax * .5; }));
+  phaseBoss(li, 'IL ENRAGE !');
   toast('Le lion enrage !', '#ff2a4a');
   groupe($, { r: 2, b: 1 }, bords).catch(() => { });
   li.plancher = li.vieMax * .05;
   await $(quand(() => { barre(); return li.vie <= li.vieMax * .05; }));
+  defaiteBoss(li, 'LE LION MÉCANIQUE');
   // Flo lui dessine une moustache : le lion devient surfeur
   li.invuln = true; li.ia = () => { }; li.dep = { x: 0, y: 0 }; li.ruee = null; li.charging = false; li.forceFr = null;
   nettoyer(); figer(bande);
@@ -589,7 +591,7 @@ async function arene($) {
   await $(impact('KYUBI-SMASHER !', '#ff7a1a'));
   await $(parler([
     N('Un renard à neuf queues. En métal. Avec des bras de cyborg, une colonne vertébrale chromée et un rire de PDG.'),
-    D('kyubi', 'ENFIN. UN CORPS. NEUF QUEUES. ZÉRO PITIÉ.'),
+    D('kyubi', 'ENFIN. UN CORPS. NEUF QUEUES. ZÉRO PITIÉ.', { fx: 'choc' }),
     D('noe', 'Kyubi, au pied ! …Au pied ? Il m\'écoute pas.'),
     D('kyubi', 'JE N\'ÉCOUTE PERSONNE. JE SUIS UNE FUSION. JE SUIS UN PRODUIT FINI.'),
   ]));
@@ -621,11 +623,13 @@ async function arene($) {
   groupe($, { r: 2, h: 2 }, bords).catch(() => { });
   ky.plancher = ky.vieMax * .5;
   await $(quand(() => { barre(); return ky.vie <= ky.vieMax * .5; }));
+  phaseBoss(ky, 'SURCHAUFFE !');
   M.flash = .6; M.flashCouleur = '#ff7a1a'; M.secousse = 16;
   toast('KYUBI-SMASHER : « SURCHAUFFE ! » La moitié de l\'arène s\'effondre !', '#ff7a1a');
   groupe($, { r: 2, b: 2, h: 2 }, bords).catch(() => { });
   ky.plancher = ky.vieMax * .05;
   await $(quand(() => { barre(); return ky.vie <= ky.vieMax * .05; }));
+  defaiteBoss(ky, 'KYUBI-SMASHER');
   // la demande en mariage
   ky.invuln = true; ky.ia = () => { }; ky.dep = { x: 0, y: 0 }; ky.ruee = null; ky.charging = false; ky.forceFr = null;
   nettoyer(); figer(bande);
@@ -633,8 +637,8 @@ async function arene($) {
   cadrePerso(ky, 1.8, .9);
   await $(parler([
     N('Kyubi-Smasher fume de partout. Flo s\'avance au milieu de l\'arène, pose un genou à terre, et lève une bague invisible.'),
-    D('flo', 'Kyubi. Je sais pas qui t\'es. Je sais pas ce que t\'es. Mais veux-tu… m\'épouser ?'),
-    D('kyubi', '…QUOI ?'),
+    D('flo', 'Kyubi. Je sais pas qui t\'es. Je sais pas ce que t\'es. Mais veux-tu… m\'épouser ?', { fx: 'coeur' }),
+    D('kyubi', '…QUOI ?', { fx: 'zoom' }),
     D('flo', 'Avant que tu répondes, je dois te dire un truc. Je pourrai jamais te donner de renardeaux.'),
     N('Un long silence. Puis Kyubi-Smasher se met à pleurer. De l\'huile de moteur. Beaucoup d\'huile de moteur.'),
     D('kyubi', 'MOI NON PLUS… ILS M\'ONT FUSIONNÉ… JE NE SUIS QU\'UN PROTOTYPE… (sanglot métallique) JE ME RENDS.'),
@@ -829,7 +833,7 @@ async function slalom($) {
     D('roi', '(il retire ses lunettes) …Respect. Tu glisses comme un vrai Lillois. La cabine est à toi.'),
     D('massine', '(il enlève ses rollers et te les tend) Tiens. Garde-les. Avec ça, tu vas aussi vite que l\'algorithme de Mata.'),
     D('bassem', 'Le signal. Il remonte de la cabine jusqu\'au ciel. Jusqu\'au beffroi de Bergues. Le hibou est là-haut.'),
-    D('noe', 'Un hibou ? Le chef de tout ça, c\'est un HIBOU ?'),
+    D('noe', 'Un hibou ? Le chef de tout ça, c\'est un HIBOU ?', { fx: 'zoom' }),
     D('mata', 'Une chouette. Verte. Elle s\'appelle Duolinguo. Elle vient de m\'envoyer : « Ces rappels ne semblent pas fonctionner. On va arrêter de vous en envoyer. » …C\'est une menace.'),
   ]));
   await $(debloquerPouvoir('rollers'));
@@ -928,6 +932,7 @@ async function ciel($) {
   objectif('Bats Duolinguo !');
   du.plancher = du.vieMax * .05;
   await $(quand(() => { barreBoss('DUOLINGUO', Math.max(0, du.vie / du.vieMax)); return du.vie <= du.vieMax * .05; }));
+  defaiteBoss(du, 'DUOLINGUO');
   // Noé : le Susano de fricadelles
   du.invuln = true; du.ia = () => { }; du.dep = { x: 0, y: 0 };
   nettoyer(); figer(bande);
@@ -945,7 +950,7 @@ async function ciel($) {
   finir(du); M.boss = null;
   await $(parler([
     N('Une seule frappe. La chouette explose en plumes vertes et en petits cœurs de récompense. Il pleut des « Bravo ! » pendant une minute entière.'),
-    D('noe', '(sa voix est différente, très calme) …Je sais ce que je suis, maintenant. Le Gardien. Le Gardien Éternel de la Fricadelle.'),
+    D('noe', '(sa voix est différente, très calme) …Je sais ce que je suis, maintenant. Le Gardien. Le Gardien Éternel de la Fricadelle.', { fx: 'revel' }),
     L('heros', 'Attends. On en a déjà croisé un, de Gardien Éternel. Là-haut, sur ce beffroi. Il parlait ch\'ti.'),
     D('noe', 'Alors un jour, je parlerai ch\'ti. (il sourit) Le temps, c\'est une boucle, biloute. …Tiens, ça commence déjà.'),
   ]));

@@ -49,6 +49,12 @@ export const CARTONS = {
   'LE PÈRE NOËL': { sous: 'Patron du Pôle. Les lutins le détestent.', c: '#e5384f' },
   'YUKI': { sous: 'Chien maudit. Un humain dort dedans.', c: '#9fe8ff' },
   'JINGLE BELLS': { sous: 'Chevalier de Noël. Enchaîné au Croupier.', c: '#ffd83a' },
+  'LE LION MÉCANIQUE': { sous: 'Robot de foire. Rugit en Bluetooth.', c: '#f0b020' },
+  'KYUBI-SMASHER': { sous: 'Neuf queues. Un bras chromé. Zéro pitié.', c: '#ff5a1a' },
+  'DUOLINGUO': { sous: 'Tu as oublié ta leçon. Lui, il n\'oublie rien.', c: '#58cc02' },
+  'LE PHYSIONOMISTE': { sous: 'Pas de baskets. Pas de héros. Pas ce soir.', c: '#c42a40' },
+  'MIKRATOS': { sous: 'Une idole. Un dieu de la guerre. Les deux à la fois.', c: '#22d4c4' },
+  'PAC-MICKELIX': { sous: 'Vieux cartoon. Vieille borne. Faim éternelle.', c: '#f2eee0' },
 };
 // La signature de chaque boss à son entrée et à sa mort : son cri, sa dernière phrase,
 // sa matière (ce qui gicle autour de lui).
@@ -72,6 +78,12 @@ const SIGNES = {
   'LE PÈRE NOËL': { geste: 'gonfle', cri: 'HO HO… AU BOULOT !', mort: 'Pas de cadeau… cette année…', mat: '#e5384f' },
   'YUKI': { geste: 'cabre', cri: 'WOUAAAF !', mort: '…merci… (une voix d\'homme)', mat: '#9fe8ff' },
   'JINGLE BELLS': { geste: 'calme', cri: 'DING. DONG.', mort: 'La chaîne… est cassée…', mat: '#ffd83a' },
+  'LE LION MÉCANIQUE': { geste: 'cabre', cri: 'GRRR… BZZT !', mort: 'Batterie… faible…', mat: '#f0b020' },
+  'KYUBI-SMASHER': { geste: 'pietine', cri: 'NEUF QUEUES. ZÉRO PITIÉ.', mort: 'Je ne suis… qu\'un prototype…', mat: '#ff5a1a' },
+  'DUOLINGUO': { geste: 'calme', cri: 'C\'EST L\'HEURE DE TA LEÇON !', mort: 'Notifications… désactivées…', mat: '#58cc02' },
+  'LE PHYSIONOMISTE': { geste: 'gonfle', cri: 'PAS CE SOIR !', mort: 'Bon… entrez…', mat: '#c42a40' },
+  'MIKRATOS': { geste: 'charge', cri: 'POUR LA SCÈNE ! POUR SPARTE !', mort: '…enfin… le silence…', mat: '#22d4c4' },
+  'PAC-MICKELIX': { geste: 'ricane', cri: 'WAKA WAKA… HA HA HA !', mort: 'Game… over…', mat: '#f2eee0' },
 };
 // Le moment où chaque geste « frappe » (en secondes), et ce qui arrive à cet instant
 const TEMPS_GESTE = { pietine: .45, salut: .55, surgit: .8, gonfle: .7, bonds: 1.0, charge: .9, cabre: .5, calme: .8, ricane: .4, tourne: .9 };
@@ -95,6 +107,7 @@ function bossNomme(nom) {
 const dejaVus = new Set();
 let salleVue = null;
 export function cartonAuto(nom) {
+  nom = String(nom).split(' · ')[0];
   const id = M.salle && M.salle.id;
   if (salleVue !== id) { salleVue = id; dejaVus.clear(); }
   if (!CARTONS[nom] || dejaVus.has(nom)) return;
@@ -153,6 +166,25 @@ CINE_HOOKS.mortBoss = e => {
   if (sg.mort) setTimeout(() => texteFlottant(e.x, e.y - 190, sg.mort, '#ffffff', 18, { vx: 0, pop: 1.4, vie: 2.2 }), 500);
   setTimeout(() => { r.classList.remove('cineBoss'); if (M.cam.plan === plan) M.cam.plan = avant && avant.p !== e ? avant : null; }, 2600);
 };
+
+// Un boss battu sans mourir (il se rend, il parle) : le même coup final au ralenti
+export function defaiteBoss(e, nom) {
+  if (!e) return;
+  if (nom) e.nomCine = nom;
+  texteFlottant(e.x, e.y - 140, 'K.O. !!', '#ffd83a', 34, { vx: 0, pop: 2.2, vie: 1.6 });
+  M.gel = Math.max(M.gel || 0, .3); M.secousse = Math.max(M.secousse || 0, 16);
+  sfx('goal');
+  CINE_HOOKS.mortBoss(e);
+}
+// Un boss change de phase : flash à sa couleur, ralenti court, l'image tremble
+export function phaseBoss(e, texte = 'PHASE 2 !') {
+  if (!e) return;
+  const sg = signe(String(e.nomCine || e.nom || '').toUpperCase());
+  ralenti(.3, 700); M.flash = Math.max(M.flash, .6); M.flashCouleur = sg.mat; M.secousse = Math.max(M.secousse, 14);
+  onde(e.x, e.y - 30, sg.mat, 220, .5); onde(e.x, e.y - 30, '#ffffff', 130, .4);
+  texteFlottant(e.x, e.y - 160, texte, sg.mat, 26, { vx: 0, pop: 2, vie: 1.3 });
+  sfx('sixpaths');
+}
 
 // ---- La fin d'un chapitre : le tampon « TERMINÉ » et ce qui vient ensuite ---------------
 export async function carteFin(n) {

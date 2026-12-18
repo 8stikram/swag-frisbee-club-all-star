@@ -32,7 +32,7 @@ import { appelerBande, lacher, figer } from './chapitre6.js';
 import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD, hdDe as hdPerso } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
-import { cadre, cadrePerso, impact, ralenti } from './cinema.js';
+import { cadre, cadrePerso, impact, ralenti, defaiteBoss, phaseBoss } from './cinema.js';
 import { debloquerPouvoir } from './pouvoirs.js';
 import { jouerTable, tableAuHasard, NOMS_JEUX } from './casino-jeux.js';
 import * as DL from './decors-hd/lobby.js';
@@ -98,8 +98,8 @@ const GENS = {
 };
 const memo = new Map();
 const G_ = k => { if (!memo.has(k)) memo.set(k, GENS[k]()); return memo.get(k); };
-const D = (k, texte) => L(G_(k), texte);
-const N = texte => L(null, texte);
+const D = (k, texte, plus) => L(G_(k), texte, plus);
+const N = (texte, plus) => L(null, texte, plus);
 
 // ---- PROJECTILES ET ACCESSOIRES ----------------------------------------------------------------
 Object.assign(FORMES_PROJ, {
@@ -339,10 +339,12 @@ async function lobby($) {
   };
   ph.plancher = ph.vieMax * .5;
   await $(quand(() => { barre(); return ph.vie <= ph.vieMax * .5; }));
+  phaseBoss(ph, 'RENFORTS !');
   toast('Le Physionomiste appelle des renforts !', '#c42a40');
   groupe($, { v: 2, c: 1 }, bords).catch(() => { });
   ph.plancher = ph.vieMax * .05;
   await $(quand(() => { barre(); return ph.vie <= ph.vieMax * .05; }));
+  defaiteBoss(ph, 'LE PHYSIONOMISTE');
   // il ne se souvient plus de rien
   ph.invuln = true; ph.ia = () => { }; ph.dep = { x: 0, y: 0 }; ph.ruee = null; ph.charging = false; ph.forceFr = null;
   nettoyer(); figer(bande); barreBoss(null); M.boss = null;
@@ -625,6 +627,7 @@ async function penthouse($) {
   };
   mk.plancher = mk.vieMax * .5;
   await $(quand(() => { barreBoss('MIKRATOS · L\'IDOLE', Math.max(0, mk.vie / mk.vieMax)); return mk.vie <= mk.vieMax * .5; }));
+  phaseBoss(mk, 'LA MUE !');
   // LA MUE : sa vraie forme
   mk.invuln = true; mk.ia = () => { }; mk.dep = { x: 0, y: 0 };
   nettoyer(); figer(bande); barreBoss(null);
@@ -681,6 +684,7 @@ async function penthouse($) {
   };
   mk.plancher = mk.vieMax * .05;
   await $(quand(() => { barreBoss('MIKRATOS · LA RAGE', Math.max(0, mk.vie / mk.vieMax)); return mk.vie <= mk.vieMax * .05; }));
+  defaiteBoss(mk, 'MIKRATOS');
   // BATTU : il parle
   for (const l of mk.lames) l.p.mort = true; mk.lames = [];
   mk.invuln = true; mk.ia = () => { }; mk.dep = { x: 0, y: 0 }; mk.ruee = null; mk.charging = false; mk.forceFr = null;
@@ -693,9 +697,9 @@ async function penthouse($) {
     D('mikratos', '…D\'accord. D\'accord. La maison… a perdu. Une fois. Note-le quelque part, ça n\'arrivera plus.'),
     L('heros', 'La chaîne de Jingle. Qui te l\'a donnée ?'),
     D('mikratos', 'Le même qui m\'a fait. (il rit, sans joie) Un guerrier et une chanteuse. Deux personnes qui n\'avaient RIEN à faire ensemble. Cousues dans le même corps. Parce que ça « fonctionnait ».'),
-    D('mikratos', 'KAEL. Kael Umbra. C\'est lui qui m\'a vendu le casino, et c\'est lui qui m\'a vendu Jingle. Un chevalier surpuissant enchaîné à une dette : la meilleure mise de ma vie.'),
-    D('mikratos', 'Et le chien. Yuki. Tu crois que c\'est un chien maudit ? C\'est un homme. Miguel. Kael l\'a cousu avec son propre chien. Pour voir.'),
-    D('mata', '(très bas) Kael Umbra. Le patron d\'Umbra.'),
+    D('mikratos', 'KAEL. Kael Umbra. C\'est lui qui m\'a vendu le casino, et c\'est lui qui m\'a vendu Jingle. Un chevalier surpuissant enchaîné à une dette : la meilleure mise de ma vie.', { fx: 'revel' }),
+    D('mikratos', 'Et le chien. Yuki. Tu crois que c\'est un chien maudit ? C\'est un homme. Miguel. Kael l\'a cousu avec son propre chien. Pour voir.', { fx: 'revel' }),
+    D('mata', '(très bas) Kael Umbra. Le patron d\'Umbra.', { fx: 'zoom' }),
     D('mikratos', 'Je le déteste. Je déteste chaque note qu\'il m\'a mise dans la gorge. Mais il paie bien. (il hausse les épaules) Et maintenant, je n\'ai plus rien à vendre.'),
   ]));
   // la chaîne casse
