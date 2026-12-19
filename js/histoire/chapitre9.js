@@ -664,6 +664,7 @@ async function cartes($) {
 
 // ---- SALLE 8 : L'ARSENAL — BOMB-USOPRAT ------------------------------------------------------------
 async function arsenal($) {
+  prechargerPerso('monstre_exodia');   // le gros dessin du monstre final (chargé à part)
   const S = SALLES.arsenal;
   const { lu, e } = await arriver($, S, 'bomb_usoprat', 'BOMB-USOPRAT', 1000, [
     N('L\'arsenal. Des caisses de poudre jusqu\'au plafond, des boulets en pyramide, et un grand maigre aux cheveux en flammes perché sur un canon. Un pneu dans le dos. Une visière ronde sur les yeux. Un nez en patate.'),
@@ -814,6 +815,7 @@ function iaMonstre(m, i) {
 let $glob = Promise.resolve();
 let rayonG = () => { };
 async function menagerie($) {
+  prechargerPerso('monstre_exodia');   // le gros dessin du monstre final (chargé à part)
   const S = SALLES.menagerie;
   rayonG = (y, ep, d, deg, c, t, gn, o) => rayon($, y, ep, d, deg, c, t, gn, o);
   const { lu, e } = await arriver($, S, 'kaibagrid_rocketmonster', 'KAIBAGRID ROCKETMONSTER', 1100, [

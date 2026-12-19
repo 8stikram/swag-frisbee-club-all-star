@@ -1298,6 +1298,23 @@ function dessinerPerso(g, p) {
     const m = mainHD(p, Gfaux);
     if (m) try { dessinerDisqueHeros(g, m.x, m.y, 9, disqueDuPerso(p), 0); } catch (e) { }
   }
+  // LA PUCE DE KAEL (lore du ch. 10) : un point violet qui clignote à la tempe de
+  // chaque boss ; à sa mort il clignote vite, puis s'éteint.
+  if (p.ennemi && p.boss && p.puce !== false && !(p.mort && p.mortT > 2.5)) {
+    const H = persoDe(p);
+    if (H) {
+      const k = H.K * (p.taille || 1), f = p.face || 1;
+      const px = p.x - f * H.BW * k * .1, py = p.y + PIEDS - (p.z || 0) - H.BHd * k * .8;   // la tempe, côté nuque
+      const per = p.mort ? .18 : 1.3, on = (M.temps % per) < per * (p.mort ? .5 : .22);
+      if (on) {
+        g.save();
+        g.fillStyle = 'rgba(190,80,255,.3)'; g.beginPath(); g.arc(px, py, 4.5, 0, TAU); g.fill();
+        g.fillStyle = '#d68bff'; g.fillRect(Math.round(px) - 2, Math.round(py) - 2, 4, 4);
+        g.fillStyle = '#ffffff'; g.fillRect(Math.round(px) - 1, Math.round(py) - 1, 2, 2);
+        g.restore();
+      } else { g.fillStyle = '#4a1f66'; g.fillRect(Math.round(px) - 1, Math.round(py) - 1, 3, 3); }
+    }
+  }
   // la barre de vie des ennemis
   if (p.ennemi && !p.mort && !p.boss && p.vie < p.vieMax) {
     const l = 40, k = p.vie / p.vieMax;

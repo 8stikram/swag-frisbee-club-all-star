@@ -15,10 +15,10 @@ export const APPARENCES = {
   // dents de lapin, grande oreille, pull et short, grosses chaussures)
   neegy: { peau: OR, yeux: OR2, cheveux: null, haut: ['pull', OR, OR2], bas: ['short', OR, OR2],
     chaussures: ['neegy', OR, OR2], masque: ['neegy', OR, OR2] },
-  // DON KIRKITO : costard bleu, cheveux plaqués, fusil
-  kirkito: { peau: '#d9a17c', yeux: '#3a2414', cheveux: ['plaque', '#1a1210', null],
+  // DON KIRKITO : costard bleu, coupe courte (photo de réf.), sans lunettes, fusil
+  kirkito: { peau: '#d9a17c', yeux: '#3a2414', cheveux: ['court', '#241610', null],
     haut: ['chemise_cravate', '#f2f2f4', '#c8302a'], veste: ['costume', '#2a4ab0', '#1a2a6a'], bas: ['costume', '#2a4ab0', '#1a2a6a'],
-    chaussures: ['derbies', '#1a1210', '#000000'], lunettes: ['solaires', '#14161c', '#3a2a10'], arme: ['fusil', '#2a2a30', '#6a4a2a'] },
+    chaussures: ['derbies', '#1a1210', '#000000'], arme: ['fusil', '#2a2a30', '#6a4a2a'] },
   // LA FUSION : le costard de Kirkito, la tête dorée de Neegy
   fusion: { peau: OR, yeux: '#ff5340', cheveux: null, haut: ['chemise_cravate', '#f2f2f4', '#ffd83a'], veste: ['costume', '#2a4ab0', '#ffd83a'],
     bas: ['costume', '#2a4ab0', '#1a2a6a'], chaussures: ['derbies', '#1a1210', '#000000'], masque: ['neegy', OR, OR2] },

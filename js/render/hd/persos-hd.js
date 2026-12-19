@@ -21,7 +21,7 @@
 import { DASH_TIME, DASH_GAP, DIVE_TIME, DIVE_WHIFF_DOWN } from '../../core/constants.js';
 import { NARUTO_HD } from './donnees/naruto.js';
 import { JINGLE_HD } from './donnees/jingle.js';
-import { LEON_HD } from './donnees/leon.js';
+import { LEON_OMBRES_C_HD as LEON_HD } from './donnees/leon.js';
 import { GARDIEN_HD } from './donnees/fricadelle.js';
 import { MAMIE_HD } from './donnees/mamie.js';
 import { YUKI_HD } from './donnees/yuki.js';
@@ -32,7 +32,7 @@ import { YOSHI_HD } from './donnees/yoshi.js';
 import { HOLLIS_HD } from './donnees/hollis.js';
 import { FLOWSER_HD } from './donnees/flowser.js';
 import { SORA_HD } from './donnees/sora.js';
-import { LAPIN_HD } from './donnees/lapin.js';
+import { LAPIN_OMBRES_B_HD as LAPIN_HD } from './donnees/lapin.js';
 import { LAPINROI_HD } from './donnees/lapinroi.js';
 // le bestiaire du mode histoire (mockups/etudes/hd_bestiaire.py)
 import { MORDICUS_HD } from './donnees/mordicus.js';
@@ -104,7 +104,7 @@ import { DR_MARIEGGBOULER_C_HD } from './donnees/dr_marieggbouler.js';
 import { TORBJARIO_FELISTEVE_HD } from './donnees/torbjario_felisteve.js';
 import { NAVIRAZE_HD } from './donnees/naviraze.js';
 import { BOMB_USOPRAT_B_HD } from './donnees/bomb_usoprat.js';
-import { DARK_GANONDARA_H_HD } from './donnees/dark_ganondara.js';
+import { DARK_GANONDARA_H_OMBRES_C_HD as DARK_GANONDARA_H_HD } from './donnees/dark_ganondara.js';
 import { RYLO_ZORGETA_D_HD } from './donnees/rylo_zorgeta.js';
 import { KAIBAGRID_ROCKETMONSTER_D_HD } from './donnees/kaibagrid_rocketmonster.js';
 import { MATELOT_SABRE_HD } from './donnees/matelot_sabre.js';
@@ -114,7 +114,6 @@ import { PIKURIFFLEUR_HD } from './donnees/pikuriffleur.js';
 import { MONSTRE_LUCARIO_HD } from './donnees/monstre_lucario.js';
 import { MONSTRE_MEWTWO_HD } from './donnees/monstre_mewtwo.js';
 import { MONSTRE_RAYQUAZA_HD } from './donnees/monstre_rayquaza.js';
-import { MONSTRE_EXODIA_HD } from './donnees/monstre_exodia.js';
 import { FANTOME_ROND_C_HD } from './donnees/fantome_rond_c.js';
 
 // Les trois autres Gardiens du Ch'Nord : le dessin HD de la Fricadelle,
@@ -150,7 +149,7 @@ export const DONNEES = {
   majin_remingo: MAJIN_REMINGO_B_HD, dr_marieggbouler: DR_MARIEGGBOULER_C_HD, torbjario_felisteve: TORBJARIO_FELISTEVE_HD, naviraze: NAVIRAZE_HD, bomb_usoprat: BOMB_USOPRAT_B_HD, dark_ganondara: DARK_GANONDARA_H_HD,
   rylo_zorgeta: RYLO_ZORGETA_D_HD,
   kaibagrid_rocketmonster: KAIBAGRID_ROCKETMONSTER_D_HD,
-  matelot_sabre: MATELOT_SABRE_HD, matelot_canon: MATELOT_CANON_HD, matelot_costaud: MATELOT_COSTAUD_HD, pikuriffleur: PIKURIFFLEUR_HD, monstre_lucario: MONSTRE_LUCARIO_HD, monstre_mewtwo: MONSTRE_MEWTWO_HD, monstre_rayquaza: MONSTRE_RAYQUAZA_HD, monstre_exodia: MONSTRE_EXODIA_HD,
+  matelot_sabre: MATELOT_SABRE_HD, matelot_canon: MATELOT_CANON_HD, matelot_costaud: MATELOT_COSTAUD_HD, pikuriffleur: PIKURIFFLEUR_HD, monstre_lucario: MONSTRE_LUCARIO_HD, monstre_mewtwo: MONSTRE_MEWTWO_HD, monstre_rayquaza: MONSTRE_RAYQUAZA_HD,
 };
 
 const SCALE = 1.6;                 // celui de render.js
@@ -456,6 +455,7 @@ export const tenueEnHD = (ck, tenue) => !tenue || lireNature(ck, tenue) !== 'ten
 // répond null, le dessin arrive une fraction de seconde après.
 const PARESSEUX = {
   dark_ganondara_ultime: () => import('./donnees/dark_ganondara_ultime.js').then(m => m.DARK_GANONDARA_ULTIME_HD),
+  monstre_exodia: () => import('./donnees/monstre_exodia.js').then(m => m.MONSTRE_EXODIA_HD),   // la fusion divine, 2,5 Mo
 };
 const enCharge = new Set();
 export function prechargerPerso(ck) {

@@ -33,6 +33,18 @@
         "C:\\Jeu mata label\\mashup-kh-cs2\\maquettes"
       ],
       "port": 8021
+    },
+    {
+      "name": "splat-ui",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8031",
+        "--directory",
+        "C:\\Jeu mata label\\Splat-blox\\docs"
+      ],
+      "port": 8031
     }
   ]
 }

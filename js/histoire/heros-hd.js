@@ -13,8 +13,8 @@
 //     veste, bas, chaussures, lunettes, masque, bandeau, chapeau, pilosite,
 //     arme: [id…], armure: [[id, c1, c2], …] }
 // ---------------------------------------------------------------------------
-import { HEROS } from './donnees/pieces-heros.js';
-import { LEON_HD } from '../render/hd/donnees/leon.js';
+import { HEROS } from './donnees/pieces-heros.js';   // pièces en version C (mockups/etudes/hd_heros_rc.py)
+import { LEON_OMBRES_C_HD as LEON_HD } from '../render/hd/donnees/leon.js';
 import { creerPerso, poseA } from '../render/hd/persos-hd.js';
 
 const L = 64, H = 80;
@@ -43,6 +43,27 @@ export function tons(base, peau = false) {
   return [hexDe(h - 4, s * .94, l + (1 - l) * .30), base, hexDe(h + 4, Math.min(1, s * 1.03), l * .78),
     hexDe(h + 8, s * .97, l * .60), hexDe(h + 10, s * .88, l * .36)];
 }
+// VERSION C : la rampe de 8 tons d'un emplacement (hd_heros_rc.tons8) : les
+// 5 tons de tons(), puis l'éclat, la base claire, la demi-ombre.
+// le DORÉ (Neegy, la fusion, les robots) devient un vrai métal : reflets
+// spéculaires, ombres brunes (hd_heros_rc.est_dore / tons8_metal)
+const estDore = hex => { const [h, s, l] = hsl(hex); return h >= 36 && h <= 54 && s >= .55 && l >= .42 && l <= .64; };
+function tons8Metal(hex) {
+  const [h, s, l] = hsl(hex);
+  return [hexDe(h + 4, s, l + (1 - l) * .5), hex, hexDe(h - 7, Math.min(1, s * 1.05), l * .74),
+    hexDe(h - 12, s * .95, l * .5), hexDe(h - 16, s * .85, l * .26),
+    hexDe(h + 8, .9, .95), hexDe(h + 2, s, l + (1 - l) * .24), hexDe(h - 4, s, l * .87)];
+}
+export function tons8(base) {
+  if (estDore(base)) return tons8Metal(base);
+  const t = tons(base), [h, s, l] = hsl(base);
+  return t.concat([hexDe(h - 6, s * .82, l + (1 - l) * .56), hexDe(h - 2, s * .97, l + (1 - l) * .14),
+    hexDe(h + 2, Math.min(1, s * 1.02), l * .89)]);
+}
+// les lettres d'un emplacement : a-e puis â á à (couleur 1), f-j puis ê é è (couleur 2)
+const EMPL1 = 'abcdeâáà', EMPL2 = 'fghijêéè';
+// le rang d'un ton dans l'ancienne rampe de 5 (le découpage repère le trait : 4)
+const RANG5 = [0, 1, 2, 3, 4, 0, 1, 2];
 export function melange(a, b, k) {
   const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
   return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join('');
@@ -64,7 +85,10 @@ function palCorps(peau, yeux, cheveux) {
   const t = tons(peau, true), [h, s, l] = hsl(peau);
   const y = tons(yeux);
   return { M: t[0], N: t[1], J: t[2], K: t[3], L: t[4], 4: hexDe(h - 8, Math.min(1, s + .25), l * .82),
-    O: '#ffffff', y: y[0], z: y[1], 0: y[3], 1: '#0a1830', 2: tons(cheveux)[3] };
+    O: '#ffffff', y: y[0], z: y[1], 0: y[3], 1: '#0a1830', 2: tons(cheveux)[3],
+    // une peau dorée : le métal (Neegy, la fusion, les robots)
+    ...(estDore(peau) ? { M: hexDe(h + 6, .92, .9), N: peau, J: hexDe(h - 7, s, l * .74), K: hexDe(h - 12, s * .95, l * .5),
+      L: hexDe(h - 16, s * .85, l * .26), 4: hexDe(h - 4, s, l * .86) } : {}) };
 }
 const choix = (v, i, def) => (v && v[i + 1]) || def;
 
@@ -104,18 +128,18 @@ export function composer(app) {
   for (const { cat, p, ch: c } of lot) {
     // la pilosité prend la couleur des cheveux si on ne lui en donne pas
     const c1 = choix(c, 0, cat === 'pilosite' ? coulCheveux : p.c[0]), c2 = choix(c, 1, p.c[1]);
-    const t1 = tons(c1), t2 = tons(c2);
+    const t1 = tons8(c1), t2 = tons8(c2);
     const pointes = cat === 'cheveux' && c[2];
     for (const [cq, rangees] of Object.entries(p.q)) {
       remplir(null, rangees, (x, y, t) => {
         if (cat === 'cheveux' && cache.has(x + ',' + y)) return;
         let col, ton = -1;
-        const i1 = 'abcde'.indexOf(t), i2 = 'fghij'.indexOf(t);
+        const i1 = EMPL1.indexOf(t), i2 = EMPL2.indexOf(t);
         if (i1 >= 0) {
-          ton = i1;
+          ton = RANG5[i1];
           // un dégradé : la racine foncée, les pointes claires (ou l'inverse)
-          col = pointes ? tons(melange(c1, pointes, Math.max(0, Math.min(1, (y - 6) / 32))))[i1] : t1[i1];
-        } else if (i2 >= 0) { col = t2[i2]; ton = i2; }
+          col = pointes ? tons8(melange(c1, pointes, Math.max(0, Math.min(1, (y - 6) / 32))))[i1] : t1[i1];
+        } else if (i2 >= 0) { col = t2[i2]; ton = RANG5[i2]; }
         else if (p.f && p.f[t]) col = p.f[t];
         else if (pal[t]) col = pal[t];
         if (col) out[cq].set(x + ',' + y, { c: col, t: ton });

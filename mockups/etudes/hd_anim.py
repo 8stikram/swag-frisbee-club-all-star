@@ -303,6 +303,9 @@ def matrices(pieces, pose):
         dx, dy = decal.get(nom, (0, 0))
         sx = -1 if nom in miroir else 1
         a = ang.get(nom, 0)
+        # une cape ne pivote presque plus d'un bloc (sinon son haut se décolle
+        # des épaules) : c'est la vague de poser() qui la fait voler
+        if VAGUE is not None and nom in getattr(P, 'CAPES', CAPES): a *= .3
         if nom in P.REDRESSER:
             haut = math.atan2(par[1], par[0])            # la bascule de ce qui la porte
             if abs(haut + a) < math.radians(P.REDRESSER[nom]): a = -haut
@@ -320,23 +323,49 @@ def matrices(pieces, pose):
     return M
 
 
+# LES CAPES ONDULENT (19/12) : en mouvement, chaque cape (les pièces de CAPES)
+# se plie en vague le long de sa hauteur. Le haut reste attaché, le bas bouge
+# le plus ; en course et en dash elle traîne en plus vers l'arrière (-x, les
+# persos regardent à droite). image_b règle VAGUE pour chaque image ; le repos
+# (VAGUE = None) reste identique au dessin.
+VAGUE = None
+def vague_de(nom, t):
+    n = nom.lower()
+    if n.startswith('attente') or n.startswith('idle'): amp, biais = .8, 0
+    elif n.startswith('course') or n.startswith('run'): amp, biais = 2.2, 3.5
+    elif n.startswith('dash'): amp, biais = 2.4, 6
+    elif n.startswith('plongeon') or n.startswith('dive'): amp, biais = 2, 4
+    else: amp, biais = 1.2, .5
+    return (amp, 2 * math.pi * t, biais)
+def decalage_vague(p, sy):
+    amp, phase, biais = VAGUE
+    x0, y0, w, h = p['boite']
+    k = min(2, max(.7, h / 30))
+    s = min(1, max(0, (sy - y0) / max(1, h)))
+    return k * (amp * s ** 1.6 * math.sin(phase - 2 * math.pi * 1.1 * s) - biais * s * s)
+
+
 def poser(pieces, pose, sans=()):
     """sans : des pièces à laisser de côté (celle qui flotte, dessinée à part en jeu)."""
     M = matrices(pieces, pose)
     out = [['.'] * BL for _ in range(BH)]
+    capes = getattr(P, 'CAPES', CAPES)
     for p in pieces:
         if p['nom'] in sans: continue
+        ondule = VAGUE is not None and p['nom'] in capes
         a, b, c, d, e, f = M[p['nom']]
         det = a * d - b * c
         ia, ib, ic, idd = d / det, -b / det, -c / det, a / det
         x0, y0, w, h = p['boite']
         coins = [(x0, y0), (x0 + w, y0), (x0, y0 + h), (x0 + w, y0 + h)]
         X = [a * x + c * y + e for x, y in coins]; Y = [b * x + d * y + f for x, y in coins]
+        marge = int(math.ceil(2 * (VAGUE[0] + VAGUE[2]))) + 2 if ondule else 0
         g4 = p['g4']
-        for v in range(max(0, int(math.floor(min(Y)))), min(BH, int(math.ceil(max(Y))) + 1)):
-            for u in range(max(0, int(math.floor(min(X)))), min(BL, int(math.ceil(max(X))) + 1)):
+        for v in range(max(0, int(math.floor(min(Y))) - marge), min(BH, int(math.ceil(max(Y))) + 1 + marge)):
+            for u in range(max(0, int(math.floor(min(X))) - marge), min(BL, int(math.ceil(max(X))) + 1 + marge)):
                 cx, cy = u + .5 - e, v + .5 - f
                 sx, sy = ia * cx + ic * cy, ib * cx + idd * cy
+                if ondule: sx -= decalage_vague(p, sy)
                 gx, gy = int(math.floor((sx - x0) * 4)), int(math.floor((sy - y0) * 4))
                 if 0 <= gx < 4 * w and 0 <= gy < 4 * h:
                     ch = g4[gy][gx]
@@ -482,9 +511,12 @@ def point_monde(pieces, pose, nom, x, y):
 
 
 def image_b(nom, anim, t):
+    global VAGUE
     pose = en_radians(pose_a(anim, t))
     pieces = rig_pour(tete_a(anim, t))
-    return nettoyer(poser(pieces, pose, sans=(P.FLOTTANT,) if P.FLOTTANT else ()))
+    VAGUE = vague_de(nom, t)
+    try: return nettoyer(poser(pieces, pose, sans=(P.FLOTTANT,) if P.FLOTTANT else ()))
+    finally: VAGUE = None
 
 
 def main_b(nom, anim, t):
@@ -545,11 +577,26 @@ def exporter():
           '// dessin validé), ses poses clés, et les images dessinées tirées de ces poses.\n'
           'export const ' + P.NOM_JS + ' = ' + json.dumps(donnees, ensure_ascii=False, separators=(',', ':')) + ';\n')
     # les données vivent dans le jeu (js/render/hd/donnees/<id du perso>.js)
-    ck = {'gardien': 'fricadelle',
+    nom_fiche = P.__name__[8:]
+    CK = {'gardien': 'fricadelle',
           # ch. 9 : la version validée prend le nom du perso
           'majin_remingo_b': 'majin_remingo', 'dr_marieggbouler_c': 'dr_marieggbouler', 'bomb_usoprat_b': 'bomb_usoprat',
           'dark_ganondara_h': 'dark_ganondara', 'kaibagrid_rocketmonster_d': 'kaibagrid_rocketmonster', 'rylo_zorgeta_d': 'rylo_zorgeta',
-          }.get(P.__name__[8:], P.__name__[8:])
+          # la refonte du 19/12 (ombres repeintes / version améliorée) remplace l'ancien dessin
+          'leon_ombres_c': 'leon', 'lapin_ombres_b': 'lapin', 'dark_ganondara_h_ombres_c': 'dark_ganondara',
+          'pac_mickelix_ombres_c': 'pac_mickelix', 'pac_mickelix_c': 'pac_mickelix_c', 'kaibagrid_rocketmonster_rc_b': 'kaibagrid_rocketmonster', 'monstre_exodia_div': 'monstre_exodia',
+          }
+    # le rework « C » (19/12) : hd_anim_<perso>_c.py remplace le dessin du perso
+    base = nom_fiche[:-2] if nom_fiche.endswith('_c') and nom_fiche not in CK and os.path.exists(os.path.join(ICI, 'hd_anim_' + nom_fiche[:-2] + '.py')) else nom_fiche
+    if nom_fiche.endswith('_rc'): base = nom_fiche[:-3]   # rework C d'un perso dont le nom finit déjà en _c / _b / _d
+    ck = CK.get(nom_fiche, CK.get(base, base))
+    # le jeu importe ce fichier sous un nom : si ce n'est pas NOM_JS, on l'ajoute
+    import re as _re
+    for f in ('js/render/hd/persos-hd.js', 'js/histoire/heros-hd.js'):
+        try: src = io.open(os.path.join(REPO, f), encoding='utf-8').read()
+        except OSError: continue
+        for nom in _re.findall(r"import \{ (\w+)(?: as \w+)? \} from '[./]*(?:render/hd/)?donnees/" + ck + r"\.js'", src):
+            if nom != P.NOM_JS and ('export const ' + nom + ' ') not in js: js += 'export const ' + nom + ' = ' + P.NOM_JS + ';\n'
     sortie = os.path.join(REPO, 'js', 'render', 'hd', 'donnees', ck + '.js')
     os.makedirs(os.path.dirname(sortie), exist_ok=True)
     io.open(sortie, 'w', encoding='utf-8', newline='\n').write(js)
