@@ -456,6 +456,9 @@ export const tenueEnHD = (ck, tenue) => !tenue || lireNature(ck, tenue) !== 'ten
 const PARESSEUX = {
   dark_ganondara_ultime: () => import('./donnees/dark_ganondara_ultime.js').then(m => m.DARK_GANONDARA_ULTIME_HD),
   monstre_exodia: () => import('./donnees/monstre_exodia.js').then(m => m.MONSTRE_EXODIA_HD),   // la fusion divine, 2,5 Mo
+  // ch. 10 : Kael Umbra, le méchant final (96×120 + son grand sabre), 1,2 Mo chacune
+  kael: () => import('./donnees/kael.js').then(m => m.KAEL_HD),
+  kael_torse: () => import('./donnees/kael_torse.js').then(m => m.KAEL_TORSE_HD),   // torse nu, avant la transformation
 };
 const enCharge = new Set();
 export function prechargerPerso(ck) {
