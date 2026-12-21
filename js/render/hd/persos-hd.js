@@ -459,6 +459,8 @@ const PARESSEUX = {
   // ch. 10 : Kael Umbra, le méchant final (96×120 + son grand sabre), 1,2 Mo chacune
   kael: () => import('./donnees/kael.js').then(m => m.KAEL_HD),
   kael_torse: () => import('./donnees/kael_torse.js').then(m => m.KAEL_TORSE_HD),   // torse nu, avant la transformation
+  // ch. 10 : Giga-Flowser, la forme évoluée de Flowser (192×240 + aura, carapace, cornes), 4,9 Mo
+  giga_flowser: () => import('./donnees/giga_flowser.js').then(m => m.GIGA_FLOWSER_HD),
 };
 const enCharge = new Set();
 export function prechargerPerso(ck) {
