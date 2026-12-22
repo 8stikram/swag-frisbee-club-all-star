@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// LES GÉANTS (kaiju du ch. 10) : un atlas de pièces, des poses, un canvas.
+// LES GÉANTS (ch. 10 : le kaiju de Kael, le Swag Frisbee Zord) : un atlas de pièces, des poses, un canvas.
 // Module autonome : aucune dépendance, rien ne l'appelle encore.
 //
 //   import { KAIJU } from './kaiju.js';
@@ -10,25 +10,29 @@
 // x = milieu des pieds, ySol = ligne du sol. La fonction rend les points utiles
 // de l'image affichée, en coordonnées du canvas : la bouche (départ du rayon),
 // la gueule du crocodile, la bouche du canon, avec leur angle en degrés.
-// Marche : le décor avance de KAIJU.foulee pixels (x echelle) par cycle de 'pas'.
+// Marche : le décor avance de donnees.foulee pixels (x echelle) par cycle de 'pas' (ou 'roule').
+// Zord : { sans: ['disque'] } cache le disque pendant qu'il vole ; pour dessiner le
+// disque volant en même temps que le robot, lui donner son propre creerGeant (même geant.image).
+// Atlas en plusieurs images (donnees.feuilles) : chargerGeant les trouve à côté de l'adresse donnée.
 //
 // Tout se pose au pixel entier : une pièce tournée est déjà dessinée dans
 // l'atlas, et les ondulations décalent des rangées ou des colonnes entières.
 // ---------------------------------------------------------------------------
 
+// Chaque géant peut donner les siennes (donnees.marge, donnees.milieu) ; sinon, celles du kaiju.
 const MARGE = 130;                 // place autour de la toile : ailes ouvertes, bras tendu
 const MILIEU = 325;                // milieu des pieds dans le dessin
 
 export async function chargerGeant(donnees, adresse) {
-  const image = new Image();
-  image.src = String(adresse);
-  await image.decode();
-  return creerGeant(donnees, image, (l, h) => Object.assign(document.createElement('canvas'), { width: l, height: h }));
+  const charger = async (a) => { const image = new Image(); image.src = String(a); await image.decode(); return image; };
+  const images = await Promise.all((donnees.feuilles || ['']).map((nom) => charger(nom ? new URL(nom, new URL(adresse, document.baseURI)) : adresse)));
+  return creerGeant(donnees, images.length > 1 ? images : images[0], (l, h) => Object.assign(document.createElement('canvas'), { width: l, height: h }));
 }
 
 export function creerGeant(donnees, image, faireCanvas) {
-  const toile = faireCanvas(donnees.largeur + 2 * MARGE, donnees.hauteur + 2 * MARGE);
-  return { donnees, image, toile, ctx: toile.getContext('2d'), cle: '' };
+  const marge = donnees.marge ?? MARGE, milieu = donnees.milieu ?? MILIEU;
+  const toile = faireCanvas(donnees.largeur + 2 * marge, donnees.hauteur + 2 * marge);
+  return { donnees, image, feuilles: [].concat(image), marge, milieu, toile, ctx: toile.getContext('2d'), cle: '' };
 }
 
 export function dureeGeant(geant, anim) {
@@ -47,9 +51,10 @@ function onde(w, v) {
   return Math.round(w[2] * d + souple);
 }
 
-function poserPiece(ctx, image, s, x, y, w) {
-  const [, , sx, sy, l, h, px, py] = s;
-  const X = x + px + MARGE, Y = y + py + MARGE;
+function poserPiece(ctx, geant, s, x, y, w) {
+  const { feuilles, marge, donnees: { hauteurFeuille } } = geant, [, , sx, rang, l, h, px, py] = s;
+  const f = hauteurFeuille ? Math.floor(rang / hauteurFeuille) : 0, image = feuilles[f], sy = f ? rang - f * hauteurFeuille : rang;
+  const X = x + px + marge, Y = y + py + marge;
   if (!w) { ctx.drawImage(image, sx, sy, l, h, X, Y, l, h); return; }
   const colonnes = w[0] === 1, n = colonnes ? l : h, o = colonnes ? px : py;
   for (let i = 0; i < n;) {        // bandes de même décalage, d'un seul tracé
@@ -63,39 +68,40 @@ function poserPiece(ctx, image, s, x, y, w) {
 }
 
 // Compose l'image native (sans agrandissement) ; gardée tant qu'elle ne change pas.
-export function composerGeant(geant, anim, i, tic = 0) {
-  const { donnees, image, toile, ctx } = geant;
-  const cle = `${anim}/${i}/${tic}`;
+export function composerGeant(geant, anim, i, tic = 0, sans = []) {
+  const { donnees, toile, ctx, marge } = geant;
+  const cle = `${anim}/${i}/${tic}/${sans}`;
   if (geant.cle === cle) return toile;
   geant.cle = cle;
   ctx.clearRect(0, 0, toile.width, toile.height);
   let numero = 0;
   for (const [k, x, y, w] of donnees.anims[anim].images[i].t) {
     const s = donnees.images[k];
-    poserPiece(ctx, image, s, x, y, w);
+    if (sans.includes(donnees.pieces[s[0]])) continue;
+    poserPiece(ctx, geant, s, x, y, w);
     for (const [cx, cy] of s[8] || []) {                       // les puces clignotent chacune à leur tour
       if ((tic + numero++ * 5) % 12 > 2) continue;
       const dx = w && w[0] === 0 ? onde(w, s[7] + cy) : 0, dy = w && w[0] === 1 ? onde(w, s[6] + cx) : 0;
       ctx.fillStyle = donnees.eteinte;
-      ctx.fillRect(x + s[6] + cx + dx + MARGE - 1, y + s[7] + cy + dy + MARGE - 1, 3, 3);
+      ctx.fillRect(x + s[6] + cx + dx + marge - 1, y + s[7] + cy + dy + marge - 1, 3, 3);
     }
   }
   return toile;
 }
 
-export function dessinerGeant(ctx, geant, anim, t, x, ySol, { echelle = 1, miroir = false, opacite = 1 } = {}) {
-  const i = numeroImage(geant, anim, t), { donnees } = geant;
-  const toile = composerGeant(geant, anim, i, Math.floor(t * 8)), sens = miroir ? -1 : 1;
+export function dessinerGeant(ctx, geant, anim, t, x, ySol, { echelle = 1, miroir = false, opacite = 1, sans = [] } = {}) {
+  const i = numeroImage(geant, anim, t), { donnees, marge, milieu } = geant;
+  const toile = composerGeant(geant, anim, i, Math.floor(t * 8), sans), sens = miroir ? -1 : 1;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.globalAlpha *= opacite;
   ctx.translate(Math.round(x), Math.round(ySol));
   ctx.scale(sens * echelle, echelle);
-  ctx.drawImage(toile, -MILIEU - MARGE, -donnees.sol - MARGE);
+  ctx.drawImage(toile, -milieu - marge, -donnees.sol - marge);
   ctx.restore();
   const points = {};
   for (const [nom, [px, py, angle]] of Object.entries(donnees.anims[anim].images[i].p)) {
-    points[nom] = { x: Math.round(x) + sens * (px - MILIEU) * echelle, y: Math.round(ySol) + (py - donnees.sol) * echelle, angle: sens * angle };
+    points[nom] = { x: Math.round(x) + sens * (px - milieu) * echelle, y: Math.round(ySol) + (py - donnees.sol) * echelle, angle: sens * angle };
   }
   return points;
 }
