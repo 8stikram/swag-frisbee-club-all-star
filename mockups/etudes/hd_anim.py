@@ -180,7 +180,7 @@ def remplir_caches(pieces, pas=3):
                     neuf[q] = c
             cache.update(neuf)
         p['cache'] = cache
-        if p['nom'] in getattr(P, 'CAPES', CAPES): remplir_cape(p, i, devant)
+        if p['nom'] in getattr(P, 'CAPES_VIDES', getattr(P, 'CAPES', CAPES)): remplir_cape(p, i, devant)
     return pieces
 
 

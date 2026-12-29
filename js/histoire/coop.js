@@ -200,7 +200,7 @@ export function majHote(dt) {
   // l'interface : envoyée (fiable) dès qu'elle change
   if (UI_ETAT.n !== uiEnvoye) { uiEnvoye = UI_ETAT.n; COOP.G.diffuser({ t: 'ui', ...UI_ETAT }, true); }
   // les accessoires : rarement changés, envoyés (fiable) quand ils changent
-  const props = M.props.filter(p => p.net).map(p => [p.net, Math.round(p.x), Math.round(p.y), p.dy || 0, p.sol ? 1 : 0, p.fait ? 1 : 0]);
+  const props = M.props.filter(p => p.net).map(p => [p.net, Math.round(p.x), Math.round(p.y), p.dy || 0, p.sol ? 1 : 0, p.fait ? 1 : 0, p.brut ? 1 : 0]);
   const sig = (M.salle ? M.salle.id : '') + JSON.stringify(props);
   if (sig !== dernierProps) { dernierProps = sig; COOP.G.diffuser({ t: 'props', l: props }, true); }
   accu += dt;
@@ -309,9 +309,10 @@ function messageInvite(m) {
 function propsInvite(l) {
   // les briques posées de Pac-Mickelix sont des murs : chez l'invité aussi
   if (M.salle && M.salle.id === 'ecran') M.salle.murs = l.filter(p => p[0][0] === 'briquesPosees').flatMap(p => p[0][2].map(([x, y]) => [x, y, x + 40, y + 40]));
-  M.props = l.map(([net, x, y, dy, sol, fait]) => {
+  M.props = l.map(([net, x, y, dy, sol, fait, brut]) => {
     const [nom, ...args] = net;
-    return { x, y, dy, sol: !!sol, fait: !!fait, dessiner(g, p, t) { if (DESSINS_PROPS[nom]) DESSINS_PROPS[nom](g, p, t, ...args); } };
+    // brut : dessiné tel quel, comme chez l'hôte (sinon un grand dessin sort de sa fenêtre et disparaît)
+    return { x, y, dy, sol: !!sol, fait: !!fait, brut: !!brut, dessiner(g, p, t) { if (DESSINS_PROPS[nom]) DESSINS_PROPS[nom](g, p, t, ...args); } };
   });
 }
 function uiInvite(u) {
@@ -439,7 +440,7 @@ const dirLocale = () => dirClavier();
 
 // Les gros dessins se chargent à part : l'invité prend de l'avance dès l'entrée
 // de la salle, sinon le boss transformé resterait invisible quelques secondes.
-const GROS_DESSINS = { arene: ['kyubi_ultime'], ciel: ['duolinguo_ultime'], ecran: ['pac_ultime'], trone: ['mega_lapin'], cloches: ['jingle_ultime'], coque: ['dark_ganondara_ultime'], pont_capitaine: ['dark_ganondara_ultime'], forge10: ['flowser_boss', 'giga_flowser'], patchwork: ['kael', 'giga_flowser'], vide10: ['kael', 'kael_torse'] };
+const GROS_DESSINS = { arene: ['kyubi_ultime'], ciel: ['duolinguo_ultime'], ecran: ['pac_ultime'], dojo: ['rylo_ultime'], trone: ['mega_lapin'], cloches: ['jingle_ultime'], coque: ['dark_ganondara_ultime'], pont_capitaine: ['dark_ganondara_ultime'], forge10: ['flowser_boss', 'giga_flowser'], patchwork: ['kael', 'giga_flowser'], vide10: ['kael', 'kael_torse'] };
 function appliquerPhoto(P) {
   M.temps = P.tm;
   M.controle = !!P.ct;

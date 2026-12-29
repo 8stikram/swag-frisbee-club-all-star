@@ -13,17 +13,18 @@
 //  7. LA SALLE DES CARTES : NAVIRAZE, « recalcul » (commandes à l'envers).
 //  8. L'ARSENAL : BOMB-USOPRAT, bombes en croix, pneu, il explose et revient.
 //  9. LA MÉNAGERIE : KAIBAGRID ROCKETMONSTER et ses cinq monstres.
-// 10. LE DOJO : RYLO ZORGETA, trois sabres, portails, Final Flash.
+// 10. LE DOJO : RYLO ZORGETA, trois sabres, portails, Final Flash ;
+//     à mi-vie, L'ASURA DE L'ÉCLIPSE (géant, quatre bras, ailes d'ombre).
 // 11. LA COQUE : la course dehors, sous les canons de la station.
 // 12. LE PONT : DARK GANONDARA NOIRE. Triforce Tengai, puis il fait couler
 //     la station. L'Hydre s'enfuit dans le cœur de la station (ch. 10).
 // Fin : l'appel radio pour le raid. On ne sait pas qui viendra.
 // ---------------------------------------------------------------------------
 import { M, attirer, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_ENNEMI, bandeAttaque, genreBande, PP, ovaleP, sonAttaque } from './moteur.js';
-import { L, parler, cine, attendre, entrerSalle, C } from './contexte.js';
+import { L, parler, cine, marcher, attendre, entrerSalle, C } from './contexte.js';
 import { hdDe, faceDe, APPARENCES } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss } from './ui.js';
-import { logoUmbra, donner } from './chapitre1.js';
+import { DESSINS_PROPS, propDessine, logoUmbra, donner } from './chapitre1.js';
 import { appelerLuminae, lacher, figer, danger, eventail, errer } from './chapitre8.js';
 import { SALLE_VAISSEAU } from './vaisseau.js';
 import { portraitHD, hdDe as hdPerso, prechargerPerso } from '../render/hd/persos-hd.js';
@@ -882,8 +883,212 @@ async function menagerie($) {
   await $(sortieSalle($, 'Le dojo du second ►'));
 }
 
+// ---- RYLO, FORME ULTIME « L'ASURA DE L'ÉCLIPSE » : ses attaques, en pixel art ------------------------
+// (propDessine : les invités de la coop les redessinent chez eux)
+const Pk = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.ceil(w), Math.ceil(h)); };
+// le sol qui prévient du FINAL FLASH : un couloir d'or qui se remplit vers le bord
+DESSINS_PROPS.flashSol = (g, p, t, x, y, dir, t0, delai, duree) => {
+  const u = t - t0; if (u < 0 || u > delai + duree) return;
+  const L_ = dir > 0 ? 960 - x : x, v = Math.min(1, u / delai), cl = v > .6 && Math.sin(t * 34) > 0, X = (d, w) => dir > 0 ? x + d : x - d - w;
+  g.save(); g.globalAlpha = .2 + .2 * v; Pk(g, X(0, L_), y - 44, L_, 88, cl ? '#fff6c0' : '#de8814');
+  g.globalAlpha = .38; Pk(g, X(0, L_ * v), y - 44, L_ * v, 88, '#ffd04c'); g.globalAlpha = .95;
+  for (const yy of [y - 46, y + 42]) { Pk(g, X(0, L_), yy, L_, 5, '#5a2006'); Pk(g, X(0, L_), yy + 1, L_, 2, cl ? '#fffff2' : '#ffd04c'); }
+  for (let d = (t * 260) % 64; d < L_ - 24; d += 64) for (let k = 0; k < 5; k++) for (const m of [-1, 1]) Pk(g, X(d + (4 - k) * 5, 6), y + m * k * 5 - 2, 6, 5, '#fff6c0');
+  g.restore();
+};
+// la décharge : elle part étroite des deux mains, s'ouvre, et remplit le couloir
+DESSINS_PROPS.finalFlash = (g, p, t, x, y, dir, t0, duree) => {
+  const u = t - t0; if (u < 0 || u > duree + .28) return;
+  const env = Math.min(1, u / .1) * Math.min(1, Math.max(0, (duree + .28 - u) / .28)), L_ = dir > 0 ? 990 - x : x + 30, tete = Math.min(L_, u * 5200), f = Math.floor(t * 24);
+  const bruit = (d, k) => Math.sin(d * .045 - t * 30 + k) * .5 + Math.sin(d * .13 - t * 47 + k * 2) * .3 + (((d / 6 | 0) * 7 + f * 5 + k * 3) % 5) * .08;
+  g.save();
+  [['#5a2006', 1.12, 0], ['#de8814', 1.04, 1], ['#ffb02a', .92, 2], ['#ffe682', .74, 3], ['#fffff2', .5, 4]].forEach(([c, m, k]) => {
+    for (let d = 0; d < tete; d += 6) {
+      const o = Math.min(1, d / 230), h = (22 + 54 * o * (2 - o)) * m * env * (1 + .1 * bruit(d, k)), yc = y - 190 + 122 * o * o * (3 - 2 * o); Pk(g, dir > 0 ? x + d : x - d - 6, Math.round((yc - h) / 3) * 3, 6, Math.round(h * 2 / 3) * 3, c);
+    }
+  });
+  // la boule entre les mains, ses rayons, et les éclairs qui courent le long
+  const R = (30 + 5 * Math.sin(t * 40)) * env;
+  for (const [c, m] of [['#de8814', 1.25], ['#ffe682', 1], ['#fffff2', .7]]) for (let yy = -R * m; yy < R * m; yy += 3) { const w = Math.sqrt(R * R * m * m - yy * yy); Pk(g, x - w, y - 190 + yy, w * 2, 3, c); }
+  for (let i = 0; i < 9; i++) { const a = i * .7 + f * .9, l = R * (1.5 + (i * 3 + f) % 4 * .35); for (let q = R * 1.2; q < l + 14; q += 5) Pk(g, x + Math.cos(a) * q - 2, y - 190 + Math.sin(a) * q - 2, 5, 5, '#fff6c0'); }
+  if (env > .5) for (let i = 0; i < 3; i++) { let yy = y - 70 + (i - 1) * 60; for (let d = 216; d < tete - 12; d += 12) { yy += (((d / 12 | 0) * 13 + f * 7 + i * 5) % 7 - 3) * 3; Pk(g, dir > 0 ? x + d : x - d - 12, yy, 13, 3, i % 2 ? '#cc92fa' : '#fffff2'); } }
+  g.restore();
+};
+// ASURA : une coupe à travers tout le dojo ; le fil brille, puis l'espace s'ouvre
+DESSINS_PROPS.coupeAsura = (g, p, t, x0, y0, x1, y1, t0, delai) => {
+  const u = t - t0, v = u - delai; if (u < 0 || v > .5) return;
+  const L_ = Math.hypot(x1 - x0, y1 - y0); g.save(); g.translate(x0, y0); g.rotate(Math.atan2(y1 - y0, x1 - x0));
+  if (v < 0) {
+    const w = Math.min(1, u / delai); g.globalAlpha = .16 + .18 * w; Pk(g, 0, -28, L_, 56, Math.sin(t * 32) > 0 && w > .6 ? '#ff6a6a' : '#6a2aa6');
+    g.globalAlpha = 1; for (const m of [-28, 26]) for (let d = 0; d < L_; d += 26) Pk(g, d, m, 14, 3, '#ae66e8');
+    Pk(g, 0, -1, L_ * w, 3, '#ff3a3a'); Pk(g, Math.max(0, L_ * w - 60), -3, 60, 6, '#ffffff');
+  } else {
+    const k = 1 - v / .5; for (const [c, h] of [['#18062e', 34], ['#8c44cc', 25], ['#ff3a3a', 16], ['#ffffff', 8]]) for (let d = 0; d < L_; d += 12) { const q = h * k * (.75 + .25 * Math.sin(d * .05 + h)); Pk(g, d, -q, 12, q * 2, c); }
+    for (let i = 0; i < 26; i++) { const d = (i * 173) % L_, m = i % 2 ? 1 : -1; Pk(g, d + v * 90, m * (14 + v * (90 + i * 9)), 5 * k + 2, 5 * k + 2, i % 3 ? '#cc92fa' : '#18062e'); }
+  }
+  g.restore();
+};
+// un portail au sol, et le sabre qui en jaillit
+DESSINS_PROPS.portailSabre = (g, p, t, x, y, t0, delai) => {
+  const u = t - t0, v = u - delai; if (u < 0 || v > .55) return;
+  const o = Math.min(1, u / .3) * Math.min(1, Math.max(0, (.55 - v) / .2)); g.save();
+  for (const [c, m] of [['#cc92fa', 1], ['#6a2aa6', .9], ['#18062e', .76], ['#050208', .58]]) for (let yy = -21 * m; yy < 21 * m; yy += 3) { const w = 46 * o * Math.sqrt(m * m - yy * yy / 441); Pk(g, x - w, y + yy, w * 2, 3, c); }
+  for (let i = 0; i < 8; i++) { const a = t * 4 + i * .785, q = 40 * o; Pk(g, x + Math.cos(a) * q - 2, y + Math.sin(a) * q * .45 - 2, 5, 4, '#e8c4ff'); }
+  const h = v < 0 ? (u > delai * .7 ? 18 : 0) : 168 * Math.min(1, v / .07) * Math.min(1, (.55 - v) / .18);
+  if (h) for (let q = 0; q < h; q += 6) { const w = Math.max(2, 9 * Math.min(1, (h - q) / 30) + Math.sin(q * .4 + t * 50) * 2); Pk(g, x - w - 4, y - q - 6, w * 2 + 8, 6, '#a80814'); Pk(g, x - w, y - q - 6, w * 2, 6, '#ff4a4a'); Pk(g, x - w * .55, y - q - 6, w * 1.1, 6, '#ffffff'); }
+  g.restore();
+};
+// la ruée : le couloir violet où il va passer
+DESSINS_PROPS.rueeAsura = (g, p, t, x0, y0, x1, y1, t0, delai, dir) => {
+  const u = t - t0; if (u < 0 || u > delai + .5) return;
+  const v = u / delai, w = x1 - x0, h = y1 - y0; g.save(); g.globalAlpha = v < 1 ? .22 + .2 * v : Math.max(0, .5 - (u - delai)); Pk(g, x0, y0, w, h, Math.sin(t * 30) > 0 && v > .55 ? '#ff5a6a' : '#6a2aa6');
+  g.globalAlpha = Math.min(1, u * 6, (delai + .5 - u) * 4); for (const yy of [y0, y1 - 4]) { Pk(g, x0, yy, w, 4, '#18062e'); Pk(g, x0, yy + 1, w, 2, '#cc92fa'); }
+  if (v < 1) for (let d = (t * 320) % 56; d < w - 20; d += 56) for (let k = 0; k < 4; k++) for (const m of [-1, 1]) Pk(g, dir > 0 ? x0 + d + (3 - k) * 5 : x1 - d - (3 - k) * 5 - 5, (y0 + y1) / 2 + m * k * 5 - 2, 6, 5, '#e8c4ff');
+  else for (let i = 0; i < 9; i++) Pk(g, x0, y0 + 6 + i * (h - 12) / 9, w, i % 3 ? 2 : 4, i % 2 ? '#ff6a6a' : '#ffffff');
+  g.restore();
+};
+// à mi-vie, l'éclipse tombe sur le dojo
+DESSINS_PROPS.nuitEclipse = (g, p, t, t0) => {
+  const k = Math.min(1, (t - t0) / .8); g.save(); g.globalAlpha = .5 * k; Pk(g, -20, -20, 1000, 640, '#0c0418');
+  g.globalAlpha = k; for (let i = 0; i < 26; i++) { const v = (t * (.12 + (i % 5) * .03) + i * .137) % 1; g.globalAlpha = k * (1 - v) * .8; Pk(g, (i * 97 + Math.sin(t + i) * 14) % 960, 600 - v * 420, 4, 4, i % 3 ? '#8c44cc' : '#ffd04c'); }
+  g.restore();
+};
+
+// À « LAMES INSTABLES », les sabres débordent : il devient géant. Vrai combat, vie à lui. Battu, il
+// redevient lui-même et la suite (le portail, bras croisés) ne change pas.
+async function asura($, e, lu) {
+  const [XG, YH, XD, YB] = [220, 392, 740, 500], borne = (v, a, c) => Math.max(a, Math.min(c, v)), plein = [], avant = { taille: e.taille, rayon: e.rayon, haut: e.haut };
+  const garder = p => { plein.push(p); return p; }, oter = p => { retirer(p); const i = plein.indexOf(p); if (i >= 0) plein.splice(i, 1); };
+  e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.portailT = 0; e.chargePoseT = 0; e.invisible = false; e.invuln = true; phaseBoss(e, 'LAMES INSTABLES !');
+  nettoyer(); figer(lu); barreBoss(null); cine(true);
+  marcher(lu, 150, 470, 320).then(() => { lu.face = 1; }); if (M.joueur && !M.joueur.mort) marcher(M.joueur, 235, 500, 340).then(() => { M.joueur.face = 1; });
+  await $(marcher(e, 540, 410, 280)); e.face = -1; cadrePerso(e, 1.6, .7);
+  await $(parler([
+    N('Les trois sabres grésillent. Les lames crachent, débordent, coulent sur ses poings. Il ne les lâche pas.'),
+    D('rylo', 'Toute ma vie, on m\'a dit : « deuxième ». Le prince. L\'élève. Le sabreur. L\'héritier. Quatre deuxièmes, cousus ensemble. …Vous savez ce que ça fait, quatre deuxièmes ?', { fx: 'choc' }),
+    D('luminae', 'Ses ombres… elles ont des bras. RECULEZ !'),
+  ]));
+  for (let i = 0; i < 6; i++) {
+    M.secousse = 5 + i * 3; onde(e.x, e.y - 20, i % 2 ? '#8a3ad0' : '#ffd04c', 60 + i * 34, .35); eclat(e.x, e.y - 40, i % 2 ? '#18062e' : '#ffd04c', 8 + i * 3, 280);
+    M.flash = .1 + i * .06; M.flashCouleur = i % 2 ? '#8a3ad0' : '#ffe682'; son(i % 2 ? 'bigbounce' : 'charge'); await $(attendre(300));
+  }
+  for (let i = 0; i < 40 && !hdPerso('rylo_ultime'); i++) await $(attendre(100));
+  M.flash = 1; M.flashCouleur = '#fff6c0'; M.secousse = 34; son('sixpaths'); eclat(e.x, e.y - 60, '#ffd04c', 50, 520);
+  if (hdPerso('rylo_ultime')) { e.ck = 'rylo_ultime'; e.hd = null; e.taille = .78; } else e.taille = 2.4;
+  e.rayon = 66; e.haut = 165; e.nom = 'RYLO, L\'ASURA DE L\'ÉCLIPSE'; e.x = 540; e.face = -1;
+  const nj = M.joueurs.length, mini = 14 + nj; let tc = 0;
+  e.vie = e.vieMax = vieBoss(1600); e.plancher = e.vieMax;
+  for (let i = 0; i < 3; i++) onde(e.x, e.y - 30, ['#ffd04c', '#ffffff', '#8a3ad0'][i], 200 + i * 90, .6 + i * .15);
+  cadre(480, 300, 1, 6); e.charging = true; e.charge = 1; await $(attendre(850)); e.charging = false; e.throwPoseT = .3; son('roar'); M.secousse = 24;
+  await $(impact('L\'ASURA DE L\'ÉCLIPSE', '#ffd04c'));
+  cadre(null); cine(false); lacher(lu); M.boss = e; e.invuln = false; e.phase = 1; e.cd = 1; e.der = '';
+  objectif('Survis à l\'asura !'); toast('Quand il écarte les bras : SORS DU COULOIR D\'OR. Après son FINAL FLASH, il est vidé : frappe !', '#ffd04c');
+  let act = null, dur = false, nF = 0;
+  const poses = () => { e.charging = false; e.forceFr = null; }, vise = i => { const v = vivants(); return v.length ? v[i % v.length] : null; }, T = () => +M.temps.toFixed(2);
+  const couper = (q, a, delai) => {
+    const x = q ? q.x : 480, y = q ? pied(q) : 440, c = Math.cos(a), s_ = Math.sin(a) * .6, x0 = Math.round(x - c * 900), y0 = Math.round(y - s_ * 900), x1 = Math.round(x + c * 900), y1 = Math.round(y + s_ * 900);
+    const p = garder(propDessine('coupeAsura', [x0, y0, x1, y1, T(), delai], { x, y: 0, brut: true, sol: true })); sonAttaque('lame', 0);
+    $(attendre(delai * 1000)).then(() => {
+      setTimeout(() => oter(p), 700); if (e.phase !== 1 || e.invuln) return;
+      sonAttaque('lame', 1); M.secousse = Math.max(M.secousse, 11); const n = Math.hypot(x1 - x0, y1 - y0);
+      for (const j of M.joueurs) if (!j.mort && Math.abs((j.x - x0) * (y1 - y0) - (pied(j) - y0) * (x1 - x0)) / n < 28) blesserJoueur(14, { x: j.x, y: j.y - 20 }, j);
+    }).catch(() => { });
+  };
+  const flash = () => {
+    const x = Math.round(e.x + e.face * 118), y = Math.round(pied(e)); act.x = x; act.y = y; act.dir = e.face; act.touche = new Map();
+    const p = garder(propDessine('flashSol', [x, y, e.face, T(), act.d, act.l], { x: 480, y: 0, brut: true, sol: true })); setTimeout(() => oter(p), (act.d + act.l + .3) * 1000);
+    sonAttaque('flash', 0); texteFlottant(e.x, e.y - 230, act.n ? 'ENCORE… FLAAASH !' : 'FINAL… FLAAASH !', '#ffe060', 26, { pop: 1.8 });
+  };
+  e.ia = (e, dt) => {
+    if (e.mort) return;
+    e.dep = { x: 0, y: 0 }; e.x = borne(e.x, XG, XD); e.y = borne(e.y, YH, YB); e.z = 0;
+    if (!M.controle) return;
+    tc += dt; e.plancher = e.vieMax * Math.max(dur ? .03 : .45, 1 - tc / mini);
+    if (!dur && !act && e.vie <= e.vieMax * .46) {
+      dur = true; e.throwPoseT = .3; e.stun = 0; e.cd = .9; M.flash = .8; M.flashCouleur = '#0c0418'; M.secousse = 20; son('roar'); onde(e.x, e.y - 20, '#ffd04c', 300, .7); garder(propDessine('nuitEclipse', [T()], { x: 480, y: 0, brut: true, sol: true }));
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; tirEnnemi({ x: e.x, y: e.y - 40, vx: Math.cos(a) * 190, vy: Math.sin(a) * 150, degats: 9, r: 12, forme: 'sabre', couleur: '#ff3a3a', vie: 5 }); }
+      toast('RYLO : « L\'ÉCLIPSE. MÊME LE SOLEIL PASSE DEUXIÈME. »', '#cc92fa');
+    }
+    if (act) {
+      act.t += dt;
+      if (act.k === 'flash') {
+        if (!act.pose) { const v = Math.min(1, act.t / .55); e.x = act.x0 + (act.x1 - act.x0) * v; e.y = act.y0 + (act.y1 - act.y0) * v; e.forceFr = 'dash'; if (v >= 1) { act.pose = 1; act.t = 0; e.face = act.sens; flash(); } return; }
+        const u = act.t - act.d; e.charging = u < 0; e.charge = borne(act.t / act.d * 1.3, 0, 1); e.forceFr = 'throw';
+        if (u >= 0 && !act.tir) {
+          act.tir = 1; e.throwPoseT = .34; sonAttaque('flash', 1); son('superthrow'); M.flash = .6; M.flashCouleur = '#fff6c0';
+          const p = garder(propDessine('finalFlash', [act.x + act.dir * 66, act.y, act.dir, T(), act.l], { x: 480, y: 3000, brut: true })); setTimeout(() => oter(p), (act.l + .4) * 1000);
+        }
+        if (u >= 0) {
+          if (u < act.l) { e.throwPoseT = Math.max(e.throwPoseT || 0, .1); M.secousse = Math.max(M.secousse, 10); }
+          if (u < act.l) for (const j of M.joueurs) if (!j.mort && (j.x - act.x) * act.dir > -20 && Math.abs(pied(j) - act.y) < 48) { const n = act.touche.get(j) || [0, -9]; if (n[0] < 2 && act.t - n[1] > .45) { n[0]++; n[1] = act.t; act.touche.set(j, n); blesserJoueur(15, { x: j.x - act.dir * 30, y: j.y }, j); } }
+          if (u >= act.l + .15) {
+            poses(); if (dur && !act.n) { const q = vise(Math.floor(Math.random() * 9)); act = { k: 'flash', t: 0, n: 1, d: .95, l: .6, sens: -act.dir, x0: e.x, x1: act.dir > 0 ? XD : XG, y0: e.y, y1: borne(q ? q.y : e.y, YH, YB) }; return; }
+            act = null; e.stun = Math.max(e.stun || 0, dur ? 1.7 : 1.9); texteFlottant(e.x, e.y - 210, 'VIDÉ !', '#ffffff', 22); son('stun');
+          }
+        }
+      } else if (act.k === 'asura') {
+        e.charging = act.n < act.max; e.charge = 1; e.forceFr = act.n < act.max ? 'throw' : null;
+        if (act.n < act.max && act.t >= act.n * act.pas) { couper(vise(act.n + act.s), act.a + act.n * 1.05, act.del); act.n++; if (act.n === act.max) act.fin = act.t + act.del; }
+        if (act.fin && !act.lance && act.t >= act.fin - .12) { act.lance = 1; e.charging = false; e.forceFr = 'dash'; }
+        if (act.fin && act.t >= act.fin + .5) { poses(); act = null; }
+      } else if (act.k === 'portails') {
+        e.charging = act.n < act.max; e.charge = .5; e.forceFr = act.n < act.max ? 'throw' : null;
+        if (act.n < act.max && act.t >= .1 + act.n * .17) {
+          const q = act.n % 2 ? null : vise(act.n / 2), x = Math.round(q ? borne(q.x, 70, 890) : 90 + Math.random() * 780), y = Math.round(q ? pied(q) : 330 + Math.random() * 250); act.n++;
+          danger($, x, y, 52, .95, 13, '#8a3ad0', '', 'lame'); const p = garder(propDessine('portailSabre', [x, y, T(), .95], { x, y: y - 40, brut: true })); setTimeout(() => oter(p), 1700);
+        }
+        if (act.t >= .1 + act.max * .17 + .6) { poses(); act = null; }
+      } else if (act.k === 'lames') {
+        e.charging = act.t < .5; e.charge = borne(act.t / .5, 0, 1); e.forceFr = act.t < .5 ? 'throw' : null;
+        if (act.n < act.max && act.t >= .55 + act.n * .4) {
+          const q = cibleProche(e), x = e.x + e.face * 40, y = e.y - 90; act.n++; e.throwPoseT = .3; son('swish');
+          if (q) { const a0 = Math.atan2(q.y - y, q.x - x), m = dur ? 6 : 4; for (let i = 0; i < m; i++) { const a = a0 + (i - (m - 1) / 2) * .27 + (act.n % 2 ? 0 : .13); tirEnnemi({ x, y, vx: Math.cos(a) * 310, vy: Math.sin(a) * 310, degats: 9, r: 13, forme: 'sabre', couleur: act.n % 2 ? '#ff3a3a' : '#b060ff', vie: 4 }); } }
+        }
+        if (act.t >= .9 + act.max * .4) { poses(); act = null; }
+      } else {
+        const v = borne((act.t - act.p) / (act.d - act.p), 0, 1);
+        e.charging = act.t < act.p; e.charge = borne(act.t / act.p, 0, 1); e.forceFr = act.t < act.p ? 'throw' : 'dash';
+        e.x = act.x0 + (act.x1 - act.x0) * v * v; e.y = act.y0 + (act.y1 - act.y0) * Math.min(1, act.t / act.p);
+        if (act.t >= act.d) { poses(); act = null; M.secousse = 14; e.stun = Math.max(e.stun || 0, .5); }
+      }
+      return;
+    }
+    if (e.stun > 0) return;
+    const q = cibleProche(e); if (!q) return;
+    e.face = q.x >= e.x ? 1 : -1;
+    const tx = borne(q.x - e.face * 210, XG, XD), ty = borne(q.y - 24, YH, YB), n = Math.hypot(tx - e.x, ty - e.y);
+    if (n > 24) e.dep = { x: (tx - e.x) / n * 95, y: (ty - e.y) / n * 60 };
+    e.cd -= dt * (1 + .07 * Math.max(0, M.joueurs.length - 1));
+    if (e.cd > 0) return;
+    // le Final Flash vient vite (c'est sa signature), puis au plus un coup sur trois
+    const L_ = ['asura', 'portails', 'lames', 'ruee'].filter(x => x !== e.der), k = nF <= 0 && e.der ? 'flash' : L_[Math.floor(Math.random() * L_.length)]; nF = k === 'flash' ? 2 : nF - 1; e.der = k; e.cd = dur ? .7 : 1.1;
+    if (k === 'flash') { const sens = q.x >= e.x ? 1 : -1; act = { k, t: 0, n: 0, d: dur ? 1.25 : 1.5, l: .8, sens, x0: e.x, x1: sens > 0 ? XG : XD, y0: e.y, y1: borne(q.y, YH, YB) }; son('dash'); }
+    else if (k === 'asura') { act = { k, t: 0, n: 0, max: dur ? 5 : 3, pas: dur ? .26 : .36, del: dur ? .85 : 1, a: Math.random() * Math.PI, s: Math.floor(Math.random() * nj) }; texteFlottant(e.x, e.y - 230, 'ASURA !', '#cc92fa', 24); }
+    else if (k === 'portails') { act = { k, t: 0, n: 0, max: Math.min(12, 5 + nj) }; son('charge'); texteFlottant(e.x, e.y - 230, 'SOUS VOS PIEDS.', '#b07aff', 18); }
+    else if (k === 'lames') { act = { k, t: 0, n: 0, max: dur ? 4 : 3 }; son('charge'); }
+    else {
+      const dir = e.face, x1 = borne(q.x + dir * 200, XG, XD), y = pied(q), ya = y - 42, yb = y + 28, xa = Math.min(e.x, x1) - 70, xb = Math.max(e.x, x1) + 100;
+      const p = garder(propDessine('rueeAsura', [Math.round(xa), Math.round(ya), Math.round(xb), Math.round(yb), T(), .8, dir], { x: (e.x + x1) / 2, y: yb - 48, brut: true, sol: true }));
+      act = { k, t: 0, d: 1.1, p: .7, x0: e.x, x1, y0: e.y, y1: borne(q.y, YH, YB) }; sonAttaque('charge', 0); texteFlottant(e.x, e.y - 230, 'DERRIÈRE TOI.', '#b07aff', 18);
+      $(attendre(800)).then(() => {
+        setTimeout(() => oter(p), 600); if (e.phase !== 1 || e.invuln) return;
+        sonAttaque('lame', 1);
+        for (const j of M.joueurs) if (!j.mort && j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6) blesserJoueur(17, { x: j.x - dir * 20, y: j.y }, j);
+      }).catch(() => { });
+    }
+  };
+  await $(quand(() => { barreBoss('L\'ASURA DE L\'ÉCLIPSE', Math.max(0, e.vie / e.vieMax)); return e.vie <= e.vieMax * .03; }));
+  e.phase = 9; e.invuln = true; e.ia = () => { }; e.dep = { x: 0, y: 0 }; poses(); e.throwPoseT = 0; for (const p of [...plein]) oter(p);
+  e.x = borne(e.x, XG, XD); calmer(); figer(lu); cine(true); barreBoss(null); cadre(480, 300, 1, 5); e.stun = 60; ralenti(.35, 900); M.secousse = 24; son('sixpaths'); eclat(e.x, e.y - 60, '#ffd04c', 50, 460);
+  await $(attendre(900));
+  // l'éclipse se referme, les bras d'ombre tombent en fumée
+  for (let i = 0; i < 4; i++) eclat(e.x + (i - 1.5) * 50, e.y - 90, i % 2 ? '#8a3ad0' : '#18062e', 18, 380);
+  M.flash = 1; M.flashCouleur = '#fff6c0'; Object.assign(e, dessin('rylo_zorgeta')); e.hd = e.hd || null; e.taille = avant.taille; e.rayon = avant.rayon; e.haut = avant.haut; e.stun = 0; e.nom = 'RYLO ZORGETA';
+}
+
 // ---- SALLE 10 : LE DOJO — RYLO ZORGETA -------------------------------------------------------------
 async function dojo($) {
+  prechargerPerso('rylo_ultime');   // sa forme ultime, un gros dessin chargé à part
   const S = SALLES.dojo;
   const { lu, e } = await arriver($, S, 'rylo_zorgeta', 'RYLO ZORGETA', 1150, [
     N('Un dojo noir. Des sabres au mur, tous rangés pointe en l\'air. Au centre, un homme bras croisés, les cheveux noirs dressés comme une flamme. Deux sabres laser rouges pendent à sa ceinture. Un troisième, éteint, entre ses dents.'),
@@ -901,7 +1106,7 @@ async function dojo($) {
     e.dep = n > 150 ? { x: dx / n * 170, y: dy / n * 170 } : { x: -dx / n * 60, y: 0 };
     e.cd -= dt;
     if (e.cd > 0) return;
-    const r = Math.random(), rage = e.vie < e.vieMax * .45;
+    const r = Math.random(), rage = e.vie < e.vieMax * .6;
     if (r < .35) {
       // les trois sabres : trois entailles en éventail devant lui
       e.cd = 1.4; e.chargePoseT = .3; texteFlottant(e.x, e.y - 110, 'SANTÔRYÛ !', '#ff3a3a', 18); son('dash');
@@ -924,9 +1129,7 @@ async function dojo($) {
     } else { e.cd = 1; eventail(e, rage ? 5 : 3, .2, 380, { degats: 9, r: 10, forme: 'energie', couleur: '#ff3a3a' }); }
   };
   await $(quand(() => { barre(e, 'RYLO ZORGETA'); return e.vie <= e.vieMax * .45; }));
-  phaseBoss(e, 'LAMES INSTABLES !');
-  e.plancher = e.vieMax * .05;
-  await $(quand(() => { barre(e, 'RYLO ZORGETA', 'INSTABLE'); return e.vie <= e.vieMax * .05; }));
+  await $(asura($, e, lu));
   e.invisible = false;
   await $(battu($, e, lu, 'RYLO ZORGETA', [
     N('Les sabres s\'éteignent l\'un après l\'autre. Celui de la bouche en dernier. Rylo reste debout. Il refuse de tomber.'),
