@@ -20,13 +20,13 @@
 // Ton : chaos absolu, absurde, épique déjanté. À la fin, les quatre montent
 // dans le vaisseau.
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ, genreZone, sonAttaque } from './moteur.js';
+import { M, FORMES_ENNEMI, bandeAttaque, ajouterPnj, ajouterEnnemi, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ, genreZone, sonAttaque } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, choix } from './ui.js';
 import { DESSINS_PROPS, propDessine, logoUmbra } from './chapitre1.js';
 import { SALLE_VAISSEAU } from './vaisseau.js';
-import { portraitHD, hdDe as hdPerso } from '../render/hd/persos-hd.js';
+import { portraitHD, prechargerPerso, hdDe as hdPerso } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
 import { cadre, cadrePerso, impact, ralenti, defaiteBoss, phaseBoss } from './cinema.js';
 import { debloquerPouvoir } from './pouvoirs.js';
@@ -185,6 +185,61 @@ function danger($, x, y, r, delai, degats, coul, texte = 'PAF !', genre = genreZ
   }).catch(() => { });
 }
 const retirer = p => { const i = M.props.indexOf(p); if (i >= 0) M.props.splice(i, 1); };
+
+// ---- KYUBI-SMASHER, FORME ULTIME : ses attaques, en pixel art ------------------------------------
+const Pk = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+DESSINS_PROPS.rueeKyubi = (g, p, t, x0, y0, x1, y1, t0, duree, dir) => bandeAttaque(g, [x0, y0, x1, y1], '#ff7a1a', t0, duree, 'charge', t, { dir });
+// le blindage qui saute : des plaques tordues qui volent et retombent
+DESSINS_PROPS.blindageSaute = (g, p, t, x, y, t0) => {
+  const u = t - t0; if (u < 0 || u > 1.6) return;
+  g.save();
+  for (let i = 0; i < 16; i++) {
+    const a = i * 2.4, v = 210 + (i * 73) % 190, px = x + Math.cos(a) * v * u, py = Math.min(y + 60 + (i % 5) * 9, y - 60 + Math.sin(a) * v * .5 * u - 260 * u + 520 * u * u), n = 12 + (i * 5) % 14;
+    g.save(); g.translate(Math.round(px), Math.round(py)); g.rotate(Math.round((a + u * (i % 2 ? 9 : -7)) * 4 / Math.PI) * Math.PI / 4); g.globalAlpha = Math.min(1, (1.6 - u) * 3);
+    Pk(g, -n / 2 - 2, -n / 3 - 2, n + 4, n * .66 + 4, '#05060a'); Pk(g, -n / 2, -n / 3, n, n * .66, '#566478'); Pk(g, -n / 2, -n / 3, n, 3, '#d4e0ec'); Pk(g, -n / 2, n / 3 - 4, n, 3, '#242c3a'); Pk(g, n / 2 - 2, -n / 3, 2, n * .66, '#ff8a2a');
+    g.restore();
+  }
+  g.restore();
+};
+// la boule de chakra : elle grossit dans la gueule, puis part en cloche sur la cible
+DESSINS_PROPS.bouleKyubi = (g, p, t, x0, y0, x1, y1, t0, charge, vol) => {
+  const u = t - t0; if (u < 0 || u > charge + vol) return;
+  const k = Math.min(1, u / charge), v = Math.max(0, (u - charge) / vol), R = (8 + 38 * k * k) * (1 + .05 * Math.sin(t * 40));
+  const x = x0 + (x1 - x0) * v, y = y0 + (y1 - y0) * v * v - Math.sin(v * Math.PI) * 50, disque = (r, c) => { g.fillStyle = c; for (let yy = -r; yy < r; yy += 3) { const w = Math.sqrt(Math.max(0, r * r - yy * yy)); g.fillRect(Math.round((x - w) / 3) * 3, Math.round((y + yy) / 3) * 3, Math.round(w * 2 / 3) * 3, 3); } };
+  g.save();
+  // les perles rouges et bleues aspirées pendant la charge, la traîne pendant le vol
+  if (!v) for (let i = 0; i < 18; i++) { const f = (t * 1.7 + i * .37) % 1, a = i * 2.4 + t * 2, d = R + (1 - f) * 120; Pk(g, x + Math.cos(a) * d - 3, y + Math.sin(a) * d * .8 - 3, 6, 6, i % 3 ? '#ff5a3a' : '#7ab8ff'); }
+  else for (let i = 1; i < 6; i++) { const w = Math.max(0, v - i * .06), bx = x0 + (x1 - x0) * w, by = y0 + (y1 - y0) * w * w - Math.sin(w * Math.PI) * 50, r = R * (1 - i * .15); g.globalAlpha = .5 - i * .08; Pk(g, bx - r, by - r * .7, r * 2, r * 1.4, i % 2 ? '#ff7a1a' : '#a01830'); }
+  g.globalAlpha = .4; disque(R * 1.35, '#ff5a1a'); g.globalAlpha = 1; disque(R * 1.08, '#ff9a3a'); disque(R, '#1c0616'); disque(R * .8, '#4a0c2c');
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 9; j++) { const a = t * 11 + i * 2.09 + j * .26, d = R * (.2 + j * .085); Pk(g, x + Math.cos(a) * d - 2, y + Math.sin(a) * d - 2, 4, 4, j < 4 ? '#ffe282' : '#ff6a3a'); }
+  Pk(g, x - R * .5, y - R * .62, Math.max(3, R * .3), Math.max(3, R * .14), '#ffd8e8');
+  g.restore();
+};
+// une queue de chakra qui jaillit du sol, se courbe et rentre
+DESSINS_PROPS.queueSol = (g, p, t, x, y, t0, sens) => {
+  const u = (t - t0) / .62; if (u < 0 || u > 1) return;
+  const h = 150 * Math.sin(Math.min(1, u * 1.25) * Math.PI / 2) * (u > .6 ? Math.max(0, (1 - u) / .4) : 1), n = Math.floor(h / 4);
+  g.save();
+  for (let i = 0; i < n; i++) {
+    const s = i / Math.max(1, n), w = (24 * Math.sin(Math.PI * Math.min(1, .28 + s * .62)) * (s > .7 ? (1 - s) / .3 : 1) + 2), dx = sens * (s * s * 46) + Math.sin(s * 5 + t * 16) * 4, bx = Math.round((x + dx) / 2) * 2, by = y - i * 4, dent = (i + Math.floor(t * 20)) % 7 < 2 ? 4 : 0;
+    Pk(g, bx - w - 2 - dent, by - 4, w * 2 + 4 + dent, 4, '#5a0c06'); Pk(g, bx - w, by - 4, w * 2, 4, '#f0601a'); Pk(g, bx - w * .72, by - 4, w * 1.44, 4, '#ff8a2a'); Pk(g, bx - w * .42, by - 4, w * .84, 4, s > .55 ? '#fffbd8' : '#ffe282');
+    if (s > .16 && s < .55) Pk(g, bx - 3, by - 4, 6, 4, '#1a1016');
+  }
+  g.restore();
+};
+// l'ogive qui tombe du ciel sur son viseur
+DESSINS_PROPS.ogiveKyubi = (g, p, t, x, y, t0, duree) => {
+  const u = (t - t0) / duree; if (u < .45 || u > 1) return;
+  const v = (u - .45) / .55, py = y - 620 * (1 - v * v);
+  for (let i = 1; i < 7; i++) Pk(g, x - 6 + (i % 2) * 3, py - 34 - i * 14, 10 - i, 12, ['#ffe282', '#ff8a2a', '#f0601a', '#8a8f9c', '#6a6f7c', '#4a4f5c'][i - 1]);
+  Pk(g, x - 9, py - 36, 18, 34, '#05060a'); Pk(g, x - 7, py - 34, 14, 22, '#8494a8'); Pk(g, x - 7, py - 34, 4, 22, '#d4e0ec'); Pk(g, x - 7, py - 13, 14, 7, '#c42028'); Pk(g, x - 4, py - 6, 8, 5, '#ff7058'); Pk(g, x - 13, py - 36, 5, 11, '#384356'); Pk(g, x + 8, py - 36, 5, 11, '#242c3a');
+};
+// les balles traçantes de la gatling
+FORMES_ENNEMI.balleKyubi = (g, p) => {
+  g.save(); g.translate(Math.round(p.x), Math.round(p.y)); g.rotate(Math.atan2(p.vy, p.vx));
+  Pk(g, -26, -1, 14, 2, '#f0601a'); Pk(g, -16, -3, 12, 6, '#ff8a2a'); Pk(g, -7, -5, 14, 10, '#4e1a08'); Pk(g, -5, -3, 11, 6, '#ffc648'); Pk(g, -5, -3, 11, 2, '#fffbd8'); Pk(g, 5, -2, 4, 4, '#ff7058');
+  g.restore();
+};
 
 // ---- LES ENNEMIS -------------------------------------------------------------------------------
 const ennemi = (type, ck, o) => ajouterEnnemi({ type, ...dessin(ck), entree: true, ...o });
@@ -541,8 +596,137 @@ async function accueil($) {
   await $(fondu(true));
 }
 
+// ---- SURCHAUFFE : LE RENARD ÉCORCHÉ ---------------------------------------------------------------
+// À mi-vie, le blindage saute : il reste le squelette d'acier, le cœur de chakra et les neuf
+// queues. Cinq attaques, toutes annoncées ; après la gatling, il fume : c'est là qu'on frappe.
+const ZONE_K = [300, 415, 660, 480];
+async function surchauffe($, e, bande) {
+  const [XG, YH, XD, YB] = ZONE_K, borne = (v, a, c) => Math.max(a, Math.min(c, v)), pied = q => q.y + 48;
+  e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.invuln = true; e.charging = false; e.ruee = null; e.forceFr = null;
+  cine(true); calmer(); phaseBoss(e, 'SURCHAUFFE !');
+  if (M.joueur && !M.joueur.mort) { marcher(M.joueur, 235, 460, 340); M.joueur.face = 1; }
+  await $(marcher(e, 480, 420, 280)); e.face = -1;
+  cadrePerso(e, 1.6, .6);
+  await $(parler([
+    N('Le blindage rougit. Les rivets sautent un par un. Entre les plaques, quelque chose d\'orange respire.'),
+    D('kyubi', 'ALERTE. TEMPÉRATURE DU NOYAU : NEUF CENTS DEGRÉS. UNE PAR QUEUE… FOIS CENT.', { fx: 'choc' }),
+    D('noe', 'C\'est normal qu\'il fume ? Dites-moi que c\'est normal qu\'il fume.'),
+  ]));
+  for (let i = 0; i < 6; i++) {
+    M.secousse = 5 + i * 3; onde(e.x, e.y - 20, i % 2 ? '#ffe282' : '#ff7a1a', 60 + i * 34, .35); eclat(e.x, e.y - 40, i % 2 ? '#8494a8' : '#ff7a1a', 8 + i * 3, 280);
+    M.flash = .1 + i * .06; M.flashCouleur = '#ff7a1a'; son(i % 2 ? 'bigbounce' : 'charge'); await $(attendre(340));
+  }
+  for (let i = 0; i < 40 && !hdPerso('kyubi_ultime'); i++) await $(attendre(100));
+  const plaques = propDessine('blindageSaute', [Math.round(e.x), Math.round(e.y), +M.temps.toFixed(2)], { x: e.x, y: e.y + 90, brut: true });
+  setTimeout(() => retirer(plaques), 1900);
+  M.flash = 1; M.flashCouleur = '#fff0c0'; M.secousse = 34; son('sixpaths');
+  if (hdPerso('kyubi_ultime')) { e.ck = 'kyubi_ultime'; e.hd = null; e.taille = 1; } else e.taille = 2.4;
+  e.rayon = 70; e.haut = 200; e.nom = 'KYUBI-SMASHER, LE RENARD ÉCORCHÉ';
+  const nj = M.joueurs.length, mini = 11 + nj; let tc = 0;
+  e.vie = e.vieMax = vieBoss(1750); e.plancher = e.vieMax;
+  for (let i = 0; i < 3; i++) onde(e.x, e.y - 30, ['#ff7a1a', '#ffffff', '#ffe282'][i], 200 + i * 90, .6 + i * .15);
+  eclat(e.x, e.y - 60, '#ff7a1a', 40, 480); cadre(480, 300, 1, 6);
+  e.charging = true; e.charge = 1; await $(attendre(800)); e.charging = false; e.throwPoseT = .3; son('roar'); M.secousse = 24;
+  await $(impact('LE RENARD ÉCORCHÉ', '#ff7a1a'));
+  cadre(null); cine(false); lacher(bande); M.boss = e; e.invuln = false; e.phase = 1; e.cd = 1.2; e.der = '';
+  let act = null, dur = false;
+  objectif('Refroidis Kyubi-Smasher !');
+  toast('Après sa gatling, il fume et ne bouge plus : frappe !', '#ffd83a');
+  const poses = () => { e.charging = false; e.forceFr = null; };
+  const feux = (n, dec, x = e.x, y = e.y - 40, v = 200) => { for (let i = 0; i < n; i++) { const a = dec + i / n * Math.PI * 2; tirEnnemi({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, degats: 9, r: 11, couleur: '#ff7a1a', forme: 'queue', vie: 5 }); } son('throw'); };
+  const zone = (x, y, r, delai, deg, texte, prop, args) => {
+    const t0 = +M.temps.toFixed(2); danger($, x, y, r, delai, deg, '#ff7a1a', texte);
+    const p = propDessine(prop, args(t0), { x, y: y - 40, brut: true }); setTimeout(() => retirer(p), (delai + .9) * 1000);
+  };
+  e.ia = (e, dt) => {
+    if (e.mort) return;
+    e.dep = { x: 0, y: 0 }; e.x = borne(e.x, XG, XD); e.y = borne(e.y, YH, YB); e.z = 0;
+    if (!M.controle) return;
+    tc += dt; e.plancher = e.vieMax * Math.max(dur ? .03 : .45, 1 - tc / mini);
+    if (!dur && !act && e.vie <= e.vieMax * .46) {
+      dur = true; e.throwPoseT = .3; e.stun = 0; e.cd = .9; feux(9, 0); M.flash = .7; M.flashCouleur = '#ff7a1a'; M.secousse = 20; son('roar'); onde(e.x, e.y - 20, '#ff7a1a', 300, .7);
+      toast('KYUBI-SMASHER : « NOYAU INSTABLE. GARANTIE ANNULÉE. »', '#ff7a1a');
+    }
+    if (act) {
+      act.t += dt; const u = act.t / act.d;
+      if (act.k === 'gatling') {
+        // les tubes tournent, puis le jet suit la cible avec un temps de retard
+        const q = cibleProche(e);
+        if (q) { const mx = e.x + e.face * 118, my = e.y - 62, but = Math.atan2(q.y - my, (q.x - mx) * 1), d = Math.atan2(Math.sin(but - act.a), Math.cos(but - act.a)); act.a += borne(d, -1.05 * dt, 1.05 * dt); }
+        if (act.t > act.p && act.t < act.d - .1) {
+          act.n -= dt;
+          while (act.n <= 0) { act.n += dur ? .075 : .095; const a = act.a + (Math.random() - .5) * .1; tirEnnemi({ x: e.x + e.face * 118, y: e.y - 62, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, degats: 6, r: 8, couleur: '#ffc648', forme: 'balleKyubi', vie: 3 }); if (Math.random() < .5) son('rlTic'); }
+          M.secousse = Math.max(M.secousse, 3);
+        } else if (act.t <= act.p && Math.random() < .3) eclat(e.x + e.face * 118, e.y - 62, '#ffc648', 2, 120);
+        if (u >= 1) { poses(); act = null; e.stun = Math.max(e.stun || 0, dur ? 1.1 : 1.5); texteFlottant(e.x, e.y - 210, 'PSCHHH…', '#d4e0ec', 20); for (let i = 0; i < 3; i++) eclat(e.x + (i - 1) * 60, e.y - 90, '#c8d0da', 10, 160); son('vent'); }
+      } else if (act.k === 'boule') {
+        e.charging = act.t < act.p; e.charge = borne(act.t / act.p, 0, 1); e.forceFr = act.t < act.p ? 'throw' : null;
+        if (!act.n && act.t >= act.p) { act.n = 1; e.throwPoseT = .34; M.secousse = 14; son('superthrow'); }
+        if (u >= 1) { poses(); act = null; e.stun = Math.max(e.stun || 0, .6); }
+      } else if (act.k === 'queues') {
+        e.charging = act.n < act.max; e.charge = 1; e.forceFr = act.n < act.max ? 'throw' : null;
+        if (act.n < act.max && act.t >= act.n * .55) {
+          act.n++; const vis = M.joueurs.filter(q => !q.mort).sort(() => Math.random() - .5).slice(0, 3);
+          for (let i = 0; i < 3; i++) { const q = vis[i], x = Math.round(q ? borne(q.x, 80, 880) : 110 + Math.random() * 740), y = Math.round(q ? pied(q) : 330 + Math.random() * 240); zone(x, y, 56, .95, 13, 'QUEUE !', 'queueSol', t0 => [x, y + 6, +(t0 + .9).toFixed(2), i % 2 ? 1 : -1]); }
+          if (act.n === act.max) e.throwPoseT = .3;
+        }
+        if (u >= 1) { poses(); act = null; }
+      } else if (act.k === 'missiles') {
+        if (act.n < act.max && act.t >= .25 + act.n * .16) {
+          const vis = M.joueurs.filter(q => !q.mort), q = act.n % 2 ? null : vis[(act.n / 2) % Math.max(1, vis.length)], x = Math.round(q ? borne(q.x, 80, 880) : 110 + Math.random() * 740), y = Math.round(q ? pied(q) : 320 + Math.random() * 250); act.n++;
+          eclat(e.x - e.face * 70, e.y - 215, '#ffc648', 6, 240); son('bjWhoosh'); zone(x, y, 62, 1.25, 14, 'BOUM !', 'ogiveKyubi', t0 => [x, y, t0, 1.25]);
+        }
+        if (u >= 1) { poses(); act = null; }
+      } else {
+        const v = borne((act.t - act.p) / (act.d - act.p), 0, 1);
+        e.charging = act.t < act.p; e.charge = borne(act.t / act.p, 0, 1); e.forceFr = act.t < act.p ? 'throw' : 'dash';
+        e.x = act.x0 + (act.x1 - act.x0) * v * v; e.y = act.y0 + (act.y1 - act.y0) * Math.min(1, act.t / act.p);
+        if (u >= 1) { poses(); act = null; M.secousse = 16; e.stun = Math.max(e.stun || 0, .7); if (dur) feux(9, M.temps); }
+      }
+      return;
+    }
+    if (e.stun > 0) return;
+    const q = cibleProche(e); if (!q) return;
+    e.face = q.x >= e.x ? 1 : -1;
+    const tx = borne(q.x - e.face * 210, XG, XD), ty = borne(q.y - 30, YH, YB), n = Math.hypot(tx - e.x, ty - e.y);
+    if (n > 24) e.dep = { x: (tx - e.x) / n * 80, y: (ty - e.y) / n * 50 };
+    e.cd -= dt * (1 + .07 * Math.max(0, M.joueurs.length - 1));
+    if (e.cd > 0) return;
+    const L_ = ['gatling', 'boule', 'queues', 'missiles', 'ruee'].filter(x => x !== e.der), k = L_[Math.floor(Math.random() * L_.length)]; e.der = k; e.cd = dur ? .8 : 1.2;
+    if (k === 'gatling') { act = { k, t: 0, d: dur ? 2.7 : 2.4, p: .7, n: 0, a: Math.atan2(q.y - e.y + 62, q.x - e.x - e.face * 118) }; son('charge'); texteFlottant(e.x, e.y - 210, 'VRRRRR…', '#ffc648', 20); }
+    else if (k === 'boule') {
+      const x = Math.round(borne(q.x, 100, 860)), y = Math.round(pied(q)), C = dur ? 1.15 : 1.4, V = .5;
+      act = { k, t: 0, d: C + V + .2, p: C, n: 0 }; son('bjTension');
+      zone(x, y, 128, C + V, 22, 'KABOUUUM !', 'bouleKyubi', t0 => [Math.round(e.x + e.face * 178), Math.round(e.y - 168), x, y - 20, t0, C, V]);
+      $(attendre((C + V) * 1000)).then(() => { if (e.phase === 1 && !e.invuln) { feux(dur ? 12 : 8, .3, x, y - 40, 170); M.flash = .5; M.flashCouleur = '#ff7a1a'; } }).catch(() => { });
+    } else if (k === 'queues') act = { k, t: 0, n: 0, max: 3, d: dur ? 2 : 2.4 };
+    else if (k === 'missiles') act = { k, t: 0, n: 0, max: Math.min(12, 6 + nj), d: 2.1 };
+    else {
+      const dir = e.face, x1 = borne(q.x + dir * 200, XG, XD), y = pied(q), ya = y - 42, yb = y + 28, xa = Math.min(e.x, x1) - 70, xb = Math.max(e.x, x1) + 90;
+      const p = propDessine('rueeKyubi', [Math.round(xa), Math.round(ya), Math.round(xb), Math.round(yb), +M.temps.toFixed(2), .85, dir], { x: (e.x + x1) / 2, y: yb - 48, brut: true, sol: true });
+      act = { k, t: 0, d: 1.2, p: .75, x0: e.x, x1, y0: e.y, y1: borne(q.y, YH, YB) }; sonAttaque('charge', 0);
+      $(attendre(850)).then(() => {
+        setTimeout(() => retirer(p), 600);
+        if (e.phase !== 1 || e.invuln) return;
+        sonAttaque('charge', 1);
+        for (const j of M.joueurs) if (!j.mort && j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6) blesserJoueur(18, { x: j.x - dir * 20, y: j.y }, j);
+      }).catch(() => { });
+    }
+  };
+  await $(quand(() => { barreBoss('LE RENARD ÉCORCHÉ', Math.max(0, e.vie / e.vieMax)); return e.vie <= e.vieMax * .03; }));
+  // le noyau s'éteint : les queues retombent en braises, il redevient le petit prototype
+  e.phase = 9; e.invuln = true; e.ia = () => { }; e.dep = { x: 0, y: 0 }; poses(); e.throwPoseT = 0;
+  calmer(); figer(bande); cine(true); cadrePerso(e, 1.2, .4); ralenti(.35, 900);
+  e.stun = 2.5; await $(attendre(900));
+  M.flash = 1; M.flashCouleur = '#fff0c0'; M.secousse = 26; son('sixpaths');
+  onde(e.x, e.y - 30, '#ff7a1a', 320, .8); eclat(e.x, e.y - 60, '#ff7a1a', 44, 460); eclat(e.x, e.y - 60, '#8494a8', 30, 380);
+  Object.assign(e, dessin('kyubi_smasher')); e.taille = 1; e.forceFr = null; e.stun = 0; e.rayon = 40; e.haut = 0; e.nom = 'KYUBI-SMASHER';
+  e.x = borne(e.x, 300, 660); e.y = borne(e.y, 330, 440);
+}
+
 // ---- SALLE 2 : L'ARÈNE NÉON — Kyubi-Smasher, le Mega Zord ------------------------------------------
 async function arene($) {
+  prechargerPerso('kyubi_ultime');   // sa forme ultime, un gros dessin chargé à part
   const S = SALLES.arene;
   const j = entrerSalle(S); objectif('');
   const bande = appelerBande(j, ['flo', 'noe', 'mata']);
@@ -609,12 +793,8 @@ async function arene($) {
   groupe($, { r: 2, h: 2 }, bords).catch(() => { });
   ky.plancher = ky.vieMax * .5;
   await $(quand(() => { barre(); return ky.vie <= ky.vieMax * .5; }));
-  phaseBoss(ky, 'SURCHAUFFE !');
-  M.flash = .6; M.flashCouleur = '#ff7a1a'; M.secousse = 16;
-  toast('KYUBI-SMASHER : « SURCHAUFFE ! » La moitié de l\'arène s\'effondre !', '#ff7a1a');
-  groupe($, { r: 2, b: 2, h: 2 }, bords).catch(() => { });
-  ky.plancher = ky.vieMax * .05;
-  await $(quand(() => { barre(); return ky.vie <= ky.vieMax * .05; }));
+  figer(bande); nettoyer();
+  await $(surchauffe($, ky, bande));
   defaiteBoss(ky, 'KYUBI-SMASHER');
   // la demande en mariage
   ky.invuln = true; ky.ia = () => { }; ky.dep = { x: 0, y: 0 }; ky.ruee = null; ky.charging = false; ky.forceFr = null;

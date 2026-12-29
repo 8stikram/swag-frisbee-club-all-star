@@ -437,7 +437,7 @@ const dirLocale = () => dirClavier();
 
 // Les gros dessins se chargent à part : l'invité prend de l'avance dès l'entrée
 // de la salle, sinon le boss transformé resterait invisible quelques secondes.
-const GROS_DESSINS = { trone: ['mega_lapin'], cloches: ['jingle_ultime'], coque: ['dark_ganondara_ultime'], pont_capitaine: ['dark_ganondara_ultime'], forge10: ['flowser_boss', 'giga_flowser'], patchwork: ['kael', 'giga_flowser'], vide10: ['kael', 'kael_torse'] };
+const GROS_DESSINS = { arene: ['kyubi_ultime'], trone: ['mega_lapin'], cloches: ['jingle_ultime'], coque: ['dark_ganondara_ultime'], pont_capitaine: ['dark_ganondara_ultime'], forge10: ['flowser_boss', 'giga_flowser'], patchwork: ['kael', 'giga_flowser'], vide10: ['kael', 'kael_torse'] };
 function appliquerPhoto(P) {
   M.temps = P.tm;
   M.controle = !!P.ct;

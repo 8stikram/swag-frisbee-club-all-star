@@ -228,6 +228,7 @@ class Sculpt:
 
     def ligne(self, pts, mat, niveau, z=None, ep=.7):
         """Un trait fin à lumière fixe (fêlure, veine, liseré) posé SUR ce qui est dessous."""
+        if self.calque in self.sans: return
         P = _lisse([(p[0], p[1], ep) for p in pts]) if len(pts) > 2 else [(p[0], p[1], ep) for p in pts]
         for i in range(len(P) - 1):
             (x1, y1, _), (x2, y2, _) = P[i], P[i + 1]
@@ -245,6 +246,7 @@ class Sculpt:
 
     def ton(self, pts, dt, ep=.7):
         """Creuse (dt < 0) ou éclaire (dt > 0) la matière déjà posée le long d'un trait."""
+        if self.calque in self.sans: return
         P = _lisse([(p[0], p[1], ep) for p in pts]) if len(pts) > 2 else [(p[0], p[1], ep) for p in pts]
         vus = set()
         for i in range(len(P) - 1):

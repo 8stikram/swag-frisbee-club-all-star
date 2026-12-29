@@ -45,13 +45,13 @@ P = None
 RIGS = {}
 
 
-def utiliser(nom):
+def utiliser(nom, caler=True):
     global P, RIGS
     sys.path.insert(0, ICI)
     P = importlib.import_module('hd_anim_' + nom)
     RIGS = {}
     gabarit(getattr(P, 'BASE', (64, 80)))
-    if getattr(P, 'AU_SOL', None) and not getattr(P, '_au_sol_fait', False):
+    if caler and getattr(P, 'AU_SOL', None) and not getattr(P, '_au_sol_fait', False):
         caler_au_sol()
         P._au_sol_fait = True
     return P
@@ -345,8 +345,39 @@ def decalage_vague(p, sy):
     return k * (amp * s ** 1.6 * math.sin(phase - 2 * math.pi * 1.1 * s) - biais * s * s)
 
 
-def poser(pieces, pose, sans=()):
+# LES GROS DESSINS : le même calcul que poser(), pixel pour pixel, mais ligne par
+# ligne avec numpy (un boss de 520 px passe de 5 s à une fraction de seconde par image).
+def poser_vite(pieces, pose, sans=()):
+    import numpy as np
+    M = matrices(pieces, pose); capes = getattr(P, 'CAPES', CAPES)
+    out = np.full((BH, BL), ord('.'), dtype=np.uint32)
+    for p in pieces:
+        if p['nom'] in sans: continue
+        ondule = VAGUE is not None and p['nom'] in capes
+        a, b, c, d, e, f = M[p['nom']]; det = a * d - b * c
+        ia, ib, ic, idd = d / det, -b / det, -c / det, a / det
+        x0, y0, w, h = p['boite']; coins = [(x0, y0), (x0 + w, y0), (x0, y0 + h), (x0 + w, y0 + h)]
+        X = [a * x + c * y + e for x, y in coins]; Y = [b * x + d * y + f for x, y in coins]
+        marge = int(math.ceil(2 * (VAGUE[0] + VAGUE[2]))) + 2 if ondule else 0
+        v0, v1 = max(0, int(math.floor(min(Y))) - marge), min(BH, int(math.ceil(max(Y))) + 1 + marge)
+        u0, u1 = max(0, int(math.floor(min(X))) - marge), min(BL, int(math.ceil(max(X))) + 1 + marge)
+        if v1 <= v0 or u1 <= u0: continue
+        if 'np' not in p: p['np'] = np.array([[ord(q) for q in r] for r in p['g4']], dtype=np.uint32)
+        cx = (np.arange(u0, u1) + .5 - e)[None, :]; cy = (np.arange(v0, v1) + .5 - f)[:, None]
+        sx, sy = ia * cx + ic * cy, ib * cx + idd * cy
+        if ondule:
+            amp, phase, biais = VAGUE; k = min(2, max(.7, h / 30)); s = np.clip((sy - y0) / max(1, h), 0, 1)
+            sx = sx - k * (amp * s ** 1.6 * np.sin(phase - 2 * math.pi * 1.1 * s) - biais * s * s)
+        gx, gy = np.floor((sx - x0) * 4).astype(np.int64), np.floor((sy - y0) * 4).astype(np.int64)
+        ok = (gx >= 0) & (gx < 4 * w) & (gy >= 0) & (gy < 4 * h)
+        ch = np.where(ok, p['np'][np.clip(gy, 0, 4 * h - 1), np.clip(gx, 0, 4 * w - 1)], ord('.'))
+        z = out[v0:v1, u0:u1]; m = ch != ord('.'); z[m] = ch[m]
+    return [''.join(map(chr, r)) for r in out.tolist()]
+
+
+def poser(pieces, pose, sans=(), lent=False):
     """sans : des pièces à laisser de côté (celle qui flotte, dessinée à part en jeu)."""
+    if L >= 200 and not lent: return poser_vite(pieces, pose, sans)
     M = matrices(pieces, pose)
     out = [['.'] * BL for _ in range(BH)]
     capes = getattr(P, 'CAPES', CAPES)
@@ -373,7 +404,9 @@ def poser(pieces, pose, sans=()):
     return [''.join(r) for r in out]
 
 
+_NORMAL = {}     # le squelette de tête normale, gardé : le refaire coûte une minute aux gros boss
 def rig(tete='normale'):
+    if tete == 'normale' and P.__name__ in _NORMAL: return _NORMAL[P.__name__]
     pieces, pal, image = decouper()
     remplir_caches(pieces)
     if tete != 'normale':
@@ -382,6 +415,7 @@ def rig(tete='normale'):
             for i, ch in enumerate(motif):
                 if ch != ' ': t['px'][(x0 + i, y)] = ch
     for p in pieces: preparer(p)
+    if tete == 'normale': _NORMAL[P.__name__] = (pieces, pal, image)
     return pieces, pal, image
 
 
@@ -546,8 +580,9 @@ def rogner(g):
 
 # LES GROS BOSS (plus de 200 px de large) : une image par processeur libre. Le
 # squelette est préparé une seule fois et donné tel quel aux ouvriers.
-def _ouvrier(nom, rigs):
-    utiliser(nom); RIGS.update(rigs)
+def _ouvrier(nom, rigs, anims):
+    # les poses arrivent déjà calées au sol : surtout ne pas refaire le squelette ici
+    utiliser(nom, caler=False); RIGS.update(rigs); P.ANIMS.clear(); P.ANIMS.update(anims)
 
 
 def _une_image(q):
@@ -562,7 +597,7 @@ def toutes_images():
         from concurrent.futures import ProcessPoolExecutor
         for n, t in liste: rig_pour(tete_a(P.ANIMS[n], t))
         k = max(1, min(12, (os.cpu_count() or 2) - 4))
-        with ProcessPoolExecutor(k, initializer=_ouvrier, initargs=(P.__name__[8:], RIGS)) as ex: R = list(ex.map(_une_image, liste))
+        with ProcessPoolExecutor(k, initializer=_ouvrier, initargs=(P.__name__[8:], RIGS, P.ANIMS)) as ex: R = list(ex.map(_une_image, liste))
     out = {n: [] for n in P.ANIMS}
     for (n, _), im in zip(liste, R): out[n].append(im)
     return out
