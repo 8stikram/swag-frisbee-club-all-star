@@ -57,6 +57,7 @@ import { POMPEUR_HD } from './donnees/pompeur.js';
 import { MARCO_TARGON_HD } from './donnees/marco_targon.js';
 import { MARCO_SOUDE_HD } from './donnees/marco_soude.js';
 import { MARCO_FINAL_HD } from './donnees/marco_final.js';
+import { imageRage, MARGE as MARGE_RAGE, HAUT as HAUT_RAGE } from './rage-hd.js';
 import { ALBERTO_TARGON_HD } from './donnees/alberto_targon.js';
 import { ALBERTO_BEAU_HD } from './donnees/alberto_beau.js';
 import { EDOUARD_BAVE_HD } from './donnees/edouard_bave.js';
@@ -461,12 +462,26 @@ const PARESSEUX = {
   kael_torse: () => import('./donnees/kael_torse.js').then(m => m.KAEL_TORSE_HD),   // torse nu, avant la transformation
   // ch. 10 : Giga-Flowser, la forme évoluée de Flowser (192×240 + aura, carapace, cornes), 4,9 Mo
   giga_flowser: () => import('./donnees/giga_flowser.js').then(m => m.GIGA_FLOWSER_HD),
+  flowser_boss: () => import('./donnees/flowser_boss.js').then(m => m.FLOWSER_BOSS_HD),   // le même en boss de la forge, 1,2 Mo
+  majorette: () => import('./donnees/majorette.js').then(m => m.MAJORETTE_HD),   // les robots de la parade
 };
 const enCharge = new Set();
 export function prechargerPerso(ck) {
   if (DONNEES[ck] || !PARESSEUX[ck] || enCharge.has(ck)) return;
   enCharge.add(ck);
-  PARESSEUX[ck]().then(D => enregistrerHD(ck, D)).catch(() => enCharge.delete(ck));
+  PARESSEUX[ck]().then(D => { enregistrerHD(ck, D); peindreDAvance(ck, D); }).catch(() => enCharge.delete(ck));
+}
+// Ces dessins-là sont lourds : une pose peinte au milieu du combat, c'est un
+// à-coup. On les peint donc d'avance, une à la fois, entre deux images du jeu.
+function peindreDAvance(ck, D) {
+  const H = hdDe(ck), liste = Object.keys(D.images).flatMap(nom => D.images[nom].map((_, i) => [nom, i]));
+  const suivante = () => {
+    const q = liste.shift();
+    if (!q || DONNEES[ck] !== D) return;
+    H.image(q[0], q[1]);
+    setTimeout(suivante, 40);
+  };
+  setTimeout(suivante, 200);
 }
 export function hdDe(ck, skin) {
   const D = DONNEES[ck];
@@ -601,8 +616,12 @@ const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * .8;
 // colonne fait tantôt 1, tantôt 2 pixels et le dessin « grouille ». On arrondit
 // donc la taille d'un pixel HD à l'écran (le perso grandit ou rétrécit d'un
 // poil selon la fenêtre), et l'ancrage tombe lui aussi sur un pixel entier.
+// Dessiné dans une toile à part (une aura), il doit garder la taille qu'il a à l'écran :
+// on impose alors l'échelle de l'écran (0 : celle de la toile).
+let ECHELLE = 0;
+export const echelleEcran = e => { ECHELLE = e; };
 function kNet(g, H) {
-  const m = g.getTransform(), e = Math.hypot(m.a, m.b) || 1;
+  const m = g.getTransform(), e = ECHELLE || Math.hypot(m.a, m.b) || 1;
   return Math.max(1, Math.round(H.K * e)) / e;
 }
 function cale(g, v, axe) {
@@ -668,7 +687,10 @@ export function dessinerHD(g, p, fr, G) {
   const Kd = st.K = kNet(g, H);
   g.imageSmoothingEnabled = false;
   if (p.alphaHD !== undefined) g.globalAlpha *= p.alphaHD;
-  g.drawImage(img, -H.MX * Kd, -H.MY * Kd, H.BL * Kd, H.BH * Kd);
+  if (p.rageT > 0 && p.hd && !p.mort) {        // la forme de rage du héros (ch. 10) : une toile plus grande
+    const r = imageRage(img, p, H, G.now);
+    g.drawImage(r, (-H.MX - MARGE_RAGE) * Kd, (-H.MY - HAUT_RAGE) * Kd, r.width * Kd, r.height * Kd);
+  } else g.drawImage(img, -H.MX * Kd, -H.MY * Kd, H.BL * Kd, H.BH * Kd);
   dessinerFlotte(g, p, G, H, st, Kd, false);
   g.restore();
   return true;
@@ -738,6 +760,8 @@ export function nbImages(ck, nom) {
 // Son portrait : la première image de son attente, rognée au cadre 64×80 de
 // son dessin (le même rapport 4/5 que le 16×20 : il prend sa place partout).
 const PORTRAITS = new Map();
+// Les très grands (sabre dressé, ailes, carapace) : le portrait vise la tête, pas toute la toile
+const CADRES_PORTRAIT = { kael: [76, 90, 80, 100], kael_torse: [76, 90, 80, 100], dark_ganondara_ultime: [76, 22, 86, 86], giga_flowser: [150, 6, 130, 130], flowser_boss: [52, 10, 66, 66], monstre_exodia: [28, 0, 120, 120] };
 export function portraitHD(ck, skin = null) {
   const cle = ck + '|' + (skin || '');
   if (PORTRAITS.has(cle)) return PORTRAITS.get(cle);
@@ -745,10 +769,11 @@ export function portraitHD(ck, skin = null) {
   let c = null;
   if (im) {
     const w = im.H.BW, h = im.H.BHd;          // 64×80, ou 96×120 pour un grand
-    c = document.createElement('canvas'); c.width = w; c.height = h;
-    c.getContext('2d').drawImage(im.c, im.ox - w / 2, im.oy - h, w, h, 0, 0, w, h);
+    const [X, Y, l, e] = CADRES_PORTRAIT[ck] || [0, 0, w, h];
+    c = document.createElement('canvas'); c.width = l; c.height = e;
+    c.getContext('2d').drawImage(im.c, im.ox - w / 2 + X, im.oy - h + Y, l, e, 0, 0, l, e);
   }
-  PORTRAITS.set(cle, c);
+  if (c) PORTRAITS.set(cle, c);            // pas encore chargé : on redemandera
   return c;
 }
 

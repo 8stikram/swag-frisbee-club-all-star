@@ -14,7 +14,7 @@ import { APPARENCES, inscrireJouables } from './personnages.js';
 import { portraitHeros } from './heros-hd.js';
 import { derniereAvecHeros, lister } from './sauvegarde.js';
 import { apparenceComplete } from './machines.js';
-import { DONNEES, enregistrerHD, portraitHD } from '../render/hd/persos-hd.js';
+import { DONNEES, enregistrerHD, portraitHD, prechargerPerso } from '../render/hd/persos-hd.js';
 
 // le 16×20 : le 64×80 réduit (un pixel sur quatre, le plus présent du bloc)
 function reduire(c64) {
@@ -88,6 +88,15 @@ export function brancherPourMatch(partie) {
   inscrireJouables(heros);
   ajouter('kirkito', APPARENCES.kirkito);
   ajouter('heros', heros.apparence, heros.nom);
+}
+// Pour le duel du ch. 10 : Kael (son dessin est chargé à part), le temps d'un point
+export async function brancherKael(partie) {
+  const heros = { apparence: apparenceComplete(partie), nom: partie.heros.nom };
+  inscrireJouables(heros); ajouter('heros', heros.apparence, heros.nom);
+  prechargerPerso('kael'); for (let i = 0; i < 80 && !DONNEES.kael; i++) await new Promise(r => setTimeout(r, 100));
+  const s = reduire(portraitHD('kael') || portraitHeros(APPARENCES.kirkito)), f = { idle: s, run1: s, run2: s, throw: s, dive: s, dash: s };
+  CHARS.kael = { name: 'KAEL UMBRA', short: 'KAEL', icon: '☂', universe: 'UMBRA', speed: 335, power: 1.18, catchR: 33, chargeT: .8, color: '#b45cff', accent: '#e8e0ff', stats: { spd: 4, pow: 5, ctl: 5 }, ult: 'famiglia', histoire: true, frames: f, skins: { defaut: f } };
+  SKINS.kael = [{ id: 'defaut', nom: 'TENUE D\'ORIGINE', defaut: true }];
 }
 export const GARDIENS = ['biere', 'vafc', 'maroilles'];
 export function ouvrirGardiens() {

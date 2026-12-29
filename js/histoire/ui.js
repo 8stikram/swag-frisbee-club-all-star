@@ -301,16 +301,31 @@ export function choix(question, options, l = {}) {
     const trancher = () => {
       const c = comptes(), m = Math.max(...c);
       const ex = c.map((v, i) => (v === m ? i : -1)).filter(i => i >= 0);
-      return ex.length === 1 ? ex[0] : (ex.includes(votes.get('moi')) ? votes.get('moi') : ex[0]);
+      return ex.length === 1 ? ex[0] : -1 - ex[Math.floor(Math.random() * ex.length)];
+    };
+    // égalité : le choix saute d'une option à l'autre, ralentit et s'arrête au hasard
+    let tirage = false;
+    const conclure = i => {
+      if (i >= 0) { fin(i); return; }
+      if (tirage) return; tirage = true; clearInterval(tic);
+      const but = -1 - i, c = comptes(), m = Math.max(...c), ex = c.map((v, k) => (v === m ? k : -1)).filter(k => k >= 0);
+      const bs = [...d.querySelectorAll('button')], pas = ex.length * 3 + ex.indexOf(but);
+      info.textContent = 'ÉGALITÉ ! AU HASARD…';
+      const saute = n => {
+        if (fini) return;
+        bs.forEach((b, k) => { b.style.outline = k === ex[n % ex.length] ? '4px solid #ffd83a' : ''; }); sfx('move');
+        if (n >= pas) setTimeout(() => fin(but), 500); else setTimeout(() => saute(n + 1), 60 + 160 * (n / pas) ** 2);
+      };
+      saute(0);
     };
     const voter = (qui, i) => {
       if (!(i >= 0 && i < options.length)) return;
       if (!multi) { fin(i); return; }
       votes.set(qui, i); sfx('move'); afficher();
-      if (votes.size >= VOTE.total()) fin(trancher());
+      if (votes.size >= VOTE.total() && !tirage) conclure(trancher());
     };
     ecouteChoix = voter;
-    const tic = multi ? setInterval(() => { afficher(); if (performance.now() - t0 > 15000) fin(votes.size ? trancher() : 0); }, 250) : null;
+    const tic = multi ? setInterval(() => { afficher(); if (performance.now() - t0 > 15000) conclure(votes.size ? trancher() : 0); }, 250) : null;
     afficher();
     const clavier = e => { const n = parseInt(e.key, 10); if (n >= 1 && n <= options.length) { e.preventDefault(); voter('moi', n - 1); } };
     window.addEventListener('keydown', clavier, true);

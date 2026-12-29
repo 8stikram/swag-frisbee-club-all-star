@@ -220,6 +220,7 @@ function construireDonnees(app) {
   const D = {
     boite: LEON_HD.boite, racine: LEON_HD.racine, redresser: LEON_HD.redresser, variante: 'tete', flottant: null,
     disque: LEON_HD.disque, echelle: 1, anims: LEON_HD.anims, pal, images: {}, tetes: {},
+    corps: palCorps({ ...APPARENCE_DEFAUT, ...app }.peau, { ...APPARENCE_DEFAUT, ...app }.yeux, '#5a3a22'),   // la peau et les yeux, pour la forme de rage
     pieces: pieces.map(p => {
       const tout = new Map([...p.cache, ...p.px]);
       if (!tout.size) tout.set(Math.round(p.pivot[0]) + ',' + Math.round(p.pivot[1]), null);

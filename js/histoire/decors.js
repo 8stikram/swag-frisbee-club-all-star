@@ -985,6 +985,9 @@ function vivantVaisseau(g, t) {
 // La pluie fine d'Aeropolis et le voile sur les extérieurs
 export function dessinerDevant(g, salle, t, vueX = W / 2) {
   if (!salle) return;
+  // une salle plus large que l'écran : ce voile suit l'écran, pas le monde
+  // (sinon une bande sombre à bord net, à x = 960)
+  if (salle.largeur > W) { const k = g.canvas.width / W; g.save(); g.setTransform(k, 0, 0, k, 0, 0); enPixels(g, v => devant(v, salle, t, vueX)); g.restore(); return; }
   enPixels(g, v => devant(v, salle, t, vueX));
 }
 // Le premier plan : des silhouettes sombres tout près de la caméra, qui glissent
@@ -1029,7 +1032,7 @@ function devant(g, salle, t, vueX) {
   }
   // une vignette douce sur les bords
   const d = g.createRadialGradient(W / 2, H / 2, H * .45, W / 2, H / 2, H * .95);
-  d.addColorStop(0, 'rgba(0,0,0,0)'); d.addColorStop(1, salle.decor === 'vaisseau' ? 'rgba(20,40,80,.18)' : 'rgba(0,0,10,.5)');
+  d.addColorStop(0, 'rgba(0,0,0,0)'); d.addColorStop(1, /^vaisseau/.test(salle.decor) ? 'rgba(20,40,80,.18)' : 'rgba(0,0,10,.5)');
   g.fillStyle = d; g.fillRect(0, 0, W, H);
 }
 

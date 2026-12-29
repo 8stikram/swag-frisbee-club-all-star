@@ -161,7 +161,9 @@ function texte(t, s, x, y, c, e = 1, ombre = 0) {
   return glyphes3x5(s, (gx, gy) => t.rect(x + gx * e, y + gy * e, e, e, c)) * e;
 }
 const largeurTexte = (s, e = 1) => glyphes3x5(s, () => {}) * e;
+let HALOS = true;           // vaisseau_zord.js peint les siens
 function halo(t, cx, cy, rx, ry, cible, k) {
+  if (!HALOS) return;
   for (let y = Math.max(0, Math.floor(cy - ry)); y <= Math.min(H - 1, cy + ry); y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
     const d = Math.hypot((x - cx) / rx, (y - cy) / ry);
     if (d < 1) t.teinte(x, y, PAL, cible, k * (1 - d) * (1 - d));
@@ -203,12 +205,12 @@ const LUMS = [
 ];
 const LX = 8, NX = Math.ceil(W / LX) + 2, NY = Math.ceil(H / LX) + 2;
 let LMUR = null, LSOL = null;
-function construireLumiere() {
+function construireLumiere(AMB_M = AMB, AMB_P = AMB_S, SOURCES = LUMS) {
   LMUR = new Float32Array(NX * NY * 3); LSOL = new Float32Array(NX * NY * 3);
   for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
     const x = i * LX, y = j * LX, o = (j * NX + i) * 3;
-    let r = AMB[0], g = AMB[1], b = AMB[2], rs = AMB_S[0], gs = AMB_S[1], bs = AMB_S[2];
-    for (const L of LUMS) {
+    let r = AMB_M[0], g = AMB_M[1], b = AMB_M[2], rs = AMB_P[0], gs = AMB_P[1], bs = AMB_P[2];
+    for (const L of SOURCES) {
       const d = ((x - L.x) / L.rx) ** 2 + ((y - L.y) / L.ry) ** 2;
       if (d < 7) { const e = L.k * Math.exp(-d); r += L.c[0] * e; g += L.c[1] * e; b += L.c[2] * e; }
       const d2 = ((x - L.x) / L.frx) ** 2 + ((y - L.fy) / L.fry) ** 2;
@@ -1737,6 +1739,7 @@ function comete(t, temps) {
 // ---------------------------------------------------------------------------
 let FOND = null;
 function peindreFond() {
+  viderListes();
   construireLumiere();
   texturePlanete();
   const t = new Toile(W, H);
@@ -1810,3 +1813,29 @@ export function creer() {
   }
   return { image };
 }
+
+// ---------------------------------------------------------------------------
+// Pour vaisseau_zord.js (le vaisseau d'après le chapitre 10) : les mêmes
+// meubles, à la même place, posés dans une autre coque. Rien ici ne change le
+// rendu de ce vaisseau-ci. Les listes d'animation (voyants, ampoules, hublots)
+// se vident avant chaque peinture : les deux vaisseaux les remplissent pareil.
+// ---------------------------------------------------------------------------
+function viderListes() {
+  VOYANTS.length = HUBLOTS.length = BULBES.length = 0;
+  // les palettes gardent la première teinte demandée : on repart à neuf, pour ne rien devoir à l'autre vaisseau
+  for (const P of [PAL, METAL, BOIS, LAITON, CYAN, ROSE, VIOLET, VERT, ESPACE, BLANC, CREME]) { P.memo.clear(); P.memoTeinte.clear(); P.caches.clear(); P._cible = -1; }
+}
+export const ATELIER = {
+  PAL, C, PORTES, TEX, TW, TH, LUMS, SEUILS,
+  halos(v) { HALOS = v; },
+  viderListes, construireLumiere, texturePlanete, disque,
+  preparerGlobe() { GLOBE = disque(680, 302, 22, () => true); },
+  peindreMurCockpit, peindreConsole, peindreDeco, peindrePanneau, peindreRatelier, peindreCaisses, peindreSous, peindreMurNom,
+  peindreTrophees, peindreSuspension, peindreCuisine, peindreGardeRobe, peindreCasier, peindrePorte, peindreInfirmerie, peindreMoteurs,
+  siege, peindreTable, peindreCanape, logoSol, ombrePied, ombreEllipse, texte, largeurTexte,
+  // ce qui bouge, dans l'ordre où image() le pose
+  animer(t, temps) {
+    scintille(t, temps); consoles(t, temps); holo(t, temps); decoAnime(t, temps); caissesAnime(t, temps); sousAnime(t, temps);
+    cuisineAnime(t, temps); portesAnime(t, temps); ecg(t, temps); moteursAnime(t, temps);
+  }
+};

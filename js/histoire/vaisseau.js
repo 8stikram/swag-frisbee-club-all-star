@@ -6,7 +6,7 @@
 //   à droite   la MACHINE À CAISSES, la MACHINE À SOUS juste à côté,
 //              la GARDE-ROBE (mannequin) et le casier (inventaire)
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterProp, chargerSalle, texteFlottant, onde, sourisMonde } from './moteur.js';
+import { M, ajouterPnj, ajouterProp, chargerSalle, texteFlottant, onde, eclat, sourisMonde } from './moteur.js';
 const SM = () => sourisMonde();
 import { C, L, parler, cine, entrerSalle, nouveauJoueur, preparerMonde } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
@@ -27,7 +27,8 @@ import { planete, projeter } from './planete.js';
 import { Mouse } from '../game/state.js';
 import { sfx, playTrack } from '../audio/audio.js';
 import { getTrackId } from '../data/music.js';
-import * as V from './decors-hd/vaisseau.js';
+import * as V_ANCIEN from './decors-hd/vaisseau.js';
+import * as V_ZORD from './decors-hd/vaisseau_zord.js';
 import { ouvrirSanctuaire } from './sanctuaire.js';
 import { ouvrirCuisine } from './sandwich.js';
 
@@ -36,8 +37,12 @@ import { ouvrirCuisine } from './sandwich.js';
 // Le décor donne tout en coordonnées de PIEDS ; le moteur place les persos par leur
 // centre, 48 px plus haut.
 const PIED = 48, cen = ([x, y]) => [x, y - PIED];
+// Après le chapitre 10, le vaisseau est le Zord replié : mêmes places, une pièce de plus (LE HANGAR)
+let V = V_ANCIEN;
 export const SALLE_VAISSEAU = { id: 'vaisseau', decor: 'vaisseau', largeur: V.LARGEUR,
   bornes: [V.BORNES[0], V.BORNES[1] - PIED, V.BORNES[2], V.BORNES[3] - PIED], murs: V.OBSTACLES, depart: cen(V.DEPART) };
+const SALLE_ZORD = { ...SALLE_VAISSEAU, decor: 'vaisseau_zord', largeur: V_ZORD.LARGEUR,
+  bornes: [V_ZORD.BORNES[0], V_ZORD.BORNES[1] - PIED, V_ZORD.BORNES[2], V_ZORD.BORNES[3] - PIED], murs: V_ZORD.OBSTACLES };
 
 // ---- les stations, dessinées au canvas ---------------------------------------
 function station(x, y, nom, couleur, dessin, action, h = 80) {
@@ -155,7 +160,9 @@ export function sortirMusiqueVaisseau() {
 export function entrerVaisseau(fx) {
   const p = C.partie;
   if (getTrackId() !== 'stellar') { musiqueAvant = getTrackId(); playTrack('stellar'); }
-  const j = entrerSalle(SALLE_VAISSEAU);
+  const zord = p.progression.finis.includes(10);
+  V = zord ? V_ZORD : V_ANCIEN;
+  const j = entrerSalle(zord ? SALLE_ZORD : SALLE_VAISSEAU);
   const chap1 = p.progression.finis.includes(1);
   // le nom du vaisseau, les textes et les meubles du joueur (on les change à la console DÉCO)
   remettreEnPlace(p);
@@ -176,13 +183,13 @@ export function entrerVaisseau(fx) {
   const chap2 = p.progression.finis.includes(2);
   if (chap2) {
     // après le Ch'Nord : Neegy est debout, et le Gardien Éternel de la Fricadelle est à bord
-    ajouterPnj({ ...ou('neegy'), hd: hdDe(APPARENCES.neegy), face: -1, nom: 'NEEGY', invite: 'PARLER',
+    if (!zord) ajouterPnj({ ...ou('neegy'), hd: hdDe(APPARENCES.neegy), face: -1, nom: 'NEEGY', invite: 'PARLER',
       async parler() { cine(true); await parler(dialogueNeegy(p)); cine(false); } });
     ajouterPnj({ ck: 'fricadelle', ...ou('fricadelle'), face: 1, nom: 'GARDIEN DE LA FRICADELLE', couleurNom: '#ff7fd0', invite: 'PARLER',
       async parler() { cine(true); await parler(dialogueFricadelle(p)); cine(false); } });
     if (p.progression.finis.includes(3)) {
       // après l'île : Luminae et Sora sont à bord
-      ajouterPnj({ ...ou('maia'), hd: hdDe(APPARENCES.femme), face: 1, nom: 'LUMINAE', couleurNom: '#f2698c', invite: 'PARLER',
+      if (!zord) ajouterPnj({ ...ou('maia'), hd: hdDe(APPARENCES.femme), face: 1, nom: 'LUMINAE', couleurNom: '#f2698c', invite: 'PARLER',
         async parler() { cine(true); await parler(dialogueMaia(p)); cine(false); } });
       ajouterPnj({ ck: 'sora', ...ou('sora'), face: 1, nom: 'SORA', couleurNom: '#ff5a5a', invite: 'PARLER',
         async parler() { cine(true); await parler(dialogueSora(p)); cine(false); } });
@@ -201,10 +208,36 @@ export function entrerVaisseau(fx) {
       },
       async action() { cine(true); await parler(dialogueNeegy(p)); cine(false); } });
   }
+  if (zord) souvenirs(p);
   equipage(p);
   cine(false);
   objectif(p.caisses.length ? `📦 ${p.caisses.length} caisse${p.caisses.length > 1 ? 's' : ''} à ouvrir` : '');
   return j;
+}
+
+// Ce qui reste d'eux, à bord du Zord : la lumière de Luminae au poste de pilotage, le coffre de Neegy au hangar
+function souvenirs(p) {
+  const [cx, cy] = V.COEUR, attendre = ms => new Promise(r => setTimeout(r, ms));
+  const cligner = async n => { for (let k = 0; k < n; k++) { onde(cx, cy, '#ffe58a', 70, .45); eclat(cx, cy, k % 2 ? '#ffffff' : '#ffd86a', 14, 170); sfx('perfect'); await attendre(330); } };
+  const suivant = (cle, l) => { const n = p.progression.vus[cle] = (p.progression.vus[cle] || 0) + 1; sauver(p); return l[(n - 1) % l.length]; };
+  poste('lumiere', 'PARLER À LA LUMIÈRE', async () => {
+    const [n, avant, apres] = suivant('lumiere', [
+      [2, [L('heros', 'Salut. C\'est moi. …T\'es là ?')], [L(null, 'Deux éclats. Oui.'), L('heros', 'Un pour non, deux pour oui, c\'est ça ?'), L(null, 'La lumière attend un peu. Exprès. Puis elle chauffe doucement la vitre.')]],
+      [1, [L('heros', 'Je peux conduire, aujourd\'hui ?')], [L(null, 'Un seul éclat. Très net.'), L('heros', '…C\'était une fois, l\'astéroïde. UNE fois.')]],
+      [2, [L('heros', 'On a lancé le disque au lever du soleil, ce matin. Tout le monde. Même le lapin. Tu as vu ?')], [L(null, 'Deux éclats. Et la cabine entière devient dorée, une seconde, comme un matin à Lumen.')]],
+      [3, [L('heros', 'Tu me manques.')], [L(null, 'Trois éclats. Ce n\'est ni oui, ni non.'), L(null, 'Tu restes là un moment. Il fait bon, près d\'elle.')]],
+    ]);
+    cine(true); await parler(avant); await cligner(n); await parler(apres); cine(false);
+  });
+  poste('coffre', 'LE COFFRE DE NEEGY', async () => {
+    const l = suivant('coffre', [
+      [L(null, 'Le coffre a la tête de Neegy. Même en coffre, il fait la moue.'), L('heros', 'On a gagné, tu sais. …Tu aurais dit que c\'était grâce à toi.')],
+      [L(null, 'Tu glisses une pièce entre ses dents. CLING. On jurerait qu\'il a souri.')],
+      [L(null, 'Quelqu\'un a laissé une frite sur le couvercle. Et un mot : « POUR T\'N\'APRÈS-MIDI, HEIN BILOUTE. »')],
+      [L('heros', 'Tu n\'étais pas un raté. Tu étais Neegy.')],
+    ]);
+    cine(true); eclat(V.COFFRE[0], V.COFFRE[1] - 130, '#ffd83a', 16, 220); sfx('coGain'); await parler(l); cine(false);
+  });
 }
 
 // Les dialogues évolutifs
@@ -344,7 +377,7 @@ const CHAPITRES = [
   { n: 7, nom: 'LA MAISON GAGNE TOUJOURS', lieu: 'TOUR JACKPOT · AU-DESSUS DES NUAGES', lat: -10, lon: -70 },
   { n: 8, nom: 'LE MONDE DES OUBLIÉS', lieu: 'FORGOTTEN WORLD · LA DÉCHARGE DES MONDES', lat: -40, lon: 40 },
   { n: 9, nom: 'L\'HYDRE D\'UMBRA', lieu: 'LA STATION PIRATE · EN ORBITE', lat: 20, lon: 120 },
-  { n: 10, nom: '???', lieu: 'BIENTÔT', lat: -60, lon: -150 },
+  { n: 10, nom: 'UN SEUL MONDE', lieu: 'LA CITÉ D\'UMBRA', lat: -60, lon: -150 },
 ];
 // La carte : la planète en pixel art qui tourne dans l'espace ; on la fait
 // tourner à la souris (glisser) et les chapitres restent épinglés à leur ville
@@ -364,7 +397,7 @@ function carte(lancer) {
   const liste = e.querySelector('.hCarteListe');
   const viser = c => { cible = c.lon * Math.PI / 180 - .35; choisi = c; };
   const pins = CHAPITRES.map(c => {
-    const ok = c.n === 1 || (c.n <= 9 && p.progression.finis.includes(c.n - 1)), fini = p.progression.finis.includes(c.n);
+    const ok = c.n === 1 || (c.n <= 10 && p.progression.finis.includes(c.n - 1)), fini = p.progression.finis.includes(c.n);
     const etat = ok ? (fini ? 'vert' : 'jaune') : '';
     const b = el('button', 'hBtn petit hPin ' + etat, `${ok ? (fini ? '✔' : '▶') : '🔒'} CH.${c.n} · ${c.nom}<br><small>${c.lieu}</small>`);
     const l = el('button', 'hBtn hCarteCh ' + etat, `<b>${ok ? (fini ? '✔' : '▶') : '🔒'} CHAPITRE ${c.n}</b><span>${ok ? c.nom : '???'}</span><small>${c.lieu}${fini ? ' · REJOUER' : ''}</small>`);
@@ -431,14 +464,14 @@ function carte(lancer) {
 //   p.vaisseau.enseigne = { x, y, style, taille, z } (le nom du vaisseau, au mur).
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const XMIN = 40, XMAX = V.LARGEUR - 30;
+const XMIN = 40, xmax = () => V.LARGEUR - 30;
 const MUR = [44, 294], SOLY = [304, 578];
 const PAS = 16;                               // la grille magnétique
 // la profondeur au sol de chaque meuble debout (son empreinte)
 const PROF = { canape: 26, table_basse: 16, plante: 12, lampe: 10, borne: 18, aquarium: 18, trophee: 10, juke_box: 18 };
 // les places à garder libres : là où l'on se sert des machines, où se tiennent les PNJ
-const RESERVES = [...Object.values(V.STATIONS), ...Object.values(V.PNJ), V.DEPART].map(([x, y]) => [x - 30, y - 34, x + 30, y + 12]);
-const ZONES = [['COCKPIT', 480], ['SALON', 1440], ['QUARTIERS', 2400]];
+const reserves = () => [...Object.values(V.STATIONS), ...Object.values(V.PNJ), V.DEPART].map(([x, y]) => [x - 30, y - 34, x + 30, y + 12]);
+const zonesDeco = () => [['COCKPIT', 480], ['SALON', 1440], ['QUARTIERS', 2400], ...(V === V_ZORD ? [['HANGAR', 3360]] : [])];
 const COUL_TEXTE = { neon: '#f2698c', peint: '#f2f2f4', pixel: '#ffd83a' };
 const COUL_NOM = ['#35e0ff', '#f2698c', '#5df08a', '#ffd83a', '#b45cff', '#ff5340', '#ff8c1a', '#f2f2f4'];
 
@@ -472,7 +505,7 @@ function enseigne(p) {
 // ---- Où l'on peut poser quoi ----------------------------------------------------------
 function borner(o, type) {
   const b = boiteDe(type, o);
-  o.x = clamp(o.x, XMIN + b.w / 2, XMAX - b.w / 2);
+  o.x = clamp(o.x, XMIN + b.w / 2, xmax() - b.w / 2);
   if (type !== 'meuble') { o.y = clamp(o.y, MUR[0] + b.h / 2, 582 - b.h / 2); return; }
   if (estMural(o)) o.y = clamp(o.y, MUR[0] + b.h, MUR[1]);
   else if (o.id === 'tapis') o.y = clamp(o.y, 300 + b.h / 2, 582 - b.h / 2);
@@ -480,7 +513,7 @@ function borner(o, type) {
 }
 function placeLibre(p, o, type) {
   const b = boiteDe(type, o);
-  if (b.x0 < XMIN - 1 || b.x0 + b.w > XMAX + 1) return false;
+  if (b.x0 < XMIN - 1 || b.x0 + b.w > xmax() + 1) return false;
   if (type !== 'meuble') return auSol(o) ? b.y0 >= 300 && b.y0 + b.h <= 584 : b.y0 >= MUR[0] - 1 && b.y0 + b.h <= 297;
   if (estMural(o)) {
     if (b.y0 < MUR[0] - 1 || b.y0 + b.h > MUR[1] + 1) return false;
@@ -492,7 +525,7 @@ function placeLibre(p, o, type) {
   if (o.id === 'tapis') return b.y0 >= 299 && b.y0 + b.h <= 584;
   if (o.y < SOLY[0] - 1 || o.y > SOLY[1] + 1) return false;
   const e = empreinte(o);
-  if (V.OBSTACLES.some(r => chevauche(e, r)) || RESERVES.some(r => chevauche(e, r))) return false;
+  if (V.OBSTACLES.some(r => chevauche(e, r)) || reserves().some(r => chevauche(e, r))) return false;
   return !p.meubles.some(m => m !== o && OBJETS[m.id] && !estPlat(m) && chevauche(e, empreinte(m)));
 }
 // la place libre la plus proche (en spirale)
@@ -874,7 +907,7 @@ function deco(rafraichir) {
   const e = ecran(`
     <div class="hDecoHaut hDecoUI">
       <b class="titre">DÉCO</b>
-      <div class="hDecoZones">${ZONES.map(([n], i) => `<button data-z="${i}">${n}</button>`).join('')}</div>
+      <div class="hDecoZones">${zonesDeco().map(([n], i) => `<button data-z="${i}">${n}</button>`).join('')}</div>
       <span class="hDecoAide"></span>
       <button class="hBtn petit grille" title="Grille magnétique (G)">▦ GRILLE</button>
       <button class="hBtn petit annuler" title="Annuler (Ctrl+Z)">↶</button>
@@ -886,7 +919,7 @@ function deco(rafraichir) {
     <div class="hDecoFleche g">◀</div><div class="hDecoFleche d">▶</div>`, 'hDeco');
   e.style.pointerEvents = 'none';
   DECO.ui = e;
-  e.querySelectorAll('.hDecoZones button').forEach(b => b.onclick = () => { DECO.camX = ZONES[+b.dataset.z][1]; DECO.glisse = true; sfx('move'); });
+  e.querySelectorAll('.hDecoZones button').forEach(b => b.onclick = () => { DECO.camX = zonesDeco()[+b.dataset.z][1]; DECO.glisse = true; sfx('move'); });
   e.querySelector('.grille').onclick = basculerGrille;
   e.querySelector('.annuler').onclick = () => annuler(false);
   e.querySelector('.refaire').onclick = () => annuler(true);

@@ -29,7 +29,8 @@ import { SALLES as SALLES6 } from './chapitre6.js';
 import { SALLES as SALLES7 } from './chapitre7.js';
 import { SALLES as SALLES8 } from './chapitre8.js';
 import { SALLES as SALLES9 } from './chapitre9.js';
-const SALLES = { ...SALLES1, ...SALLES2, ...SALLES3, ...SALLES4, ...SALLES5, ...SALLES6, ...SALLES7, ...SALLES8, ...SALLES9 };
+import { SALLES as SALLES10 } from './chapitre10.js';
+const SALLES = { ...SALLES1, ...SALLES2, ...SALLES3, ...SALLES4, ...SALLES5, ...SALLES6, ...SALLES7, ...SALLES8, ...SALLES9, ...SALLES10 };
 import {
   UI_ETAT, ecran, el, echapper, fermerEcrans, toast, objectif, barreBoss, modeCine, fondu, titreSalle,
   ligneSpectateur, hud, majHud, couches, VOTE, voterDialogue, SPECTATEUR, PASSE, voterPasse,
@@ -61,7 +62,7 @@ const CH = {
   tP: 'throwPoseT', vT: 'viseT', m: 'moving', w: 'walk', st: 'stun', h: 'holding', a: 'alphaHD', sx: 'sixT', v: 'vie', vm: 'vieMax',
   mo: 'mort', mT: 'mortT', tT: 'touchT', iT: 'invulT', bo: 'bouclier', fx: 'fx', n: 'nom', cn: 'couleurNom', mn: 'montrerNom',
   ca: 'cache', B: 'boss', ty: 'type', l: 'lourd', u: 'ulti', tp: 'tp', ta: 'taille', et: 'etat',
-  sf: 'susForce', sb: 'sabre', tr: 'trace', se: 'susEchelle', rn: 'reanimT', ko: 'koT',
+  sf: 'susForce', sb: 'sabre', tr: 'trace', se: 'susEchelle', rn: 'reanimT', ko: 'koT', rg: 'rageT', pu: 'puce', z: 'z',
   // les pouvoirs : statue d'or, glace, lenteur, constellation, rollers, Susano, jauge
   do: 'doreT', gl: 'gelT', le: 'lentT', lt: 'lienT', lg: 'lienG', ro: 'rollers', su: 'susT', jp: 'jp', sF: 'susFrappe',
 };
@@ -217,6 +218,7 @@ export function majHote(dt) {
     ev: M.evts.splice(0),
     // ce que les coéquipiers subissent chez eux : commandes inversées (ms restantes), aspirations
     iv: Math.max(0, Math.round((M.inverseFin || 0) - performance.now())),
+    X: M.salle.peint ? M.X : 0,
     ga: M.attNet && M.attNet.length ? [M.attNet.splice(0).pop()] : 0,
   };
   COOP.G.diffuser(photo, false);
@@ -436,6 +438,7 @@ function appliquerPhoto(P) {
   M.temps = P.tm;
   M.controle = !!P.ct;
   M.sortieOuverte = !!P.so;
+  M.X = P.X || {};
   const S = SALLES[P.sa];
   if (S && (!M.salle || M.salle.id !== P.sa)) { M.salle = S; M.particules = []; }
   if (!S) return;

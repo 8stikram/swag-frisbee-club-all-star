@@ -23,13 +23,14 @@ export const DECORS_HD = new Set([
   'immeuble', 'appartement', 'hall', 'centreville', 'metro', 'rue', 'toit', 'couloir', 'bureau',
   'gare', 'coron', 'estaminet', 'stade', 'cave', 'beffroi',
   'epave', 'foire', 'gonflable', 'wc', 'labo', 'trone',
-  'vaisseau',
+  'vaisseau', 'vaisseau_zord',
   'zaun', 'targon', 'ecopoint', 'labopoulet', 'sommet',
   'village', 'usine', 'traineau', 'cloches',
   'accueil', 'arene', 'slalom', 'poste',
   'lobby', 'salle_jeux', 'coffre', 'penthouse',
   'decharge', 'arcade', 'rue_8bit', 'ville_toon', 'ecran',
   'hangar', 'quai', 'bar_hydre', 'cuisine', 'infirmerie', 'atelier', 'cartes', 'arsenal', 'menagerie', 'dojo', 'coque', 'pont_capitaine',
+  'umbra_crash', 'umbra_parade', 'umbra_usine', 'umbra_chaine', 'umbra_forge', 'patchwork', 'umbra_palais', 'umbra_vide', 'umbra_etoiles',
 ]);
 
 const etat = new Map();   // id -> { r, toile canvas, t } | 'charge' | 'echec'
@@ -37,6 +38,8 @@ const etat = new Map();   // id -> { r, toile canvas, t } | 'charge' | 'echec'
 function charger(id) {
   etat.set(id, 'charge');
   import('./' + id + '.js').then(m => {
+    // un décor fait de morceaux d'autres décors (le patchwork du ch. 10) se dessine lui-même
+    if (m.dessiner) { etat.set(id, { dessiner: m.dessiner }); return; }
     // un décor peut être plus large que l'écran (le vaisseau : trois écrans)
     const l = m.LARGEUR || W;
     const c = document.createElement('canvas'); c.width = l; c.height = H;
@@ -50,14 +53,27 @@ export function dessinerDecorHD(g, id, t) {
   let e = etat.get(id);
   if (!e) { charger(id); return false; }
   if (typeof e === 'string') return false;
-  if (e.t < 0 || t < e.t || t - e.t >= PAS) {
+  if (e.dessiner) { tSource = t; e.dessiner(g, t, source); return true; }
+  rendre(e, t, PAS);
+  g.drawImage(e.c, 0, 0, e.l, H);
+  return true;
+}
+function rendre(e, t, pas) {
+  if (e.t < 0 || t < e.t || t - e.t >= pas) {
     const toile = e.r.image(t);
     if (!e.img || e.img.data.buffer !== toile.px.buffer) e.img = new ImageData(new Uint8ClampedArray(toile.px.buffer), e.l, H);
     e.g.putImageData(e.img, 0, 0);
     e.t = t;
   }
-  g.drawImage(e.c, 0, 0, e.l, H);
-  return true;
+}
+// le canvas d'un décor pour un autre décor (null tant qu'il charge)
+let tSource = 0;
+function source(id, pas) {
+  const e = etat.get(id);
+  if (!e) { charger(id); return null; }
+  if (typeof e === 'string' || !e.r) return null;
+  if (pas > 1e6) return e.t >= 0 ? e.c : null;      // juste précharger
+  rendre(e, tSource, pas); return e.c;
 }
 export const decorHDPret = id => { const e = etat.get(id); return !!e && typeof e !== 'string'; };
 // Précharger les décors d'un chapitre pendant une cinématique

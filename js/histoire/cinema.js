@@ -30,6 +30,10 @@ export function ralenti(k = .25, ms = 900) { M.ralenti = { k, fin: performance.n
 // ---- Les cartes de boss -----------------------------------------------------------------
 // Une phrase pour chaque boss : ce qu'on retient de lui avant de le taper.
 export const CARTONS = {
+  'LE CHAR DE KAEL': { sous: 'La fête est obligatoire.', c: '#ff5ad8' },
+  'FLOWSER': { sous: 'Un roi, un clone psychique. Et Florian.', c: '#b45cff' },
+  'GIGA-FLOWSER': { sous: 'Impressionnant. Enfin.', c: '#b45cff' },
+  'KAEL UMBRA': { sous: 'Neuf mondes à ses pieds. Personne au-dessus.', c: '#b45cff' },
   'GROS TONY': { sous: 'Gros bras du gang. Cerveau en option.', c: '#4a7aff' },
   'NEEGY': { sous: 'Patron d\'Aeropolis. Doré jusqu\'à l\'âme.', c: '#ffd83a' },
   'L\'GÉANT GAYANT': { sous: 'Six mètres d\'osier et de rancune.', c: '#c8a060' },
@@ -68,6 +72,10 @@ export const CARTONS = {
 // La signature de chaque boss à son entrée et à sa mort : son cri, sa dernière phrase,
 // sa matière (ce qui gicle autour de lui).
 const SIGNES = {
+  'LE CHAR DE KAEL': { geste: 'calme', cri: '♪ UN SEUL MONDE ♪', mort: '♪ …un seul… mon… ♪', mat: '#ff5ad8' },
+  'FLOWSER': { geste: 'pietine', cri: 'REGARDEZ-MOI !', mort: 'Mes lunettes…', mat: '#b45cff' },
+  'GIGA-FLOWSER': { geste: 'pietine', cri: 'GRAAAAAAAH !', mort: 'C\'était… comment ?', mat: '#b45cff' },
+  'KAEL UMBRA': { geste: 'calme', cri: 'À GENOUX.', mort: '…', mat: '#b45cff' },
   'GROS TONY': { geste: 'pietine', cri: 'J\'VAIS T\'ÉCRASER !', mort: 'Maman…', mat: '#4a7aff' },
   'LE RECRUTEUR': { geste: 'salut', cri: 'SIGNE ICI !', mort: 'Démission… acceptée…', mat: '#c9ccd4' },
   'LE MAJORDOME': { geste: 'salut', cri: 'MONSIEUR EST SERVI.', mort: 'Le thé… va refroidir…', mat: '#f2f2f4' },
@@ -232,6 +240,7 @@ export const CHAPITRES = {
   7: ['LA TOUR JACKPOT', 'Faites vos jeux'],
   8: ['FORGOTTEN WORLD', 'Le monde des oubliés'],
   9: ['L\'HYDRE D\'UMBRA', 'Coupe une tête, elle se recoud'],
+  10: ['UN SEUL MONDE', 'Le dernier point de couture'],
 };
 export async function carteChapitre(n) {
   const [titre, sous] = CHAPITRES[n] || ['', ''];

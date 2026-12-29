@@ -28,6 +28,7 @@ import * as CH6 from './chapitre6.js';
 import * as CH7 from './chapitre7.js';
 import * as CH8 from './chapitre8.js';
 import * as CH9 from './chapitre9.js';
+import * as CH10 from './chapitre10.js';
 import { carteChapitre, carteFin } from './cinema.js';
 // Les chapitres : salles, ordre, scripts, salle du boss final, vêtements gagnés
 const CHAPS = {
@@ -40,12 +41,13 @@ const CHAPS = {
   7: { SALLES: CH7.SALLES, ORDRE: CH7.ORDRE, SCRIPTS: CH7.SCRIPTS, BOSS: CH7.BOSS_FINAL },
   8: { SALLES: CH8.SALLES, ORDRE: CH8.ORDRE, SCRIPTS: CH8.SCRIPTS, BOSS: CH8.BOSS_FINAL },
   9: { SALLES: CH9.SALLES, ORDRE: CH9.ORDRE, SCRIPTS: CH9.SCRIPTS, BOSS: CH9.BOSS_FINAL },
+  10: { SALLES: CH10.SALLES, ORDRE: CH10.ORDRE, SCRIPTS: CH10.SCRIPTS, BOSS: CH10.BOSS_FINAL },
 };
-const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH9.SALLES[p.progression.salle] ? 9 : CH8.SALLES[p.progression.salle] ? 8 : CH7.SALLES[p.progression.salle] ? 7 : CH6.SALLES[p.progression.salle] ? 6 : CH5.SALLES[p.progression.salle] ? 5 : CH4.SALLES[p.progression.salle] ? 4 : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
+const chapDe = p => !p.progression.salle ? (p.progression.chapitre || 1) : CH10.SALLES[p.progression.salle] ? 10 : CH9.SALLES[p.progression.salle] ? 9 : CH8.SALLES[p.progression.salle] ? 8 : CH7.SALLES[p.progression.salle] ? 7 : CH6.SALLES[p.progression.salle] ? 6 : CH5.SALLES[p.progression.salle] ? 5 : CH4.SALLES[p.progression.salle] ? 4 : CH3.SALLES[p.progression.salle] ? 3 : CH2.SALLES[p.progression.salle] ? 2 : 1;
 import { entrerVaisseau, sourisDeco, majDeco, toucheDeco, DECO, sortirMusiqueVaisseau } from './vaisseau.js';
 import { phaseFPS } from './fps.js';
 import { apparenceComplete, recevoir } from './machines.js';
-import { brancherJouables, brancherPourMatch } from './jouables.js';
+import { brancherJouables, brancherPourMatch, brancherKael } from './jouables.js';
 import {
   COOP, passerAuVaisseau, ouvrirSalon, lancerCoop, majHote, annoncerPhase, annoncerKO, annoncerFin, fermerCoop, surEquipe, annoncerDifficulte,
   rejoindrePartie, demarrerInvite, majInvite, finInvite, envoyerPasse,
@@ -372,7 +374,9 @@ async function finCoopInvite(partie, m) {
   consommerRepas(p);   // le bonus du sandwich en or ne dure qu'un chapitre
   sauver(p);
   viderDialogues(); objectif(''); barreBoss(null); modeCine(false);
+  if (nc === 10) { const D = await import('./decors-hd/index.js'); D.prechargerHD(['vaisseau_zord']); for (let i = 0; i < 40 && !D.decorHDPret('vaisseau_zord'); i++) await new Promise(r => setTimeout(r, 100)); }
   entrerVaisseau(FX);
+  if (nc === 10) { M.joueur.x = 640; M.joueur.y = 300; cine(true); await fondu(false); await feteCh10(q => q); await fondu(true); cine(false); const { credits } = await import('./credits10.js'); fondu(false); await credits(); }
   await fondu(false);
   await recompenses(nc);
   allerAuVaisseau();
@@ -438,7 +442,7 @@ async function lancerChapitre(n, depuis = null) {
     p.progression.salle = id; sauver(p);
     // une salle se rejoue tant qu'on y tombe
     for (;;) {
-      const r = await executer($ => n === 1 && id === 'toit' ? SCRIPTS.toit($, () => fps($), () => matchKirkito()) : SCRIPTS[id]($));
+      const r = await executer($ => n === 1 && id === 'toit' ? SCRIPTS.toit($, () => fps($), () => matchKirkito()) : id === 'vide10' ? SCRIPTS[id]($, () => matchKael()) : SCRIPTS[id]($));
       if (r === 'quitte') return;
       if (r) break;
       if (id === BOSS) p.progression.mortsBoss = (p.progression.mortsBoss || 0) + 1;
@@ -512,6 +516,7 @@ const DEBLOCAGES = {
   ...CH7.DEBLOCAGES,
   ...CH8.DEBLOCAGES,
   ...CH9.DEBLOCAGES,
+  ...CH10.DEBLOCAGES,
 };
 function debloquer(id, discret) {
   for (const [cat, x] of DEBLOCAGES[id] || []) {
@@ -537,21 +542,28 @@ async function fps($) {
   annoncerPhase(null);
   return r;
 }
-function matchKirkito() {
+// Le duel du vide (ch. 10) : un seul point. Kael l'emporte ou non, l'histoire continue.
+async function matchKael() {
+  await brancherKael(C.partie);
+  return matchHistoire('kael', 'temple', 1, 'affronte Kael Umbra. Un seul point.');
+}
+const matchKirkito = () => matchHistoire('kirkito', 'raccoon', 10, 'affronte Don Kirkito au frisbee…');
+function matchHistoire(rival, terrain, cible, texte) {
   return new Promise(resolve => {
     const p = C.partie;
     brancherPourMatch(p);
     viderDialogues(); afficherHistoire(false);
     ModeLibre.actif = false;
     const carte = getMapId();
-    setMapId('raccoon');
-    annoncerPhase('duel', (p.heros.nom || 'L\'hôte') + ' affronte Don Kirkito au frisbee…');
+    setMapId(terrain);
+    annoncerPhase('duel', (p.heros.nom || 'L\'hôte') + ' ' + texte);
     G.histoireFin = victoire => {
       G.histoireFin = null;
       annoncerPhase(null);
       setMapId(carte);
       // Kirkito et le héros ne restent dans le roster que s'ils sont débloqués
       if (!p.progression.finis.includes(1)) for (const ck of ['kirkito', 'heros']) { const i = ROSTER.indexOf(ck); if (i >= 0) ROSTER.splice(i, 1); }
+      if (rival === 'kael') { const i = ROSTER.indexOf('kael'); if (i >= 0) ROSTER.splice(i, 1); }
       initMatch(true);
       showScreen(null);
       if (document.pointerLockElement) document.exitPointerLock();
@@ -560,25 +572,50 @@ function matchKirkito() {
     };
     showScreen(null);
     fondu(false);
-    initMatch(false, 'heros', 'kirkito', { facile: 0, normal: 1, difficile: 2 }[p.difficulte]);
-    G.cibleScore = 10;   // le duel du toit : premier à 10 (le match normal va à 35, trop long ici)
+    initMatch(false, 'heros', rival, { facile: 0, normal: 1, difficile: 2 }[p.difficulte]);
+    G.cibleScore = cible;   // le duel du toit : premier à 10 (le match normal va à 35, trop long ici)
   });
 }
 
 // ---- La fin du chapitre : le vaisseau, Léon et Neegy, les récompenses -------------------------
+// la fête à bord, après le ch. 10 (l'hôte et chaque coéquipier la vivent chez eux)
+async function feteCh10($) {
+  const { L, parler } = await import('./contexte.js');
+  const { portraitHD } = await import('../render/hd/persos-hd.js');
+  const Q = (k, nom, c) => { let f = null; try { f = portraitHD(k); } catch (e) { } return { qui: nom, face: f, couleur: c, droite: true }; };
+  await $(parler([
+    L(null, 'Le Zord s\'est replié. Il n\'est pas redevenu l\'ancien vaisseau : il a gardé ses épaules, son torse, son nez qui sourit. Dedans, il y a une pièce de plus. Elle bat, doucement, comme un cœur.'),
+    L(null, 'Au fond, un coffre immense. Personne ne l\'a commandé. Il a la forme d\'une tête que tout le monde reconnaît. Dorée. L\'air vexé.'),
+    L('heros', '(il glisse la petite pièce d\'or dans la fente) Garde-nous ça, Neegy.'),
+    L(Q('fricadelle', 'LA FRICADELLE', '#ff7fd0'), '(elle renifle) Bon. I aurait pas voulu qu\'on braie, hein, biloute. I aurait voulu qu\'on minge. CONCOURS D\'SANDWICHS !'),
+    L(Q('massine', 'MASSINE', '#b76cff'), '150 BPM. En son honneur. Le sol va s\'en souvenir.'),
+    L(Q('lapinroi', 'LE LAPIN-ROI', '#ffd83a'), 'BWAAAAAAAAAH !'),
+    L(Q('marco', 'MARCO', '#35e0ff'), '(la tête dans le gâteau) …zzz… soudez le gâteau…'),
+    L(Q('jingle', 'JINGLE BELLS', '#ffd83a'), '(il lève sa cloche ; pour la première fois depuis mille ans, elle sonne) Voilà. C\'était celle-là, la bonne raison.', { fx: 'coeur' }),
+    L(Q('pikuriffleur', 'PIKURIFFLEUR', '#ffe23a'), 'Pika. (il a déjà les poches pleines)'),
+    L('leon', 'On va où, maintenant ?'),
+    L(null, 'Au poste de pilotage, une petite lumière dorée clignote deux fois. Le vaisseau tourne, tout seul, vers une étoile.'),
+    L('heros', '(il sourit) C\'est elle qui conduit.'),
+  ]));
+}
 async function finVaisseau($, n = 1) {
   const p = C.partie;
   p.progression.finis = [...new Set([...p.progression.finis, n])];
   p.progression.salle = null;
   consommerRepas(p);   // le bonus du sandwich en or ne dure qu'un chapitre
   const { L, parler } = await import('./contexte.js');
+  if (n === 10) import('./decors-hd/index.js').then(D => D.prechargerHD(['vaisseau_zord']));   // le Zord replié se peint pendant la carte de fin
   await carteFin(n);
   entrerVaisseau(FX);
   const j = M.joueur;
   j.x = 640; j.y = 300; j.face = 1;
   cine(true);
   await $(fondu(false));
-  if (n === 9) {
+  if (n === 10) {
+    await feteCh10($);
+    await $(fondu(true));
+    const { credits } = await import('./credits10.js'); fondu(false); await $(credits());
+  } else if (n === 9) {
     const { portraitHD } = await import('../render/hd/persos-hd.js');
     const fc = k => { try { return portraitHD(k); } catch (e) { return null; } };
     const LU = { qui: 'LUMINAE', face: fc('luminae'), couleur: '#f2d46a', droite: true };
@@ -690,6 +727,10 @@ async function finVaisseau($, n = 1) {
 // claque, le rang tombe comme un tampon, les chiffres défilent, puis les
 // récompenses arrivent une par une.
 const FINS = {
+  9: { nom: 'L\'HYDRE D\'UMBRA', coul: '#b45cff', boss: 'le capitaine', caisses: () => ['bonus', 'armure', 'meuble'],
+    gains: [['🐍', 'L\'HYDRE', 'huit têtes coupées, le capitaine en fuite'], ['📡', 'L\'APPEL', 'la radio a parlé à tous les mondes'], ['🟣', 'LE POINT VIOLET', 'on sait où habite Kael']] },
+  10: { nom: 'UN SEUL MONDE', coul: '#ffe58a', boss: 'le kaiju', caisses: () => ['bonus', 'bonus', 'armure', 'meuble'],
+    gains: [['🤖', 'LE NOUVEAU VAISSEAU', 'le Zord replié : plus grand, avec un cœur'], ['🗿', 'LE COFFRE DE NEEGY', 'il garde tes affaires, l\'air vexé'], ['✦', 'LA LUMIÈRE DE LUMINAE', 'au poste de pilotage, elle conduit']] },
   1: { nom: 'AEROPOLIS', coul: '#35e0ff', boss: 'le boss', caisses: () => ['meuble', Math.random() < .5 ? 'armure' : 'bonus'],
     jouables: ['neegy', 'kirkito', 'heros'], ultimes: ['meteore'],
     gains: [['🗿', 'NEEGY ET DON KIRKITO', 'jouables en versus, ton héros aussi'], ['☄', 'PLUIE DE MÉTÉORES', 'nouvel ultime (menu pause du vaisseau)']] },

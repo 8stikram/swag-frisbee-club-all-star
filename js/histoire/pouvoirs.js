@@ -207,12 +207,14 @@ export function pret(j, id) {
 export function utiliser(j, i, vise) {
   const id = idSlot(j, i);
   if (!id || j.mort || !M.controle || !M.salle) return false;
+  if (M.salle.gestes && M.salle.gestes(j, 'pouvoir', { i })) return true;      // le Zord (ch. 10) : le pouvoir en géant
   if (!pret(j, id)) { if (j.local) { son('wall'); texteFlottant(j.x, j.y - 96, 'PAS PRÊT', '#9aa0b8', 12); } return false; }
   const d = POUVOIRS[id];
   j.pcd = j.pcd || {};
   const v = vise || viseeDe(j);
   const ok = ACTIONS[id](j, v, persoDe(j, id));
   if (ok === false) return false;
+  M.dernierPouv = id;      // Kael (ch. 10) copie le dernier pouvoir utilisé
   if (d.type === 'jauge') j.jp = 0;
   else if (d.type === 'cd') j.pcd[id] = typeof ok === 'number' ? ok : d.cd;
   return true;

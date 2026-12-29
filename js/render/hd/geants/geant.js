@@ -24,7 +24,9 @@ const MARGE = 130;                 // place autour de la toile : ailes ouvertes,
 const MILIEU = 325;                // milieu des pieds dans le dessin
 
 export async function chargerGeant(donnees, adresse) {
-  const charger = async (a) => { const image = new Image(); image.src = String(a); await image.decode(); return image; };
+  const charger = async (a) => { const image = new Image(); image.src = String(a); await image.decode();
+    // gardée décodée : sinon le navigateur la redécode au milieu du combat (près d'une seconde)
+    try { return await createImageBitmap(image); } catch (e) { return image; } };
   const images = await Promise.all((donnees.feuilles || ['']).map((nom) => charger(nom ? new URL(nom, new URL(adresse, document.baseURI)) : adresse)));
   return creerGeant(donnees, images.length > 1 ? images : images[0], (l, h) => Object.assign(document.createElement('canvas'), { width: l, height: h }));
 }

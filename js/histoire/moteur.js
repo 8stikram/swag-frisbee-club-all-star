@@ -42,6 +42,9 @@ export const M = {
   boss: null,
   // la coop : null en solo ; { role: 'hote'|'invite', ... } branché par coop.js
   reseau: null, evts: [],
+  // l'état partagé d'une salle (ch. 10 : drapeaux, cônes de vision, géants…) : un petit objet
+  // JSON que l'hôte envoie avec la photo ; la salle le peint pour tous (salle.peint)
+  X: {},
 };
 // Un son, entendu aussi chez les autres joueurs de la coop
 function son(k) { sfx(k); if (M.reseau) M.evts.push(['s', k]); }
@@ -137,6 +140,7 @@ export function chargerSalle(def, joueur) {
   for (const q of M.joueurs || []) q.bilan = null;
   // les objets qui cassent (seulement chez l'hôte / en solo : les coéquipiers les reçoivent)
   if (M.creerCassable && !(M.reseau && M.reseau.role === 'invite')) for (const c of def.cassables || []) M.creerCassable(c);
+  M.X = {};
   M.sortieOuverte = false;
   M.joueur = joueur;
   if (joueur) joueur.local = true;
@@ -266,6 +270,7 @@ export { blesserJoueur };
 
 export function blesserEnnemi(e, d, depuis) {
   if (e.mort || e.invuln) return false;
+  if (depuis && depuis.owner && depuis.owner.rageT > 0) d *= 2;      // la forme de rage (ch. 10)
   // une statue d'or (le Toucher d'or) se brise : +50 % sur elle
   if (e.doreT > 0 && !(depuis && depuis.partage)) { d *= 1.5; if (Math.random() < .5) eclat(e.x, e.y - 30, '#ffd83a', 6, 200); }
   const reel = Math.max(0, Math.min(d, e.vie));
@@ -420,17 +425,21 @@ export function sourisHistoire(e, bas) {
   if (!M.actif || !j || !M.controle || M.pause) return;
   if (M.reseau && M.reseau.role === 'invite') { M.reseau.souris(e, bas); return; }
   if (e.button === 0) {
+    if (gesteSalle(j, bas ? 'appuie' : 'lache')) { Mouse.down = bas; return; }
     if (bas) { Mouse.down = true; if (j.holding && j.rechargeT <= 0) { j.charging = true; j.charge = 0; } }
     else { Mouse.down = false; if (j.charging) lancer(j, j.charge); }
-  } else if (e.button === 2 && bas) ultime(j);
+  } else if (e.button === 2 && bas) { if (!gesteSalle(j, 'ulti')) ultime(j); }
 }
+// Une salle peut prendre les commandes à son compte (le Zord du ch. 10) :
+// salle.gestes(j, geste, infos) rend true quand elle s'en est servie
+function gesteSalle(j, a, g) { return !!(M.salle && M.salle.gestes && M.salle.gestes(j, a, g)); }
 export function toucheHistoire(e) {
   const j = M.joueur;
   if (!M.actif || !j || !M.controle || M.pause) return false;
   if (M.reseau && M.reseau.role === 'invite') return M.reseau.touche(e);
-  if (e.code === 'KeyE' || e.code === 'KeyF') { interagir(j); return true; }
-  if (e.code === getKey('dash') || e.code === 'ShiftLeft') { dasher(j); return true; }
-  if (e.code === 'KeyR' && j.ulti >= 100) { ultime(j); return true; }
+  if (e.code === 'KeyE' || e.code === 'KeyF') { if (!gesteSalle(j, 'e')) interagir(j); return true; }
+  if (e.code === getKey('dash') || e.code === 'ShiftLeft') { if (!gesteSalle(j, 'dash')) dasher(j); return true; }
+  if (e.code === 'KeyR' && j.ulti >= 100) { if (!gesteSalle(j, 'ulti')) ultime(j); return true; }
   if (POUV.touche && POUV.touche(j, e)) return true;
   return false;
 }
@@ -599,6 +608,7 @@ export function majJoueur(j, dt) {
   j.dashCd = Math.max(0, j.dashCd - dt);
   j.rechargeT = Math.max(0, j.rechargeT - dt);
   j.stun = Math.max(0, j.stun - dt);
+  if (j.rageT > 0) j.rageT = Math.max(0, j.rageT - dt);
   if (j.recup > 0 && !j.mort && j.vie < j.vieMax) j.vie = Math.min(j.vieMax, j.vie + .35 * j.recup * dt);
   if (j.mort) { j.diveDown = .001; j.mvx = j.mvy = 0; return; }
   j.diveDown = 0;
@@ -669,6 +679,7 @@ function majDistant(j, dt) {
 // Les gestes d'un coéquipier (reçus par coop.js)
 export function gesteDistant(j, g) {
   if (!M.actif || j.mort || !M.controle) return;
+  if (gesteSalle(j, g.a, g)) return;
   if (g.a === 'lancer' && j.holding && j.rechargeT <= 0) lancer(j, g.charge, g.vise);
   else if (g.a === 'dash') { if (j.dashCd <= 0) { j.dashT = .2; j.dashCd = .55; j.dashDir = g.dir; j.dashGap = .55; j.ghostT = 0; } }
   else if (g.a === 'ulti') ultime(j);
@@ -676,6 +687,8 @@ export function gesteDistant(j, g) {
   else if (g.a === 'pouvoir' && POUV.geste) POUV.geste(j, g);
 }
 
+// les comportements de base, pour un script qui choisit lui-même la cible (la bataille du ch. 10)
+export const IA = { gangster: (...a) => iaGangster(...a), robot: (...a) => iaRobot(...a), costaud: (...a) => iaCostaud(...a) };
 function majEnnemi(e, dt) {
   if (e.lentT > 0 && !e.mort) { e.lentT = Math.max(0, e.lentT - dt); dt *= .45; }
   majPantin(e, dt);
@@ -875,6 +888,8 @@ function majProjectiles(dt) {
         onde(p.x, p.y, '#ffd83a', 110, .45); onde(p.x, p.y, '#ffffff', 60, .3);
         eclat(p.x, p.y, '#ffd83a', 22, 380); eclat(p.x, p.y, '#ffffff', 10, 300);
         M.gel = Math.max(M.gel, .09); M.secousse = Math.max(M.secousse, 9);
+        // un seul bandeau à la fois : à sept, ils s'empilaient et cachaient le boss
+        for (let i = M.textes.length - 1; i >= 0; i--) if (String(M.textes[i].texte).startsWith('COMBO !')) M.textes.splice(i, 1);
         texteFlottant(p.x, p.y - 40, 'COMBO ! ' + (j.nom || '') + ' + ' + (a.nom || ''), '#ffd83a', 20, { pop: 1.9, vie: 1.2 });
         son('coGain');
         break;
@@ -952,7 +967,9 @@ function majCamera() {
   const now = performance.now(), dt = Math.min(.1, (now - (camAvant || now)) / 1000); camAvant = now;
   const c = M.cam, cb = c.cible && M.actif && !M.controle ? c.cible : null;
   // en jeu, la caméra suit le groupe d'un peu près (elle glisse avec le héros)
-  const vivants = M.actif && M.controle ? M.joueurs.filter(j => !j.mort) : [];
+  let vivants = M.actif && M.controle ? M.joueurs.filter(j => !j.mort) : [];
+  // une carte géante où l'on se sépare (salle.camLocale) : chacun suit son héros (à terre : un coéquipier)
+  if (vivants.length && M.salle && M.salle.camLocale) vivants = [M.joueur && !M.joueur.mort ? M.joueur : vivants[0]];
   const suit = !cb && vivants.length && M.salle && !M.salle.fixe;
   const gx = suit ? vivants.reduce((s, j) => s + j.x, 0) / vivants.length : 480;
   const gy = suit ? vivants.reduce((s, j) => s + j.y, 0) / vivants.length : 300;
@@ -987,7 +1004,9 @@ export function dessinerMonde(g = ctx) {
     // on garde l'image pleine : le centre ne s'approche pas trop des bords
     const hw = W / 2 / c.z, hh = H / 2 / c.z;
     // en bas, on peut dépasser un peu : le bandeau et la boîte de dialogue couvrent
-    const bas = largeur > W ? 0 : 90 * (c.z - 1) / .28;
+    // (jamais en jeu, et jamais plus que ce qu'ils couvrent : sinon une bande noire se voit)
+    c.bas = (c.bas || 0) + ((largeur > W || M.controle ? 0 : Math.min(50 / c.z, 90 * (c.z - 1) / .28)) - (c.bas || 0)) * .12;
+    const bas = c.bas < .5 ? 0 : c.bas;
     const cx = clamp(c.x, hw, largeur - hw), cy = clamp(c.y, hh, Math.max(hh, H - hh + bas));
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     g.translate(W / 2, H / 2); g.scale(c.z, c.z); g.translate(-cx, -cy);
@@ -995,10 +1014,13 @@ export function dessinerMonde(g = ctx) {
   } else { c.zv = 1; c.cx = W / 2; c.cy = H / 2; }
   if (M.secousse > .3) g.translate((Math.random() - .5) * M.secousse, (Math.random() - .5) * M.secousse);
   dessinerDecor(g, M.salle, M.temps);
+  const peint = M.salle && M.salle.peint;
+  if (peint && peint.sol) peint.sol(g, M.X, M.temps);
   // les accessoires posés au sol
   for (const p of M.props) if (p.sol && p.dessiner) dessinerProp(g, p);
   // à plusieurs : un anneau de sa couleur sous chaque joueur (le sien plus épais)
-  if (M.joueurs.length > 1) for (const j of M.joueurs) {
+  const sansPersos = !!(M.salle && M.salle.sansPersos && M.salle.sansPersos(M.X));
+  if (M.joueurs.length > 1 && !sansPersos) for (const j of M.joueurs) {
     const c = couleurJ(j), moi = j === M.joueur;
     g.save(); g.globalAlpha = j.mort ? .5 : moi ? .95 : .7; g.strokeStyle = j.mort ? '#ff5340' : c; g.lineWidth = moi ? 4 : 2.5;
     g.beginPath(); g.ellipse(j.x, j.y + PIEDS - 2, moi ? 30 : 26, moi ? 9 : 8, 0, 0, TAU); g.stroke();
@@ -1013,13 +1035,16 @@ export function dessinerMonde(g = ctx) {
   // tout ce qui se tient debout, rangé par les pieds
   const debout = [...M.props.filter(p => !p.sol && p.dessiner), ...M.pnjs.filter(p => !p.cache), ...M.ennemis, ...M.joueurs]
     .sort((a, b) => (a.y + (a.dy || 0)) - (b.y + (b.dy || 0)));
-  for (const o of debout) {
+  const loin = largeur > W * 2 ? W / 2 / c.z + 170 : 1e9;        // une salle immense : on ne peint que ce qui se voit
+  if (!sansPersos) for (const o of debout) {
+    if (Math.abs(o.x - (c.cx || 480)) > loin && o.y > 0) continue;
     if (o.dessiner && !o.ennemi && !o.pnj && !o.joueur) { dessinerProp(g, o); continue; }
     dessinerPerso(g, o);
   }
   // les projectiles
   for (const p of M.projectiles) dessinerProjectile(g, p);
   if (POUV.sur) POUV.sur(g);
+  if (peint && peint.dessus) peint.dessus(g, M.X, M.temps);
   for (const p of M.particules) {
     g.globalAlpha = Math.max(0, 1 - p.t / p.vie);
     g.fillStyle = p.couleur; g.fillRect(p.x - p.r / 2, p.y - p.r / 2, p.r, p.r);
@@ -1041,14 +1066,15 @@ export function dessinerMonde(g = ctx) {
   g.restore();
   // un filtre sur toute l'image, propre à la salle (le vieux film, la vieille console…)
   if (M.salle && M.salle.filtre) M.salle.filtre(g, M.temps);
-  if (M.controle) dessinerReperes(g);
+  if (peint && peint.ecran) peint.ecran(g, M.X, M.temps);
+  if (M.controle && !sansPersos) dessinerReperes(g);
   dessinerCombo(g);
   dessinerCutin(g);
   dessinerRang(g);
   // le flash plein écran
   if (M.flash > 0) { g.globalAlpha = Math.min(.5, M.flash); g.fillStyle = M.flashCouleur; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   // le viseur
-  if (M.joueur && M.controle && !M.joueur.mort) dessinerViseur(g);
+  if (M.joueur && M.controle && !M.joueur.mort && !sansPersos) dessinerViseur(g);
 }
 
 // Les accessoires sont en pixel art comme le décor (sauf ceux marqués « brut » :
@@ -1259,7 +1285,8 @@ function dessinerPerso(g, p) {
   if (POUV.perso) POUV.perso(g, p, true);
   if (p.touchT > 0) {
     // touché : il clignote en blanc
-    g.save(); g.globalAlpha = .55 + .45 * Math.sin(M.temps * 60);
+    // (un boss : à peine, sinon à sept il reste transparent tout le combat)
+    g.save(); g.globalAlpha = p.boss ? .88 + .12 * Math.sin(M.temps * 60) : .55 + .45 * Math.sin(M.temps * 60);
   }
   if (p.mort && p.ennemi) { g.save(); if (!p.boss) g.globalAlpha = Math.max(0, 1 - Math.max(0, p.mortT - 1.2) / .8); }
   const transparent = p.joueur && p !== M.joueur && M.joueurs.length > 1 && OPTS.allies < 1;
@@ -1300,7 +1327,7 @@ function dessinerPerso(g, p) {
   }
   // LA PUCE DE KAEL (lore du ch. 10) : un point violet qui clignote à la tempe de
   // chaque boss ; à sa mort il clignote vite, puis s'éteint.
-  if (p.ennemi && p.boss && p.puce !== false && !(p.mort && p.mortT > 2.5)) {
+  if ((p.ennemi && p.boss && p.puce !== false || p.puce === true) && !(p.mort && p.mortT > 2.5)) {
     const H = persoDe(p);
     if (H) {
       const k = H.K * (p.taille || 1), f = p.face || 1;
