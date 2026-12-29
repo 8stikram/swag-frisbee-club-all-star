@@ -16,13 +16,13 @@
 // et les combats sont posés à la main le long du chemin (des POINTS DE PASSAGE :
 // si l'équipe tombe, elle repart du dernier, pas du début de la salle).
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, zoneRondeAttaque, FX, sonAttaque } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, zoneRondeAttaque, bandeAttaque, FX, sonAttaque } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle, C as CTX } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss } from './ui.js';
 import { DESSINS_PROPS, propDessine, propCaisse, logoUmbra } from './chapitre1.js';
 import { SALLE_VAISSEAU } from './vaisseau.js';
-import { portraitHD } from '../render/hd/persos-hd.js';
+import { portraitHD, prechargerPerso, hdDe as dessinHD } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
 import { cadre, cadrePerso, impact, onomato, ralenti, choc, clignote } from './cinema.js';
 import { debloquerPouvoir } from './pouvoirs.js';
@@ -72,6 +72,7 @@ function apparenceSansVisage(i) {
 }
 const GENS = {
   lapin: () => ({ qui: 'LAPIN CRÉTIN', face: portraitHD('lapin'), couleur: '#c9ccd4', droite: true }),
+  mega: () => ({ qui: 'MÉGA-LAPIN CRÉTIN', face: portraitHD(dessinHD('mega_lapin') ? 'mega_lapin' : 'lapinroi'), couleur: '#ff5a2a', droite: true }),
   roi: () => ({ qui: 'LE LAPIN-ROI', face: portraitHD('lapinroi'), couleur: '#d8262c', droite: true }),
   maia: () => ({ qui: 'LUMINAE', face: faceDe(MAIA), couleur: '#f2698c', droite: true }),
   sora: () => ({ qui: 'SORA', face: portraitHD('sora'), couleur: '#d8262c', droite: true }),
@@ -100,6 +101,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const px2 = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, Math.round(w / 2) * 2, Math.round(h / 2) * 2); };
 // une zone qui va frapper (chapitres 3 à 9) : en pixel art, selon l'attaque (genre : voir moteur.js)
 DESSINS_PROPS.zoneRond = (g, p, t, x, y, r, coul, t0, duree, genre = 'seisme') => zoneRondeAttaque(g, x, y, r, coul, t0, duree, genre, t);
+// la charge du méga-lapin : une bande au sol, puis il la traverse
+DESSINS_PROPS.chargeRoi = (g, p, t, x0, y0, x1, y1, t0, duree, dir) => bandeAttaque(g, [x0, y0, x1, y1], '#ff5a2a', t0, duree, 'charge', t, { dir });
 // La rubalise des lapins : « on ne passe pas tant qu'il reste des lapins »
 DESSINS_PROPS.rubalise = (g, p, t, x) => {
   const y0 = 262, y1 = 586;
@@ -141,14 +144,14 @@ function wagonFou_(g, t, y, t0, sens, x0, x1) {
 
 // Une zone marquée au sol qui se remplit puis frappe. Lancée sans attendre.
 function danger($, x, y, r, delai, degats, coul, quoi = 'piston') {
-  const genre = quoi === 'eau' ? 'geyser' : 'piston'; sonAttaque(genre, 0);
+  const genre = quoi === 'eau' ? 'geyser' : quoi === 'poing' ? 'seisme' : 'piston'; sonAttaque(genre, 0);
   const prop = propDessine('zoneRond', [x, y, r, coul, M.temps, delai, genre], { x, y: 0, sol: true });
   $(attendre(delai * 1000)).then(() => {
     // le dessin garde l'image du coup un instant (aucun effet de jeu)
     setTimeout(() => { const i = M.props.indexOf(prop); if (i >= 0) M.props.splice(i, 1); }, 600);
-    M.secousse = Math.max(M.secousse, quoi === 'piston' ? 10 : 6); son('bigbounce'); sonAttaque(genre, 1);
-    onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, quoi === 'piston' ? '#d8262c' : '#bfe6ff', 14, 260);
-    texteFlottant(x, y - 60, quoi === 'piston' ? 'PLOP !' : 'SPLASH !', quoi === 'piston' ? '#ff6a6a' : '#bfe6ff', 20);
+    M.secousse = Math.max(M.secousse, quoi === 'eau' ? 6 : 10); son('bigbounce'); sonAttaque(genre, 1);
+    onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, quoi === 'eau' ? '#bfe6ff' : '#d8262c', 14, 260);
+    texteFlottant(x, y - 60, quoi === 'piston' ? 'PLOP !' : quoi === 'poing' ? 'BOUM !' : 'SPLASH !', quoi === 'eau' ? '#bfe6ff' : '#ff6a6a', 20);
     for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10) blesserJoueur(degats, { x, y }, j);
   }).catch(() => { });
 }
@@ -1086,11 +1089,112 @@ async function labo($) {
   await $(sortir());
 }
 
+// ---- LA TRANSFORMATION DU LAPIN-ROI (dernière phase) ------------------------------------------------
+// Il avale sa couronne : BWAAAH. Trois attaques lisibles, chacune annoncée au sol :
+//   LE GRAND SAUT (rond), LA CHARGE (bande), LA CHASSE ROYALE (il hurle, l'eau part en couronne).
+async function megaLapin($, e, amis = []) {
+  const b = M.salle.bornes, pied = q => q.y + 48, borne = (v, a, c) => Math.max(a, Math.min(c, v)), XG = Math.max(b[0], 130), XD = Math.min(b[2], 830);
+  e.invuln = true; e.ia = () => { }; e.dep = { x: 0, y: 0 };
+  cine(true);
+  // tout le monde s'écarte en demi-cercle, les alliés comme les joueurs
+  const autour = [...amis, ...M.joueurs.filter(q => !q.mort)];
+  autour.forEach((q, i) => { const c = i % 2 ? 1 : -1; marcher(q, 480 + c * (190 + 46 * (i >> 1)), 380 + 34 * ((i >> 1) % 3), 320); q.face = -c; });
+  await $(marcher(e, 480, 420, 230)); e.face = 1;   // devant tout le monde : personne ne cache la scène
+  cadrePerso(e, 1.7, .7);
+  await $(parler([
+    D('roi', '…BWAH. (il enlève sa couronne. Il la regarde. Il vous regarde.)'),
+    D('maia', 'Oh non. Pas la couronne. Il ne faut JAMAIS qu\'il mange la couronne.'),
+    D('roi', 'GLOUPS.', { fx: 'choc' }),
+  ]));
+  // il gonfle par à-coups, il vire au rouge
+  for (let i = 0; i < 5; i++) {
+    e.taille = 1.25 + i * .14 + (i % 2 ? .1 : 0);
+    M.secousse = 6 + i * 3; M.flash = .18 + i * .08; M.flashCouleur = i % 2 ? '#ffd85a' : '#d8262c';
+    onde(e.x, e.y - 10, i % 2 ? '#ffd85a' : '#ff5a2a', 90 + i * 26, .35); eclat(e.x, e.y - 30, '#ff5a2a', 8 + i * 3, 260); son('bigbounce');
+    await $(attendre(300 - i * 34));
+  }
+  // le gros dessin est chargé depuis l'entrée ; au pire on l'attend un peu, sinon l'ancien reste, agrandi
+  for (let i = 0; i < 40 && !dessinHD('mega_lapin'); i++) await $(attendre(100));
+  M.flash = 1; M.flashCouleur = '#ffffff'; M.secousse = 30; son('sixpaths');
+  if (dessinHD('mega_lapin')) { e.ck = 'mega_lapin'; e.hd = null; e.taille = 1; } else e.taille = 2.2;
+  e.rayon = 64; e.nom = 'MÉGA-LAPIN CRÉTIN';
+  e.vie *= 1.7; e.vieMax *= 1.7; e.plancher = e.vieMax * .03;   // la couronne le requinque (essai : 9 s de combat, trop court)
+  eclat(e.x, e.y - 40, '#ffd85a', 40, 460); onde(e.x, e.y, '#ff5a2a', 300, .7);
+  cadrePerso(e, 1.12, .4);
+  e.charging = true; e.charge = 1;
+  await $(attendre(500));
+  e.charging = false; e.throwPoseT = .28;
+  texteFlottant(e.x, e.y - 180, 'BWAAAAAAAAAAH !!!', '#ffd85a', 34, { pop: 2 });
+  await $(impact('MÉGA-LAPIN CRÉTIN', '#ff5a2a'));
+  cadre(null); cine(false);
+  toast('Il saute, il charge, il hurle : regarde le sol !', '#ff5a2a');
+  e.phase = 3; e.invuln = false; e.cd = 1.2; e.der = ''; let act = null;
+  const chasse = nb => {
+    const dec = M.temps * 1.3;
+    for (let i = 0; i < nb; i++) { const a = dec + i / nb * Math.PI * 2; tirEnnemi({ x: e.x, y: e.y - 10, vx: Math.cos(a) * 220, vy: Math.sin(a) * 176, degats: 9, r: 9, couleur: '#3a9aff', forme: 'eau', vie: 4 }); }
+    son('bigbounce');
+  };
+  e.ia = (e, dt) => {
+    if (e.mort) return;
+    e.dep = { x: 0, y: 0 }; e.x = borne(e.x, XG, XD);          // énorme : jamais à moitié hors de l'écran
+    if (!M.controle) return;
+    if (act) {
+      act.t += dt; const u = act.t / act.d;
+      if (act.k === 'saut') {
+        // il se ramasse, puis vole jusqu'au rond
+        const v = borne((u - .35) / .65, 0, 1);
+        e.charging = u < .35; e.charge = borne(u / .35, 0, 1); e.forceFr = u < .35 ? 'throw' : 'dash';
+        e.x = act.x0 + (act.x1 - act.x0) * v; e.y = act.y0 + (act.y1 - act.y0) * v; e.z = Math.sin(Math.PI * v) * 150;
+        if (u >= 1) {
+          e.z = 0; e.charging = false; e.forceFr = null; e.throwPoseT = .28; M.secousse = 22; eclat(e.x, e.y + 40, '#d9b098', 18, 320);
+          if (e.vie < e.vieMax * .35) chasse(8);
+          act = null; e.stun = Math.max(e.stun || 0, .7);   // les poings plantés : c'est le moment de frapper
+        }
+      } else if (act.k === 'charge') {
+        const v = borne((u - .5) / .5, 0, 1);
+        e.charging = u < .5; e.charge = borne(u / .5, 0, 1); e.forceFr = u < .5 ? 'throw' : 'dash';
+        e.x = act.x0 + (act.x1 - act.x0) * v * v;
+        if (u >= 1) { e.charging = false; e.forceFr = null; act = null; M.secousse = 16; e.stun = Math.max(e.stun || 0, .8); crier(e, 1); }
+      } else if (u >= 1) {
+        e.charging = false; e.forceFr = null; e.throwPoseT = .28; act = null;
+        texteFlottant(e.x, e.y - 170, 'BWAAAAAAH !', '#bfe6ff', 24, { pop: 1.6 }); M.secousse = 12; chasse(14);
+      } else { e.charging = true; e.charge = u; e.forceFr = 'throw'; }
+      return;
+    }
+    if (e.stun > 0) return;
+    const q = cibleProche(e); if (!q) return;
+    const dx = q.x - e.x, dy = q.y - e.y, n = Math.hypot(dx, dy) || 1;
+    e.face = dx >= 0 ? 1 : -1;
+    if (n > 130) e.dep = { x: dx / n * 80, y: dy / n * 60 };
+    e.cd -= dt * (1 + .07 * Math.max(0, M.joueurs.length - 1));
+    if (e.cd > 0) return;
+    const k = ['saut', 'charge', 'chasse'].filter(x => x !== e.der)[Math.floor(Math.random() * 2)]; e.der = k;
+    e.cd = e.vie < e.vieMax * .35 ? .8 : 1.2;
+    if (k === 'saut') {
+      const x1 = borne(q.x, XG, XD), y1 = borne(q.y, b[1] + 20, b[3]);
+      act = { k, t: 0, d: 1.25, x0: e.x, y0: e.y, x1, y1 };
+      danger($, x1, y1 + 48, 96, 1.25, 18, '#ff5a2a', 'poing');
+    } else if (k === 'charge') {
+      const dir = e.face, x1 = borne(q.x + dir * 160, XG, XD), y = pied(e), ya = y - 46, yb = y + 30;
+      const p = propDessine('chargeRoi', [Math.round(Math.min(e.x, x1) - 40), Math.round(ya), Math.round(Math.max(e.x, x1) + 40), Math.round(yb), +M.temps.toFixed(2), .75, dir], { x: (e.x + x1) / 2, y: yb - 48, brut: true, sol: true });
+      act = { k, t: 0, d: 1.15, x0: e.x, x1 }; sonAttaque('charge', 0);
+      const xa = Math.min(e.x, x1) - 40, xb = Math.max(e.x, x1) + 40;
+      $(attendre(750)).then(() => {
+        setTimeout(() => { const i = M.props.indexOf(p); if (i >= 0) M.props.splice(i, 1); }, 600);
+        if (e.phase !== 3 || e.invuln) return;
+        sonAttaque('charge', 1);
+        for (const j of M.joueurs) if (!j.mort && j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6) blesserJoueur(18, { x: j.x - dir * 20, y: j.y }, j);
+      }).catch(() => { });
+    } else act = { k, t: 0, d: .8 };
+  };
+}
+
 // ---- SALLE 6 : LA SALLE DU LAPIN-ROI ------------------------------------------------------------------
 async function trone($) {
+  prechargerPerso('mega_lapin');   // sa transformation, un gros dessin chargé à part
   const S = SALLES.trone;
   const j = entrerSalle(S);
-  appelerAllies(j);
+  const amis = appelerAllies(j);
   const roi = ajouterEnnemi({ type: 'boss', boss: true, x: 480, y: 268, hd: null, ck: 'lapinroi', face: 1, vie: vieBoss(1100), entree: false, lourd: true, rayon: 38, nom: 'LE LAPIN-ROI', invuln: true, taille: 1.25 });
   roi.ia = () => { };
   const maia = ajouterPnj({ x: 170, y: 268, hd: hdDe(MAIA), face: 1, nom: 'LUMINAE', couleurNom: '#f2698c' });
@@ -1157,25 +1261,22 @@ async function trone($) {
   await $(quand(() => M.ennemis.every(e => e.mort || e === roi)));
   pistons = false;
   roi.invuln = false; roi.phase = 3;
-  M.flash = .5; M.flashCouleur = '#3a9aff'; son('sixpaths');
-  toast('LE LAPIN-ROI DESCEND DE SON TRÔNE !', '#d8262c');
-  // PHASE 3 : LA CHASSE ROYALE — des couronnes de jets d'eau
-  roi.ringT = 2.2;
-  roi.ia = (e, dt) => {
-    iaBase(e, dt); if (!M.controle || e.mort) return;
-    e.ringT -= dt;
-    if (e.ringT <= 0) {
-      e.ringT = 3;
-      const nb = 14, dec = M.temps * 1.3;
-      for (let i = 0; i < nb; i++) { const a = dec + i / nb * Math.PI * 2; tirEnnemi({ x: e.x, y: e.y - 20, vx: Math.cos(a) * 220, vy: Math.sin(a) * 176, degats: 9, r: 9, couleur: '#3a9aff', forme: 'eau', vie: 4 }); }
-      son('bigbounce');
-    }
-  };
+  await $(megaLapin($, roi, amis));
   for (const q of M.joueurs) q.ulti = Math.max(q.ulti || 0, 60);
-  objectif('Finis-en avec le Lapin-Roi');
-  roi.plancher = null;
-  await $(quand(() => { barre(); return roi.mort || roi.vie <= roi.vieMax * .03; }));
+  objectif('Bats le Méga-Lapin Crétin');
+  roi.plancher = roi.vieMax * .03;
+  await $(quand(() => { barreBoss('MÉGA-LAPIN CRÉTIN', Math.max(0, roi.vie / roi.vieMax)); return roi.vie <= roi.vieMax * .03; }));
   barreBoss(null); M.boss = null;
+  // il recrache la couronne et redevient lui-même
+  roi.invuln = true; roi.ia = () => { }; roi.dep = { x: 0, y: 0 }; roi.z = 0; roi.charging = false; roi.throwPoseT = 0; roi.forceFr = null;
+  for (const p of M.projectiles) if (p.camp === 'ennemi') p.mort = true;
+  cine(true); cadrePerso(roi, 1.5, .5);
+  texteFlottant(roi.x, roi.y - 170, '…BWURP.', '#ffd85a', 26, { pop: 1.6 });
+  await $(attendre(900));
+  M.flash = .8; M.flashCouleur = '#ffd85a'; M.secousse = 18; son('sixpaths');
+  onde(roi.x, roi.y - 20, '#ffd85a', 220, .6); eclat(roi.x, roi.y - 40, '#ffd85a', 34, 380); eclat(roi.x, roi.y - 40, '#c02a28', 24, 300);
+  roi.x = Math.max(300, Math.min(620, roi.x));   // sous l'éclair : la scène de fin se joue au milieu
+  cadre(null);
   // il ne meurt pas : il s'assoit, vexé (on remplace le boss par un pnj qui boude)
   for (const p of M.projectiles) if (p.camp === 'ennemi') p.mort = true;
   for (const e of M.ennemis) if (!e.mort && e !== roi) { e.vie = 0; e.mort = true; }

@@ -463,6 +463,7 @@ const PARESSEUX = {
   // ch. 10 : Giga-Flowser, la forme évoluée de Flowser (192×240 + aura, carapace, cornes), 4,9 Mo
   giga_flowser: () => import('./donnees/giga_flowser.js').then(m => m.GIGA_FLOWSER_HD),
   flowser_boss: () => import('./donnees/flowser_boss.js').then(m => m.FLOWSER_BOSS_HD),   // le même en boss de la forge, 1,2 Mo
+  mega_lapin: () => import('./donnees/mega_lapin.js').then(m => m.MEGA_LAPIN_HD),   // ch. 3 : le Lapin-Roi a avalé sa couronne, 3 Mo
   majorette: () => import('./donnees/majorette.js').then(m => m.MAJORETTE_HD),   // les robots de la parade
 };
 const enCharge = new Set();
@@ -761,7 +762,7 @@ export function nbImages(ck, nom) {
 // son dessin (le même rapport 4/5 que le 16×20 : il prend sa place partout).
 const PORTRAITS = new Map();
 // Les très grands (sabre dressé, ailes, carapace) : le portrait vise la tête, pas toute la toile
-const CADRES_PORTRAIT = { kael: [76, 90, 80, 100], kael_torse: [76, 90, 80, 100], dark_ganondara_ultime: [76, 22, 86, 86], giga_flowser: [150, 6, 130, 130], flowser_boss: [52, 10, 66, 66], monstre_exodia: [28, 0, 120, 120] };
+const CADRES_PORTRAIT = { kael: [76, 90, 80, 100], kael_torse: [76, 90, 80, 100], dark_ganondara_ultime: [76, 22, 86, 86], giga_flowser: [150, 6, 130, 130], flowser_boss: [52, 10, 66, 66], mega_lapin: [138, 62, 100, 100], monstre_exodia: [28, 0, 120, 120] };
 export function portraitHD(ck, skin = null) {
   const cle = ck + '|' + (skin || '');
   if (PORTRAITS.has(cle)) return PORTRAITS.get(cle);

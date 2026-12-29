@@ -16,6 +16,7 @@ import { pvDe, nettoyerPv, debloquerPouvoir, slotTouche, POUVOIRS, pret } from '
 import { ModeLibre } from '../core/mode-libre.js';
 import { heberger, rejoindre, envoyerA } from '../reseau/groupe.js';
 import { persoHeros, portraitHeros } from './heros-hd.js';
+import { prechargerPerso } from '../render/hd/persos-hd.js';
 import { C, QUI } from './contexte.js';
 import { apparenceComplete } from './machines.js';
 import { statsEffectives, sauver, DIFFICULTES } from './sauvegarde.js';
@@ -434,13 +435,16 @@ export function majInvite(dt) {
 }
 const dirLocale = () => dirClavier();
 
+// Les gros dessins se chargent à part : l'invité prend de l'avance dès l'entrée
+// de la salle, sinon le boss transformé resterait invisible quelques secondes.
+const GROS_DESSINS = { trone: ['mega_lapin'], coque: ['dark_ganondara_ultime'], pont_capitaine: ['dark_ganondara_ultime'], forge10: ['flowser_boss', 'giga_flowser'], patchwork: ['kael', 'giga_flowser'], vide10: ['kael', 'kael_torse'] };
 function appliquerPhoto(P) {
   M.temps = P.tm;
   M.controle = !!P.ct;
   M.sortieOuverte = !!P.so;
   M.X = P.X || {};
   const S = SALLES[P.sa];
-  if (S && (!M.salle || M.salle.id !== P.sa)) { M.salle = S; M.particules = []; }
+  if (S && (!M.salle || M.salle.id !== P.sa)) { M.salle = S; M.particules = []; for (const ck of GROS_DESSINS[P.sa] || []) prechargerPerso(ck); }
   if (!S) return;
   const vus = new Set();
   const lire = (o, liste) => {
