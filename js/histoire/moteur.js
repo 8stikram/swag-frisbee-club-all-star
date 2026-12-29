@@ -53,7 +53,7 @@ export { son };
 // Un boss qui remplit l'écran (Jingle, forme ultime) : la caméra prend toute la salle et ne
 // bouge plus, et il se dessine derrière tout le monde (ses ailes ne cachent aucun joueur).
 // D'après son dessin (ck) : vrai aussi chez les invités en ligne.
-const PLEIN_ECRAN = new Set(['jingle_ultime', 'kyubi_ultime', 'duolinguo_ultime']);
+const PLEIN_ECRAN = new Set(['jingle_ultime', 'kyubi_ultime', 'duolinguo_ultime', 'pac_ultime']);
 const geantLa = () => M.ennemis.some(e => !e.mort && PLEIN_ECRAN.has(e.ck));
 // l'écart en hauteur entre un tir et un ennemi ; e.haut : un géant se touche aussi au torse
 export function ecartHaut(e, y) { const bas = e.y - 14, d = bas - y; return d > 0 && e.haut ? Math.max(0, d - e.haut) : d; }
@@ -2593,4 +2593,19 @@ function dessinerViseur(g) {
     g.setLineDash([]);
   }
   g.restore();
+}
+
+// attirer les joueurs vers un point (aspiration, trou noir) : le joueur local ici, les coéquipiers
+// en ligne le reçoivent dans la photo (coop.js) et le subissent chez eux
+export function attirer(x, y, force, dt) {
+  if (!M.attNet || M.attNet.length > 8) M.attNet = [];
+  M.attNet.push([Math.round(x), Math.round(y), Math.round(force)]);
+  for (const j of M.joueurs) {
+    if (j.mort || j.distant || j.dashT > 0) continue;
+    const dx = x - j.x, dy = y - j.y, n = Math.hypot(dx, dy) || 1;
+    if (n < 30) continue;
+    const b = M.salle.bornes;
+    j.x = Math.max(b[0], Math.min(b[2], j.x + dx / n * force * dt));
+    j.y = Math.max(b[1], Math.min(b[3], j.y + dy / n * force * dt));
+  }
 }

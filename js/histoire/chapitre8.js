@@ -21,13 +21,13 @@
 //     son camp), BRIQUES (les blocs tombent et restent en murs), LABYRINTHE
 //     (il est invincible… sauf après une super-pastille).
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ, genreZone, sonAttaque } from './moteur.js';
+import { M, FORMES_ENNEMI, attirer, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ, genreZone, sonAttaque } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, choix } from './ui.js';
-import { propDessine, logoUmbra, donner } from './chapitre1.js';
+import { DESSINS_PROPS, propDessine, logoUmbra, donner } from './chapitre1.js';
 import { SALLE_VAISSEAU } from './vaisseau.js';
-import { portraitHD, hdDe as hdPerso } from '../render/hd/persos-hd.js';
+import { portraitHD, prechargerPerso, hdDe as hdPerso } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
 import { cadre, cadrePerso, impact, ralenti, defaiteBoss, phaseBoss } from './cinema.js';
 import { BLOCS } from './decors-hd/oublie.js';
@@ -136,6 +136,66 @@ Object.assign(FORMES_PROJ, {
     g.restore();
   },
 });
+
+// ---- PAC-MICKELIX, FORME ULTIME : ses attaques, en pixel art -------------------------------------
+const Pk = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+const pastilleOr = (g, x, y, r) => { Pk(g, x - r, y - r * .6, r * 2, r * 1.2, '#94500a'); Pk(g, x - r * .6, y - r, r * 1.2, r * 2, '#94500a'); Pk(g, x - r * .8, y - r * .5, r * 1.6, r, '#f4ac20'); Pk(g, x - r * .5, y - r * .8, r, r * 1.6, '#f4ac20'); Pk(g, x - r * .5, y - r * .5, r * .7, r * .6, '#fffdf0'); };
+// le couloir : deux murs bleus de labyrinthe et une rangée de pastilles ; il passe et les mange
+DESSINS_PROPS.couloirPac = (g, p, t, y, dir, t0, delai, duree) => {
+  const u = t - t0, v = (u - delai) / duree; if (u < 0 || v > 1.3) return;
+  g.save(); g.globalAlpha = Math.min(1, u * 5, (1.3 - v) * 4); const cl = Math.sin(t * 26) > 0 && u < delai && u > delai * .55;
+  g.globalAlpha *= .2; Pk(g, 0, y - 38, 960, 62, cl ? '#ff5a3a' : '#2038c8'); g.globalAlpha *= 5;
+  for (const yy of [y - 42, y + 22]) { Pk(g, 0, yy, 960, 6, '#0c1650'); Pk(g, 0, yy + 1, 960, 2, cl ? '#ff9a7a' : '#5c94fc'); Pk(g, 0, yy + 4, 960, 1, '#2038c8'); }
+  const xb = v < 0 ? (dir > 0 ? -1e3 : 1e4) : dir > 0 ? -150 + v * 1260 : 1110 - v * 1260;
+  for (let x = 24, i = 0; x < 960; x += 38, i++) if (dir > 0 ? x > xb + 60 : x < xb - 60) if (u * 60 > (dir > 0 ? i : 25 - i)) pastilleOr(g, x, y - 8 + Math.round(Math.sin(t * 9 + i)) * 2, i % 6 === 3 ? 9 : 5);
+  if (v < 0) for (let i = 0; i < 3; i++) { const x = (dir > 0 ? 60 : 900) + dir * (i * 26 + (t * 90) % 26); Pk(g, x, y - 20, 6, 6, '#ffec9c'); Pk(g, x + dir * 6, y - 14, 6, 12, '#ffec9c'); Pk(g, x, y - 2, 6, 6, '#ffec9c'); }
+  g.restore();
+};
+// les fruits bonus qui tombent : cerises, fraise, orange, et leurs points
+DESSINS_PROPS.fruitTombe = (g, p, t, x, y, n, t0, duree) => {
+  const u = (t - t0) / duree; if (u < .35 || u > 1.6) return;
+  const v = Math.min(1, (u - .35) / .65), py = y - 24 - 600 * (1 - v * v), s = u > 1 ? 1 + .3 * Math.max(0, 1 - (u - 1) * 6) : 1;
+  g.save(); g.translate(Math.round(x), Math.round(py)); g.scale(s, 2 - s); g.globalAlpha = Math.min(1, (1.6 - u) * 4);
+  const rond = (cx, cy, r, a, b, c) => { for (let yy = -r; yy < r; yy += 3) { const w = Math.sqrt(r * r - yy * yy); Pk(g, cx - w - 2, cy + yy, w * 2 + 4, 3, '#0a0608'); } for (let yy = -r + 2; yy < r - 2; yy += 3) { const w = Math.sqrt((r - 2) * (r - 2) - yy * yy); Pk(g, cx - w, cy + yy, w * 2, 3, a); Pk(g, cx - w, cy + yy, w * 1.1, 3, b); } Pk(g, cx - r * .5, cy - r * .55, 6, 5, c); };
+  if (n === 0) { Pk(g, -12, -34, 4, 26, '#4a7a1a'); Pk(g, -8, -38, 22, 4, '#7ac83a'); Pk(g, 12, -34, 4, 22, '#4a7a1a'); rond(-15, 0, 16, '#8a0c14', '#e02a2c', '#ffd0c8'); rond(15, 6, 16, '#8a0c14', '#e02a2c', '#ffd0c8'); }
+  else if (n === 1) { for (let i = 0; i < 13; i++) { const w = 24 * Math.sqrt(1 - (i / 13) ** 1.6) + 2; Pk(g, -w - 2, -18 + i * 3, w * 2 + 4, 3, '#0a0608'); Pk(g, -w, -18 + i * 3, w * 2, 3, '#b81420'); Pk(g, -w, -18 + i * 3, w * 1.1, 3, '#f04038'); if (i % 3 === 1) for (let k = -1; k < 2; k++) Pk(g, k * w * .55, -17 + i * 3, 3, 3, '#ffec9c'); } Pk(g, -18, -24, 36, 7, '#3a7a1a'); Pk(g, -10, -28, 20, 5, '#7ac83a'); }
+  else { rond(0, 0, 24, '#c85a0c', '#ff9a2a', '#fff0c0'); Pk(g, -2, -34, 5, 12, '#4a7a1a'); Pk(g, 3, -34, 16, 6, '#7ac83a'); }
+  g.restore();
+  if (u > 1) { g.save(); g.globalAlpha = Math.min(1, (1.6 - u) * 3); g.font = '900 16px "Archivo Black", Impact, sans-serif'; g.textAlign = 'center'; const m = ['+100', '+300', '+500'][n]; g.fillStyle = '#0a0608'; g.fillText(m, x + 2, y - 60 - (u - 1) * 40); g.fillStyle = '#5ce8f0'; g.fillText(m, x, y - 62 - (u - 1) * 40); g.restore(); }
+};
+// l'aspiration : des traits et des pastilles happés vers la gueule, et le cercle où il ne faut pas être
+DESSINS_PROPS.aspirePac = (g, p, t, x, y, xg, yg, t0, duree) => {
+  const u = t - t0; if (u < 0 || u > duree) return; const f = Math.min(1, u * 3, (duree - u) * 5);
+  g.save(); g.globalAlpha = f * (.3 + .1 * Math.sin(t * 20)); g.fillStyle = '#ff5a3a'; g.beginPath(); g.ellipse(x, y, 84, 34, 0, 0, Math.PI * 2); g.fill();
+  for (let i = 0; i < 46; i++) { const k = (t * (.9 + (i % 5) * .12) + i * .377) % 1, a = i * 2.4, d = (1 - k) * 520 + 20, px = xg + Math.cos(a) * d, py = yg + Math.sin(a) * d * .62 + (1 - k) * 60, n = Math.hypot(px - xg, py - yg) || 1; g.globalAlpha = f * k * .9; if (i % 4 === 0) pastilleOr(g, px, py, 5); else { g.strokeStyle = i % 3 ? '#f0ede4' : '#ffec9c'; g.lineWidth = 3; g.beginPath(); g.moveTo(px, py); g.lineTo(px + (px - xg) / n * 34 * k, py + (py - yg) / n * 34 * k); g.stroke(); } }
+  g.restore();
+};
+// son halo : rouge quand il chasse, bleu quand il a peur
+DESSINS_PROPS.haloPac = (g, p, t, bleu) => {
+  g.save(); g.fillStyle = bleu ? '#3a5cff' : '#f4ac20'; g.globalAlpha = bleu ? .4 + .15 * Math.sin(t * 20) : .16 + .05 * Math.sin(t * 5); g.beginPath(); g.ellipse(p.x, p.y + 48, 150, 40, 0, 0, Math.PI * 2); g.fill();
+  if (bleu) for (let i = 0; i < 10; i++) { const k = (t * 1.2 + i * .31) % 1; g.globalAlpha = 1 - k; Pk(g, p.x - 130 + (i * 71) % 260, p.y + 40 - k * 190, 6, 12, i % 2 ? '#5c94fc' : '#c8dcff'); }
+  g.restore();
+};
+DESSINS_PROPS.superPastille = (g, p, t) => {
+  if (p.fait) return; const r = 15 + Math.round(Math.sin(t * 8) * 2), y = p.y + 26;
+  g.save(); g.globalAlpha = .35; g.fillStyle = '#ffec9c'; g.beginPath(); g.ellipse(p.x, p.y + 48, r * 2, r * .8, 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; pastilleOr(g, p.x, y, r); if (Math.sin(t * 6) > .6) { Pk(g, p.x + r, y - r - 8, 3, 13, '#fffdf0'); Pk(g, p.x + r - 5, y - r - 3, 13, 3, '#fffdf0'); } g.restore();
+};
+// les fantômes recrachés
+FORMES_ENNEMI.fantomePac = (g, p, t) => {
+  const c = p.couleur || '#ff5a4a', x = Math.round(p.x), y = Math.round(p.y + Math.sin(t * 7 + p.x * .02) * 4), pas = Math.floor(t * 9) % 2;
+  Pk(g, x - 15, y - 12, 30, 28, '#0a0608'); Pk(g, x - 11, y - 17, 22, 6, '#0a0608'); Pk(g, x - 13, y - 10, 26, 22, c); Pk(g, x - 9, y - 15, 18, 6, c); g.globalAlpha = .45; Pk(g, x - 13, y - 9, 5, 18, '#ffffff'); g.globalAlpha = 1;
+  for (let i = 0; i < 4; i++) Pk(g, x - 13 + i * 7, y + 12, 5, (i + pas) % 2 ? 5 : 1, c);
+  const ex = p.vx > 0 ? 2 : -2; for (const d of [-7, 4]) { Pk(g, x + d - 1, y - 8, 8, 10, '#ffffff'); Pk(g, x + d + 1 + ex, y - 5, 4, 5, '#2038c8'); }
+};
+
+// ---- CE QUE LES COÉQUIPIERS EN LIGNE DOIVENT VOIR : l'écran, les dalles, la balle, les briques -------
+let etatNet = null;
+DESSINS_PROPS.etat8 = (g, p, t, phase, dalles) => {
+  if (hote()) return;
+  DE.ETAT.phase = phase; const dt = Math.max(0, Math.min(.1, t - (etatNet || t))); etatNet = t;
+  if (dalles) DR.ETAT.dalles.forEach((d, i) => { const e = +dalles[i] || 0; if (e !== d.etat) { d.etat = e; d.t = 0; } else d.t += dt; });
+};
+const partager = () => ajouterProp({ x: 0, y: -900, brut: true, sol: true, net: ['etat8', DE.ETAT.phase, ''], dessiner() { } });
 
 // ---- LUMINAE, l'alliée --------------------------------------------------------------------------
 function ennemiProche(p, portee = 9999) {
@@ -394,7 +454,7 @@ function arbitreDalles() {
   // un gardien invisible : il fait trembler les dalles qu'on piétine, puis les fait tomber, puis les remet
   for (const d of DR.ETAT.dalles) { d.etat = 0; d.t = 0; }
   const sur = new Map();
-  const a = ajouterPnj({ x: -200, y: -200, cache: true, hd: null, nom: '' });
+  const a = ajouterPnj({ x: -200, y: -200, cache: true, hd: null, nom: '' }), partage = partager();
   a.maj = (p, dt) => {
     for (const d of DR.ETAT.dalles) {
       d.t += dt;
@@ -403,6 +463,7 @@ function arbitreDalles() {
       else if (d.etat === 3 && d.t > 2.5) { d.etat = 0; d.t = 0; onde(...DR.centreCase(d.c, d.r).map((v, i) => i ? v - 48 : v), '#f8b800', 30, .3); }
     }
     if (!hote()) return;
+    partage.net[2] = DR.ETAT.dalles.map(d => d.etat).join('');
     for (const j of M.joueurs) {
       if (j.mort) continue;
       const pied = j.y + 48, c = DR.caseDe(j.x, pied);
@@ -585,7 +646,7 @@ async function ville_toon($) {
 // ---- SALLE 5 : LE GRAND ÉCRAN — PAC-MICKELIX INVADER -----------------------------------------------
 // la balle de palets, les blocs qui tombent, les super-pastilles : des accessoires dessinés à la main
 function propBalle(B) {
-  return ajouterProp({ x: 0, y: 0, brut: true, sol: false, dessiner(g, p) {
+  return ajouterProp({ x: 0, y: 0, brut: true, sol: false, net: ['balle8'], dessiner(g, p) {
     if (!B.vivante) return;
     p.x = B.x; p.y = B.y;
     g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(B.x, B.y + 46, 16, 5, 0, 0, Math.PI * 2); g.fill();
@@ -596,6 +657,10 @@ function propBalle(B) {
     g.globalAlpha = 1;
   } });
 }
+DESSINS_PROPS.balle8 = (g, p) => {
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(p.x, p.y + 46, 16, 5, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#0c0c0c'; g.fillRect(p.x - 13, p.y - 13, 26, 26); g.fillStyle = '#f0ede4'; g.fillRect(p.x - 10, p.y - 10, 20, 20);
+};
 function dessinerCase(g, x, y, c, coul, haut = 16) {
   const [s, m, cl] = coul;
   g.fillStyle = '#05030a'; g.fillRect(x - 1, y - haut - 1, c + 2, c + 2);
@@ -606,6 +671,19 @@ function dessinerCase(g, x, y, c, coul, haut = 16) {
 }
 const COUL_T = { I: ['#00787a', '#00e8d8', '#9cfcf0'], O: ['#ac7c00', '#f8b800', '#fce0a8'], T: ['#940084', '#f878f8', '#ffffff'], L: ['#7a2c08', '#c84c0c', '#f0904c'], S: ['#00500a', '#58d854', '#b8f818'], Z: ['#881400', '#d82800', '#fc7460'], J: ['#0c1a6a', '#2038c8', '#a4c8fc'] };
 const CASE = 40;
+DESSINS_PROPS.briqueTombe = (g, p, t, type, cases, t0, duree) => {
+  const k = Math.min(1, (t - t0) / duree);
+  g.save();
+  for (const [x, y] of cases) {
+    g.globalAlpha = .18 + .14 * Math.sin(t * 24); g.fillStyle = COUL_T[type][1]; g.fillRect(x, y, CASE, CASE);
+    g.globalAlpha = .9; g.strokeStyle = COUL_T[type][1]; g.lineWidth = 2; g.setLineDash([6, 5]); g.strokeRect(x + 1, y + 1, CASE - 2, CASE - 2);
+    // le bloc qui tombe du haut de l'écran
+    g.setLineDash([]); g.globalAlpha = 1;
+    if (k > .2) dessinerCase(g, x, y - (1 - k) * 420, CASE, COUL_T[type]);
+  }
+  g.restore();
+};
+DESSINS_PROPS.briquesPosees = (g, p, t, type, libres) => { for (const [x, y] of [...libres].sort((a, b) => a[1] - b[1])) dessinerCase(g, x, y, CASE, COUL_T[type]); };
 function lacherBloc($, cible) {
   const types = Object.keys(BLOCS), type = types[Math.floor(Math.random() * types.length)], rot = Math.random() < .5;
   const ox = Math.round((cible.x - CASE) / CASE) * CASE, oy = Math.max(330, Math.min(500, Math.round((cible.y + 48 - CASE) / CASE) * CASE));
@@ -613,19 +691,7 @@ function lacherBloc($, cible) {
     .filter(([x]) => x >= 60 && x <= 860);
   if (!cases.length) return;
   const t0 = M.temps, DUREE = 1.05;
-  const ombre = ajouterProp({ x: 0, y: 0, brut: true, sol: true, dessiner(g, p, t) {
-    const k = Math.min(1, (t - t0) / DUREE);
-    g.save();
-    for (const [x, y] of cases) {
-      g.globalAlpha = .18 + .14 * Math.sin(t * 24); g.fillStyle = COUL_T[type][1]; g.fillRect(x, y, CASE, CASE);
-      g.globalAlpha = .9; g.strokeStyle = COUL_T[type][1]; g.lineWidth = 2; g.setLineDash([6, 5]); g.strokeRect(x + 1, y + 1, CASE - 2, CASE - 2);
-      // le bloc qui tombe du haut de l'écran
-      g.setLineDash([]); g.globalAlpha = 1;
-      const yy = y - (1 - k) * 420;
-      if (k > .2) dessinerCase(g, x, yy, CASE, COUL_T[type]);
-    }
-    g.restore();
-  } });
+  const ombre = propDessine('briqueTombe', [type, cases, +t0.toFixed(2), DUREE], { x: 0, y: 0, brut: true, sol: true });
   $(attendre(DUREE * 1000)).then(() => {
     retirer(ombre);
     M.secousse = Math.max(M.secousse, 9); son('bigbounce');
@@ -643,7 +709,7 @@ function lacherBloc($, cible) {
     const murs = libres.map(([x, y]) => [x, y, x + CASE, y + CASE]);
     M.salle.murs = [...(M.salle.murs || []), ...murs];
     const bas = Math.max(...libres.map(([, y]) => y)) + CASE;
-    const pose = ajouterProp({ x: cx, y: bas - 48, brut: true, sol: false, dessiner(g) { for (const [x, y] of [...libres].sort((a, b) => a[1] - b[1])) dessinerCase(g, x, y, CASE, COUL_T[type]); } });
+    const pose = propDessine('briquesPosees', [type, libres], { x: cx, y: bas - 48, brut: true, sol: false });
     $(attendre(6500)).then(() => {
       retirer(pose);
       M.salle.murs = (M.salle.murs || []).filter(m => !murs.includes(m));
@@ -652,19 +718,156 @@ function lacherBloc($, cible) {
   }).catch(() => { });
 }
 function pastille(x, y) {
-  return ajouterProp({ x, y, brut: true, sol: true, dessiner(g, p, t) {
-    if (p.mangee) return;
+  return ajouterProp({ x, y, brut: true, sol: true, net: ['superPastille'], dessiner(g, p, t) {
+    if (p.fait) return;
     const r = 11 + Math.sin(t * 8) * 2;
     g.globalAlpha = .3; g.fillStyle = '#fce0a8'; g.beginPath(); g.ellipse(x, y + 48, r * 2.2, r * .9, 0, 0, Math.PI * 2); g.fill();
     g.globalAlpha = 1; g.fillStyle = '#0c0c0c'; g.beginPath(); g.arc(x, y + 30, r + 2, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#fce0a8'; g.beginPath(); g.arc(x, y + 30, r, 0, Math.PI * 2); g.fill();
   } });
 }
+// ---- SA FORME ULTIME : LA GRANDE GUEULE ----------------------------------------------------------
+const FANTOMES = ['#ff4a4a', '#ff9ad8', '#4ae0f0', '#ffac4a'];
+async function grandeGueule($, e, lu, etat) {
+  const [XG, YH, XD, YB] = [250, 385, 710, 495], borne = (v, a, c) => Math.max(a, Math.min(c, v)), pied = q => q.y + 48, plein = [];
+  const garder = p => { plein.push(p); return p; }, oter = p => { retirer(p); const i = plein.indexOf(p); if (i >= 0) plein.splice(i, 1); };
+  e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.invuln = true; e.forceFr = null; phaseBoss(e, 'ENCORE FAIM !');
+  nettoyer(); figer(lu); barreBoss(null); cine(true);
+  marcher(lu, 170, 470, 320).then(() => { lu.face = 1; }); if (M.joueur && !M.joueur.mort) marcher(M.joueur, 250, 500, 340).then(() => { M.joueur.face = 1; });
+  await $(marcher(e, 520, 400, 260)); e.face = -1; cadrePerso(e, 1.6, .7);
+  const der = garder(propDessine('superPastille', [], { x: 600, y: 400, brut: true }));
+  await $(parler([
+    N('Il ne reste qu\'une super-pastille sur le plancher. La dernière. Pac-Mickelix la regarde. Il vous regarde. Il la regarde encore.'),
+    D('pac', 'Dans mon jeu, quand VOUS mangez ça, c\'est moi qui ai peur. Quarante ans que j\'ai peur. …Vous savez ce qui se passe, si c\'est MOI qui la mange ?', { fx: 'choc' }),
+    D('luminae', 'Ne le laissez pas—'),
+  ]));
+  await $(marcher(e, 566, 400, 300)); e.face = 1; e.throwPoseT = .3; der.fait = true; oter(der); son('coGain'); texteFlottant(e.x, e.y - 130, 'WAK.', '#ffd050', 26); await $(attendre(600));
+  for (let i = 0; i < 6; i++) {
+    M.secousse = 5 + i * 3; onde(e.x, e.y - 20, i % 2 ? '#f0ede4' : '#ffd050', 60 + i * 34, .35); eclat(e.x, e.y - 40, i % 2 ? '#0c0c0c' : '#ffd050', 8 + i * 3, 280);
+    M.flash = .1 + i * .06; M.flashCouleur = i % 2 ? '#0c0c0c' : '#ffd050'; son(i % 2 ? 'bigbounce' : 'charge'); await $(attendre(300));
+  }
+  for (let i = 0; i < 40 && !hdPerso('pac_ultime'); i++) await $(attendre(100));
+  M.flash = 1; M.flashCouleur = '#fffdf0'; M.secousse = 34; son('sixpaths'); eclat(e.x, e.y - 60, '#ffd050', 50, 520);
+  if (hdPerso('pac_ultime')) { e.ck = 'pac_ultime'; e.hd = null; e.taille = .84; } else e.taille = 2.4;
+  e.rayon = 74; e.haut = 170; e.nom = 'LA GRANDE GUEULE'; e.x = 520; e.face = -1;
+  const nj = M.joueurs.length, mini = 13 + nj; let tc = 0;
+  e.vie = e.vieMax = vieBoss(1600); e.plancher = e.vieMax;
+  for (let i = 0; i < 3; i++) onde(e.x, e.y - 30, ['#ffd050', '#ffffff', '#0c0c0c'][i], 200 + i * 90, .6 + i * .15);
+  cadre(480, 300, 1, 6); e.charging = true; e.charge = 1; await $(attendre(850)); e.charging = false; e.throwPoseT = .3; son('roar'); M.secousse = 24;
+  await $(impact('LA GRANDE GUEULE', '#ffd050'));
+  cadre(null); cine(false); lacher(lu); M.boss = e; e.invuln = false; e.phase = 1; e.cd = 1.1; e.der = '';
+  objectif('Ne te fais pas manger !'); toast('Les rôles sont inversés : c\'est LUI qui chasse ! Mange une SUPER-PASTILLE pour lui faire peur !', '#ffd050');
+  let act = null, dur = false, bleuT = 0, pastT = 5, nC = 0;
+  let halo = garder(propDessine('haloPac', [0], { x: e.x, y: e.y, brut: true, sol: true })); const teindre = b => { oter(halo); halo = garder(propDessine('haloPac', [b], { x: e.x, y: e.y, brut: true, sol: true })); };
+  const poses = () => { e.charging = false; e.forceFr = null; }, coins = [];
+  const vivants = () => M.joueurs.filter(q => !q.mort), vise = i => { const v = vivants(); return v.length ? v[i % v.length] : null; };
+  const couloir = (y, dir) => { const p = garder(propDessine('couloirPac', [Math.round(y), dir, +M.temps.toFixed(2), 1, .95], { x: 480, y: 0, brut: true, sol: true })); setTimeout(() => oter(p), 2600); sonAttaque('charge', 0); };
+  e.ia = (e, dt) => {
+    if (e.mort) return;
+    e.dep = { x: 0, y: 0 }; e.z = 0; halo.x = Math.round(e.x); halo.y = Math.round(e.y);
+    if (!act || act.k !== 'couloir') { e.x = borne(e.x, XG, XD); e.y = borne(e.y, YH, YB); }
+    if (!M.controle) return;
+    tc += dt; e.plancher = e.vieMax * Math.max(dur ? .03 : .45, 1 - tc / mini);
+    // les super-pastilles : on les mange, il devient bleu et tremble
+    pastT -= dt;
+    if (pastT <= 0 && !coins.length && bleuT <= 0) { pastT = 9; const L_ = [[110, Y(345)], [850, Y(345)], [110, Y(560)], [850, Y(560)]].sort(() => Math.random() - .5).slice(0, nj > 3 ? 2 : 1); for (const [x, y] of L_) coins.push(garder(propDessine('superPastille', [], { x, y, brut: true, sol: true }))); }
+    for (const p of [...coins]) for (const j of M.joueurs) if (!p.fait && !j.mort && Math.hypot(j.x - p.x, j.y - p.y) < 50) {
+      p.fait = true; while (coins.length) oter(coins.pop()); pastT = 10; bleuT = dur ? 2.4 : 2.9; act = null; poses(); teindre(1); e.stun = Math.max(e.stun || 0, bleuT);
+      son('coGain'); M.flash = .5; M.flashCouleur = '#2038c8'; texteFlottant(p.x, p.y - 60, 'SUPER-PASTILLE !', '#fce0a8', 20, { pop: 1.5 }); texteFlottant(borne(e.x, 120, 840), e.y - 200, 'OH NON… BLEU !', '#5c94fc', 22);
+      e.x = borne(e.x, XG, XD); break;
+    }
+    if (bleuT > 0) { bleuT -= dt; if (bleuT <= 0) { teindre(0); e.cd = .5; texteFlottant(e.x, e.y - 200, 'WAK-WAK !', '#ffd050', 20); } return; }
+    if (!dur && !act && e.vie <= e.vieMax * .46) {
+      dur = true; e.throwPoseT = .3; e.stun = 0; e.cd = .9; M.flash = .7; M.flashCouleur = '#d82800'; M.secousse = 20; son('roar'); onde(e.x, e.y - 20, '#ffd050', 300, .7);
+      toast('NIVEAU 256 ! Le jeu n\'a jamais prévu qu\'on arrive jusque-là…', '#ff5a4a');
+    }
+    if (act) {
+      act.t += dt;
+      if (act.k === 'couloir') {
+        // il file dans le couloir, sort d'un côté… et revient par l'autre, comme dans son labyrinthe
+        const c = act.l[act.i], v = (act.t - c.t) / .95;
+        if (!c.on) { c.on = 1; couloir(c.y, c.dir); }
+        e.face = c.dir; e.charging = v < 0 && !act.i; e.charge = 1; e.forceFr = v < 0 ? (act.i ? 'dash' : 'throw') : 'dash';
+        if (v >= 0) {
+          if (!c.go) { c.go = 1; sonAttaque('charge', 1); act.x0 = act.i ? (c.dir > 0 ? -320 : 1280) : e.x; act.y0 = e.y; }
+          const fin = c.dir > 0 ? 1280 : -320; e.x = act.x0 + (fin - act.x0) * borne(v, 0, 1); e.y = act.i ? c.y - 48 : act.y0 + (c.y - 48 - act.y0) * borne(v * 5, 0, 1); M.secousse = Math.max(M.secousse, 5);
+          for (const j of M.joueurs) if (!j.mort && !c.vus.has(j) && Math.abs(j.x - e.x) < 100 && Math.abs(pied(j) - c.y) < 40) { c.vus.add(j); if (blesserJoueur(18, { x: j.x - c.dir * 20, y: j.y }, j)) texteFlottant(j.x, j.y - 70, 'CROC !', '#ffd050', 22); }
+          if (v >= 1) { act.i++; if (act.i >= act.l.length) { act = { k: 'retour', t: 0, dir: c.dir, x0: c.dir > 0 ? -320 : 1280 }; } }
+          else if (v > .35 && act.l[act.i + 1] && !act.l[act.i + 1].on) { const s = act.l[act.i + 1]; s.on = 1; s.t = act.t + 1; couloir(s.y, s.dir); }
+        }
+      } else if (act.k === 'retour') {
+        const v = borne(act.t / .7, 0, 1); e.forceFr = 'dash'; e.face = act.dir; e.x = act.x0 + ((act.dir > 0 ? 330 : 630) - act.x0) * (1 - (1 - v) * (1 - v)); e.y += (400 - e.y) * Math.min(1, dt * 6);
+        if (v >= 1) { poses(); act = null; e.stun = Math.max(e.stun || 0, .5); }
+      } else if (act.k === 'croc') {
+        e.charging = act.t < .7; e.charge = borne(act.t / .6, 0, 1); e.forceFr = act.t < .7 ? 'throw' : null;
+        if (!act.lance && act.t >= .72) { act.lance = 1; e.throwPoseT = .34; }
+        if (act.t >= 1.05) { act.n--; if (act.n > 0) { act.t = 0; act.lance = 0; mordre(); } else { poses(); act = null; } }
+      } else if (act.k === 'fantomes') {
+        e.charging = act.t < .55; e.charge = borne(act.t / .55, 0, 1); e.forceFr = act.t < .55 ? 'throw' : null;
+        if (act.n < act.max && act.t >= .55 + act.n * .5) {
+          const q = vise(act.n), x = e.x + e.face * 90, y = e.y - 70; act.n++; e.throwPoseT = .3; son('superthrow'); M.secousse = 8;
+          if (q) { const a0 = Math.atan2(q.y - y, q.x - x), m = dur ? 6 : 4; for (let i = 0; i < m; i++) { const a = a0 + (i - (m - 1) / 2) * .34; tirEnnemi({ x, y, vx: Math.cos(a) * 235, vy: Math.sin(a) * 235, degats: 10, r: 14, couleur: FANTOMES[i % 4], forme: 'fantomePac', vie: 5 }); } }
+        }
+        if (act.t >= .9 + act.max * .5) { poses(); act = null; }
+      } else if (act.k === 'fruits') {
+        if (act.n < act.max && act.t >= .15 + act.n * .2) {
+          const q = act.n % 2 ? null : vise(act.n / 2), x = Math.round(q ? borne(q.x, 80, 880) : 110 + Math.random() * 740), y = Math.round(q ? pied(q) : 330 + Math.random() * 230); act.n++;
+          danger($, x, y, 56, 1.15, 13, '#ff5a4a', 'BONUS !'); const p = garder(propDessine('fruitTombe', [x, y, act.n % 3, +M.temps.toFixed(2), 1.15], { x, y: y - 40, brut: true })); setTimeout(() => oter(p), 1900);
+        }
+        e.charging = act.n < act.max; e.charge = 1; e.forceFr = act.n < act.max ? 'throw' : null;
+        if (act.t >= .15 + act.max * .2 + .5) { poses(); act = null; }
+      } else {
+        // l'aspiration : on court, on dashe ; celui qui arrive à la gueule est mâché puis recraché
+        e.charging = act.t < act.d; e.charge = 1; e.forceFr = act.t < act.d ? 'throw' : null;
+        if (act.t > .55 && act.t < act.d) attirer(act.gx, act.gy - 48, dur ? 165 : 140, dt);
+        if (!act.lance && act.t >= act.d) {
+          act.lance = 1; e.throwPoseT = .34; M.secousse = 16; son('bigbounce');
+          for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - act.gx, (pied(j) - act.gy) / .45) < 92) { if (blesserJoueur(20, { x: e.x, y: j.y }, j)) texteFlottant(j.x, j.y - 70, 'MIAM !', '#ffd050', 24); }
+          texteFlottant(act.gx, act.gy - 110, 'CROC !', '#ffd050', 26);
+        }
+        if (act.t >= act.d + .5) { poses(); act = null; }
+      }
+      return;
+    }
+    if (e.stun > 0) return;
+    const q = cibleProche(e); if (!q) return;
+    e.face = q.x >= e.x ? 1 : -1;
+    const tx = borne(q.x - e.face * 140, XG, XD), ty = borne(q.y - 10, YH, YB), n = Math.hypot(tx - e.x, ty - e.y);
+    if (n > 20) e.dep = { x: (tx - e.x) / n * (dur ? 150 : 120), y: (ty - e.y) / n * 80 };
+    e.cd -= dt * (1 + .07 * Math.max(0, nj - 1));
+    if (e.cd > 0) return;
+    const pres = Math.abs(q.x - e.x) < 260 && Math.abs(q.y - e.y) < 90;
+    const L_ = ['couloir', 'fantomes', 'fruits', 'aspire', ...(pres ? ['croc', 'croc'] : [])].filter(x => x !== e.der), k = !nC ? 'couloir' : L_[Math.floor(Math.random() * L_.length)]; nC++; e.der = k; e.cd = dur ? .75 : 1.15;
+    if (k === 'couloir') {
+      const v = vivants(), ys = [...v].sort(() => Math.random() - .5).map(j => borne(pied(j), 340, 570)), m = dur ? 3 : 2, l = []; let d = e.face;
+      for (let i = 0; i < m; i++) { let y = ys[i % ys.length]; if (i && Math.abs(y - l[i - 1].y) < 50) y = y > 455 ? y - 90 : y + 90; l.push({ y, dir: d, t: 1, vus: new Set() }); }
+      act = { k, t: 0, i: 0, l }; texteFlottant(e.x, e.y - 210, 'LABYRINTHE !', '#5c94fc', 22);
+    } else if (k === 'croc') { act = { k, t: 0, n: dur ? 3 : 2 }; mordre(); }
+    else if (k === 'fantomes') { act = { k, t: 0, n: 0, max: dur ? 3 : 2 }; son('charge'); texteFlottant(e.x, e.y - 210, 'FANTÔMES !', '#ff9ad8', 20); }
+    else if (k === 'fruits') { act = { k, t: 0, n: 0, max: Math.min(11, 5 + nj) }; texteFlottant(e.x, e.y - 210, 'FRUITS BONUS !', '#ff5a4a', 20); }
+    else {
+      const d = dur ? 2.4 : 2.7, gx = Math.round(e.x + e.face * 120), gy = Math.round(e.y + 40); act = { k, t: 0, d, gx, gy }; son('sixpaths'); texteFlottant(e.x, e.y - 210, 'ASPIRATION : COURS !', '#f0ede4', 22);
+      const p = garder(propDessine('aspirePac', [gx, gy, Math.round(e.x + e.face * 60), Math.round(e.y - 70), +M.temps.toFixed(2), d], { x: gx, y: gy - 40, brut: true, sol: true })); act.p = p; setTimeout(() => oter(p), d * 1000 + 100);
+    }
+  };
+  // la morsure : une zone juste devant lui
+  const mordre = () => { const q = cibleProche(e); if (q) e.face = q.x >= e.x ? 1 : -1; danger($, Math.round(e.x + e.face * 135), Math.round(borne(q ? pied(q) : e.y + 40, e.y + 10, e.y + 80)), 96, .78, 16, '#ffd050', 'CROC !'); };
+  await $(quand(() => { barreBoss('LA GRANDE GUEULE' + (bleuT > 0 ? ' · BLEU !' : ''), Math.max(0, e.vie / e.vieMax)); return e.vie <= e.vieMax * .03; }));
+  e.phase = 9; e.invuln = true; e.ia = () => { }; e.dep = { x: 0, y: 0 }; poses(); e.throwPoseT = 0; for (const p of [...plein]) oter(p);
+  e.x = borne(e.x, XG, XD); calmer(); figer(lu); cine(true); barreBoss(null); cadre(480, 300, 1, 5); e.stun = 60; ralenti(.35, 900); M.secousse = 24; son('sixpaths'); eclat(e.x, e.y - 60, '#ffd050', 50, 460);
+  await $(attendre(900));
+  // il recrache tout : la pastille, les fantômes, et redevient lui-même
+  for (let i = 0; i < 4; i++) eclat(e.x + (i - 1.5) * 40, e.y - 60, FANTOMES[i], 16, 420);
+  M.flash = 1; M.flashCouleur = '#fffdf0'; Object.assign(e, dessin('pac_mickelix')); e.taille = etat.taille; e.rayon = etat.rayon; e.haut = 0; e.stun = 0; e.nom = 'PAC-MICKELIX INVADER';
+}
+
 async function ecran($) {
   const S = SALLES.ecran;
+  prechargerPerso('pac_ultime');   // sa forme ultime, un gros dessin chargé à part
   DE.ETAT.phase = 'toon';
   S.murs = [];
   const j = entrerSalle(S); objectif('');
+  const partage = partager(), ecranDe = ph => { DE.ETAT.phase = ph; partage.net[1] = ph; }; ecranDe('toon');
   const lu = appelerLuminae(j);
   cine(true);
   const pk = ajouterEnnemi({ type: 'boss', boss: true, x: 480, y: Y(300), ...dessin('pac_mickelix'), face: -1, vie: vieBoss(1700), entree: false, rayon: 44, nom: 'PAC-MICKELIX INVADER', invuln: true, lourd: true });
@@ -687,7 +890,7 @@ async function ecran($) {
   const bar = (n) => barreBoss('PAC-MICKELIX · ' + n, Math.max(0, pk.vie / pk.vieMax));
 
   // ---- PHASE 1 : PALETS — on renvoie la balle dans son camp ----
-  DE.ETAT.phase = 'pong'; DE.ETAT.flash = 1; setTimeout(() => { DE.ETAT.flash = 0; }, 160);
+  ecranDe('pong'); DE.ETAT.flash = 1; setTimeout(() => { DE.ETAT.flash = 0; }, 160);
   toast('PALETS : frappe la balle avec ton disque, renvoie-la-lui dans la tête !', '#f0ede4');
   objectif('Renvoie la balle sur Pac-Mickelix !');
   const b = S.bornes;
@@ -758,7 +961,7 @@ async function ecran($) {
   cine(true);
   cadrePerso(pk, 1.6, .8);
   await $(parler([D('pac', 'GRR ! Les palets, c\'est pour les bébés ! On passe au jeu suivant. Celui où tout tombe. Et où tout RESTE.')]));
-  DE.ETAT.phase = 'tetris'; M.flash = .8; M.flashCouleur = '#00e8d8'; son('sixpaths');
+  ecranDe('tetris'); M.flash = .8; M.flashCouleur = '#00e8d8'; son('sixpaths');
   await $(impact('BRIQUES !', '#00e8d8'));
   cadre(null); cine(false);
   lacher(lu);
@@ -789,7 +992,7 @@ async function ecran($) {
   cine(true);
   cadrePerso(pk, 1.6, .8);
   await $(parler([D('pac', '(sa mâchoire claque toute seule) Wak. Wak. WAK. Mon jeu préféré. Celui où c\'est MOI qui mange. Les petits points, les fruits… et VOUS.')]));
-  DE.ETAT.phase = 'pac'; M.flash = .8; M.flashCouleur = '#f8b800'; son('sixpaths');
+  ecranDe('pac'); M.flash = .8; M.flashCouleur = '#f8b800'; son('sixpaths');
   await $(impact('LABYRINTHE !', '#f8b800'));
   cadre(null); cine(false);
   lacher(lu);
@@ -799,9 +1002,10 @@ async function ecran($) {
   toast('Il est invincible : mange une SUPER-PASTILLE (les ronds dorés) !', '#f8b800');
   const COINS = [[120, Y(330)], [840, Y(330)], [120, Y(540)], [840, Y(540)]];
   const pastilles = COINS.map(([x, y]) => pastille(x, y));
-  let bleuT = 0;
-  const halo = ajouterProp({ x: 0, y: 0, brut: true, sol: true, dessiner(g, p, t) {
+  let bleuT = 0, fini = false;
+  const halo = ajouterProp({ x: 0, y: 0, brut: true, sol: true, net: ['haloPac', 0], dessiner(g, p, t) {
     if (pk.mort) return;
+    p.x = Math.round(pk.x); p.y = Math.round(pk.y); p.net[1] = bleuT > 0 ? 1 : 0;
     g.save(); g.globalAlpha = bleuT > 0 ? (bleuT < 1.5 && Math.sin(t * 30) > 0 ? .25 : .55) : .2; g.fillStyle = bleuT > 0 ? '#2038c8' : '#d82800';
     g.beginPath(); g.ellipse(pk.x, pk.y + 48, 60, 18, 0, 0, Math.PI * 2); g.fill(); g.restore();
   } });
@@ -812,13 +1016,13 @@ async function ecran($) {
     const q = cibleProche(e);
     e.contactCd -= dt;
     // les pastilles
-    for (const p of pastilles) if (!p.mangee) for (const jj of M.joueurs) if (!jj.mort && Math.hypot(jj.x - p.x, jj.y - p.y) < 46) {
-      p.mangee = true; bleuT = 6.5; e.invuln = false;
+    for (const p of pastilles) if (!p.fait) for (const jj of M.joueurs) if (!jj.mort && Math.hypot(jj.x - p.x, jj.y - p.y) < 46) {
+      p.fait = true; bleuT = 6.5; e.invuln = false;
       son('coGain'); M.flash = .5; M.flashCouleur = '#2038c8';
       texteFlottant(p.x, p.y - 60, 'SUPER-PASTILLE !', '#fce0a8', 18, { pop: 1.5 });
       texteFlottant(e.x, e.y - 130, 'OH NON… BLEU !', '#5c94fc', 18);
     }
-    if (pastilles.every(p => p.mangee) && bleuT <= 0) for (const p of pastilles) p.mangee = false;
+    if (pastilles.every(p => p.fait) && bleuT <= 0) for (const p of pastilles) p.fait = false;
     if (bleuT > 0) {
       bleuT -= dt;
       // bleu : il fuit, il tremble
@@ -834,16 +1038,18 @@ async function ecran($) {
     if (n < 60 && e.contactCd <= 0) { e.contactCd = .8; blesserJoueur(16, e, q); texteFlottant(e.x, e.y - 120, 'CROC !', '#f8b800', 16); }
   };
   // des fantômes rôdent dans le labyrinthe
-  const rodeurs = async () => { for (let k = 0; k < 3 && !pk.mort && pk.vie > pk.vieMax * .06; k++) { await $(attendre(7000)); if (pk.vie > pk.vieMax * .06) await $(groupe($, { f: 2 }, bords)); } };
+  const rodeurs = async () => { for (let k = 0; k < 3 && !fini && !pk.mort; k++) { await $(attendre(7000)); if (!fini) await $(groupe($, { f: 2 }, bords)); } };
   rodeurs().catch(() => { });
-  pk.plancher = pk.vieMax * .05;
-  await $(quand(() => { bar(bleuT > 0 ? 'BLEU !' : 'LABYRINTHE'); return pk.vie <= pk.vieMax * .05; }));
+  pk.plancher = pk.vieMax * .16;
+  await $(quand(() => { bar(bleuT > 0 ? 'BLEU !' : 'LABYRINTHE'); return pk.vie <= pk.vieMax * .165; }));
+  fini = true; retirer(halo); for (const p of pastilles) retirer(p);
+  await $(grandeGueule($, pk, lu, { taille: pk.taille, rayon: 44 }));
   defaiteBoss(pk, 'PAC-MICKELIX');
   // BATTU
   pk.ia = () => { }; pk.dep = { x: 0, y: 0 }; pk.invuln = true; pk.forceFr = null; nettoyer(); figer(lu); barreBoss(null); M.boss = null;
   retirer(halo); for (const p of pastilles) retirer(p);
   S.murs = []; M.salle.murs = [];
-  DE.ETAT.phase = 'toon';
+  ecranDe('toon');
   cine(true);
   cadrePerso(pk, 1.7, .8);
   await $(parler([

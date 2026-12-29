@@ -464,6 +464,7 @@ const PARESSEUX = {
   giga_flowser: () => import('./donnees/giga_flowser.js').then(m => m.GIGA_FLOWSER_HD),
   flowser_boss: () => import('./donnees/flowser_boss.js').then(m => m.FLOWSER_BOSS_HD),   // le même en boss de la forge, 1,2 Mo
   jingle_ultime: () => import('./donnees/jingle_ultime.js').then(m => m.JINGLE_ULTIME_HD),   // ch. 5 : l'archange du carillon, six ailes
+  pac_ultime: () => import('./donnees/pac_ultime.js').then(m => m.PAC_ULTIME_HD),   // ch. 8 : La Grande Gueule
   duolinguo_ultime: () => import('./donnees/duolinguo_ultime.js').then(m => m.DUOLINGUO_ULTIME_HD),   // ch. 6 : le maître d'école
   kyubi_ultime: () => import('./donnees/kyubi_ultime.js').then(m => m.KYUBI_ULTIME_HD),   // ch. 6 : le renard écorché, neuf queues de chakra
   mega_lapin: () => import('./donnees/mega_lapin.js').then(m => m.MEGA_LAPIN_HD),   // ch. 3 : le Lapin-Roi a avalé sa couronne, 3 Mo
@@ -769,7 +770,7 @@ export function nbImages(ck, nom) {
 // son dessin (le même rapport 4/5 que le 16×20 : il prend sa place partout).
 const PORTRAITS = new Map();
 // Les très grands (sabre dressé, ailes, carapace) : le portrait vise la tête, pas toute la toile
-const CADRES_PORTRAIT = { kael: [76, 90, 80, 100], kael_torse: [76, 90, 80, 100], dark_ganondara_ultime: [76, 22, 86, 86], giga_flowser: [150, 6, 130, 130], flowser_boss: [52, 10, 66, 66], mega_lapin: [138, 62, 100, 100], jingle_ultime: [164, 76, 100, 100], kyubi_ultime: [300, 80, 150, 150], duolinguo_ultime: [300, 80, 150, 150], monstre_exodia: [28, 0, 120, 120] };
+const CADRES_PORTRAIT = { kael: [76, 90, 80, 100], kael_torse: [76, 90, 80, 100], dark_ganondara_ultime: [76, 22, 86, 86], giga_flowser: [150, 6, 130, 130], flowser_boss: [52, 10, 66, 66], mega_lapin: [138, 62, 100, 100], jingle_ultime: [164, 76, 100, 100], kyubi_ultime: [300, 80, 150, 150], duolinguo_ultime: [300, 80, 150, 150], pac_ultime: [300, 90, 150, 150], monstre_exodia: [28, 0, 120, 120] };
 export function portraitHD(ck, skin = null) {
   const cle = ck + '|' + (skin || '');
   if (PORTRAITS.has(cle)) return PORTRAITS.get(cle);

@@ -307,6 +307,9 @@ class Sculpt:
     def rendu(self, plafond=62, ombre=True, doux=None):
         if doux: self.adoucir(*doux)
         W, H, Z, N, M = self.W, self.H, self.Z, self.N, self.M
+        # volants : les calques qui bougent devant les autres. Ni ombre ni trait laissés sur ce qui est
+        # dessous (sinon la trace reste quand ils bougent) ; ils portent eux-mêmes leur contour.
+        vol, C = getattr(self, 'volants', ()), self.C
         tons = [None] * (W * H)
         for Y in range(H):
             for X in range(W):
@@ -336,7 +339,7 @@ class Sculpt:
                             qx, qy = int(round(X + L2[0] * k)), int(round(Y + L2[1] * k))
                             if 0 <= qx < W and 0 <= qy < H:
                                 j = qy * W + qx
-                                if M[j] is not None and self.E[j] is None and Z[j] > z0 + 3 + k * .55:
+                                if M[j] is not None and self.E[j] is None and Z[j] > z0 + 3 + k * .55 and not (vol and C[j] in vol and C[i] != C[j]):
                                     sh = 1; break
                         if sh: I = I * .52 + .02
                         # l'occlusion dans les creux (entre deux muscles)
@@ -344,7 +347,8 @@ class Sculpt:
                         for dx, dy in ((-3, 0), (3, 0), (0, -3), (0, 3), (-2, -2), (2, 2), (-2, 2), (2, -2)):
                             qx, qy = X + dx, Y + dy
                             if 0 <= qx < W and 0 <= qy < H and M[qy * W + qx] is not None:
-                                acc += Z[qy * W + qx]; cnt += 1
+                                j = qy * W + qx
+                                acc += z0 if vol and C[j] in vol and C[i] != C[j] else Z[j]; cnt += 1
                         if cnt:
                             cr = acc / cnt - z0
                             if cr > .8: I -= min(.22, (cr - .8) * .06)
@@ -376,6 +380,9 @@ class Sculpt:
                     j = qy * W + qx
                     if self.opt[j] and self.opt[j][0] == 'f' and not self.opt[j][1]:
                         vide.append((dx, dy)); continue
+                    if vol and C[i] != C[j] and (C[i] in vol or C[j] in vol):
+                        if C[i] in vol and Z[i] > Z[j]: dev = True
+                        continue
                     if self.G[j] != self.G[i] and Z[j] > Z[i] + 2.5 and not fl: dev = True
                 if vide:
                     lum = any(d in ((-1, 0), (0, -1)) for d in vide)

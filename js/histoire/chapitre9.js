@@ -19,7 +19,7 @@
 //     la station. L'Hydre s'enfuit dans le cœur de la station (ch. 10).
 // Fin : l'appel radio pour le raid. On ne sait pas qui viendra.
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_ENNEMI, bandeAttaque, genreBande, PP, ovaleP, sonAttaque } from './moteur.js';
+import { M, attirer, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_ENNEMI, bandeAttaque, genreBande, PP, ovaleP, sonAttaque } from './moteur.js';
 import { L, parler, cine, attendre, entrerSalle, C } from './contexte.js';
 import { hdDe, faceDe, APPARENCES } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss } from './ui.js';
@@ -157,20 +157,6 @@ function bande($, x0, y0, x1, y1, delai, degats, coul, texte = '', genre = genre
 }
 // une ligne de tir : trait fin qui prévient, puis la décharge (horizontal, sur un sol y)
 const rayon = ($, ysol, ep, delai, degats, coul, texte, genre, o) => bande($, M.salle.bornes[0] - 40, ysol - ep, M.salle.bornes[2] + 40, ysol + ep, delai, degats, coul, texte, genre, o);
-// attirer les joueurs vers un point (aspiration, trou noir) : le joueur local ici, les coéquipiers
-// en ligne le reçoivent dans la photo (coop.js) et le subissent chez eux
-function attirer(x, y, force, dt) {
-  if (!M.attNet || M.attNet.length > 8) M.attNet = [];
-  M.attNet.push([Math.round(x), Math.round(y), Math.round(force)]);
-  for (const j of M.joueurs) {
-    if (j.mort || j.distant || j.dashT > 0) continue;
-    const dx = x - j.x, dy = y - j.y, n = Math.hypot(dx, dy) || 1;
-    if (n < 30) continue;
-    const b = M.salle.bornes;
-    j.x = Math.max(b[0], Math.min(b[2], j.x + dx / n * force * dt));
-    j.y = Math.max(b[1], Math.min(b[3], j.y + dy / n * force * dt));
-  }
-}
 // un boss : le dessin HD s'il existe, sinon un héros fabriqué aux bonnes couleurs
 const boss = (ck, nom, vie, o = {}) => ajouterEnnemi({ type: 'boss', boss: true, ...dessin(ck), face: -1, vie: vieBoss(vie), entree: false, rayon: 44, nom, lourd: true, ...o });
 // les matelots-fusions
