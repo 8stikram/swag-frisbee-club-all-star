@@ -241,6 +241,78 @@ FORMES_ENNEMI.balleKyubi = (g, p) => {
   g.restore();
 };
 
+// ---- DUOLINGUO, FORME ULTIME : ses attaques, en pixel art ----------------------------------------
+// un crayon géant (la mine en 0,0, le corps vers la gauche)
+const crayonGeant = (g, L = 190) => {
+  Pk(g, -L - 2, -13, L - 28, 26, '#1c0a06');
+  Pk(g, -L, -11, 18, 22, '#c23c4a'); Pk(g, -L, -11, 18, 6, '#f49a94'); Pk(g, -L + 18, -11, 14, 22, '#5e5e72'); Pk(g, -L + 18, -11, 14, 5, '#e2e2f0'); Pk(g, -L + 24, -11, 2, 22, '#282834');
+  Pk(g, -L + 32, -11, L - 66, 22, '#ee8020'); Pk(g, -L + 32, -11, L - 66, 7, '#ffce70'); Pk(g, -L + 32, 4, L - 66, 7, '#983a0c'); Pk(g, -L + 32, -4, L - 66, 1, '#c85a12');
+  for (let i = 0; i < 9; i++) { const h = 11 - i * 1.2; Pk(g, -34 + i * 4, -h - 2, 4, h * 2 + 4, '#1c0a06'); Pk(g, -34 + i * 4, -h, 4, h * 2, i > 5 ? '#282834' : '#dccdac'); Pk(g, -34 + i * 4, -h, 4, Math.max(2, h * .6), i > 5 ? '#9090a6' : '#f2e8ce'); }
+};
+// le trait rouge : la ligne pointillée, puis le crayon géant la trace d'un coup
+DESSINS_PROPS.traitCrayon = (g, p, t, x0, y0, x1, y1, t0, delai) => {
+  const u = t - t0, L = Math.hypot(x1 - x0, y1 - y0), v = Math.max(0, Math.min(1, (u - delai) / .22)); if (u < 0 || u > delai + .75) return;
+  g.save(); g.translate(Math.round(x0), Math.round(y0)); g.rotate(Math.atan2(y1 - y0, x1 - x0));
+  if (!v) {
+    g.globalAlpha = .16 + .16 * (u / delai) + .06 * Math.sin(t * 22); Pk(g, 0, -24, L, 48, '#ff3a2c'); g.globalAlpha = .9;
+    for (let x = (t * 90) % 28 - 28; x < L; x += 28) if (x > 0) { Pk(g, x, -26, 14, 4, '#ff7048'); Pk(g, x, 22, 14, 4, '#ff7048'); }
+  } else {
+    g.globalAlpha = Math.max(0, Math.min(1, (delai + .75 - u) * 3));
+    for (let x = 0; x < L * v; x += 6) { const d = ((x * 7) % 11) - 5; Pk(g, x, -13 + d * .5, 7, 26, '#7e0c16'); Pk(g, x, -8 + d * .5, 7, 16, '#ee3a2c'); Pk(g, x, -3 + d * .5, 7, 5, '#ffb880'); }
+    if (u < delai + .4) { g.translate(L * v, 0); g.rotate(.5); crayonGeant(g); }
+  }
+  g.restore();
+};
+// un téléphone géant qui tombe en sonnant
+DESSINS_PROPS.telTombe = (g, p, t, x, y, t0, duree) => {
+  const u = (t - t0) / duree; if (u < .4 || u > 1.55) return;
+  const v = Math.min(1, (u - .4) / .6), py = y - 600 * (1 - v * v), s = u > 1 ? Math.sin(t * 60) * 4 : 0;
+  g.save(); g.translate(Math.round(x + s), Math.round(py)); if (u < 1) g.rotate(Math.round((1 - v) * 8) * .2); g.globalAlpha = Math.min(1, (1.55 - u) * 4);
+  Pk(g, -26, -86, 52, 90, '#050508'); Pk(g, -23, -83, 46, 84, '#3e3e4e'); Pk(g, -23, -83, 46, 3, '#9090a6'); Pk(g, -19, -75, 38, 66, '#82b844');
+  for (let i = 0; i < 6; i++) Pk(g, -19, -75 + ((i * 11 + Math.floor(t * 40)) % 66), 38, 4, '#aad662');
+  Pk(g, -13, -56, 9, 4, '#14300e'); Pk(g, -9, -53, 7, 4, '#14300e'); Pk(g, 4, -56, 9, 4, '#14300e'); Pk(g, 2, -53, 7, 4, '#14300e'); Pk(g, -7, -34, 14, 4, '#14300e'); Pk(g, -11, -30, 5, 4, '#14300e'); Pk(g, 6, -30, 5, 4, '#14300e');
+  Pk(g, 14, -96, 22, 22, '#46060e'); Pk(g, 16, -94, 18, 18, '#ee3a2c'); Pk(g, 16, -94, 18, 5, '#ff7048'); Pk(g, 24, -91, 4, 12, '#ffffff');
+  g.restore();
+};
+// L'EXAMEN : le sol coupé en deux (VRAI à gauche, FAUX à droite), puis la mauvaise moitié est barrée
+DESSINS_PROPS.examenSol = (g, p, t, t0, duree, vrai) => {
+  const u = t - t0; if (u < 0 || u > duree + .9) return;
+  g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const [x, nom, c, bon] of [[0, 'VRAI', '#5ad83a', vrai], [480, 'FAUX', '#5ab8ff', !vrai]]) {
+    const fin = u > duree, k = fin ? (bon ? c : '#ee2a2c') : c;
+    g.globalAlpha = fin ? (bon ? .18 : .5 * Math.max(0, 1 - (u - duree))) : .13 + .05 * Math.sin(t * 6); Pk(g, x, 300, 480, 300, k);
+    g.globalAlpha = .8; for (let i = -((t * 40) % 32); i < 480; i += 32) if (i >= 0) { Pk(g, x + i, 300, 16, 4, k); Pk(g, x + i, 594, 16, 4, k); }
+    const X = x ? 800 : 160; g.globalAlpha = .9; g.font = '900 54px "Archivo Black", Impact, sans-serif'; g.fillStyle = '#0a1210'; g.fillText(nom, X + 4, 564); g.fillStyle = k; g.fillText(nom, X, 560);
+    if (fin && !bon) { g.globalAlpha = Math.max(0, 1 - (u - duree)); for (let i = 0; i < 24; i++) { Pk(g, x + 60 + i * 15, 320 + i * 11, 22, 16, '#ff5a4a'); Pk(g, x + 60 + i * 15, 573 - i * 11, 22, 16, '#ff5a4a'); } }
+  }
+  g.globalAlpha = .8; for (let y = 300; y < 600; y += 24) Pk(g, 477, y, 6, 13, '#ffffff');
+  g.restore();
+};
+DESSINS_PROPS.examenPanneau = (g, p, t, t0, duree, question, vrai) => {
+  const u = t - t0; if (u < 0 || u > duree + .9) return;
+  const fin = u > duree, y = 178 - 60 * Math.max(0, 1 - u * 5);
+  g.save(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = Math.min(1, u * 6, (duree + .9 - u) * 5);
+  g.font = '900 25px "Archivo Black", Impact, sans-serif'; const w = Math.max(300, Math.ceil(g.measureText(question).width / 2) * 2 + 60);
+  Pk(g, 480 - w / 2 - 6, y - 46, w + 12, 100, '#1c0a06'); Pk(g, 480 - w / 2, y - 40, w, 88, '#983a0c'); Pk(g, 480 - w / 2 + 6, y - 34, w - 12, 76, '#0e2a1c'); Pk(g, 480 - w / 2 + 6, y - 34, w - 12, 4, '#061410');
+  g.fillStyle = '#ffd83a'; g.font = '900 13px "Archivo Black", Impact, sans-serif'; g.fillText(fin ? 'RÉPONSE' : 'EXAMEN SURPRISE', 480, y - 20);
+  g.fillStyle = fin ? (vrai ? '#7af05a' : '#5ab8ff') : '#ffffff'; g.font = '900 25px "Archivo Black", Impact, sans-serif'; g.fillText(fin ? (vrai ? 'C\'ÉTAIT VRAI !' : 'C\'ÉTAIT FAUX !') : question, 480, y + 6);
+  if (!fin) { Pk(g, 480 - w / 2 + 16, y + 28, w - 32, 6, '#061410'); Pk(g, 480 - w / 2 + 16, y + 28, (w - 32) * (1 - u / duree), 6, u > duree * .66 ? '#ff5a4a' : '#ffd83a'); }
+  g.restore();
+};
+// la mue : une explosion de plumes vertes et noires qui retombent en se balançant
+DESSINS_PROPS.plumesDuo = (g, p, t, x, y, t0) => {
+  const u = t - t0; if (u < 0 || u > 2.4) return;
+  g.save(); g.globalAlpha = Math.min(1, (2.4 - u) * 2);
+  for (let i = 0; i < 34; i++) {
+    const a = i * 2.4, v = 130 + (i * 73) % 260, f = 1 - Math.exp(-u * 3), px = x + Math.cos(a) * v * f + Math.sin(t * 4 + i) * 14 * u, py = y - 90 + Math.sin(a) * v * .7 * f + 46 * u * u, n = 14 + (i * 5) % 14;
+    g.save(); g.translate(Math.round(px), Math.round(py)); g.rotate(a + Math.sin(t * 4 + i) * .7);
+    Pk(g, -n - 2, -5, n * 2 + 4, 10, '#04140e'); Pk(g, -n, -3, n * 2, 6, i % 3 ? '#267c28' : '#18443c'); Pk(g, -n, -3, n * 2, 2, i % 3 ? '#72c83a' : '#3e8464'); Pk(g, n - 6, -3, 6, 6, '#0c0c14');
+    g.restore();
+  }
+  g.restore();
+};
+DESSINS_PROPS.piqueDuo = (g, p, t, x0, y0, x1, y1, t0, duree, dir) => bandeAttaque(g, [x0, y0, x1, y1], '#ff3a2c', t0, duree, 'charge', t, { dir });
+
 // ---- LES ENNEMIS -------------------------------------------------------------------------------
 const ennemi = (type, ck, o) => ajouterEnnemi({ type, ...dessin(ck), entree: true, ...o });
 const joueur = (x, y, o = {}) => ennemi('lanceur', 'joueur_laser', { x, y, couleur: '#2a8aff', projForme: 'laserTir', projCouleur: '#2a8aff', vie: 26, ...o });
@@ -1011,10 +1083,140 @@ async function slalom($) {
   await $(fondu(true));
 }
 
+// ---- SA FORME ULTIME : LE MAÎTRE D'ÉCOLE -------------------------------------------------------
+const ZONE_D = [300, 415, 660, 480];
+const EXAMENS = [['« HELLO » = BONJOUR ?', true], ['« CAT » = CHIEN ?', false], ['« GRACIAS » = MERCI ?', true], ['« RED » = BLEU ?', false], ['« CHEESE » = FROMAGE ?', true], ['« DOG » = CHAT ?', false],
+  ['« CIAO » = SALUT ?', true], ['« BEER » = LAIT ?', false], ['« WATER » = EAU ?', true], ['« NIGHT » = MATIN ?', false], ['« DRACHE » = GROSSE PLUIE ?', true], ['« ONE » = DEUX ?', false]];
+async function maitre($, e, bande) {
+  const [XG, YH, XD, YB] = ZONE_D, borne = (v, a, c) => Math.max(a, Math.min(c, v)), pied = q => q.y + 48, plein = [];
+  const garder = p => { plein.push(p); return p; }, oter = p => { retirer(p); const i = plein.indexOf(p); if (i >= 0) plein.splice(i, 1); };
+  e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.invuln = true; e.charging = false; e.forceFr = null; phaseBoss(e, 'HORS-SÉRIE !');
+  if (M.joueur && !M.joueur.mort) { marcher(M.joueur, 235, 470, 340); M.joueur.face = 1; }
+  // la place se vide autour de lui : les zombies tombent, les potes reculent
+  nettoyer(); [[150, 500], [205, 445], [270, 515], [120, 440]].forEach(([x, y], i) => { const p = bande[i]; if (p) marcher(p, x, y, 340).then(() => { p.face = 1; }); });
+  await $(marcher(e, 480, 420, 260)); e.face = -1; cadrePerso(e, 1.6, .6);
+  await $(parler([
+    N('Puis les larmes s\'arrêtent. D\'un coup. La chouette relève la tête, très lentement. Ses yeux ne sont plus jaunes.'),
+    D('duo', 'Dix ans que je suis gentil. Dix ans que j\'envoie des petits cœurs. …Tu as raté ta leçon. Alors aujourd\'hui, la leçon, C\'EST MOI.', { fx: 'choc' }),
+    D('noe', 'Il a une cravate, maintenant ? D\'où il sort une cravate ?!'),
+  ]));
+  for (let i = 0; i < 6; i++) {
+    M.secousse = 5 + i * 3; onde(e.x, e.y - 20, i % 2 ? '#ff5a4a' : '#5ad83a', 60 + i * 34, .35); eclat(e.x, e.y - 40, i % 2 ? '#0c0c14' : '#5ad83a', 8 + i * 3, 280);
+    M.flash = .1 + i * .06; M.flashCouleur = i % 2 ? '#ee2a2c' : '#5ad83a'; son(i % 2 ? 'bigbounce' : 'charge'); await $(attendre(320));
+  }
+  for (let i = 0; i < 40 && !hdPerso('duolinguo_ultime'); i++) await $(attendre(100));
+  const plumes = propDessine('plumesDuo', [Math.round(e.x), Math.round(e.y), +M.temps.toFixed(2)], { x: e.x, y: e.y + 90, brut: true }); setTimeout(() => retirer(plumes), 2600);
+  M.flash = 1; M.flashCouleur = '#d2f08e'; M.secousse = 34; son('sixpaths');
+  if (hdPerso('duolinguo_ultime')) { e.ck = 'duolinguo_ultime'; e.hd = null; e.taille = 1; } else e.taille = 2.4;
+  e.rayon = 70; e.haut = 190; e.nom = 'DUOLINGUO, LE MAÎTRE D\'ÉCOLE';
+  const nj = M.joueurs.length, mini = 13 + nj; let tc = 0;
+  e.vie = e.vieMax = vieBoss(1600); e.plancher = e.vieMax;
+  for (let i = 0; i < 3; i++) onde(e.x, e.y - 30, ['#5ad83a', '#ffffff', '#ff5a4a'][i], 200 + i * 90, .6 + i * .15);
+  cadre(480, 300, 1, 6); e.charging = true; e.charge = 1; await $(attendre(800)); e.charging = false; e.throwPoseT = .3; son('roar'); M.secousse = 24;
+  await $(impact('LE MAÎTRE D\'ÉCOLE', '#5ad83a'));
+  cadre(null); cine(false); lacher(bande); M.boss = e; e.invuln = false; e.phase = 1; e.cd = 1.1; e.der = '';
+  let act = null, dur = false, nEx = 0, iEx = 0; const sujets = [...EXAMENS].sort(() => Math.random() - .5), poses = () => { e.charging = false; e.forceFr = null; };
+  objectif('Survis à la leçon !');
+  toast('Pendant l\'examen, va du bon côté : il en reste bouche bée !', '#ffd83a');
+  const vivants = () => M.joueurs.filter(q => !q.mort), vise = i => { const v = vivants(); return v.length ? v[i % v.length] : null; };
+  const mots = (n, dec, v = 190) => { for (let i = 0; i < n; i++) { const a = dec + i / n * Math.PI * 2; tirEnnemi({ x: e.x, y: e.y - 60, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, degats: 9, r: 11, couleur: '#5ad83a', forme: 'mot|' + MOTS[(i + n) % MOTS.length], vie: 5 }); } };
+  // un trait de crayon à travers le terrain, qui passe sous les pieds de la cible
+  const trait = (q, a, delai) => {
+    const x = q ? q.x : 480, y = q ? pied(q) : 440, c = Math.cos(a), s = Math.sin(a) * .6, x0 = Math.round(x - c * 900), y0 = Math.round(y - s * 900), x1 = Math.round(x + c * 900), y1 = Math.round(y + s * 900);
+    const p = garder(propDessine('traitCrayon', [x0, y0, x1, y1, +M.temps.toFixed(2), delai], { x, y: 0, brut: true, sol: true })); sonAttaque('charge', 0);
+    $(attendre((delai + .1) * 1000)).then(() => {
+      setTimeout(() => oter(p), 900); if (e.phase !== 1 || e.invuln) return;
+      sonAttaque('charge', 1); M.secousse = 12; const L = Math.hypot(x1 - x0, y1 - y0);
+      for (const j of M.joueurs) if (!j.mort && Math.abs((j.x - x0) * (y1 - y0) - (pied(j) - y0) * (x1 - x0)) / L < 30) blesserJoueur(15, { x: j.x, y: j.y - 20 }, j);
+    }).catch(() => { });
+  };
+  e.ia = (e, dt) => {
+    if (e.mort) return;
+    e.dep = { x: 0, y: 0 }; e.x = borne(e.x, XG, XD); e.y = borne(e.y, YH, YB); e.z = 0;
+    if (!M.controle) return;
+    tc += dt; e.plancher = e.vieMax * Math.max(dur ? .03 : .45, 1 - tc / mini);
+    if (!dur && !act && e.vie <= e.vieMax * .46) {
+      dur = true; e.throwPoseT = .3; e.stun = 0; e.cd = .9; mots(12, 0); M.flash = .7; M.flashCouleur = '#ee2a2c'; M.secousse = 20; son('roar'); onde(e.x, e.y - 20, '#ff5a4a', 300, .7);
+      toast('DUOLINGUO : « TA SÉRIE EST À ZÉRO. TOI AUSSI. »', '#ff5a4a');
+    }
+    if (act) {
+      act.t += dt;
+      if (act.k === 'crayon') {
+        e.charging = act.n < act.max; e.charge = 1; e.forceFr = act.n < act.max ? 'throw' : null;
+        if (act.n < act.max && act.t >= act.n * act.pas) { trait(vise(act.n + act.s), act.a + act.n * 1.05, act.del); act.n++; if (act.n === act.max) act.fin = act.t + act.del; }
+        if (act.fin && !act.lance && act.t >= act.fin - .1) { act.lance = 1; e.throwPoseT = .34; }
+        if (act.fin && act.t >= act.fin + .5) { poses(); act = null; }
+      } else if (act.k === 'dictee') {
+        e.charging = act.t < .6; e.charge = borne(act.t / .6, 0, 1); e.forceFr = act.t < .6 ? 'throw' : null;
+        if (act.n < act.max && act.t >= .6 + act.n * .42) {
+          const q = cibleProche(e), x = e.x + e.face * 44, y = e.y - 120; act.n++; e.throwPoseT = .3; son('throw');
+          if (q) { const a0 = Math.atan2(q.y - y, q.x - x), m = dur ? 7 : 5; for (let i = 0; i < m; i++) { const a = a0 + (i - (m - 1) / 2) * .24 + (act.n % 2 ? 0 : .12); tirEnnemi({ x, y, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, degats: 9, r: 12, couleur: '#5ad83a', forme: 'mot|' + MOTS[(i * 2 + act.n) % MOTS.length], vie: 5 }); } }
+        }
+        if (act.t >= 1 + act.max * .42) { poses(); act = null; }
+      } else if (act.k === 'tels') {
+        if (act.n < act.max && act.t >= .15 + act.n * .2) {
+          const q = act.n % 2 ? null : vise(act.n / 2), x = Math.round(q ? borne(q.x, 80, 880) : 110 + Math.random() * 740), y = Math.round(q ? pied(q) : 330 + Math.random() * 240), D_ = 1.2; act.n++;
+          danger($, x, y, 58, D_, 13, '#5ad83a', 'DRIIING !'); const p = garder(propDessine('telTombe', [x, y, +M.temps.toFixed(2), D_], { x, y: y - 40, brut: true })); setTimeout(() => oter(p), D_ * 1600);
+          if (dur) $(attendre(D_ * 1000)).then(() => { if (e.phase === 1) for (let i = 0; i < 5; i++) { const a = x + i / 5 * Math.PI * 2; tirEnnemi({ x, y: y - 40, vx: Math.cos(a) * 160, vy: Math.sin(a) * 130, degats: 7, r: 10, couleur: '#5ad83a', forme: 'mot|LU ?', vie: 2.2 }); } }).catch(() => { });
+        }
+        e.charging = act.n < act.max; e.charge = 1; e.forceFr = act.n < act.max ? 'throw' : null;
+        if (act.t >= .15 + act.max * .2 + .5) { poses(); act = null; }
+      } else if (act.k === 'examen') {
+        // il se plante au milieu ; à la fin, la mauvaise moitié du sol prend
+        e.x += (480 - e.x) * Math.min(1, dt * 3); e.charging = act.t < act.d; e.charge = borne(act.t / act.d, 0, 1); e.forceFr = act.t < act.d ? 'throw' : null;
+        if (!act.lance && act.t >= act.d) {
+          act.lance = 1; e.throwPoseT = .34; M.secousse = 18; son('superthrow'); let faux = 0;
+          for (const j of M.joueurs) if (!j.mort && (j.x < 480) !== act.v) { faux++; blesserJoueur(20, { x: 480, y: j.y }, j); texteFlottant(j.x, j.y - 70, 'FAUTE !', '#ff5a4a', 22); }
+          for (let i = 0; i < 5; i++) eclat((act.v ? 560 : 80) + i * 80, 420, '#ff5a4a', 9, 240);
+          if (!faux) { e.stun = Math.max(e.stun || 0, dur ? 1.7 : 2.1); poses(); toast(nj > 1 ? 'TOUT LE MONDE A BON ! Il n\'en revient pas : frappez !' : 'BONNE RÉPONSE ! Il n\'en revient pas : frappe !', '#7af05a'); son('special'); act = null; return; }
+        }
+        if (act.t >= act.d + .5) { poses(); act = null; }
+      } else {
+        const v = borne((act.t - act.p) / (act.d - act.p), 0, 1);
+        e.charging = act.t < act.p; e.charge = borne(act.t / act.p, 0, 1); e.forceFr = act.t < act.p ? 'throw' : 'dash';
+        e.x = act.x0 + (act.x1 - act.x0) * v * v; e.y = act.y0 + (act.y1 - act.y0) * Math.min(1, act.t / act.p);
+        if (act.t >= act.d) { poses(); act = null; M.secousse = 14; e.stun = Math.max(e.stun || 0, .6); if (dur) mots(9, M.temps); }
+      }
+      return;
+    }
+    if (e.stun > 0) return;
+    const q = cibleProche(e); if (!q) return;
+    e.face = q.x >= e.x ? 1 : -1;
+    const tx = borne(q.x - e.face * 200, XG, XD), ty = borne(q.y - 30, YH, YB), n = Math.hypot(tx - e.x, ty - e.y);
+    if (n > 24) e.dep = { x: (tx - e.x) / n * 80, y: (ty - e.y) / n * 50 };
+    e.cd -= dt * (1 + .07 * Math.max(0, M.joueurs.length - 1));
+    if (e.cd > 0) return;
+    // le premier examen vient vite (c'est sa signature), puis au plus un coup sur trois
+    const L_ = ['crayon', 'dictee', 'tels', 'pique', 'examen'].filter(x => x !== e.der && (x !== 'examen' || nEx <= 0)), k = nEx === 0 && e.der ? 'examen' : L_[Math.floor(Math.random() * L_.length)]; nEx = k === 'examen' ? 3 : Math.max(0, nEx - 1); e.der = k; e.cd = dur ? .8 : 1.2;
+    if (k === 'crayon') { act = { k, t: 0, n: 0, max: dur ? 4 : 3, pas: dur ? .32 : .42, del: dur ? .85 : 1, a: Math.random() * Math.PI, s: Math.floor(Math.random() * nj) }; texteFlottant(e.x, e.y - 210, 'TRAIT ROUGE !', '#ff5a4a', 20); }
+    else if (k === 'dictee') { act = { k, t: 0, n: 0, max: dur ? 4 : 3 }; son('charge'); texteFlottant(e.x, e.y - 210, 'DICTÉE !', '#5ad83a', 20); }
+    else if (k === 'tels') act = { k, t: 0, n: 0, max: Math.min(11, 5 + nj) };
+    else if (k === 'examen') {
+      const [texte, v] = sujets[iEx++ % sujets.length];
+      const d = dur ? 2.8 : 3.4, t0 = +M.temps.toFixed(2); act = { k, t: 0, d, v }; son('bjTension');
+      const a = garder(propDessine('examenSol', [t0, d, v], { x: 480, y: 0, brut: true, sol: true })), b = garder(propDessine('examenPanneau', [t0, d, texte, v], { x: 480, y: 3000, brut: true })); setTimeout(() => { oter(a); oter(b); }, (d + 1) * 1000);
+    } else {
+      const dir = e.face, x1 = borne(q.x + dir * 200, XG, XD), y = pied(q), ya = y - 42, yb = y + 28, xa = Math.min(e.x, x1) - 70, xb = Math.max(e.x, x1) + 90;
+      const p = garder(propDessine('piqueDuo', [Math.round(xa), Math.round(ya), Math.round(xb), Math.round(yb), +M.temps.toFixed(2), .85, dir], { x: (e.x + x1) / 2, y: yb - 48, brut: true, sol: true }));
+      act = { k, t: 0, d: 1.2, p: .75, x0: e.x, x1, y0: e.y, y1: borne(q.y, YH, YB) }; sonAttaque('charge', 0); texteFlottant(e.x, e.y - 210, 'RATTRAPAGE !', '#ff5a4a', 20);
+      $(attendre(850)).then(() => {
+        setTimeout(() => oter(p), 600); if (e.phase !== 1 || e.invuln) return;
+        sonAttaque('charge', 1);
+        for (const j of M.joueurs) if (!j.mort && j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6) blesserJoueur(18, { x: j.x - dir * 20, y: j.y }, j);
+      }).catch(() => { });
+    }
+  };
+  await $(quand(() => { barreBoss('LE MAÎTRE D\'ÉCOLE', Math.max(0, e.vie / e.vieMax)); return e.vie <= e.vieMax * .03; }));
+  // à bout de souffle, mais encore géant : c'est Noé qui le finira
+  e.phase = 9; e.invuln = true; e.ia = () => { }; e.dep = { x: 0, y: 0 }; poses(); e.throwPoseT = 0; for (const p of [...plein]) oter(p);
+  calmer(); figer(bande); ralenti(.35, 900); M.secousse = 22; son('sixpaths'); eclat(e.x, e.y - 60, '#5ad83a', 40, 420); e.stun = 60;
+}
+
 // ---- SALLE 5 : LE CIEL DE BERGUES — DUOLINGUO ------------------------------------------------------
 const MOTS = ['LE', 'LA', 'ÊTRE', 'AVOIR', 'LES', 'UN', 'UNE', 'ÊTES', 'SONT'];
 const NOTIFS = ['Tu as oublié ta leçon !', 'Ta série est en danger !', 'Ces rappels ne marchent pas…', '5 minutes, c\'est tout !', 'Tu me déçois.', 'On se voit demain ? Ou pas ?'];
 async function ciel($) {
+  prechargerPerso('duolinguo_ultime');   // sa forme ultime, un gros dessin chargé à part
   const S = SALLES.ciel;
   const j = entrerSalle(S); objectif('');
   const bande = appelerBande(j);
@@ -1092,15 +1294,10 @@ async function ciel($) {
     D('duo', 'Non… non non non. Personne ne désactive les notifications. PERSONNE. Ta série… TA SÉRIE !'),
     N('La chouette se met à pleurer. Des larmes énormes. L\'eau monte sur le parvis du beffroi.'),
   ]));
-  cadre(null); cine(false);
-  lacher(bande);
-  du.invuln = false;
-  objectif('Bats Duolinguo !');
-  du.plancher = du.vieMax * .05;
-  await $(quand(() => { barreBoss('DUOLINGUO', Math.max(0, du.vie / du.vieMax)); return du.vie <= du.vieMax * .05; }));
+  await $(maitre($, du, bande));
   defaiteBoss(du, 'DUOLINGUO');
   // Noé : le Susano de fricadelles
-  du.invuln = true; du.ia = () => { }; du.dep = { x: 0, y: 0 };
+  du.invuln = true; du.ia = () => { }; du.dep = { x: 0, y: 0 }; du.stun = 60;
   nettoyer(); figer(bande);
   barreBoss(null);
   cine(true);
@@ -1111,9 +1308,13 @@ async function ciel($) {
   ]));
   M.flash = 1; M.flashCouleur = '#ff7fd0'; M.secousse = 40; son('sixpaths');
   ralenti(.2, 1600);
+  cadre(480, 300, 1, 5);   // toute l'arène : on voit tomber le géant
   await $(impact('SUSANO DE LA FRICADELLE !', '#ff7fd0'));
+  Object.assign(du, dessin('duolinguo')); du.taille = 1.07; du.haut = 0; du.stun = 0; du.forceFr = null;
+  const fin_ = propDessine('plumesDuo', [Math.round(du.x), Math.round(du.y), +M.temps.toFixed(2)], { x: du.x, y: du.y + 90, brut: true }); setTimeout(() => retirer(fin_), 2600);
   onde(du.x, du.y, '#ff7fd0', 300, .8); eclat(du.x, du.y - 40, '#ff7fd0', 60, 500); eclat(du.x, du.y - 40, '#5ad83a', 40, 400);
   finir(du); M.boss = null;
+  await $(attendre(900)); cadrePerso(bande[1], 1.7, .8);
   await $(parler([
     N('Une seule frappe. La chouette explose en plumes vertes et en petits cœurs de récompense. Il pleut des « Bravo ! » pendant une minute entière.'),
     D('noe', '(sa voix est différente, très calme) …Je sais ce que je suis, maintenant. Le Gardien. Le Gardien Éternel de la Fricadelle.', { fx: 'revel' }),
