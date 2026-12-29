@@ -10,7 +10,7 @@
 // Tout ce qui touche le monde se joue chez l'hôte (comme l'ultime) ; un
 // coéquipier en ligne envoie juste « pouvoir n° i ».
 // ---------------------------------------------------------------------------
-import { M, POUV, FORMES_PROJ, FX, dessinerCorpsHD, blesserEnnemi, texteFlottant, onde, eclat, son, sourisMonde, vivants, fxEcran } from './moteur.js';
+import { M, POUV, FORMES_PROJ, FX, dessinerCorpsHD, blesserEnnemi, ecartHaut, texteFlottant, onde, eclat, son, sourisMonde, vivants, fxEcran } from './moteur.js';
 import { ecran, fermerEcrans, toast } from './ui.js';
 import { sauver } from './sauvegarde.js';
 import { C } from './contexte.js';
@@ -367,7 +367,7 @@ function majLapin(p, dt) {
 }
 function majBalle(p, dt) {
   p.x += p.vx * dt; p.y += p.vy * dt; p.vie -= dt; p.rot += dt * 14;
-  for (const e of ennemisVivants()) if (!p.touches.has(e) && Math.hypot(e.x - p.x, e.y - 14 - p.y) < (e.rayon || 32) + p.r) { p.touches.add(e); blesserEnnemi(e, p.degats, p); p.mort = true; return; }
+  for (const e of ennemisVivants()) if (!p.touches.has(e) && Math.hypot(e.x - p.x, ecartHaut(e, p.y)) < (e.rayon || 32) + p.r) { p.touches.add(e); blesserEnnemi(e, p.degats, p); p.mort = true; return; }
   if (p.vie <= 0) p.mort = true;
 }
 function majRayon(p, dt) {
@@ -394,7 +394,7 @@ function majLune(p, dt) {
     p.x += p.vx * dt; p.y += p.vy * dt;
     if (Math.hypot(j.x - p.x, j.y - 22 - p.y) < 36) p.mort = true;
   }
-  for (const e of ennemisVivants()) if (!p.touches.has(e) && Math.hypot(e.x - p.x, e.y - 14 - p.y) < (e.rayon || 32) + p.r) { p.touches.add(e); blesserEnnemi(e, p.degats, p); }
+  for (const e of ennemisVivants()) if (!p.touches.has(e) && Math.hypot(e.x - p.x, ecartHaut(e, p.y)) < (e.rayon || 32) + p.r) { p.touches.add(e); blesserEnnemi(e, p.degats, p); }
   if (p.vie <= 0) p.mort = true;
 }
 function majCloche(p, dt) {

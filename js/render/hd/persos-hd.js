@@ -463,6 +463,7 @@ const PARESSEUX = {
   // ch. 10 : Giga-Flowser, la forme évoluée de Flowser (192×240 + aura, carapace, cornes), 4,9 Mo
   giga_flowser: () => import('./donnees/giga_flowser.js').then(m => m.GIGA_FLOWSER_HD),
   flowser_boss: () => import('./donnees/flowser_boss.js').then(m => m.FLOWSER_BOSS_HD),   // le même en boss de la forge, 1,2 Mo
+  jingle_ultime: () => import('./donnees/jingle_ultime.js').then(m => m.JINGLE_ULTIME_HD),   // ch. 5 : l'archange du carillon, six ailes
   mega_lapin: () => import('./donnees/mega_lapin.js').then(m => m.MEGA_LAPIN_HD),   // ch. 3 : le Lapin-Roi a avalé sa couronne, 3 Mo
   majorette: () => import('./donnees/majorette.js').then(m => m.MAJORETTE_HD),   // les robots de la parade
 };
@@ -623,8 +624,12 @@ let ECHELLE = 0;
 export const echelleEcran = e => { ECHELLE = e; };
 function kNet(g, H) {
   const m = g.getTransform(), e = ECHELLE || Math.hypot(m.a, m.b) || 1;
-  return Math.max(1, Math.round(H.K * e)) / e;
+  const k = Math.max(1, Math.round(H.K * e)) / e;
+  // un boss haut comme l'écran (Jingle ultime) : l'arrondi peut le grandir de 80 % dans une
+  // petite fenêtre et lui couper la tête. Hors de la bonne taille, on la lui donne telle quelle, lissée.
+  return H.BHd >= 300 && (k > 1.4 || k < 1.15) ? 1.35 : k;
 }
+const lisse = (H, k) => H.BHd >= 300 && k === 1.35;
 function cale(g, v, axe) {
   const m = g.getTransform(), k = Math.abs(axe === 'x' ? m.a : m.d) || 1;
   return Math.round(v * k) / k;
@@ -686,7 +691,7 @@ export function dessinerHD(g, p, fr, G) {
   if (p.face < 0) g.scale(-1, 1);
   if (p.charging && p.charge > 0 && !G.replay) g.translate(gauss() * p.charge * 2.4, gauss() * p.charge * 2.4);
   const Kd = st.K = kNet(g, H);
-  g.imageSmoothingEnabled = false;
+  g.imageSmoothingEnabled = lisse(H, Kd);
   if (p.alphaHD !== undefined) g.globalAlpha *= p.alphaHD;
   if (p.rageT > 0 && p.hd && !p.mort) {        // la forme de rage du héros (ch. 10) : une toile plus grande
     const r = imageRage(img, p, H, G.now);
@@ -725,7 +730,7 @@ export function fantomeHD(g, p, gh, G) {
   g.translate(cale(g, gh.x, 'x'), cale(g, gh.y + 30 * SCALE, 'y'));
   if (gh.face < 0) g.scale(-1, 1);
   const Kd = kNet(g, H);
-  g.imageSmoothingEnabled = false;
+  g.imageSmoothingEnabled = lisse(H, Kd);
   g.drawImage(img, -H.MX * Kd, -H.MY * Kd, H.BL * Kd, H.BH * Kd);
   dessinerFlotte(g, p, G, H, st, Kd, true);
   g.restore();
@@ -762,7 +767,7 @@ export function nbImages(ck, nom) {
 // son dessin (le même rapport 4/5 que le 16×20 : il prend sa place partout).
 const PORTRAITS = new Map();
 // Les très grands (sabre dressé, ailes, carapace) : le portrait vise la tête, pas toute la toile
-const CADRES_PORTRAIT = { kael: [76, 90, 80, 100], kael_torse: [76, 90, 80, 100], dark_ganondara_ultime: [76, 22, 86, 86], giga_flowser: [150, 6, 130, 130], flowser_boss: [52, 10, 66, 66], mega_lapin: [138, 62, 100, 100], monstre_exodia: [28, 0, 120, 120] };
+const CADRES_PORTRAIT = { kael: [76, 90, 80, 100], kael_torse: [76, 90, 80, 100], dark_ganondara_ultime: [76, 22, 86, 86], giga_flowser: [150, 6, 130, 130], flowser_boss: [52, 10, 66, 66], mega_lapin: [138, 62, 100, 100], jingle_ultime: [164, 76, 100, 100], monstre_exodia: [28, 0, 120, 120] };
 export function portraitHD(ck, skin = null) {
   const cle = ck + '|' + (skin || '');
   if (PORTRAITS.has(cle)) return PORTRAITS.get(cle);

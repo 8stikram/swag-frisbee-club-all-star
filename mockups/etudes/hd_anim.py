@@ -497,7 +497,7 @@ def nettoyer(g):
             if g[y][x] == '.':
                 v = [at(x + 1, y), at(x - 1, y), at(x, y + 1), at(x, y - 1)]
                 if '.' not in v:                       # trou d'un pixel : la couleur la plus présente autour
-                    g[y][x] = max(set(v), key=v.count)
+                    g[y][x] = max(sorted(set(v)), key=v.count)
             elif all(at(x + dx, y + dy) == '.' for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy):
                 g[y][x] = '.'                          # pixel orphelin
     return [''.join(r) for r in g]
@@ -544,6 +544,30 @@ def rogner(g):
     return {'x': x0, 'y': y0, 'l': [r[x0:x1] for r in g[y0:y1]]}
 
 
+# LES GROS BOSS (plus de 200 px de large) : une image par processeur libre. Le
+# squelette est préparé une seule fois et donné tel quel aux ouvriers.
+def _ouvrier(nom, rigs):
+    utiliser(nom); RIGS.update(rigs)
+
+
+def _une_image(q):
+    n, t = q; a = P.ANIMS[n]
+    return dict(rogner(image_b(n, a, t)), main=main_b(n, a, t), flotte=flotte_b(n, a, t))
+
+
+def toutes_images():
+    liste = [(n, t) for n, a in P.ANIMS.items() for t, _ in instants_b(a)]
+    if L < 200: R = [_une_image(q) for q in liste]
+    else:
+        from concurrent.futures import ProcessPoolExecutor
+        for n, t in liste: rig_pour(tete_a(P.ANIMS[n], t))
+        k = max(1, min(12, (os.cpu_count() or 2) - 4))
+        with ProcessPoolExecutor(k, initializer=_ouvrier, initargs=(P.__name__[8:], RIGS)) as ex: R = list(ex.map(_une_image, liste))
+    out = {n: [] for n in P.ANIMS}
+    for (n, _), im in zip(liste, R): out[n].append(im)
+    return out
+
+
 def exporter():
     """mockups/<perso>-hd-anim.donnees.js : le squelette, les poses, les images."""
     pieces, pal, _ = rig()
@@ -569,8 +593,7 @@ def exporter():
         'anims': {n: {'type': a['type'], 'duree': a.get('duree'), 'cles': a['cles'], 'tete': a.get('tete', []),
                       'images': [t for t, _ in instants_b(a)]}
                   for n, a in P.ANIMS.items()},
-        'images': {n: [dict(rogner(image_b(n, a, t)), main=main_b(n, a, t), flotte=flotte_b(n, a, t)) for t, _ in instants_b(a)]
-                   for n, a in P.ANIMS.items()},
+        'images': toutes_images(),
     }
     js = ('// FICHIER FABRIQUÉ par mockups/etudes/hd_anim.py (fiche hd_anim_' + P.__name__[8:] + '.py)\n'
           '// — ne pas retoucher à la main. Le perso HD découpé en pièces (d\'après SON\n'

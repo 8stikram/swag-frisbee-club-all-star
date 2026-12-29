@@ -14,13 +14,13 @@
 // Ton : épique et tragique, un peu absurde au début. Mamie Trayette passe en
 // livreuse à la mitraillette. Le Père Noël s'enfuit (on le reverra).
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, cibleProche, son, selonGroupe, zoneRondeAttaque, genreZone, sonAttaque } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, cibleProche, son, selonGroupe, zoneRondeAttaque, bandeAttaque, genreZone, sonAttaque, FORMES_ENNEMI } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, choix } from './ui.js';
 import { DESSINS_PROPS, propDessine, propCaisse, logoUmbra } from './chapitre1.js';
 import { SALLE_VAISSEAU } from './vaisseau.js';
-import { portraitHD, hdDe as hdPerso } from '../render/hd/persos-hd.js';
+import { portraitHD, hdDe as hdPerso, prechargerPerso } from '../render/hd/persos-hd.js';
 import { prechargerHD } from './decors-hd/index.js';
 import { textePixel } from './decors.js';
 import { cadre, cadrePerso, impact, onomato, ralenti, choc, clignote } from './cinema.js';
@@ -127,6 +127,30 @@ function danger($, x, y, r, delai, degats, coul, texte = 'DING !') {
   }).catch(() => { });
 }
 const retirer = p => { const i = M.props.indexOf(p); if (i >= 0) M.props.splice(i, 1); };
+// La forme ultime de Jingle : le couloir de sa flèche, la chaîne brisée qui tourne et se
+// resserre sur lui, ses plumes (une sur deux ivoire et or, l'autre noire et violette)
+DESSINS_PROPS.flecheJingle = (g, p, t, x0, y0, x1, y1, t0, duree, dir) => bandeAttaque(g, [x0, y0, x1, y1], '#b870ff', t0, duree, 'charge', t, { dir });
+DESSINS_PROPS.chaineFolle = (g, p, t, x, y, t0, duree) => {
+  const k = Math.max(0, Math.min(1, (t - t0) / duree)), px = v => Math.round(v / 2) * 2;
+  g.save();
+  for (let b = 0; b < 3; b++) for (let i = 0; i < 22; i++) {
+    const a = i / 22 * Math.PI * 2 + (b % 2 ? -1 : 1) * (t * (3 + k * 9)) + b, R = (260 - b * 40) * (1 - k * k) + 26;
+    const mx = px(x + Math.cos(a) * R), my = px(y - 40 + (b - 1) * 34 * (1 - k * .4) + Math.sin(a) * R * .34);
+    g.fillStyle = '#220a48'; g.fillRect(mx - 10, my - 6, 20, 12); g.fillStyle = i & 1 ? '#5e26a4' : '#ac6cf0'; g.fillRect(mx - 8, my - 4, 16, 8);
+    g.fillStyle = '#220a48'; g.fillRect(mx - 4, my - 2, 8, 4); g.fillStyle = '#f8e8ff'; g.fillRect(mx - 8, my - 4, 8, 2);
+  }
+  g.restore();
+};
+FORMES_ENNEMI.plumeJingle = (g, p, t) => {
+  const noir = p.couleur === '#8440d0', a = Math.round(Math.atan2(p.vy, p.vx) * 8 / Math.PI) * Math.PI / 8;
+  const [O, S, M_, C, B] = noir ? ['#05030a', '#201a2e', '#483c60', '#ac6cf0', '#f8e8ff'] : ['#4e2408', '#b7adb9', '#f2ebdd', '#f2bd34', '#ffffff'];
+  g.save(); g.translate(Math.round(p.x), Math.round(p.y + Math.sin(t * 9 + p.x * .03) * 2)); g.rotate(a);
+  const F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  F(-16, -4, 26, 8, O); F(-12, -6, 18, 12, O); F(10, -2, 6, 4, O);
+  F(-14, -2, 24, 4, M_); F(-10, -4, 16, 8, M_); F(-10, 2, 16, 2, S); F(-14, 0, 8, 2, S); F(8, -2, 4, 4, C); F(12, 0, 2, 2, C);
+  F(-20, 0, 28, 1, C); F(-6, -4, 8, 1, B); F(-4, 1, 2, 3, S); F(2, 1, 2, 3, S);
+  g.restore();
+};
 
 // ---- LES ENNEMIS ---------------------------------------------------------------------------
 const ennemi = (type, ck, o) => ajouterEnnemi({ type, ...dessin(ck), entree: true, ...o });
@@ -547,8 +571,128 @@ async function traineau($) {
   await $(fondu(true));
 }
 
+// ---- LA FORME ULTIME : L'ARCHANGE DU CARILLON ----------------------------------------------------------
+// La chaîne brisée ne tombe pas : elle se jette sur lui. Il vole (jamais de pas), six ailes, deux
+// sucres d'orge en lames. Quatre attaques à lui, toutes annoncées au sol ou par son geste :
+//   la flèche   : un couloir violet, il le traverse lames devant ;
+//   la croix    : il fond sur quelqu'un, les deux lames s'abattent dans le rond ;
+//   le carillon : il reste en l'air, bras levés, les cloches tombent en rythme (à frapper !) ;
+//   les plumes  : il ouvre les ailes, trois couronnes de plumes ivoire et noires.
+const ZONE_J = [230, 415, 730, 480];
+async function archange($, e) {
+  const [XG, YH, XD, YB] = ZONE_J, borne = (v, a, c) => Math.max(a, Math.min(c, v)), pied = q => q.y + 48;
+  e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.invuln = true; e.charging = false;
+  cine(true); calmer();
+  // le héros s'écarte ; les coéquipiers se rangent derrière lui tout seuls
+  if (M.joueur && !M.joueur.mort) { marcher(M.joueur, 235, 450, 340); M.joueur.face = 1; }
+  await $(marcher(e, 480, 440, 260)); e.face = 1;
+  cadrePerso(e, 1.6, .6);
+  await $(parler([
+    N('La chaîne est brisée. Mais elle ne tombe pas. Les maillons se dressent, un par un, et se tournent vers lui.'),
+    D('jingle', '…Non. NON. Reculez. Elle ne veut plus me tenir. Elle veut ENTRER.', { fx: 'choc' }),
+  ]));
+  const tour = propDessine('chaineFolle', [e.x, e.y, +M.temps.toFixed(2), 2.2], { x: e.x, y: e.y + 60, brut: true });
+  for (let i = 0; i < 6; i++) {
+    M.secousse = 5 + i * 3; onde(e.x, e.y - 20, i % 2 ? '#ffd83a' : '#a050ff', 220 - i * 26, .35); eclat(e.x, e.y - 40, i % 2 ? '#ffd83a' : '#a050ff', 8 + i * 3, 260);
+    M.flash = .12 + i * .06; M.flashCouleur = i % 2 ? '#ffd83a' : '#a050ff'; son(i % 2 ? 'goal' : 'bigbounce'); e.z = i * 9;
+    await $(attendre(370));
+  }
+  // le gros dessin est demandé dès l'entrée dans la salle ; au pire on l'attend un peu
+  for (let i = 0; i < 40 && !hdPerso('jingle_ultime'); i++) await $(attendre(100));
+  retirer(tour);
+  M.flash = 1; M.flashCouleur = '#ffffff'; M.secousse = 32; son('sixpaths');
+  if (hdPerso('jingle_ultime')) { e.ck = 'jingle_ultime'; e.hd = null; e.taille = 1; } else e.taille = 2.6;
+  e.rayon = 66; e.haut = 190; e.nom = 'L\'ARCHANGE DU CARILLON'; e.z = 30;
+  // sa vie grandit avec l'équipe ; et on ne peut pas lui brûler tout le combat en un éclair
+  // (à 7, tous les pouvoirs ensemble l'achevaient en 3 s) : sa vie ne descend pas plus vite que « mini » secondes
+  const nj = M.joueurs.length, mini = 11 + nj; let tc = 0;
+  e.vie = e.vieMax = vieBoss(1750); e.plancher = e.vieMax;
+  for (let i = 0; i < 3; i++) onde(e.x, e.y - 30, ['#ffd83a', '#ffffff', '#a050ff'][i], 200 + i * 90, .6 + i * .15);
+  eclat(e.x, e.y - 60, '#ffd83a', 34, 460); eclat(e.x, e.y - 60, '#a050ff', 34, 420);
+  cadre(480, 300, 1, 6);
+  e.charging = true; e.charge = 1; await $(attendre(700)); e.charging = false; e.throwPoseT = .3; son('goal');
+  await $(impact('L\'ARCHANGE DU CARILLON', '#ffd83a'));
+  cadre(null); cine(false); M.boss = e; e.invuln = false; e.phase = 1; e.cd = 1.3; e.der = ''; let act = null, dur = false;
+  objectif('Libère Jingle : bats l\'Archange du Carillon !');
+  toast('Quand il sonne les cloches, il ne bouge plus : frappe !', '#ffd83a');
+  const plumes = (n, dec) => { for (let i = 0; i < n; i++) { const a = dec + i / n * Math.PI * 2; tirEnnemi({ x: e.x, y: e.y - 40, vx: Math.cos(a) * 205, vy: Math.sin(a) * 164, degats: 9, r: 9, couleur: i % 2 ? '#8440d0' : '#ffd83a', forme: 'plumeJingle', vie: 5 }); } son('throw'); };
+  const poses = () => { e.charging = false; e.forceFr = null; };
+  e.ia = (e, dt) => {
+    if (e.mort) return;
+    e.dep = { x: 0, y: 0 }; e.x = borne(e.x, XG, XD); e.y = borne(e.y, YH, YB + 20); if (!act) e.z = 22 + Math.sin(M.temps * 2.4) * 7;
+    if (!M.controle) return;
+    tc += dt; e.plancher = e.vieMax * Math.max(dur ? .03 : .45, 1 - tc / mini);
+    if (!dur && !act && e.vie <= e.vieMax * .46) {
+      // la chaîne le resserre : un cri, une couronne de plumes, et tout va plus vite
+      dur = true; e.throwPoseT = .3; e.stun = 0; e.cd = .9; plumes(14, 0); M.flash = .7; M.flashCouleur = '#a050ff'; M.secousse = 18; son('special'); onde(e.x, e.y - 20, '#a050ff', 300, .7);
+      toast('Jingle : « Frappe plus fort, étranger… je sens la chaîne… LÂCHER ! »', '#ffd83a');
+    }
+    if (act) {
+      act.t += dt; const u = act.t / act.d, v = borne((u - act.p) / (1 - act.p), 0, 1);
+      if (act.k === 'fleche') {
+        e.charging = u < act.p; e.charge = borne(u / act.p, 0, 1); e.forceFr = u < act.p ? 'throw' : 'dash';
+        e.x = act.x0 + (act.x1 - act.x0) * v * v; e.y = act.y0 + (act.y1 - act.y0) * Math.min(1, u / act.p); e.z = 22 - 14 * v;
+        if (u >= 1) { poses(); act = null; M.secousse = 12; e.stun = Math.max(e.stun || 0, .6); if (dur) plumes(8, M.temps); }
+      } else if (act.k === 'croix') {
+        const w = borne(u / .5, 0, 1), d = w * w * (3 - 2 * w);
+        e.x = act.x0 + (act.x1 - act.x0) * d; e.y = act.y0 + (act.y1 - act.y0) * d; e.z = 22 + 60 * Math.sin(Math.PI * Math.min(1, u * 1.02));
+        e.charging = true; e.charge = w; e.forceFr = 'throw';
+        if (u >= 1) { poses(); e.z = 12; e.throwPoseT = .3; act = null; M.secousse = 18; e.stun = Math.max(e.stun || 0, .8); if (dur) plumes(10, M.temps); }
+      } else if (act.k === 'carillon') {
+        e.charging = true; e.charge = 1; e.forceFr = 'throw'; e.z = 40 + Math.sin(M.temps * 5) * 5;
+        if (act.t >= act.n * .62 && act.n < act.max) {
+          act.n++; son('goal');
+          const vis = M.joueurs.filter(q => !q.mort).sort(() => Math.random() - .5).slice(0, 4);
+          for (const q of vis) danger($, borne(q.x, 80, 880), pied(q), 60, 1.05, 13, '#ffd83a', 'DONG !');
+          for (let i = 0; i < (dur ? 3 : 2); i++) danger($, 110 + Math.random() * 740, 320 + Math.random() * 250, 60, 1.05, 13, i % 2 ? '#ffd83a' : '#b870ff', 'DONG !');
+        }
+        if (u >= 1) { poses(); act = null; e.stun = Math.max(e.stun || 0, .5); }
+      } else {
+        e.charging = u < act.p; e.charge = borne(u / act.p, 0, 1); e.forceFr = u < act.p ? 'throw' : null; e.z = 34;
+        if (u >= act.p && act.n < act.max && act.t >= act.d * act.p + act.n * .32) { e.throwPoseT = .22; plumes(10 + (dur ? 4 : 0), act.a + act.n * .2); act.n++; }
+        if (u >= 1) { poses(); act = null; }
+      }
+      return;
+    }
+    if (e.stun > 0) return;
+    const q = cibleProche(e); if (!q) return;
+    e.face = q.x >= e.x ? 1 : -1;
+    // il plane en cercle autour de sa proie, il ne lui rentre pas dedans
+    const tx = borne(q.x - e.face * 190, XG, XD), ty = borne(q.y - 30, YH, YB), n = Math.hypot(tx - e.x, ty - e.y);
+    if (n > 24) e.dep = { x: (tx - e.x) / n * 95, y: (ty - e.y) / n * 65 };
+    e.cd -= dt * (1 + .07 * Math.max(0, M.joueurs.length - 1));
+    if (e.cd > 0) return;
+    const L_ = ['fleche', 'croix', 'carillon', 'plumes'].filter(x => x !== e.der), k = L_[Math.floor(Math.random() * L_.length)]; e.der = k; e.cd = dur ? .8 : 1.2;
+    if (k === 'fleche') {
+      const dir = e.face, x1 = borne(q.x + dir * 200, XG, XD), y = pied(q), ya = y - 40, yb = y + 26, xa = Math.min(e.x, x1) - 70, xb = Math.max(e.x, x1) + 70;
+      const p = propDessine('flecheJingle', [Math.round(xa), Math.round(ya), Math.round(xb), Math.round(yb), +M.temps.toFixed(2), .85, dir], { x: (e.x + x1) / 2, y: yb - 48, brut: true, sol: true });
+      act = { k, t: 0, d: 1.2, p: .62, x0: e.x, x1, y0: e.y, y1: borne(q.y, YH, YB + 20) }; sonAttaque('charge', 0);
+      $(attendre(850)).then(() => {
+        setTimeout(() => retirer(p), 600);
+        if (e.phase !== 1 || e.invuln) return;
+        sonAttaque('charge', 1);
+        for (const j of M.joueurs) if (!j.mort && j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6) blesserJoueur(17, { x: j.x - dir * 20, y: j.y }, j);
+      }).catch(() => { });
+    } else if (k === 'croix') {
+      const x1 = borne(q.x, XG, XD), y1 = borne(q.y, YH, YB + 20);
+      act = { k, t: 0, d: 1.2, p: 0, x0: e.x, y0: e.y, x1, y1 }; danger($, x1, pied(q), 100, 1.2, 18, '#ff5a7a', 'SLASH !');
+    } else if (k === 'carillon') act = { k, t: 0, n: 0, max: dur ? 5 : 3, d: dur ? 3.5 : 2.4, p: 0 };
+    else act = { k, t: 0, n: 0, max: 3, d: 1.9, p: .4, a: Math.random() * 6 };
+  };
+  await $(quand(() => { barreBoss('L\'ARCHANGE DU CARILLON', Math.max(0, e.vie / e.vieMax)); return e.vie <= e.vieMax * .03; }));
+  // la chaîne lâche : les ailes tombent en plumes, il redevient lui-même
+  e.phase = 9; e.invuln = true; e.ia = () => { }; e.dep = { x: 0, y: 0 }; poses(); e.throwPoseT = 0; e.stun = 0;
+  calmer(); barreBoss(null); M.boss = null; cine(true); cadrePerso(e, 1.2, .4); ralenti(.35, 900);
+  e.stun = 2.5; await $(attendre(900));
+  M.flash = 1; M.flashCouleur = '#ffffff'; M.secousse = 26; son('sixpaths');
+  onde(e.x, e.y - 30, '#ffd83a', 320, .8); eclat(e.x, e.y - 60, '#ffffff', 40, 420); eclat(e.x, e.y - 60, '#a050ff', 40, 460);
+  e.ck = 'jingle'; e.forceFr = null; e.stun = 0; e.taille = 1.4; e.rayon = 38; e.haut = 0; e.nom = 'JINGLE BELLS'; e.z = 0;
+  e.x = borne(e.x, 300, 660); e.y = borne(e.y, 330, 440);
+}
+
 // ---- SALLE 4 : LA SALLE DES CLOCHES — JINGLE BELLS ----------------------------------------------------
 async function cloches($) {
+  prechargerPerso('jingle_ultime');   // sa forme ultime, un gros dessin chargé à part
   const S = SALLES.cloches;
   const j = entrerSalle(S); objectif('');
   const jg = ajouterEnnemi({ type: 'boss', boss: true, x: 480, y: 330, ck: 'jingle', hd: null, face: 1, vie: vieBoss(1500), entree: false, rayon: 38, nom: 'JINGLE BELLS', invuln: true, taille: 1.4, lourd: true });
@@ -617,6 +761,8 @@ async function cloches($) {
   jg.ia = () => { }; jg.dep = { x: 0, y: 0 };
   nettoyer();
   barreBoss(null); M.boss = null;
+  for (const q of M.joueurs) { if (!q.mort) q.vie = Math.min(q.vieMax, q.vie + q.vieMax * .4); }
+  await $(archange($, jg));
   cine(true);
   cadrePerso(jg, 1.9, .8);
   ralenti(.3, 1500);

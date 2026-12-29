@@ -50,6 +50,14 @@ export const M = {
 function son(k) { sfx(k); if (M.reseau) M.evts.push(['s', k]); }
 export { son };
 // Le joueur vivant le plus proche : la cible des ennemis
+// Un boss qui remplit l'écran (Jingle, forme ultime) : la caméra prend toute la salle et ne
+// bouge plus, et il se dessine derrière tout le monde (ses ailes ne cachent aucun joueur).
+// D'après son dessin (ck) : vrai aussi chez les invités en ligne.
+const PLEIN_ECRAN = new Set(['jingle_ultime']);
+const geantLa = () => M.ennemis.some(e => !e.mort && PLEIN_ECRAN.has(e.ck));
+// l'écart en hauteur entre un tir et un ennemi ; e.haut : un géant se touche aussi au torse
+export function ecartHaut(e, y) { const bas = e.y - 14, d = bas - y; return d > 0 && e.haut ? Math.max(0, d - e.haut) : d; }
+
 export function cibleProche(e) {
   let mieux = null, dm = 1e9;
   for (const j of M.joueurs) {
@@ -864,7 +872,7 @@ function majProjectiles(dt) {
       if (!p.retour && (p.y < b[1] - 60 || p.y > b[3] + 40)) { p.vy *= -1; p.y = clamp(p.y, b[1] - 60, b[3] + 40); p.parcouru += 60; }
       for (const e of M.ennemis) {
         if (e.mort || p.touches.has(e) || e.entreeT > 0) continue;
-        if (Math.hypot(e.x - p.x, e.y - 14 - p.y) < (e.rayon || 32) + p.r) {
+        if (Math.hypot(e.x - p.x, ecartHaut(e, p.y)) < (e.rayon || 32) + p.r) {
           p.touches.add(e);
           if (e.renvoie && e.renvoie(e, p)) { continue; }
           blesserEnnemi(e, p.degats, p);
@@ -903,7 +911,7 @@ function majProjectiles(dt) {
       if (p.vie <= 0) p.mort = true;
       for (const e of M.ennemis) {
         if (e.mort || p.touches.has(e)) continue;
-        if (Math.hypot(e.x - p.x, e.y - 14 - p.y) < (e.rayon || 32) + p.r) { p.touches.add(e); blesserEnnemi(e, p.degats, p); }
+        if (Math.hypot(e.x - p.x, ecartHaut(e, p.y)) < (e.rayon || 32) + p.r) { p.touches.add(e); blesserEnnemi(e, p.degats, p); }
       }
     } else if (p.camp === 'pouvoir') {
       if (p.maj) p.maj(p, dt, M); else { p.x += p.vx * dt; p.y += p.vy * dt; p.vie -= dt; if (p.vie <= 0) p.mort = true; }
@@ -970,7 +978,7 @@ function majCamera() {
   let vivants = M.actif && M.controle ? M.joueurs.filter(j => !j.mort) : [];
   // une carte géante où l'on se sépare (salle.camLocale) : chacun suit son héros (à terre : un coéquipier)
   if (vivants.length && M.salle && M.salle.camLocale) vivants = [M.joueur && !M.joueur.mort ? M.joueur : vivants[0]];
-  const suit = !cb && vivants.length && M.salle && !M.salle.fixe;
+  const suit = !cb && vivants.length && M.salle && !M.salle.fixe && !geantLa();
   const gx = suit ? vivants.reduce((s, j) => s + j.x, 0) / vivants.length : 480;
   const gy = suit ? vivants.reduce((s, j) => s + j.y, 0) / vivants.length : 300;
   // à plusieurs, si le groupe s'étale, la caméra recule pour garder tout le monde
@@ -1034,7 +1042,7 @@ export function dessinerMonde(g = ctx) {
   for (const b of M.butins) dessinerButin(g, b);
   // tout ce qui se tient debout, rangé par les pieds
   const debout = [...M.props.filter(p => !p.sol && p.dessiner), ...M.pnjs.filter(p => !p.cache), ...M.ennemis, ...M.joueurs]
-    .sort((a, b) => (a.y + (a.dy || 0)) - (b.y + (b.dy || 0)));
+    .sort((a, b) => (PLEIN_ECRAN.has(a.ck) ? -1e4 : a.y + (a.dy || 0)) - (PLEIN_ECRAN.has(b.ck) ? -1e4 : b.y + (b.dy || 0)));
   const loin = largeur > W * 2 ? W / 2 / c.z + 170 : 1e9;        // une salle immense : on ne peint que ce qui se voit
   if (!sansPersos) for (const o of debout) {
     if (Math.abs(o.x - (c.cx || 480)) > loin && o.y > 0) continue;
