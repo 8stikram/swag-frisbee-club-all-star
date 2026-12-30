@@ -23,7 +23,7 @@ const CH = [
   ['LASER GAME', 'slalom', 0, ['flo', 'noe', 'mata', 'massine', 'heros'], [['flo', 'FLO'], ['noe', 'NOÉ'], ['mata', 'MATA'], ['massine', 'MASSINE'], ['lion_meca', 'LE LION MÉCANIQUE'], ['kyubi_smasher', 'KYUBI-SMASHER'], ['duolinguo', 'DUOLINGUO']]],
   ['LA TOUR JACKPOT', 'penthouse', 0, ['heros', 'mrfeast', 'jingle'], [['pikuriffleur', 'PIKURIFFLEUR'], ['mrfeast', 'MR FEAST'], ['vigile_casino', 'LE PHYSIONOMISTE'], ['mikratos', 'MIKRATOS']]],
   ['FORGOTTEN WORLD', 'ville_toon', 0, ['heros', 'luminae', '@neegy'], [['herisson_virus', 'LE HÉRISSON-VIRUS'], ['batisseur', 'LE BÂTISSEUR'], ['pac_mickelix', 'PAC-MICKELIX']]],
-  ['L\'HYDRE D\'UMBRA', 'pont_capitaine', 0, ['heros', 'luminae', '@neegy'], [['majin_remingo', 'MAJIN REMINGO'], ['dr_marieggbouler', 'DR MARIEGGBOULER'], ['torbjario_felisteve', 'TORBJARIO FÉLISTEVE'], ['naviraze', 'NAVIRAZE'], ['bomb_usoprat', 'BOMB-USOPRAT'], ['kaibagrid_rocketmonster', 'KAIBAGRID ROCKETMONSTER'], ['rylo_zorgeta', 'RYLO ZORGETA'], ['dark_ganondara', 'DARK GANONDARA NOIRE']]],
+  ['L\'HYDRE D\'UMBRA', 'pont_capitaine', 0, ['heros', 'luminae', '@neegy'], [['naviraze', 'NAVIRAZE'], ['majin_remingo', 'MAJIN REMINGO'], ['dr_marieggbouler', 'DR MARIEGGBOULER'], ['torbjario_felisteve', 'TORBJARIO FÉLISTEVE'], ['bomb_usoprat', 'BOMB-USOPRAT'], ['kaibagrid_rocketmonster', 'KAIBAGRID ROCKETMONSTER'], ['rylo_zorgeta', 'RYLO ZORGETA'], ['dark_ganondara', 'DARK GANONDARA NOIRE']]],
   ['UN SEUL MONDE', 'umbra_etoiles', 0, ['zord'], [['flowser_boss', 'FLOWSER'], ['kael', 'KAEL UMBRA'], ['@neegy', 'NEEGY'], ['luminae', 'LUMINAE'], ['heros', '']]],
 ];
 const V = 118, PAS = 330;       // la vitesse du défilé, l'écart entre deux

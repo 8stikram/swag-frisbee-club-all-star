@@ -200,7 +200,7 @@ M.creerCassable = ([type, x, y]) => propDessine('cassable', [type], { x, y, cass
 // Le logo d'Umbra collé au mur (y : sa hauteur à l'écran ; il passe derrière tout le monde)
 export function logoUmbra(x, y, s = 1, a = .8) { return propDessine('logoUmbra', [x, y, s, a], { x, y }); }
 export function propDessine(nom, args, o = {}) {
-  return ajouterProp({ ...o, net: [nom, ...args], dessiner(g, p, t) { DESSINS_PROPS[nom](g, p, t, ...args); } });
+  return ajouterProp({ ...o, net: [nom, ...args], dessiner(g, p, t) { DESSINS_PROPS[nom](g, p, t, ...p.net.slice(1)); } });
 }
 // Ce qu'un joueur gagne en route : chez lui s'il joue sur cette machine, sinon
 // envoyé à son navigateur par la coop.

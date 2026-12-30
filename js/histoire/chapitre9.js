@@ -7,10 +7,12 @@
 //  1. LE HANGAR : des matelots-fusions abordent NOTRE vaisseau.
 //  2. LE QUAI : on s'amarre à la station.
 //  3. LE BAR DES PIRATES : bagarre générale, puis les rumeurs (indices).
-//  4. LA CUISINE : MAJIN REMINGO, il grossit à chaque coup… puis éclate.
-//  5. L'INFIRMERIE : DR MARIEGGBOULER, pilules, robots, et l'OPÉRATION.
-//  6. L'ATELIER : TORBJARIO FÉLISTEVE, tourelles, murs de blocs, saut.
-//  7. LA SALLE DES CARTES : NAVIRAZE, « recalcul » (commandes à l'envers).
+//  4. LA SALLE DES CARTES : NAVIRAZE, « recalcul » (commandes à l'envers).
+//  5. LA CUISINE : MAJIN REMINGO, il grossit à chaque coup… puis éclate.
+//  6. L'INFIRMERIE : DR MARIEGGBOULER, pilules, robots, l'OPÉRATION, puis
+//     LE ROBOT-RENNE.
+//  7. L'ATELIER : TORBJARIO FÉLISTEVE, tourelles, murs de blocs, saut ;
+//     à mi-vie, LE CHEF-D'ŒUVRE.
 //  8. L'ARSENAL : BOMB-USOPRAT, bombes en croix, pneu, il explose et revient.
 //  9. LA MÉNAGERIE : KAIBAGRID ROCKETMONSTER et ses cinq monstres.
 // 10. LE DOJO : RYLO ZORGETA, trois sabres, portails, Final Flash ;
@@ -48,11 +50,11 @@ const sous = n => 'L\'HYDRE D\'UMBRA · SALLE ' + n;
 export const SALLES = {
   hangar: { id: 'hangar', decor: 'hangar', bornes: B, depart: [140, 420], sortie: [870, 300, 960, 520], texteSortie: 'LE TUBE ►', titre: 'À L\'ABORDAGE', sous: 'NOTRE VAISSEAU · LE HANGAR · SALLE 1' },
   quai: { id: 'quai', decor: 'quai', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'LA STATION ►', titre: 'LE QUAI', sous: sous(2) },
-  bar_hydre: { id: 'bar_hydre', decor: 'bar_hydre', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'LES QUARTIERS ►', titre: 'LE BAR DES PIRATES', sous: sous(3) },
-  cuisine: { id: 'cuisine', decor: 'cuisine', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'L\'INFIRMERIE ►', titre: 'LA CUISINE', sous: sous(4) + ' · MAJIN REMINGO' },
-  infirmerie: { id: 'infirmerie', decor: 'infirmerie', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'L\'ATELIER ►', titre: 'L\'INFIRMERIE', sous: sous(5) + ' · DR MARIEGGBOULER' },
-  atelier: { id: 'atelier', decor: 'atelier', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'LES CARTES ►', titre: 'L\'ATELIER', sous: sous(6) + ' · TORBJARIO FÉLISTEVE' },
-  cartes: { id: 'cartes', decor: 'cartes', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'L\'ARSENAL ►', titre: 'LA SALLE DES CARTES', sous: sous(7) + ' · NAVIRAZE' },
+  bar_hydre: { id: 'bar_hydre', decor: 'bar_hydre', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'LES CARTES ►', titre: 'LE BAR DES PIRATES', sous: sous(3) },
+  cartes: { id: 'cartes', decor: 'cartes', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'LA CUISINE ►', titre: 'LA SALLE DES CARTES', sous: sous(4) + ' · NAVIRAZE' },
+  cuisine: { id: 'cuisine', decor: 'cuisine', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'L\'INFIRMERIE ►', titre: 'LA CUISINE', sous: sous(5) + ' · MAJIN REMINGO' },
+  infirmerie: { id: 'infirmerie', decor: 'infirmerie', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'L\'ATELIER ►', titre: 'L\'INFIRMERIE', sous: sous(6) + ' · DR MARIEGGBOULER' },
+  atelier: { id: 'atelier', decor: 'atelier', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'L\'ARSENAL ►', titre: 'L\'ATELIER', sous: sous(7) + ' · TORBJARIO FÉLISTEVE' },
   arsenal: { id: 'arsenal', decor: 'arsenal', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'LA MÉNAGERIE ►', titre: 'L\'ARSENAL', sous: sous(8) + ' · BOMB-USOPRAT' },
   menagerie: { id: 'menagerie', decor: 'menagerie', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'LE DOJO ►', titre: 'LA MÉNAGERIE', sous: sous(9) + ' · KAIBAGRID ROCKETMONSTER' },
   dojo: { id: 'dojo', decor: 'dojo', bornes: B, depart: [110, 440], sortie: [870, 300, 960, 520], texteSortie: 'DEHORS ►', titre: 'LE DOJO DU SECOND', sous: sous(10) + ' · RYLO ZORGETA' },
@@ -60,7 +62,7 @@ export const SALLES = {
   pont_capitaine: { id: 'pont_capitaine', decor: 'pont_capitaine', bornes: B, depart: [480, 520], titre: 'LE PONT DU CAPITAINE', sous: sous(12) + ' · DARK GANONDARA NOIRE' },
 };
 SALLES.vaisseau_cine9 = { ...SALLE_VAISSEAU, id: 'vaisseau_cine9' };
-export const ORDRE = ['hangar', 'quai', 'bar_hydre', 'cuisine', 'infirmerie', 'atelier', 'cartes', 'arsenal', 'menagerie', 'dojo', 'coque', 'pont_capitaine'];
+export const ORDRE = ['hangar', 'quai', 'bar_hydre', 'cartes', 'cuisine', 'infirmerie', 'atelier', 'arsenal', 'menagerie', 'dojo', 'coque', 'pont_capitaine'];
 export const BOSS_FINAL = 'pont_capitaine';
 export function brancherDecors(mods) {
   for (const [id, m] of Object.entries(mods)) {
@@ -348,10 +350,10 @@ async function bar_hydre($) {
   lacher(lu);
   // LES RUMEURS : chacun raconte un membre de l'équipage
   const RUMEURS = [
+    ['LA NAVIGATRICE', 'Quand elle dit « recalcul de l\'itinéraire », tu ne sais plus où est ta gauche. Ne cours pas. Réfléchis.'],
     ['LE CUISTOT', 'Remingo ? Il grossit quand on le frappe. Plus tu tapes, plus il gonfle. Personne n\'a jamais tapé assez fort pour voir la fin.'],
     ['LE DOC', 'Le doc vole dans sa capsule. Quand il opère, il faut des mains sûres : si tu trembles, ça BUZZE. Et ça fait mal.'],
     ['LE CHARPENTIER', 'Le petit charpentier répare ses tourelles plus vite qu\'on les casse. Casse le marteau d\'abord. Enfin… casse les tourelles d\'abord.'],
-    ['LA NAVIGATRICE', 'Quand elle dit « recalcul de l\'itinéraire », tu ne sais plus où est ta gauche. Ne cours pas. Réfléchis.'],
     ['LE CANONNIER', 'Le canonnier explose. Puis il revient. Il ment sur tout, sauf sur ça.'],
     ['LE DRESSEUR', 'Kaibagrid a cinq cages. La dernière, personne ne l\'a jamais vue s\'ouvrir. Il dit qu\'elle contient un dieu.'],
     ['LE SECOND', 'Rylo, trois sabres. Un dans la bouche. Quand il lève les mains au ciel, tu sors de la ligne. Tout de suite.'],
@@ -365,14 +367,14 @@ async function bar_hydre($) {
   });
   barman.invite = 'COMMANDER';
   barman.parler = async () => { await $(parler([D('barman', 'Un lait-fraise pour la pilote, un jus de fricadelle pour toi. Et un conseil : l\'Hydre ne meurt pas. On coupe une tête, elle file se recoudre.')])); };
-  objectif('Écoute les rumeurs (facultatif) · puis les quartiers ►');
+  objectif('Écoute les rumeurs (facultatif) · puis la salle des cartes ►');
   ouvrirSortie();
   await $(sortir());
   void assommes;
   await $(fondu(true));
 }
 
-// ---- SALLE 4 : LA CUISINE — MAJIN REMINGO ---------------------------------------------------------
+// ---- SALLE 5 : LA CUISINE — MAJIN REMINGO ---------------------------------------------------------
 async function cuisine($) {
   const S = SALLES.cuisine;
   const { lu, e } = await arriver($, S, 'majin_remingo', 'MAJIN REMINGO', 1000, [
@@ -680,7 +682,7 @@ async function robotRenne($, e, lu) {
   M.flash = 1; M.flashCouleur = '#ffffff'; Object.assign(e, dessin('dr_marieggbouler')); e.hd = e.hd || null; e.taille = avant.taille; e.rayon = avant.rayon; e.haut = avant.haut; e.stun = 0; e.nom = 'DR MARIEGGBOULER';
 }
 
-// ---- SALLE 5 : L'INFIRMERIE — DR MARIEGGBOULER -----------------------------------------------------
+// ---- SALLE 6 : L'INFIRMERIE — DR MARIEGGBOULER -----------------------------------------------------
 async function infirmerie($) {
   prechargerPerso('doc_ultime');   // son robot, un gros dessin chargé à part
   const S = SALLES.infirmerie;
@@ -888,9 +890,9 @@ async function chefOeuvre($, e, lu) {
       const q = m > b.t0 + .5 && vivants().find(j => Math.hypot(j.x - b.x, (pied(j) - b.y) / .45) < 44);
       if (q) {
         ouvrir(1); son('bigbounce'); eclat(b.x, b.y - 150, '#ffd83a', 12, 260);
-        if (b.quoi === 0) { e.stun = Math.max(e.stun || 0, 1.7); act = null; poses(); M.secousse = 14; son('coGain'); texteFlottant(b.x, b.y - 230, 'ÉTOILE ! IL EST SONNÉ !', '#ffe47c', 22, { pop: 1.6 }); onde(e.x, e.y - 40, '#ffe47c', 180, .4); }
-        else if (b.quoi === 1) { for (const j of vivants()) j.vie = Math.min(j.vieMax, j.vie + j.vieMax * (j === q ? .25 : .1)); son('coGain'); texteFlottant(b.x, b.y - 230, 'CHAMPIGNON ! + VIE', '#5df08a', 20, { pop: 1.6 }); }
-        else { son('stun'); texteFlottant(b.x, b.y - 230, 'PIÈGE ! COURS !', '#ff6a3a', 22, { pop: 1.6 }); danger($, b.x, b.y, 78, 1, 13, '#ff6a1a', 'BOUM !'); }
+        if (b.quoi === 0) { e.stun = Math.max(e.stun || 0, 1.7); act = null; poses(); M.secousse = 14; son('coGain'); texteFlottant(b.x, b.y - 292, 'ÉTOILE ! IL EST SONNÉ !', '#ffe47c', 22, { pop: 1.6 }); onde(e.x, e.y - 40, '#ffe47c', 180, .4); }
+        else if (b.quoi === 1) { for (const j of vivants()) j.vie = Math.min(j.vieMax, j.vie + j.vieMax * (j === q ? .25 : .1)); son('coGain'); texteFlottant(b.x, b.y - 292, 'CHAMPIGNON ! + VIE', '#5df08a', 20, { pop: 1.6 }); }
+        else { son('stun'); texteFlottant(b.x, b.y - 292, 'PIÈGE ! COURS !', '#ff6a3a', 22, { pop: 1.6 }); danger($, b.x, b.y, 78, 1, 13, '#ff6a1a', 'BOUM !'); }
       } else if (m > b.t0 + b.dur) { ouvrir(2); setTimeout(() => { if (e.phase === 9) return; for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - b.x, (pied(j) - b.y) / .45) < 70) blesserJoueur(12, { x: b.x, y: b.y - 48 }, j); M.secousse = 10; son('bigbounce'); eclat(b.x, b.y - 20, '#e6a820', 16, 320); onde(b.x, b.y - 48, '#ffd83a', 80, .3); }, 280); }
     }
   };
@@ -969,7 +971,7 @@ async function chefOeuvre($, e, lu) {
   M.flash = 1; M.flashCouleur = '#ffd83a'; Object.assign(e, dessin('torbjario_felisteve')); e.hd = e.hd || null; e.taille = avant.taille; e.rayon = avant.rayon; e.haut = avant.haut; e.stun = 0; e.nom = 'TORBJARIO FÉLISTEVE';
 }
 
-// ---- SALLE 6 : L'ATELIER — TORBJARIO FÉLISTEVE ------------------------------------------------------
+// ---- SALLE 7 : L'ATELIER — TORBJARIO FÉLISTEVE ------------------------------------------------------
 async function atelier($) {
   prechargerPerso('torb_ultime');   // sa forme géante, un gros dessin chargé à part
   const S = SALLES.atelier;
@@ -1035,10 +1037,16 @@ async function atelier($) {
     D('torb', 'Pfff. Bon boulot. Vraiment. (il ramasse un bloc cassé, le tourne) Tu sais ce que je construisais, avant ? Des maisons. Des petites. Carrées. Pour les gens.'),
     D('torb', 'Le patron m\'a dit : « Construis-moi des canons. » J\'ai construit des canons. (il hausse les épaules) Un ouvrier, ça construit ce qu\'on lui dit.'),
   ], 'Il tape trois fois sur le sol avec son marteau. Une trappe s\'ouvre. Il saute dedans, façon plombier.'));
-  await $(sortieSalle($, 'La salle des cartes ►'));
+  await $(sortieSalle($, 'L\'arsenal ►'));
 }
 
-// ---- SALLE 7 : LA SALLE DES CARTES — NAVIRAZE -------------------------------------------------------
+// ---- SALLE 4 : LA SALLE DES CARTES — NAVIRAZE (premier boss) -------------------------------------------------------
+// la fée : une lueur qui tourne autour du joueur (px, py) et lui brouille la vue
+DESSINS_PROPS.feeListen = (g, p, t, px, py) => {
+  const x = px + Math.cos(t * 5) * 22, y = py - 60 + Math.sin(t * 7) * 12, gr = g.createRadialGradient(x, y, 4, x, y, 170);
+  gr.addColorStop(0, 'rgba(220,250,255,.95)'); gr.addColorStop(.35, 'rgba(160,230,255,.55)'); gr.addColorStop(1, 'rgba(160,230,255,0)');
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, 170, 0, Math.PI * 2); g.fill();
+};
 async function cartes($) {
   const S = SALLES.cartes;
   const { lu, e } = await arriver($, S, 'naviraze', 'NAVIRAZE', 1000, [
@@ -1051,6 +1059,7 @@ async function cartes($) {
   e.cd = 1.4;
   let fee = null;
   e.ia = (e, dt) => {
+    if (fee) { if (M.temps > fee.fin || fee.q.mort) { retirer(fee); fee = null; } else { fee.net[1] = Math.round(fee.q.x); fee.net[2] = Math.round(fee.q.y); } }
     if (!M.controle || e.stun > 0) return;
     errer(e, 150, [200, 260, 780, 480]);
     e.cd -= dt;
@@ -1075,28 +1084,21 @@ async function cartes($) {
       // la fée : elle colle à un joueur et lui brouille la vue
       e.cd = 2; const q = auHasard(); if (!q) return;
       texteFlottant(q.x, q.y - 100, 'HEY ! LISTEN !', '#9fe8ff', 20, { pop: 1.6 });
-      const fin = M.temps + 5;
-      fee = ajouterProp({ x: 0, y: 0, brut: true, dessiner(g, p, t) {
-        if (M.temps > fin || q.mort) { retirer(fee); fee = null; return; }
-        const x = q.x + Math.cos(t * 5) * 22, y = q.y - 60 + Math.sin(t * 7) * 12;
-        const gr = g.createRadialGradient(x, y, 4, x, y, 170);
-        gr.addColorStop(0, 'rgba(220,250,255,.95)'); gr.addColorStop(.35, 'rgba(160,230,255,.55)'); gr.addColorStop(1, 'rgba(160,230,255,0)');
-        g.fillStyle = gr; g.beginPath(); g.arc(x, y, 170, 0, Math.PI * 2); g.fill();
-      } });
+      fee = propDessine('feeListen', [q.x, q.y], { x: 0, y: 0, brut: true }); fee.q = q; fee.fin = M.temps + 5;
     } else { e.cd = 1.2; eventail(e, rage ? 5 : 3, .3, 320, { degats: 8, r: 9, forme: 'carte', couleur: '#f0e8d0' }); }
   };
   await $(quand(() => { barre(e, 'NAVIRAZE', performance.now() < (M.inverseFin || 0) ? 'RECALCUL' : ''); return e.vie <= e.vieMax * .5; }));
   phaseBoss(e, 'NOUVEL ITINÉRAIRE !');
   e.plancher = e.vieMax * .05;
   await $(quand(() => { barre(e, 'NAVIRAZE', performance.now() < (M.inverseFin || 0) ? 'RECALCUL' : 'ITINÉRAIRE BIS'); return e.vie <= e.vieMax * .05; }));
-  M.inverseFin = 0;
+  M.inverseFin = 0; if (fee) { retirer(fee); fee = null; }
   await $(battu($, e, lu, 'NAVIRAZE', [
     N('Les hologrammes de la table s\'éteignent un par un. Naviraze tient encore son bâton, mais la bulle bleue a l\'air inquiète.'),
     D('navi', 'Vous avez quitté l\'itinéraire. (elle rit, un peu) Personne ne quitte jamais l\'itinéraire.'),
     D('luminae', 'Le tien, c\'est qui qui l\'a tracé ?'),
     D('navi', '…Lui. Toujours lui. Destination finale : là où il veut. (elle frappe la table : une carte s\'ouvre sous ses pieds) Bonne route.'),
   ], 'Elle tombe à travers la carte comme à travers une trappe. La bulle bleue la suit en disant « recalcul ».'));
-  await $(sortieSalle($, 'L\'arsenal ►'));
+  await $(sortieSalle($, 'La cuisine ►'));
 }
 
 // ---- LE PNEU-OMB (Bomb-Usoprat, forme ultime) : ses dessins au sol et ses bombes -------------------
@@ -1731,7 +1733,7 @@ async function dojo($) {
   const S = SALLES.dojo;
   const { lu, e } = await arriver($, S, 'rylo_zorgeta', 'RYLO ZORGETA', 1150, [
     N('Un dojo noir. Des sabres au mur, tous rangés pointe en l\'air. Au centre, un homme bras croisés, les cheveux noirs dressés comme une flamme. Deux sabres laser rouges pendent à sa ceinture. Un troisième, éteint, entre ses dents.'),
-    D('rylo', '(il ne bouge pas) Le cuistot. Le doc. Le petit. La navigatrice. L\'artificier. Le dresseur. (un temps) Des amateurs.'),
+    D('rylo', '(il ne bouge pas) La navigatrice. Le cuistot. Le doc. Le petit. L\'artificier. Le dresseur. (un temps) Des amateurs.'),
     D('rylo', 'Moi, je suis le second. Le bras droit. Celui qui sera le premier, un jour. (le sabre de sa bouche s\'allume, rouge, instable) Et vous… vous êtes une marche.'),
   ], { x: 680 });
   objectif('Frappe Rylo Zorgeta ! Quand il lève les mains : SORS DE LA LIGNE.');
