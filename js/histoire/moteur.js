@@ -53,7 +53,7 @@ export { son };
 // Un boss qui remplit l'écran (Jingle, forme ultime) : la caméra prend toute la salle et ne
 // bouge plus, et il se dessine derrière tout le monde (ses ailes ne cachent aucun joueur).
 // D'après son dessin (ck) : vrai aussi chez les invités en ligne.
-const PLEIN_ECRAN = new Set(['jingle_ultime', 'kyubi_ultime', 'duolinguo_ultime', 'pac_ultime', 'rylo_ultime', 'doc_ultime']);
+const PLEIN_ECRAN = new Set(['jingle_ultime', 'kyubi_ultime', 'duolinguo_ultime', 'pac_ultime', 'rylo_ultime', 'doc_ultime', 'usoprat_ultime']);
 const geantLa = () => M.ennemis.some(e => !e.mort && PLEIN_ECRAN.has(e.ck));
 // l'écart en hauteur entre un tir et un ennemi ; e.haut : un géant se touche aussi au torse
 export function ecartHaut(e, y) { const bas = e.y - 14, d = bas - y; return d > 0 && e.haut ? Math.max(0, d - e.haut) : d; }

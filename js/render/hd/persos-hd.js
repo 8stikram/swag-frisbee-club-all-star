@@ -160,6 +160,7 @@ const SCALE = 1.6;                 // celui de render.js
 export const TAILLE = 1.25;
 const K = 48 * SCALE / 64 * TAILLE; // un pixel du 64×80 en unités du terrain : 1,5
 const LANCER_T = .28;              // p.throwPoseT au lâcher (actions.js)
+const FOULEES = { usoprat_ultime: 7.6 };   // il roule : un cycle = un tour de pneu, pas deux pas
 const FOULEE = 100;                // unités parcourues par cycle de course (deux pas)
 const FONDU = .09;                 // A : le passage d'une animation à l'autre, en secondes
 const RAD = Math.PI / 180;
@@ -465,6 +466,7 @@ const PARESSEUX = {
   flowser_boss: () => import('./donnees/flowser_boss.js').then(m => m.FLOWSER_BOSS_HD),   // le même en boss de la forge, 1,2 Mo
   jingle_ultime: () => import('./donnees/jingle_ultime.js').then(m => m.JINGLE_ULTIME_HD),   // ch. 5 : l'archange du carillon, six ailes
   pac_ultime: () => import('./donnees/pac_ultime.js').then(m => m.PAC_ULTIME_HD),   // ch. 8 : La Grande Gueule
+  usoprat_ultime: () => import('./donnees/usoprat_ultime.js').then(m => m.USOPRAT_ULTIME_HD),   // ch. 9 : le Pneu-omb de Bomb-Usoprat
   doc_ultime: () => import('./donnees/doc_ultime.js').then(m => m.DOC_ULTIME_HD),   // ch. 9 : le robot-renne du docteur
   rylo_ultime: () => import('./donnees/rylo_ultime.js').then(m => m.RYLO_ULTIME_HD),   // ch. 9 : l'asura de l'éclipse
   duolinguo_ultime: () => import('./donnees/duolinguo_ultime.js').then(m => m.DUOLINGUO_ULTIME_HD),   // ch. 6 : le maître d'école
@@ -584,7 +586,7 @@ function calculer(p, fr, G, st, H) {
   const v = Math.hypot(p.mvx || 0, p.mvy || 0);
   const recule = (p.mvx || 0) * p.face < -.35 * v;
   // un grand perso fait de plus grands pas (sinon il patine), un petit de plus petits
-  st.phase += (recule ? -1 : 1) * v * dt / (FOULEE * (p.taille || 1));
+  st.phase += (recule ? -1 : 1) * v * dt / (FOULEE * (FOULEES[p.ck] || 1) * (p.taille || 1));
   // la cloche (ou toute pièce qui flotte) prend du retard sur les mouvements
   const vx = (p.vx || 0) + (p.dashV ? p.dashV.x : 0), vy = (p.vy || 0) + (p.dashV ? p.dashV.y : 0);
   st.lag.x += (-vx * .012 - st.lag.x) * .18;
@@ -772,7 +774,7 @@ export function nbImages(ck, nom) {
 // son dessin (le même rapport 4/5 que le 16×20 : il prend sa place partout).
 const PORTRAITS = new Map();
 // Les très grands (sabre dressé, ailes, carapace) : le portrait vise la tête, pas toute la toile
-const CADRES_PORTRAIT = { kael: [76, 90, 80, 100], kael_torse: [76, 90, 80, 100], dark_ganondara_ultime: [76, 22, 86, 86], giga_flowser: [150, 6, 130, 130], flowser_boss: [52, 10, 66, 66], mega_lapin: [138, 62, 100, 100], jingle_ultime: [164, 76, 100, 100], kyubi_ultime: [300, 80, 150, 150], duolinguo_ultime: [300, 80, 150, 150], pac_ultime: [300, 90, 150, 150], rylo_ultime: [236, 120, 110, 110], doc_ultime: [240, 130, 170, 170], monstre_exodia: [28, 0, 120, 120] };
+const CADRES_PORTRAIT = { kael: [76, 90, 80, 100], kael_torse: [76, 90, 80, 100], dark_ganondara_ultime: [76, 22, 86, 86], giga_flowser: [150, 6, 130, 130], flowser_boss: [52, 10, 66, 66], mega_lapin: [138, 62, 100, 100], jingle_ultime: [164, 76, 100, 100], kyubi_ultime: [300, 80, 150, 150], duolinguo_ultime: [300, 80, 150, 150], pac_ultime: [300, 90, 150, 150], rylo_ultime: [236, 120, 110, 110], doc_ultime: [240, 130, 170, 170], usoprat_ultime: [200, 200, 160, 160], monstre_exodia: [28, 0, 120, 120] };
 export function portraitHD(ck, skin = null) {
   const cle = ck + '|' + (skin || '');
   if (PORTRAITS.has(cle)) return PORTRAITS.get(cle);

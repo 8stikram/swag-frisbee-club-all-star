@@ -743,9 +743,11 @@ async function infirmerie($) {
     e.invuln = false;
   };
   const combat = e.ia;
+  e.plancher = e.vieMax * .68;   // il ne peut pas mourir avant sa transformation
   await $(quand(() => { barre(e, 'DR MARIEGGBOULER'); return e.vie <= e.vieMax * .7; }));
   phaseBoss(e, 'OPÉRATION !');
   await operation(); e.ia = combat;
+  e.plancher = e.vieMax * .38;   // il ne peut pas mourir avant sa transformation
   await $(quand(() => { barre(e, 'DR MARIEGGBOULER'); return e.vie <= e.vieMax * .4; }));
   phaseBoss(e, 'DEUXIÈME OPÉRATION !');
   await operation();
@@ -886,9 +888,197 @@ async function cartes($) {
   await $(sortieSalle($, 'L\'arsenal ►'));
 }
 
+// ---- LE PNEU-OMB (Bomb-Usoprat, forme ultime) : ses dessins au sol et ses bombes -------------------
+// une grosse bombe en pixels, avec sa mèche (allumée ou non)
+const grosseBombe = (g, x, y, r, t, feu, yeux = true) => {
+  for (const [q, c, dx, dy] of [[r + 3, '#04050c', 0, 0], [r, '#141a2e', 0, 0], [r * .82, '#222c48', -r * .08, -r * .1], [r * .52, '#364468', -r * .22, -r * .26], [r * .2, '#eaf4ff', -r * .36, -r * .42]])
+    for (let v = -q; v < q; v += 4) { const w = Math.sqrt(q * q - v * v); Pk(g, x + dx - w, y + dy + v, w * 2, 4, c); }
+  Pk(g, x - r * .18, y - r - r * .16, r * .36, r * .22, '#76829a'); Pk(g, x - r * .18, y - r - r * .16, r * .12, r * .22, '#c8d2de');
+  for (let i = 0; i < 4; i++) Pk(g, x + Math.sin(i * 1.3) * r * .1, y - r * 1.2 - i * r * .1, 5, r * .12, '#ae7236');
+  if (yeux) for (const k of [-1, 1]) { Pk(g, x + r * .16 + k * r * .2 - r * .07, y - r * .26, r * .14, r * .42, '#f6faff'); Pk(g, x + r * .18 + k * r * .2 - r * .03, y - r * .1, r * .07, r * .18, '#04050c'); }
+  if (feu) { const f = Math.floor(t * 18) % 3, by = y - r * 1.62, s = r * .16; Pk(g, x - s, by - s, s * 2, s * 2.2, '#d03e0c'); Pk(g, x - s * .6 + (f - 1) * 3, by - s * 1.9, s * 1.2, s * 2, '#ff9a24'); Pk(g, x - s * .4, by - s * .5, s * .8, s * 1.4, '#fffbe0'); Pk(g, x + (f - 1) * s * 2.4, by - s * 2.6 - f * 4, 4, 4, '#ffea82'); }
+};
+// LA ROULADE : la trace du pneu, qui se remplit dans le sens où il va passer
+DESSINS_PROPS.traceRoue = (g, p, t, x, y, dir, t0, delai, dur) => {
+  const u = t - t0, fin = delai + dur; if (u < 0 || u > fin + .5) return;
+  const v = Math.min(1, u / delai), L_ = dir > 0 ? 940 - x : x - 20, X = (d, w) => dir > 0 ? x + d : x - d - w, cl = u < delai && v > .6 && Math.sin(t * 34) > 0, a = u > fin ? 1 - (u - fin) / .5 : 1;
+  g.save(); g.globalAlpha = (.2 + .16 * v) * a; Pk(g, X(0, L_), y - 46, L_, 92, cl ? '#ffffff' : '#d03e0c'); g.globalAlpha = .26 * a; Pk(g, X(0, L_ * v), y - 46, L_ * v, 92, '#ff9a24');
+  g.globalAlpha = .9 * a; for (const yy of [y - 48, y + 44]) { Pk(g, X(0, L_), yy, L_, 5, '#3a1408'); Pk(g, X(0, L_), yy + 1, L_, 2, '#ffc63e'); }
+  // les chevrons des crampons
+  g.globalAlpha = .75 * a; for (let d = (t * 260) % 44; d < L_ - 30; d += 44) for (let i = 0; i < 5; i++) for (const s of [-1, 1]) Pk(g, X(d + (4 - i) * 5, 9), y + s * i * 7 - 3, 9, 6, d < L_ * v ? '#231d1e' : '#6a3a20');
+  g.restore();
+};
+// LA BOMBE EN CROIX : posée, elle gonfle avant de sauter
+DESSINS_PROPS.bombeCroix = (g, p, t, x, y, t0, delai, r) => {
+  const u = t - t0; if (u < 0 || u > delai) return; const v = u / delai, tombe = Math.max(0, 1 - u / .28), k = 1 + .14 * v * Math.sin(t * (14 + 22 * v));
+  g.save(); g.globalAlpha = .4; Pk(g, x - r, y - 4, r * 2, 9, '#0c0814'); g.restore(); grosseBombe(g, x, y - r * k - tombe * tombe * 380, r * k, t, true);
+};
+// LES BOB-OMBS QUI MARCHENT : x, y sont tenus à jour par le combat ; etat 1 = la mèche est au bout
+DESSINS_PROPS.bobombSol = (g, p, t, x, y, t0, etat, sens) => {
+  const u = t - t0; if (u < 0) return; const vol = Math.max(0, 1 - u / .55), pas = Math.sin(t * 16) * 4, r = etat ? 20 + 3 * Math.sin(t * 40) : 20;
+  g.save(); g.globalAlpha = .35; Pk(g, x - 18, y - 3, 36, 8, '#0c0814'); g.restore(); const yy = y - 27 - vol * (1 - vol) * 420 - vol * 60;
+  for (const k of [-1, 1]) { Pk(g, x + k * 9 - 9, y - 9 + k * pas * .6 - (y - 27 - yy), 18, 10, '#3a1408'); Pk(g, x + k * 9 - 7, y - 8 + k * pas * .6 - (y - 27 - yy), 14, 7, '#e2a61e'); }
+  grosseBombe(g, x, yy, r, t, true, false); for (const d of [2, 11]) Pk(g, x + sens * d - 2, yy - 6, 5, 11, '#ffffff');
+  if (etat && Math.sin(t * 40) > 0) { g.save(); g.globalAlpha = .55; for (let v = -r; v < r; v += 4) { const w = Math.sqrt(r * r - v * v); Pk(g, x - w, yy + v, w * 2, 4, '#ff3a1a'); } g.restore(); }
+};
+// LE GROS MENSONGE : trois bombes géantes, une fausse (mèche éteinte). On se cache sous la fausse.
+DESSINS_PROPS.mensonge = (g, p, t, t0, delai, faux) => {
+  const u = t - t0, v = u - delai; if (u < 0 || v > .7) return; const k = Math.min(1, u / .3), cl = v < 0 && u / delai > .65 && Math.sin(t * 34) > 0; g.save();
+  for (let i = 0; i < 3; i++) {
+    const x0 = i * 320, f = i === faux; g.globalAlpha = k * (v < 0 ? (f ? .3 : .24 + .2 * u / delai) : f ? .3 * (1 - v / .7) : .8 * (1 - v / .7)); Pk(g, x0, 290, 320, 310, f ? '#3ac07a' : v >= 0 ? (Math.floor(t * 20) % 2 ? '#ffea82' : '#ff9a24') : cl ? '#ffffff' : '#d03e0c');
+    g.globalAlpha = k * (v < 0 ? .8 : 1 - v / .7); for (let y = 296; y < 600; y += 26) { Pk(g, x0, y, 5, 14, '#140a08'); Pk(g, x0 + 315, y, 5, 14, '#140a08'); }
+  }
+  g.restore();
+};
+DESSINS_PROPS.mensongeBombes = (g, p, t, t0, delai, faux) => {
+  const u = t - t0, v = u - delai; if (u < 0 || v > .9) return;
+  for (let i = 0; i < 3; i++) {
+    const x = i * 320 + 160, f = i === faux, bas = 178 + Math.sin(t * 2 + i) * 5, y = bas - Math.pow(Math.max(0, 1 - u / .45), 2) * 320, tr = f ? 0 : Math.max(0, u / delai - .5) * 8 * Math.sin(t * 60);
+    if (v < 0) { Pk(g, x - 3, 0, 6, Math.max(0, y - 74), '#4b4140'); grosseBombe(g, x + tr, y, 58, t, !f); if (f) { Pk(g, x - 6 + Math.sin(t * 3) * 6, y - 112 - (t * 30) % 16, 6, 6, '#8a8e99'); } }
+    else if (f) { Pk(g, x - 3, 0, 6, y - 74, '#4b4140'); grosseBombe(g, x, y, 58, t, false); const h = Math.min(1, v / .15) * 60; Pk(g, x - 2, y + 40, 5, h, '#ae7236'); if (h > 50) { Pk(g, x + 2, y + 66, 92, 36, '#04050c'); Pk(g, x + 4, y + 68, 88, 32, '#fff8d0'); g.save(); g.fillStyle = '#d03e0c'; g.font = 'bold 19px "Lilita One", sans-serif'; g.textAlign = 'center'; g.fillText('MENTI !', x + 48, y + 91); g.restore(); } }
+    else { g.save(); g.globalAlpha = Math.max(0, 1 - v / .6); for (let q = 0; q < 30; q++) { const a = q * 2.4, d = (30 + (q * 41) % 190) * Math.sqrt(v / .6), s = 26 - v * 30; Pk(g, x + Math.cos(a) * d - s / 2, y + 120 + Math.sin(a) * d - s / 2, s, s, ['#fffbe0', '#ffc63e', '#f46a14', '#8c1c08', '#352d2d'][q % 5]); } g.restore(); }
+  }
+};
+
+// À la 2e explosion, c'est le géant qui sort de la fumée. Vrai combat, vie à lui. Battu, le pneu
+// crève, il redevient lui-même et la suite (coincé dans son canon) ne change pas.
+async function pneuOmb($, e, lu) {
+  const [XG, YH, XD, YB] = [190, 392, 770, 500], borne = (v, a, c) => Math.max(a, Math.min(c, v)), plein = [], marcheurs = [], avant = { taille: e.taille, rayon: e.rayon, haut: e.haut };
+  const garder = p => { plein.push(p); return p; }, oter = p => { retirer(p); const i = plein.indexOf(p); if (i >= 0) plein.splice(i, 1); };
+  e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.invuln = true; e.invisible = true; e.x = 480; e.y = 440;
+  nettoyer(); figer(lu); barreBoss(null); cine(true);
+  marcher(lu, 150, 470, 320).then(() => { lu.face = 1; }); if (M.joueur && !M.joueur.mort) marcher(M.joueur, 235, 500, 340).then(() => { M.joueur.face = 1; });
+  for (let i = 0; i < 40 && !hdPerso('usoprat_ultime'); i++) await $(attendre(100));
+  await $(parler([
+    N('La fumée retombe. Plus personne. Une chaussure. Un silence.'),
+    D('luminae', 'Il est… parti ? Pour de vrai, cette fois ?'),
+    D('usoprat', '(une voix énorme, dans la fumée) TOUS LES PNEUS DU NAVIRE… TOUTE LA POUDRE… ET MOI AU MILIEU !', { fx: 'choc' }),
+  ]));
+  if (hdPerso('usoprat_ultime')) { e.ck = 'usoprat_ultime'; e.hd = null; e.taille = .69; } else e.taille = 2.4;
+  e.rayon = 66; e.haut = 170; e.nom = 'LE PNEU-OMB'; e.x = 860; e.y = 440; e.face = -1; e.invisible = false; e.forceFr = 'run1';
+  // il traverse la salle en roulant, rebondit sur le mur et revient se planter au milieu
+  cadre(480, 300, 1, 6); M.flash = .9; M.flashCouleur = '#ff9a24'; son('superthrow'); let sens = -1, tr = 0;
+  e.ia = (e, dt) => {
+    if (e.arrive) return; e.x += sens * 760 * dt; e.face = sens; tr += dt; M.secousse = Math.max(M.secousse, 5); if (tr > .07) { tr = 0; eclat(e.x - sens * 60, e.y + 40, '#ff9a24', 4, 200); }
+    if (sens < 0 && e.x < 330) { sens = 1; M.secousse = 20; son('bigbounce'); onde(e.x - 60, e.y, '#ffc63e', 120, .3); } if (sens > 0 && e.x > 600) e.arrive = true;
+  };
+  for (let i = 0; i < 40 && !e.arrive; i++) await $(attendre(60));
+  e.ia = () => { }; e.arrive = true; e.x = 600; e.forceFr = null; e.face = -1; M.secousse = 26; son('sixpaths');
+  const nj = M.joueurs.length, mini = 14 + nj; let tc = 0;
+  e.vie = e.vieMax = vieBoss(1500); e.plancher = e.vieMax;
+  for (let i = 0; i < 3; i++) onde(e.x, e.y - 30, ['#d03e0c', '#ffc63e', '#f474b2'][i], 200 + i * 90, .6 + i * .15);
+  e.charging = true; e.charge = 1; await $(attendre(850)); e.charging = false; e.throwPoseT = .3; son('roar'); M.secousse = 24;
+  await $(impact('LE PNEU-OMB', '#ff9a24'));
+  await $(parler([D('usoprat', 'HÉ HÉ HÉ ! Je pèse HUIT MILLE TONNES ! …Bon. Deux. MAIS JE ROULE !')]));
+  cadre(null); cine(false); lacher(lu); M.boss = e; e.invuln = false; e.phase = 1; e.cd = 1; e.der = '';
+  objectif('Crève le Pneu-omb !'); toast('Trois bombes géantes ? Une est FAUSSE : mèche éteinte. Cache-toi dessous ! Après sa ROULADE, il est à plat : frappe !', '#ff9a24');
+  let act = null, dur = false, nR = 0, nM = 1; const sac = [];
+  const poses = () => { e.charging = false; e.forceFr = null; }, vise = i => { const v = vivants(); return v.length ? v[i % v.length] : null; }, T = () => +M.temps.toFixed(2);
+  const lacherBobombs = n => {
+    for (let i = 0; i < n; i++) {
+      const q = vise(i), x = Math.round(borne(q ? q.x + (Math.random() - .5) * 340 : 480, 70, 890)), y = Math.round(borne(q ? pied(q) + (Math.random() - .5) * 170 : 460, 330, 585));
+      const p = garder(propDessine('bobombSol', [x, y, T(), 0, 1], { x, y: y - 48, brut: true })); marcheurs.push({ p, x, y, t: -i * .12, i });
+    }
+  };
+  const marche = dt => {
+    for (const b of [...marcheurs]) {
+      b.t += dt; const q = [...vivants()].sort((a, c) => Math.hypot(a.x - b.x, pied(a) - b.y) - Math.hypot(c.x - b.x, pied(c) - b.y))[0];
+      if (b.t < .55) continue;
+      if (b.t < (dur ? 1.9 : 2.2)) {
+        if (q) { const dx = q.x - b.x, dy = pied(q) - b.y, n = Math.hypot(dx, dy) || 1; if (n > 26) { b.x += dx / n * 88 * dt; b.y += dy / n * 66 * dt; b.p.net[5] = dx < 0 ? -1 : 1; } }
+        b.p.net[1] = Math.round(b.x); b.p.net[2] = Math.round(b.y); b.p.x = b.x; b.p.y = b.y - 48;
+      } else if (!b.boum) { b.boum = 1; b.p.net[4] = 1; danger($, Math.round(b.x), Math.round(b.y), 58, .85, 12, '#ff6a1a', 'BOUM !'); setTimeout(() => oter(b.p), 850); marcheurs.splice(marcheurs.indexOf(b), 1); }
+    }
+  };
+  const croix = (x, y) => {
+    const B_ = M.salle.bornes, d = dur ? 1.35 : 1.6; x = Math.round(borne(x, 70, 890)); y = Math.round(borne(y, 325, 580));
+    const p = garder(propDessine('bombeCroix', [x, y, T(), d, 30], { x, y: y - 48, brut: true })); setTimeout(() => oter(p), d * 1000 + 100);
+    bande($, B_[0] - 20, y - 20, B_[2] + 20, y + 20, d, 12, '#ff6a1a', '', 'meche', { cx: x, cy: y }); bande($, x - 24, B_[1] + 48, x + 24, B_[3] + 48, d, 12, '#ff6a1a', 'BOUM !', 'meche', { cx: x, cy: y });
+  };
+  const partir = () => {
+    act.x = Math.round(act.sens > 0 ? 120 : 840); act.y = Math.round(borne(act.y, YH + 48, YB + 48)); act.L = 720; act.du = act.L / 980; act.vus = new Set(); act.t = 0; act.x0 = e.x; act.y0 = e.y; act.tir = 0; e.face = act.sens;
+    const p = garder(propDessine('traceRoue', [act.sens > 0 ? 20 : 940, act.y, act.sens, T(), act.d, +act.du.toFixed(2)], { x: 480, y: 0, brut: true, sol: true, zone: [0, act.y - 48, 960, act.y + 48] })); setTimeout(() => oter(p), (act.d + act.du + .5) * 1000);
+    sonAttaque('charge', 0); texteFlottant(e.x, e.y - 230, act.n ? 'JE REVIENS !' : 'PNEU-BOUM !', '#ffc63e', 24, { pop: 1.6 });
+  };
+  e.ia = (e, dt) => {
+    if (e.mort) return;
+    e.dep = { x: 0, y: 0 }; const large = act && act.k === 'roule'; e.x = borne(e.x, large ? 110 : XG, large ? 850 : XD); e.y = borne(e.y, YH, YB); e.z = 0;
+    if (!M.controle) return;
+    tc += dt; e.plancher = e.vieMax * Math.max(dur ? .03 : .45, 1 - tc / mini); marche(dt);
+    if (!dur && !act && e.vie <= e.vieMax * .46) {
+      dur = true; e.throwPoseT = .3; e.stun = 0; e.cd = 1.4; M.flash = .7; M.flashCouleur = '#ff9a24'; M.secousse = 20; son('roar'); onde(e.x, e.y - 20, '#ff9a24', 300, .7);
+      lacherBobombs(Math.min(6, 2 + nj)); toast('BOMB-USOPRAT : « LA MÈCHE EST COURTE ! »', '#ff9a24');
+    }
+    if (act) {
+      act.t += dt;
+      if (act.k === 'roule') {
+        if (act.t < act.d) { const v = Math.min(1, act.t / (act.d * .7)); e.x = act.x0 + (act.x - act.x0) * v; e.y = act.y0 + (act.y - 48 - act.y0) * v; e.charging = v >= 1; e.charge = 1; e.forceFr = v < 1 ? 'run1' : 'throw'; e.face = act.sens; return; }
+        if (!act.tir) { act.tir = 1; e.charging = false; e.forceFr = 'run1'; sonAttaque('charge', 1); son('dash'); M.secousse = 14; }
+        const w = borne((act.t - act.d) / act.du, 0, 1); e.x = act.x + act.sens * act.L * w;
+        act.feu = (act.feu || 0) + dt; if (act.feu > .06) { act.feu = 0; eclat(e.x - act.sens * 60, act.y - 6, '#ff9a24', 4, 180); }
+        for (const j of M.joueurs) if (!j.mort && !act.vus.has(j) && Math.abs(j.x - e.x) < 88 && Math.abs(pied(j) - act.y) < 50) { act.vus.add(j); blesserJoueur(17, { x: j.x - act.sens * 30, y: j.y }, j); }
+        if (w >= 1) {
+          M.secousse = 20; son('bigbounce'); onde(e.x + act.sens * 60, e.y, '#ffc63e', 130, .35); eclat(e.x + act.sens * 60, e.y - 30, '#665957', 14, 320); act.n++;
+          if (act.n < act.max) { const q = vise(act.n + Math.floor(Math.random() * 5)); act.sens *= -1; act.d = dur ? .8 : .95; act.y = q ? pied(q) : act.y; partir(); return; }
+          poses(); act = null; e.stun = Math.max(e.stun || 0, dur ? 1.7 : 1.9); texteFlottant(e.x, e.y - 210, 'À PLAT ! PFFFT…', '#ffffff', 22); son('stun');
+        }
+      } else if (act.k === 'mensonge') {
+        e.charging = act.t < act.d; e.charge = 1; e.forceFr = act.t < act.d ? 'throw' : null;
+        if (act.t >= act.d && !act.fait) {
+          act.fait = 1; e.throwPoseT = .3; M.secousse = 26; M.flash = .5; M.flashCouleur = '#ffc63e'; son('sixpaths'); sonAttaque('meche', 1); let nb = 0;
+          for (const j of M.joueurs) if (!j.mort && Math.min(2, Math.floor(j.x / 320)) !== act.faux) { nb++; blesserJoueur(15, { x: j.x, y: j.y - 10 }, j); }
+          if (!nb) { e.stun = Math.max(e.stun || 0, 1.5); texteFlottant(e.x, e.y - 220, 'DÉMASQUÉ !', '#7affb0', 24, { pop: 1.6 }); }
+        }
+        if (act.t >= act.d + .5) { poses(); act = null; }
+      } else {   // croix, bob-ombs, boulets : il arme, puis il lance
+        e.charging = act.t < .5; e.charge = borne(act.t / .45, 0, 1); e.forceFr = act.t < .5 ? 'throw' : null;
+        if (act.t >= .5 && act.n < act.max) {
+          if (!act.n) { e.throwPoseT = .3; son('superthrow'); M.secousse = 10; }
+          if (act.k === 'bobombs') { act.n = act.max; lacherBobombs(act.nb); }
+          else if (act.t >= .5 + act.n * act.pas) {
+            if (act.k === 'croix') { const q = vise(act.n); if (q) croix(act.n ? 120 + ((q.x + act.n * 330) % 720) : q.x, act.n ? 335 + ((pied(q) + act.n * 105) % 240) : pied(q)); }
+            else { if (act.n) e.throwPoseT = .3; son('dash'); const m = 12, a0 = act.n * Math.PI / m; for (let i = 0; i < m; i++) { const a = a0 + i * 2 * Math.PI / m; tirEnnemi({ x: e.x + Math.cos(a) * 60, y: e.y - 30 + Math.sin(a) * 40, vx: Math.cos(a) * 235, vy: Math.sin(a) * 235, degats: 9, r: 12, forme: 'boulet', vie: 4 }); } }
+            act.n++;
+          }
+        }
+        if (act.n >= act.max && act.t >= act.fin) { poses(); act = null; }
+      }
+      return;
+    }
+    if (e.stun > 0) return;
+    const q = cibleProche(e); if (!q) return;
+    e.face = q.x >= e.x ? 1 : -1;
+    const tx = borne(q.x - e.face * 230, XG, XD), ty = borne(q.y - 24, YH, YB), n = Math.hypot(tx - e.x, ty - e.y);
+    if (n > 24) e.dep = { x: (tx - e.x) / n * 95, y: (ty - e.y) / n * 60 };
+    e.cd -= dt * (1 + .07 * Math.max(0, nj - 1));
+    if (e.cd > 0) return;
+    // la roulade et le gros mensonge sont ses signatures : ils viennent vite, puis au plus un coup sur trois
+    if (!sac.length) sac.push(...['croix', 'bobombs', 'boulets'].sort(() => Math.random() - .5));   // chacun son tour : on voit tout
+    const k = nR <= 0 ? 'roule' : nM <= 0 ? 'mensonge' : sac.pop();
+    nR = k === 'roule' ? 4 : nR - 1; nM = k === 'mensonge' ? 4 : nM - 1; e.der = k; e.cd = dur ? .7 : 1.1;
+    if (k === 'roule') { act = { k, t: 0, n: 0, max: dur ? 3 : 2, d: dur ? 1 : 1.2, sens: e.x > 480 ? -1 : 1, y: pied(q) }; partir(); }
+    else if (k === 'mensonge') {
+      const d = dur ? 2 : 2.4, faux = (Math.floor(e.x / 320) + 1 + Math.floor(Math.random() * 2)) % 3; act = { k, t: 0, d, faux };   // jamais derrière lui : on doit voir la mèche éteinte
+      for (const [nom, o] of [['mensonge', { x: 480, y: 0, brut: true, sol: true }], ['mensongeBombes', { x: 480, y: 620, brut: true }]]) { const p = garder(propDessine(nom, [T(), d, faux], o)); setTimeout(() => oter(p), (d + .9) * 1000); }
+      son('charge'); sonAttaque('meche', 0); texteFlottant(e.x, e.y - 230, 'HUIT MILLE BOMBES !', '#ffc63e', 26, { pop: 1.8 });
+    }
+    else if (k === 'croix') { act = { k, t: 0, n: 0, max: (dur ? 3 : 2) + (nj > 4 ? 1 : 0), pas: .3, fin: 1.7 }; son('charge'); texteFlottant(e.x, e.y - 230, 'EN CROIX !', '#f474b2', 22); }
+    else if (k === 'bobombs') { act = { k, t: 0, n: 0, max: 1, nb: Math.min(8, (dur ? 3 : 2) + nj), fin: 1.4 }; son('charge'); texteFlottant(e.x, e.y - 230, 'À L\'ATTAQUE, MES HOMMES !', '#ffc63e', 20); }
+    else { act = { k, t: 0, n: 0, max: dur ? 3 : 2, pas: .55, fin: 1.9 }; son('charge'); texteFlottant(e.x, e.y - 230, 'BOULETS POUR TOUS !', '#c8d2de', 20); }
+  };
+  await $(quand(() => { barreBoss('LE PNEU-OMB', Math.max(0, e.vie / e.vieMax)); return e.vie <= e.vieMax * .03; }));
+  e.phase = 9; e.invuln = true; e.ia = () => { }; e.dep = { x: 0, y: 0 }; poses(); e.throwPoseT = 0; marcheurs.length = 0; for (const p of [...plein]) oter(p);
+  e.x = borne(e.x, XG, XD); calmer(); figer(lu); cine(true); barreBoss(null); cadre(480, 300, 1, 5); e.stun = 60; ralenti(.35, 900); M.secousse = 24; son('sixpaths'); eclat(e.x, e.y - 60, '#ff9a24', 50, 460);
+  await $(attendre(700));
+  // le pneu crève : l'air siffle, il se dégonfle par à-coups, puis tout saute
+  for (let i = 0; i < 6; i++) { M.secousse = 8 + i * 2; son(i % 2 ? 'swish' : 'bigbounce'); onde(e.x + (i % 3 - 1) * 60, e.y - 40 - (i % 2) * 70, i % 2 ? '#ffc63e' : '#ffffff', 80, .3); eclat(e.x + (i % 3 - 1) * 60, e.y - 60 - (i % 2) * 70, ['#352d2d', '#ff9a24', '#e2a61e'][i % 3], 16, 380); await $(attendre(150)); }
+  M.flash = 1; M.flashCouleur = '#ff9a24'; Object.assign(e, dessin('bomb_usoprat')); e.hd = e.hd || null; e.taille = avant.taille; e.rayon = avant.rayon; e.haut = avant.haut; e.stun = 0; e.nom = 'BOMB-USOPRAT';
+}
+
 // ---- SALLE 8 : L'ARSENAL — BOMB-USOPRAT ------------------------------------------------------------
 async function arsenal($) {
-  prechargerPerso('monstre_exodia');   // le gros dessin du monstre final (chargé à part)
+  prechargerPerso('usoprat_ultime');   // sa forme géante, un gros dessin chargé à part
+  prechargerPerso('monstre_exodia');   // celui du monstre final, salle suivante
   const S = SALLES.arsenal;
   const { lu, e } = await arriver($, S, 'bomb_usoprat', 'BOMB-USOPRAT', 1000, [
     N('L\'arsenal. Des caisses de poudre jusqu\'au plafond, des boulets en pyramide, et un grand maigre aux cheveux en flammes perché sur un canon. Un pneu dans le dos. Une visière ronde sur les yeux. Un nez en patate.'),
@@ -899,7 +1089,8 @@ async function arsenal($) {
   const croix = (x, y) => {
     // une bombe façon Bomberman : elle explose en croix (une bande horizontale, une verticale)
     const b = M.salle.bornes, ys = y + 48;
-    const prop = ajouterProp({ x, y, brut: true, dessiner(g, p, t) { FORMES_ENNEMI.boulet(g, { x, y: y + 30 }, t); } });
+    // (propDessine : l'invité de la coop voit la bombe aussi)
+    const prop = propDessine('bombeCroix', [Math.round(x), Math.round(ys), +M.temps.toFixed(2), 1.6, 19], { x, y, brut: true });
     // la mèche court le long de la croix depuis la bombe, puis les flammes
     bande($, b[0] - 20, ys - 18, b[2] + 20, ys + 18, 1.6, 12, '#ff6a1a', '', 'meche', { cx: x, cy: ys });
     bande($, x - 22, b[1] + 48, x + 22, b[3] + 48, 1.6, 12, '#ff6a1a', 'BOUM !', 'meche', { cx: x, cy: ys });
@@ -934,7 +1125,7 @@ async function arsenal($) {
     } else { e.cd = 1.2; eventail(e, rage ? 5 : 3, .28, 300, { degats: 8, r: 10, forme: 'boulet' }); }
   };
   // IL EXPLOSE ET REVIENT : à 66 % et à 33 %
-  const explose = async () => {
+  const explose = async geant => {
     const ia = e.ia; e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.invuln = true;
     texteFlottant(e.x, e.y - 120, '3… 2… 1…', '#ff6a1a', 24, { pop: 1.6 });
     danger($, e.x, e.y + 48, 170, 1.5, 22, '#ff6a1a', 'KABOUUUM !');
@@ -943,18 +1134,19 @@ async function arsenal($) {
     for (const c of ['#ff6a1a', '#ffd83a', '#2a2a2a']) eclat(e.x, e.y - 40, c, 26, 420);
     e.invisible = true;
     await $(attendre(1800));
+    if (geant) return pneuOmb($, e, lu);
     const b = M.salle.bornes;
     e.x = b[0] + 100 + Math.random() * (b[2] - b[0] - 200); e.y = b[1] + 60 + Math.random() * (b[3] - b[1] - 120);
     e.invisible = false; e.invuln = false; onde(e.x, e.y, '#f0a020', 90, .4);
     texteFlottant(e.x, e.y - 120, 'MÊME PAS MAL ! (menteur)', '#f0a020', 18);
     e.ia = ia;
   };
+  // un plancher par phase : un gros coup ne peut pas le tuer avant sa transformation (le chapitre resterait bloqué)
+  e.plancher = e.vieMax * .65;
   await $(quand(() => { barre(e, 'BOMB-USOPRAT'); return e.vie <= e.vieMax * .66; }));
-  phaseBoss(e, 'IL VA EXPLOSER !'); await explose();
+  phaseBoss(e, 'IL VA EXPLOSER !'); await explose(); e.plancher = e.vieMax * .32;
   await $(quand(() => { barre(e, 'BOMB-USOPRAT'); return e.vie <= e.vieMax * .33; }));
-  phaseBoss(e, 'ENCORE ?!'); await explose();
-  e.plancher = e.vieMax * .05;
-  await $(quand(() => { barre(e, 'BOMB-USOPRAT', 'MÈCHE COURTE'); return e.vie <= e.vieMax * .05; }));
+  phaseBoss(e, 'ENCORE ?!'); await explose(true);   // cette fois, c'est le géant qui sort de la fumée
   await $(battu($, e, lu, 'BOMB-USOPRAT', [
     N('Usoprat est coincé tête la première dans son propre canon. Seules ses jambes dépassent. L\'une d\'elles est un tuyau.'),
     D('usoprat', '(voix étouffée) J\'AI FAIT EXPRÈS ! C\'est une technique secrète ! La technique du… du canon… du canon qui gagne !'),
@@ -1364,6 +1556,7 @@ async function dojo($) {
       if (rage) rayon($, pied(e) + (pied(e) > 400 ? -110 : 110), 34, 1.7, 18, '#ffe060', '', 'flash');
     } else { e.cd = 1; eventail(e, rage ? 5 : 3, .2, 380, { degats: 9, r: 10, forme: 'energie', couleur: '#ff3a3a' }); }
   };
+  e.plancher = e.vieMax * .43;   // il ne peut pas mourir avant sa transformation
   await $(quand(() => { barre(e, 'RYLO ZORGETA'); return e.vie <= e.vieMax * .45; }));
   await $(asura($, e, lu));
   e.invisible = false;
