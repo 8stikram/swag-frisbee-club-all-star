@@ -748,8 +748,8 @@ async function grandeGueule($, e, lu, etat) {
   }
   for (let i = 0; i < 40 && !hdPerso('pac_ultime'); i++) await $(attendre(100));
   M.flash = 1; M.flashCouleur = '#fffdf0'; M.secousse = 34; son('sixpaths'); eclat(e.x, e.y - 60, '#ffd050', 50, 520);
-  if (hdPerso('pac_ultime')) { e.ck = 'pac_ultime'; e.hd = null; e.taille = .84; } else e.taille = 2.4;
-  e.rayon = 74; e.haut = 170; e.nom = 'LA GRANDE GUEULE'; e.x = 520; e.face = -1;
+  if (hdPerso('pac_ultime')) { e.ck = 'pac_ultime'; e.hd = null; e.taille = .7; } else e.taille = 2.4;
+  e.rayon = 62; e.haut = 142; e.nom = 'LA GRANDE GUEULE'; e.x = 520; e.face = -1;
   const nj = M.joueurs.length, mini = 13 + nj; let tc = 0;
   e.vie = e.vieMax = vieBoss(1600); e.plancher = e.vieMax;
   for (let i = 0; i < 3; i++) onde(e.x, e.y - 30, ['#ffd050', '#ffffff', '#0c0c0c'][i], 200 + i * 90, .6 + i * .15);
@@ -805,7 +805,7 @@ async function grandeGueule($, e, lu, etat) {
       } else if (act.k === 'fantomes') {
         e.charging = act.t < .55; e.charge = borne(act.t / .55, 0, 1); e.forceFr = act.t < .55 ? 'throw' : null;
         if (act.n < act.max && act.t >= .55 + act.n * .5) {
-          const q = vise(act.n), x = e.x + e.face * 90, y = e.y - 70; act.n++; e.throwPoseT = .3; son('superthrow'); M.secousse = 8;
+          const q = vise(act.n), x = e.x + e.face * 75, y = e.y - 50; act.n++; e.throwPoseT = .3; son('superthrow'); M.secousse = 8;
           if (q) { const a0 = Math.atan2(q.y - y, q.x - x), m = dur ? 6 : 4; for (let i = 0; i < m; i++) { const a = a0 + (i - (m - 1) / 2) * .34; tirEnnemi({ x, y, vx: Math.cos(a) * 235, vy: Math.sin(a) * 235, degats: 10, r: 14, couleur: FANTOMES[i % 4], forme: 'fantomePac', vie: 5 }); } }
         }
         if (act.t >= .9 + act.max * .5) { poses(); act = null; }
@@ -841,17 +841,17 @@ async function grandeGueule($, e, lu, etat) {
     if (k === 'couloir') {
       const v = vivants(), ys = [...v].sort(() => Math.random() - .5).map(j => borne(pied(j), 340, 570)), m = dur ? 3 : 2, l = []; let d = e.face;
       for (let i = 0; i < m; i++) { let y = ys[i % ys.length]; if (i && Math.abs(y - l[i - 1].y) < 50) y = y > 455 ? y - 90 : y + 90; l.push({ y, dir: d, t: 1, vus: new Set() }); }
-      act = { k, t: 0, i: 0, l }; texteFlottant(e.x, e.y - 210, 'LABYRINTHE !', '#5c94fc', 22);
+      act = { k, t: 0, i: 0, l }; texteFlottant(e.x, e.y - 190, 'LABYRINTHE !', '#5c94fc', 22);
     } else if (k === 'croc') { act = { k, t: 0, n: dur ? 3 : 2 }; mordre(); }
-    else if (k === 'fantomes') { act = { k, t: 0, n: 0, max: dur ? 3 : 2 }; son('charge'); texteFlottant(e.x, e.y - 210, 'FANTÔMES !', '#ff9ad8', 20); }
-    else if (k === 'fruits') { act = { k, t: 0, n: 0, max: Math.min(11, 5 + nj) }; texteFlottant(e.x, e.y - 210, 'FRUITS BONUS !', '#ff5a4a', 20); }
+    else if (k === 'fantomes') { act = { k, t: 0, n: 0, max: dur ? 3 : 2 }; son('charge'); texteFlottant(e.x, e.y - 190, 'FANTÔMES !', '#ff9ad8', 20); }
+    else if (k === 'fruits') { act = { k, t: 0, n: 0, max: Math.min(11, 5 + nj) }; texteFlottant(e.x, e.y - 190, 'FRUITS BONUS !', '#ff5a4a', 20); }
     else {
-      const d = dur ? 2.4 : 2.7, gx = Math.round(e.x + e.face * 120), gy = Math.round(e.y + 40); act = { k, t: 0, d, gx, gy }; son('sixpaths'); texteFlottant(e.x, e.y - 210, 'ASPIRATION : COURS !', '#f0ede4', 22);
-      const p = garder(propDessine('aspirePac', [gx, gy, Math.round(e.x + e.face * 60), Math.round(e.y - 70), +M.temps.toFixed(2), d], { x: gx, y: gy - 40, brut: true, sol: true })); act.p = p; setTimeout(() => oter(p), d * 1000 + 100);
+      const d = dur ? 2.4 : 2.7, gx = Math.round(e.x + e.face * 100), gy = Math.round(e.y + 40); act = { k, t: 0, d, gx, gy }; son('sixpaths'); texteFlottant(e.x, e.y - 190, 'ASPIRATION : COURS !', '#f0ede4', 22);
+      const p = garder(propDessine('aspirePac', [gx, gy, Math.round(e.x + e.face * 50), Math.round(e.y - 50), +M.temps.toFixed(2), d], { x: gx, y: gy - 40, brut: true, sol: true })); act.p = p; setTimeout(() => oter(p), d * 1000 + 100);
     }
   };
   // la morsure : une zone juste devant lui
-  const mordre = () => { const q = cibleProche(e); if (q) e.face = q.x >= e.x ? 1 : -1; danger($, Math.round(e.x + e.face * 135), Math.round(borne(q ? pied(q) : e.y + 40, e.y + 10, e.y + 80)), 96, .78, 16, '#ffd050', 'CROC !'); };
+  const mordre = () => { const q = cibleProche(e); if (q) e.face = q.x >= e.x ? 1 : -1; danger($, Math.round(e.x + e.face * 113), Math.round(borne(q ? pied(q) : e.y + 40, e.y + 10, e.y + 80)), 96, .78, 16, '#ffd050', 'CROC !'); };
   await $(quand(() => { barreBoss('LA GRANDE GUEULE' + (bleuT > 0 ? ' · BLEU !' : ''), Math.max(0, e.vie / e.vieMax)); return e.vie <= e.vieMax * .03; }));
   e.phase = 9; e.invuln = true; e.ia = () => { }; e.dep = { x: 0, y: 0 }; poses(); e.throwPoseT = 0; for (const p of [...plein]) oter(p);
   e.x = borne(e.x, XG, XD); calmer(); figer(lu); cine(true); barreBoss(null); cadre(480, 300, 1, 5); e.stun = 60; ralenti(.35, 900); M.secousse = 24; son('sixpaths'); eclat(e.x, e.y - 60, '#ffd050', 50, 460);

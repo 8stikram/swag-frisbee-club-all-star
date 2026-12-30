@@ -692,8 +692,8 @@ async function surchauffe($, e, bande) {
   const plaques = propDessine('blindageSaute', [Math.round(e.x), Math.round(e.y), +M.temps.toFixed(2)], { x: e.x, y: e.y + 90, brut: true });
   setTimeout(() => retirer(plaques), 1900);
   M.flash = 1; M.flashCouleur = '#fff0c0'; M.secousse = 34; son('sixpaths');
-  if (hdPerso('kyubi_ultime')) { e.ck = 'kyubi_ultime'; e.hd = null; e.taille = 1; } else e.taille = 2.4;
-  e.rayon = 70; e.haut = 200; e.nom = 'KYUBI-SMASHER, LE RENARD ÉCORCHÉ';
+  if (hdPerso('kyubi_ultime')) { e.ck = 'kyubi_ultime'; e.hd = null; e.taille = .77; } else e.taille = 2.4;
+  e.rayon = 56; e.haut = 154; e.nom = 'KYUBI-SMASHER, LE RENARD ÉCORCHÉ';
   const nj = M.joueurs.length, mini = 11 + nj; let tc = 0;
   e.vie = e.vieMax = vieBoss(1750); e.plancher = e.vieMax;
   for (let i = 0; i < 3; i++) onde(e.x, e.y - 30, ['#ff7a1a', '#ffffff', '#ffe282'][i], 200 + i * 90, .6 + i * .15);
@@ -724,13 +724,13 @@ async function surchauffe($, e, bande) {
       if (act.k === 'gatling') {
         // les tubes tournent, puis le jet suit la cible avec un temps de retard
         const q = cibleProche(e);
-        if (q) { const mx = e.x + e.face * 118, my = e.y - 62, but = Math.atan2(q.y - my, (q.x - mx) * 1), d = Math.atan2(Math.sin(but - act.a), Math.cos(but - act.a)); act.a += borne(d, -1.05 * dt, 1.05 * dt); }
+        if (q) { const mx = e.x + e.face * 91, my = e.y - 37, but = Math.atan2(q.y - my, (q.x - mx) * 1), d = Math.atan2(Math.sin(but - act.a), Math.cos(but - act.a)); act.a += borne(d, -1.05 * dt, 1.05 * dt); }
         if (act.t > act.p && act.t < act.d - .1) {
           act.n -= dt;
-          while (act.n <= 0) { act.n += dur ? .075 : .095; const a = act.a + (Math.random() - .5) * .1; tirEnnemi({ x: e.x + e.face * 118, y: e.y - 62, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, degats: 6, r: 8, couleur: '#ffc648', forme: 'balleKyubi', vie: 3 }); if (Math.random() < .5) son('rlTic'); }
+          while (act.n <= 0) { act.n += dur ? .075 : .095; const a = act.a + (Math.random() - .5) * .1; tirEnnemi({ x: e.x + e.face * 91, y: e.y - 37, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, degats: 6, r: 8, couleur: '#ffc648', forme: 'balleKyubi', vie: 3 }); if (Math.random() < .5) son('rlTic'); }
           M.secousse = Math.max(M.secousse, 3);
-        } else if (act.t <= act.p && Math.random() < .3) eclat(e.x + e.face * 118, e.y - 62, '#ffc648', 2, 120);
-        if (u >= 1) { poses(); act = null; e.stun = Math.max(e.stun || 0, dur ? 1.1 : 1.5); texteFlottant(e.x, e.y - 210, 'PSCHHH…', '#d4e0ec', 20); for (let i = 0; i < 3; i++) eclat(e.x + (i - 1) * 60, e.y - 90, '#c8d0da', 10, 160); son('vent'); }
+        } else if (act.t <= act.p && Math.random() < .3) eclat(e.x + e.face * 91, e.y - 37, '#ffc648', 2, 120);
+        if (u >= 1) { poses(); act = null; e.stun = Math.max(e.stun || 0, dur ? 1.1 : 1.5); texteFlottant(e.x, e.y - 195, 'PSCHHH…', '#d4e0ec', 20); for (let i = 0; i < 3; i++) eclat(e.x + (i - 1) * 60, e.y - 90, '#c8d0da', 10, 160); son('vent'); }
       } else if (act.k === 'boule') {
         e.charging = act.t < act.p; e.charge = borne(act.t / act.p, 0, 1); e.forceFr = act.t < act.p ? 'throw' : null;
         if (!act.n && act.t >= act.p) { act.n = 1; e.throwPoseT = .34; M.secousse = 14; son('superthrow'); }
@@ -746,7 +746,7 @@ async function surchauffe($, e, bande) {
       } else if (act.k === 'missiles') {
         if (act.n < act.max && act.t >= .25 + act.n * .16) {
           const vis = M.joueurs.filter(q => !q.mort), q = act.n % 2 ? null : vis[(act.n / 2) % Math.max(1, vis.length)], x = Math.round(q ? borne(q.x, 80, 880) : 110 + Math.random() * 740), y = Math.round(q ? pied(q) : 320 + Math.random() * 250); act.n++;
-          eclat(e.x - e.face * 70, e.y - 215, '#ffc648', 6, 240); son('bjWhoosh'); zone(x, y, 62, 1.25, 14, 'BOUM !', 'ogiveKyubi', t0 => [x, y, t0, 1.25]);
+          eclat(e.x - e.face * 54, e.y - 155, '#ffc648', 6, 240); son('bjWhoosh'); zone(x, y, 62, 1.25, 14, 'BOUM !', 'ogiveKyubi', t0 => [x, y, t0, 1.25]);
         }
         if (u >= 1) { poses(); act = null; }
       } else {
@@ -765,11 +765,11 @@ async function surchauffe($, e, bande) {
     e.cd -= dt * (1 + .07 * Math.max(0, M.joueurs.length - 1));
     if (e.cd > 0) return;
     const L_ = ['gatling', 'boule', 'queues', 'missiles', 'ruee'].filter(x => x !== e.der), k = L_[Math.floor(Math.random() * L_.length)]; e.der = k; e.cd = dur ? .8 : 1.2;
-    if (k === 'gatling') { act = { k, t: 0, d: dur ? 2.7 : 2.4, p: .7, n: 0, a: Math.atan2(q.y - e.y + 62, q.x - e.x - e.face * 118) }; son('charge'); texteFlottant(e.x, e.y - 210, 'VRRRRR…', '#ffc648', 20); }
+    if (k === 'gatling') { act = { k, t: 0, d: dur ? 2.7 : 2.4, p: .7, n: 0, a: Math.atan2(q.y - e.y + 37, q.x - e.x - e.face * 91) }; son('charge'); texteFlottant(e.x, e.y - 195, 'VRRRRR…', '#ffc648', 20); }
     else if (k === 'boule') {
       const x = Math.round(borne(q.x, 100, 860)), y = Math.round(pied(q)), C = dur ? 1.15 : 1.4, V = .5;
       act = { k, t: 0, d: C + V + .2, p: C, n: 0 }; son('bjTension');
-      zone(x, y, 128, C + V, 22, 'KABOUUUM !', 'bouleKyubi', t0 => [Math.round(e.x + e.face * 178), Math.round(e.y - 168), x, y - 20, t0, C, V]);
+      zone(x, y, 128, C + V, 22, 'KABOUUUM !', 'bouleKyubi', t0 => [Math.round(e.x + e.face * 159), Math.round(e.y - 147), x, y - 20, t0, C, V]);
       $(attendre((C + V) * 1000)).then(() => { if (e.phase === 1 && !e.invuln) { feux(dur ? 12 : 8, .3, x, y - 40, 170); M.flash = .5; M.flashCouleur = '#ff7a1a'; } }).catch(() => { });
     } else if (k === 'queues') act = { k, t: 0, n: 0, max: 3, d: dur ? 2 : 2.4 };
     else if (k === 'missiles') act = { k, t: 0, n: 0, max: Math.min(12, 6 + nj), d: 2.1 };
@@ -1107,8 +1107,8 @@ async function maitre($, e, bande) {
   for (let i = 0; i < 40 && !hdPerso('duolinguo_ultime'); i++) await $(attendre(100));
   const plumes = propDessine('plumesDuo', [Math.round(e.x), Math.round(e.y), +M.temps.toFixed(2)], { x: e.x, y: e.y + 90, brut: true }); setTimeout(() => retirer(plumes), 2600);
   M.flash = 1; M.flashCouleur = '#d2f08e'; M.secousse = 34; son('sixpaths');
-  if (hdPerso('duolinguo_ultime')) { e.ck = 'duolinguo_ultime'; e.hd = null; e.taille = 1; } else e.taille = 2.4;
-  e.rayon = 70; e.haut = 190; e.nom = 'DUOLINGUO, LE MAÎTRE D\'ÉCOLE';
+  if (hdPerso('duolinguo_ultime')) { e.ck = 'duolinguo_ultime'; e.hd = null; e.taille = .84; } else e.taille = 2.4;
+  e.rayon = 59; e.haut = 160; e.nom = 'DUOLINGUO, LE MAÎTRE D\'ÉCOLE';
   const nj = M.joueurs.length, mini = 13 + nj; let tc = 0;
   e.vie = e.vieMax = vieBoss(1600); e.plancher = e.vieMax;
   for (let i = 0; i < 3; i++) onde(e.x, e.y - 30, ['#5ad83a', '#ffffff', '#ff5a4a'][i], 200 + i * 90, .6 + i * .15);
@@ -1149,7 +1149,7 @@ async function maitre($, e, bande) {
       } else if (act.k === 'dictee') {
         e.charging = act.t < .6; e.charge = borne(act.t / .6, 0, 1); e.forceFr = act.t < .6 ? 'throw' : null;
         if (act.n < act.max && act.t >= .6 + act.n * .42) {
-          const q = cibleProche(e), x = e.x + e.face * 44, y = e.y - 120; act.n++; e.throwPoseT = .3; son('throw');
+          const q = cibleProche(e), x = e.x + e.face * 37, y = e.y - 94; act.n++; e.throwPoseT = .3; son('throw');
           if (q) { const a0 = Math.atan2(q.y - y, q.x - x), m = dur ? 7 : 5; for (let i = 0; i < m; i++) { const a = a0 + (i - (m - 1) / 2) * .24 + (act.n % 2 ? 0 : .12); tirEnnemi({ x, y, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, degats: 9, r: 12, couleur: '#5ad83a', forme: 'mot|' + MOTS[(i * 2 + act.n) % MOTS.length], vie: 5 }); } }
         }
         if (act.t >= 1 + act.max * .42) { poses(); act = null; }
@@ -1188,8 +1188,8 @@ async function maitre($, e, bande) {
     if (e.cd > 0) return;
     // le premier examen vient vite (c'est sa signature), puis au plus un coup sur trois
     const L_ = ['crayon', 'dictee', 'tels', 'pique', 'examen'].filter(x => x !== e.der && (x !== 'examen' || nEx <= 0)), k = nEx === 0 && e.der ? 'examen' : L_[Math.floor(Math.random() * L_.length)]; nEx = k === 'examen' ? 3 : Math.max(0, nEx - 1); e.der = k; e.cd = dur ? .8 : 1.2;
-    if (k === 'crayon') { act = { k, t: 0, n: 0, max: dur ? 4 : 3, pas: dur ? .32 : .42, del: dur ? .85 : 1, a: Math.random() * Math.PI, s: Math.floor(Math.random() * nj) }; texteFlottant(e.x, e.y - 210, 'TRAIT ROUGE !', '#ff5a4a', 20); }
-    else if (k === 'dictee') { act = { k, t: 0, n: 0, max: dur ? 4 : 3 }; son('charge'); texteFlottant(e.x, e.y - 210, 'DICTÉE !', '#5ad83a', 20); }
+    if (k === 'crayon') { act = { k, t: 0, n: 0, max: dur ? 4 : 3, pas: dur ? .32 : .42, del: dur ? .85 : 1, a: Math.random() * Math.PI, s: Math.floor(Math.random() * nj) }; texteFlottant(e.x, e.y - 195, 'TRAIT ROUGE !', '#ff5a4a', 20); }
+    else if (k === 'dictee') { act = { k, t: 0, n: 0, max: dur ? 4 : 3 }; son('charge'); texteFlottant(e.x, e.y - 195, 'DICTÉE !', '#5ad83a', 20); }
     else if (k === 'tels') act = { k, t: 0, n: 0, max: Math.min(11, 5 + nj) };
     else if (k === 'examen') {
       const [texte, v] = sujets[iEx++ % sujets.length];
@@ -1198,7 +1198,7 @@ async function maitre($, e, bande) {
     } else {
       const dir = e.face, x1 = borne(q.x + dir * 200, XG, XD), y = pied(q), ya = y - 42, yb = y + 28, xa = Math.min(e.x, x1) - 70, xb = Math.max(e.x, x1) + 90;
       const p = garder(propDessine('piqueDuo', [Math.round(xa), Math.round(ya), Math.round(xb), Math.round(yb), +M.temps.toFixed(2), .85, dir], { x: (e.x + x1) / 2, y: yb - 48, brut: true, sol: true }));
-      act = { k, t: 0, d: 1.2, p: .75, x0: e.x, x1, y0: e.y, y1: borne(q.y, YH, YB) }; sonAttaque('charge', 0); texteFlottant(e.x, e.y - 210, 'RATTRAPAGE !', '#ff5a4a', 20);
+      act = { k, t: 0, d: 1.2, p: .75, x0: e.x, x1, y0: e.y, y1: borne(q.y, YH, YB) }; sonAttaque('charge', 0); texteFlottant(e.x, e.y - 195, 'RATTRAPAGE !', '#ff5a4a', 20);
       $(attendre(850)).then(() => {
         setTimeout(() => oter(p), 600); if (e.phase !== 1 || e.invuln) return;
         sonAttaque('charge', 1);

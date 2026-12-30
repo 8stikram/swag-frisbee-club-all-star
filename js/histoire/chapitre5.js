@@ -601,8 +601,8 @@ async function archange($, e) {
   for (let i = 0; i < 40 && !hdPerso('jingle_ultime'); i++) await $(attendre(100));
   retirer(tour);
   M.flash = 1; M.flashCouleur = '#ffffff'; M.secousse = 32; son('sixpaths');
-  if (hdPerso('jingle_ultime')) { e.ck = 'jingle_ultime'; e.hd = null; e.taille = 1; } else e.taille = 2.6;
-  e.rayon = 66; e.haut = 190; e.nom = 'L\'ARCHANGE DU CARILLON'; e.z = 30;
+  if (hdPerso('jingle_ultime')) { e.ck = 'jingle_ultime'; e.hd = null; e.taille = .84; } else e.taille = 2.6;
+  e.rayon = 56; e.haut = 160; e.nom = 'L\'ARCHANGE DU CARILLON'; e.z = 30;
   // sa vie grandit avec l'équipe ; et on ne peut pas lui brûler tout le combat en un éclair
   // (à 7, tous les pouvoirs ensemble l'achevaient en 3 s) : sa vie ne descend pas plus vite que « mini » secondes
   const nj = M.joueurs.length, mini = 11 + nj; let tc = 0;

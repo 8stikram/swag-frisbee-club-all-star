@@ -1116,8 +1116,8 @@ async function megaLapin($, e, amis = []) {
   // le gros dessin est chargé depuis l'entrée ; au pire on l'attend un peu, sinon l'ancien reste, agrandi
   for (let i = 0; i < 40 && !dessinHD('mega_lapin'); i++) await $(attendre(100));
   M.flash = 1; M.flashCouleur = '#ffffff'; M.secousse = 30; son('sixpaths');
-  if (dessinHD('mega_lapin')) { e.ck = 'mega_lapin'; e.hd = null; e.taille = 1; } else e.taille = 2.2;
-  e.rayon = 64; e.nom = 'MÉGA-LAPIN CRÉTIN';
+  if (dessinHD('mega_lapin')) { e.ck = 'mega_lapin'; e.hd = null; e.taille = .84; } else e.taille = 2.2;
+  e.rayon = 56; e.nom = 'MÉGA-LAPIN CRÉTIN';
   e.vie *= 1.7; e.vieMax *= 1.7; e.plancher = e.vieMax * .03;   // la couronne le requinque (essai : 9 s de combat, trop court)
   eclat(e.x, e.y - 40, '#ffd85a', 40, 460); onde(e.x, e.y, '#ff5a2a', 300, .7);
   cadrePerso(e, 1.12, .4);

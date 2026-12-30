@@ -761,8 +761,217 @@ async function infirmerie($) {
   await $(sortieSalle($, 'L\'atelier ►'));
 }
 
+// ---- LE CHEF-D'ŒUVRE (Torbjario, forme ultime) : ses blocs et ses dessins au sol --------------------
+// un cube à gros pixels, posé par son pied (x, y) : devant, dessus, côté
+const TONS_CUBE = { diam: ['#2eb4ae', '#188486', '#5adcd0', '#a2f6ea', '#0e545e'], pierre: ['#7a7c80', '#5c5e66', '#9a9c9a', '#bcbeb8', '#40424c'], terre: ['#94603a', '#74462a', '#b27e50', '#72c040', '#54301c'], lave: ['#f46a14', '#262e40', '#ffc63e', '#ffea82', '#8c1c08'], quest: ['#e6a820', '#c07e12', '#fac83a', '#ffe47c', '#90520a'], mort: ['#94603a', '#74462a', '#94603a', '#b27e50', '#54301c'] };
+const POINT_Q = ['.###.', '#..##', '...##', '..##.', '..#..', '.....', '..#..'];
+const cubeMc = (g, x, y, s, sorte, gr = 1) => {
+  const [a, b, c, h, d] = TONS_CUBE[sorte], n = 6, q = s / n, e = s * .3; x = Math.round(x - s / 2); y = Math.round(y - s);
+  Pk(g, x - 2, y - e * .6 - 2, s + e + 4, s + e * .6 + 4, '#0c0814');
+  for (let i = 0; i < n; i++) { const k = i / n; Pk(g, x + e * (1 - k), y - e * .6 * (1 - k), s, e * .6 / n + 1, h); Pk(g, x + s + e * k, y - e * .6 * k, e / n + 1, s, d); }
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const r = Math.abs(Math.sin(i * 12.9 + j * 78.2 + gr * 3.7) * 43758.5) % 1; Pk(g, x + i * q, y + j * q, q + .5, q + .5, sorte === 'terre' && (!j || (j === 1 && r > .5)) ? h : i === n - 1 || j === n - 1 ? b : r < .24 ? b : r > .8 ? c : a); }
+  if (sorte === 'quest') { const u = s / 11; POINT_Q.forEach((l, j) => [...l].forEach((v, i) => { if (v === '#') { Pk(g, x + (3.6 + i) * u, y + (2.6 + j) * u, u + .5, u + .5, '#54301c'); Pk(g, x + (3 + i) * u, y + (2 + j) * u, u + .5, u + .5, '#ffffff'); } })); }
+};
+DESSINS_PROPS.murBlocs = (g, p, t, x0, x1, y, t0) => { const u = t - t0, mont = Math.max(0, 1 - u / .25) * 50; if (u > 4.6 && Math.sin(t * 30) > 0) return; for (let x = x0 + 20; x < x1; x += 40) cubeMc(g, x, y + 40 + mont * .3 - mont, 40, (Math.round(x / 40) % 3) ? 'terre' : 'pierre', Math.round(x)); };
+// L'ASSEMBLAGE : tout l'atelier vole vers lui et tourne, de plus en plus serré
+DESSINS_PROPS.assemblage = (g, p, t, x, y, t0, dur) => {
+  const u = (t - t0) / dur; if (u < 0 || u > 1) return; const S = ['terre', 'pierre', 'diam', 'lave', 'quest'], L_ = [];
+  for (let i = 0; i < 26; i++) { const dep = (i % 13) * .045, k = Math.max(0, Math.min(1, (u - dep) / .42)); if (k <= 0) continue; const a = i * 2.4 + t * (2 + 3 * k), d = (1 - k * k) * 620 + 60 + 26 * Math.sin(i * 1.7); L_.push([x + Math.cos(a) * d, y + 20 - k * (i % 7) * 24 + Math.sin(a) * d * .34, 26 + (i % 4) * 7, S[i % 5], i, Math.sin(a)]); }
+  L_.sort((a, b) => a[5] - b[5]); for (const c of L_) cubeMc(g, c[0], c[1], c[2], c[3], c[4]);
+};
+// LE GRAND COUP DE MARTEAU : la ligne s'ouvre, puis les cubes jaillissent l'un après l'autre
+const PAS_CUBE = 46, VIT_CUBE = .055;
+DESSINS_PROPS.fissure = (g, p, t, x0, y0, ux, uy, n, t0, delai, sorte) => {
+  const u = t - t0; if (u < 0) return; const v = Math.min(1, u / delai), cl = u < delai && v > .6 && Math.sin(t * 34) > 0;
+  g.save();
+  for (let i = 0; i < n; i++) {
+    const x = x0 + ux * i * PAS_CUBE, y = y0 + uy * i * PAS_CUBE, w = u - delai - i * VIT_CUBE; if (w > .75) continue;
+    if (w < 0) { g.globalAlpha = .3 + .3 * v; Pk(g, x - 27, y - 16, 54, 32, cl ? '#ffffff' : i / n < v ? '#ff9a24' : '#d03e0c'); g.globalAlpha = .9; Pk(g, x - 27, y - 17, 54, 3, '#3a1408'); Pk(g, x - 27, y + 14, 54, 3, '#3a1408'); Pk(g, x - 8, y - 6, 9, 4, '#140a08'); Pk(g, x, y - 2, 10, 4, '#140a08'); Pk(g, x - 12, y + 3, 12, 4, '#140a08'); }
+    else { const h = w < .1 ? w / .1 : w > .5 ? Math.max(0, 1 - (w - .5) / .25) : 1; g.globalAlpha = 1; g.save(); g.beginPath(); g.rect(x - 60, y - 140, 130, 156); g.clip(); cubeMc(g, x, y + 14 + (1 - h) * 74, 52, sorte, i); g.restore(); }
+  }
+  g.restore();
+};
+// LA TOURELLE NIVEAU 3 : le viseur rouge, puis la rafale (dir : le sens du tir)
+DESSINS_PROPS.tourelle3 = (g, p, t, x, y, dir, t0, delai, dur) => {
+  const u = t - t0, fin = delai + dur; if (u < 0 || u > fin) return; const v = Math.min(1, u / delai), L_ = dir > 0 ? 960 - x : x, X = (d, w) => dir > 0 ? x + d : x - d - w, cl = v < 1 && v > .6 && Math.sin(t * 34) > 0;
+  g.save();
+  if (v < 1) { g.globalAlpha = .18 + .16 * v; Pk(g, X(0, L_), y - 30, L_, 60, cl ? '#ffffff' : '#dc3c34'); g.globalAlpha = .85; Pk(g, X(0, L_), y - 32, L_, 3, '#4a0a16'); Pk(g, X(0, L_), y + 29, L_, 3, '#4a0a16'); g.globalAlpha = .9; Pk(g, X(0, L_), y - 1, L_, 3, '#ff5a46');
+    for (let d = 60; d < L_; d += 150) { const q = 20 - 8 * v; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { Pk(g, X(d, 0) + a * q - 5, y + b * q * .8 - 2, 10, 4, '#ffd83a'); Pk(g, X(d, 0) + a * (q + 3) - 2, y + b * q * .8 - 5, 4, 10, '#ffd83a'); } } }
+  else { const w = u - delai; g.globalAlpha = .3; Pk(g, X(0, L_), y - 30, L_, 60, '#ff9a24'); g.globalAlpha = 1;
+    for (let i = 0; i < 9; i++) { const d = ((w * 1900 + i * 131) % (L_ + 60)); Pk(g, X(d - 46, 60), y - 62 + (i % 3) * 9, 60, 9, '#d03e0c'); Pk(g, X(d - 26, 40), y - 60 + (i % 3) * 9, 40, 5, '#ffea82'); Pk(g, X(d + 8, 16), y - 62 + (i % 3) * 9, 16, 9, '#262e40'); Pk(g, X((i * 173 + Math.floor(t * 20) * 57) % L_, 10), y + 6 + (i % 4) * 5, 10, 8, i % 2 ? '#ffc63e' : '#5c5e66'); } }
+  g.restore();
+};
+// LES ROQUETTES : elles retombent du plafond, la pointe en bas
+DESSINS_PROPS.roquetteSol = (g, p, t, x, y, t0, delai) => {
+  const u = t - t0, v = u / delai; if (u < 0 || v > 1) return; const h = Math.pow(1 - v, 1.4) * 620, yy = y - h; if (v < .25) return;
+  Pk(g, x - 9, yy - 58, 18, 40, '#0c0814'); Pk(g, x - 7, yy - 56, 14, 36, '#dc3c34'); Pk(g, x - 7, yy - 56, 5, 36, '#ffa088'); Pk(g, x - 7, yy - 40, 14, 7, '#fac83a'); Pk(g, x - 6, yy - 20, 12, 8, '#b4bece'); Pk(g, x - 3, yy - 12, 6, 7, '#f0f6fe');
+  for (const k of [-1, 1]) Pk(g, x + k * 11 - 4, yy - 60, 8, 14, '#3e485e'); const f = Math.floor(t * 20) % 3; Pk(g, x - 6, yy - 74 - f * 5, 12, 18 + f * 5, '#f46a14'); Pk(g, x - 3, yy - 68 - f * 3, 6, 12 + f * 3, '#ffea82');
+};
+// LES BLOCS « ? » : on passe dessous, on tape. etat 0 fermé, 1 ouvert, 2 il tombe (marteau) ; quoi 0 étoile, 1 champignon, 2 piège
+DESSINS_PROPS.blocQuest = (g, p, t, x, y, t0, dur, etat, quoi, t1) => {
+  const u = t - t0; if (u < 0) return; const w = t - t1, reste = 1 - u / dur, arr = Math.max(0, 1 - u / .4); g.save();
+  if (!etat) { const k = .5 + .5 * Math.sin(t * 8), urg = reste < .35 && Math.sin(t * 30) > 0; g.globalAlpha = .28 + .16 * k; ovaleP(g, x, y, 46, 21, urg ? '#ff5a3a' : '#ffd83a'); g.globalAlpha = .9; for (let i = 0; i < 4; i++) { const h = (t * 60 + i * 14) % 56; Pk(g, x - 9 + (i % 2) * 14, y - 12 - h, 5, 9, '#ffe47c'); } }
+  if (etat < 2 || w < .28) { const saut = etat === 1 ? Math.sin(Math.min(1, w / .2) * Math.PI) * 26 : 0, ch = etat === 2 ? Math.min(1, w / .28) : 0, base = y - 128 - arr * arr * 340 + Math.sin(t * 3 + x) * 4 - saut; g.globalAlpha = etat === 1 && w > 1 ? Math.max(0, 1 - (w - 1) / .4) : 1; cubeMc(g, x + (etat || reste > .3 ? 0 : Math.sin(t * 60) * 3), base + (y - base) * ch * ch, 54, etat === 1 ? 'mort' : 'quest', 2); }
+  if (etat === 1 && w < 1.3) { const h = Math.min(1, w / .3) * 64, yy = y - 192 - h; g.globalAlpha = w > 1 ? Math.max(0, 1 - (w - 1) / .3) : 1;
+    if (quoi === 0) { const L_ = ['....##....', '....##....', '...####...', '##########', '.########.', '..######..', '..######..', '.###..###.', '.##....##.']; for (const [o, c] of [[2, '#54301c'], [0, Math.floor(t * 14) % 2 ? '#ffe47c' : '#fac83a']]) L_.forEach((l, j) => [...l].forEach((v, i) => { if (v === '#') Pk(g, x - 25 + i * 5 - o, yy + j * 5 - o, 5 + o * 2, 5 + o * 2, c); })); Pk(g, x - 6, yy + 19, 3, 9, '#0c0814'); Pk(g, x + 3, yy + 19, 3, 9, '#0c0814'); }
+    else if (quoi === 1) { Pk(g, x - 23, yy + 4, 46, 26, '#0c0814'); Pk(g, x - 21, yy + 8, 42, 20, '#dc3c34'); Pk(g, x - 14, yy + 2, 28, 8, '#dc3c34'); Pk(g, x - 8, yy + 8, 16, 14, '#ffffff'); Pk(g, x - 21, yy + 14, 7, 10, '#ffffff'); Pk(g, x + 14, yy + 14, 7, 10, '#ffffff'); Pk(g, x - 13, yy + 26, 26, 18, '#0c0814'); Pk(g, x - 11, yy + 26, 22, 16, '#fff0cc'); Pk(g, x - 6, yy + 30, 3, 7, '#0c0814'); Pk(g, x + 3, yy + 30, 3, 7, '#0c0814'); }
+    else { Pk(g, x - 20, yy, 40, 34, '#0c0814'); Pk(g, x - 17, yy + 3, 34, 28, '#f46a14'); Pk(g, x - 10, yy + 8, 20, 16, '#ffea82'); Pk(g, x - 12, yy + 12, 7, 7, '#0c0814'); Pk(g, x + 5, yy + 12, 7, 7, '#0c0814'); }
+  }
+  g.restore();
+};
+// LE CŒUR EN FUSION : une flaque de lave, annoncée, puis brûlante
+DESSINS_PROPS.laveSol = (g, p, t, x, y, r, t0, delai, dur) => {
+  const u = t - t0, w = u - delai; if (u < 0 || w > dur) return; g.save();
+  if (w < 0) { const v = u / delai; g.globalAlpha = .22 + .2 * v; ovaleP(g, x, y, r, r * .45, v > .6 && Math.sin(t * 34) > 0 ? '#ffffff' : '#d03e0c'); g.globalAlpha = 1; const h = Math.pow(1 - v, 1.2) * 420; Pk(g, x - 11, y - h - 24, 22, 22, '#8c1c08'); Pk(g, x - 8, y - h - 21, 16, 16, '#ff9a24'); Pk(g, x - 4, y - h - 18, 8, 8, '#ffea82'); Pk(g, x - 5, y - h - 44, 10, 18, '#f46a14'); }
+  else { const k = Math.min(1, w / .15, (dur - w) / .4); for (const [q, c] of [[1, '#4a0a06'], [.93, '#d03e0c'], [.78, '#f46a14'], [.55, '#ff9a24'], [.3, '#ffc63e']]) ovaleP(g, x + (1 - q) * Math.sin(t * 2 + x) * 14, y, r * q * k, r * .45 * q * k, c);
+    for (let i = 0; i < 6; i++) { const a = i * 1.9 + x, d = r * .7 * k * ((i * .37) % 1), b = (t * 1.3 + i * .31) % 1; Pk(g, x + Math.cos(a) * d - 4, y + Math.sin(a) * d * .45 - 3 - b * 16, 8 - b * 5, 8 - b * 5, b > .5 ? '#ffc63e' : '#ffea82'); if (i < 3) Pk(g, x + Math.cos(a + 2) * r * .6 * k - 8, y + Math.sin(a + 2) * r * .25 * k - 3, 16, 7, '#262e40'); } }
+  g.restore();
+};
+
+// À mi-vie : trois coups de marteau, et l'atelier s'assemble autour de lui, niveau par niveau. Vrai
+// combat, vie à lui. Battu, les blocs tombent, il redevient lui-même et la suite (la trappe) ne change pas.
+async function chefOeuvre($, e, lu) {
+  const [XG, YH, XD, YB] = [190, 392, 770, 500], borne = (v, a, c) => Math.max(a, Math.min(c, v)), plein = [], avant = { taille: e.taille, rayon: e.rayon, haut: e.haut }, T = () => +M.temps.toFixed(2);
+  const garder = p => { plein.push(p); return p; }, oter = p => { retirer(p); const i = plein.indexOf(p); if (i >= 0) plein.splice(i, 1); };
+  e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.invuln = true; e.invisible = false; e.stun = 0; M.salle.murs = [];
+  for (const o of [...M.props]) if (o.net && o.net[0] === 'murBlocs') retirer(o);
+  const tour = M.ennemis.filter(t => !t.mort && !t.boss).map(t => [t.x, t.y]);
+  nettoyer(); figer(lu); barreBoss(null); cine(true); e.x = 520; e.y = 440; e.face = -1;
+  for (const [x, y] of tour) { eclat(x, y - 30, '#d8263a', 12, 260); onde(x, y, '#d8263a', 60, .3); }
+  marcher(lu, 150, 470, 320).then(() => { lu.face = 1; }); if (M.joueur && !M.joueur.mort) marcher(M.joueur, 235, 500, 340).then(() => { M.joueur.face = 1; });
+  for (let i = 0; i < 40 && !hdPerso('torb_ultime'); i++) await $(attendre(100));
+  cadrePerso(e, 1.4, .8);
+  await $(parler([
+    D('torb', 'Vous cassez. Je répare. Vous cassez. Je répare. (il regarde son atelier, puis son marteau) …Et si je construisais UN SEUL truc ? Un gros.', { fx: 'choc' }),
+    D('luminae', 'Il compte ses blocs… Pourquoi il compte ses blocs ?'),
+  ]));
+  cadre(480, 300, 1, 5); const as = garder(propDessine('assemblage', [e.x, e.y + 48, T(), 2.55], { x: e.x, y: e.y + 60, brut: true }));
+  // trois coups de marteau : la tourelle monte d'un niveau à chaque fois
+  for (let i = 0; i < 3; i++) {
+    e.throwPoseT = .3; M.secousse = 10 + i * 6; son('bell'); son('bigbounce'); onde(e.x, e.y + 20, ['#7a7c80', '#5adcd0', '#ffc63e'][i], 120 + i * 60, .4); eclat(e.x - 40, e.y + 20, '#ffd83a', 14, 300);
+    texteFlottant(e.x, e.y - 130 - i * 8, ['NIVEAU 1', 'NIVEAU 2', 'NIVEAU MAX !'][i], ['#e4e6dc', '#5adcd0', '#ffc63e'][i], 24 + i * 6, { pop: 1.7 }); await $(attendre(820));
+  }
+  if (hdPerso('torb_ultime')) { e.ck = 'torb_ultime'; e.hd = null; e.taille = .53; } else e.taille = 2.4;
+  e.rayon = 53; e.haut = 131; e.nom = 'LE CHEF-D\'ŒUVRE'; e.x = 600; e.y = 440; oter(as); M.flash = 1; M.flashCouleur = '#ffc63e'; M.secousse = 26; son('sixpaths');
+  const nj = M.joueurs.length, mini = 14 + nj; let tc = 0;
+  e.vie = e.vieMax = vieBoss(1500); e.plancher = e.vieMax;
+  for (let i = 0; i < 3; i++) onde(e.x, e.y - 30, ['#5adcd0', '#ffc63e', '#d8263a'][i], 200 + i * 90, .6 + i * .15);
+  e.charging = true; e.charge = 1; await $(attendre(750)); e.charging = false; e.throwPoseT = .28; son('roar'); await $(attendre(110)); M.secousse = 24; eclat(e.x - 120, e.y + 40, '#ffd83a', 26, 380);
+  await $(impact('LE CHEF-D\'ŒUVRE', '#ffc63e'));
+  await $(parler([D('torb', 'Tourelle niveau trois. Armure en diamant. Marteau en or massif. (il tape sur son ventre, l\'étoile sonne) Ça, c\'est du BOULOT.')]));
+  cadre(null); cine(false); lacher(lu); M.boss = e; e.invuln = false; e.phase = 1; e.cd = 1; e.der = '';
+  objectif('Démolis le Chef-d\'œuvre !'); toast('Ses blocs « ? » : passe DESSOUS avant qu\'il les écrase ! Après son GRAND COUP, le marteau est coincé : frappe !', '#ffc63e');
+  let act = null, dur = false, nM = 0, nB = 1; const sac = [], flaques = [], fentes = [], blocs = [];
+  const poses = () => { e.charging = false; e.forceFr = null; }, vise = i => { const v = vivants(); return v.length ? v[i % v.length] : null; };
+  const flaque = (x, y, r, d, dt_) => { x = Math.round(borne(x, 80, 880)); y = Math.round(borne(y, 335, 578)); const p = garder(propDessine('laveSol', [x, y, r, T(), d, dt_], { x: 480, y: 0, brut: true, sol: true })); flaques.push({ p, x, y, r, a: M.temps + d, b: M.temps + d + dt_ - .25, boum: 0 }); };
+  const fente = (x0, y0, tx, ty, d, sorte) => {
+    const n0 = Math.hypot(tx - x0, ty - y0) || 1, ux = (tx - x0) / n0, uy = (ty - y0) / n0 * .8, n = 15; let k = 0;
+    while (k < n) { const x = x0 + ux * k * PAS_CUBE, y = y0 + uy * k * PAS_CUBE; if (x < 10 || x > 950 || y < 316 || y > 600) break; k++; } if (!k) return;
+    const x1 = x0 + ux * k * PAS_CUBE, y1 = y0 + uy * k * PAS_CUBE;
+    const p = garder(propDessine('fissure', [Math.round(x0), Math.round(y0), +ux.toFixed(3), +uy.toFixed(3), k, T(), d, sorte], { x: (x0 + x1) / 2, y: Math.max(y0, y1) - 48, brut: true, sol: true }));
+    fentes.push({ p, x0, y0, ux, uy, n: k, t: M.temps + d, i: 0, vus: new Set() });
+  };
+  const sol = () => {   // ce qui vit par terre : la lave, les cubes qui jaillissent, les blocs « ? »
+    const m = M.temps;
+    for (const f of [...flaques]) {
+      if (m > f.b + .3) { oter(f.p); flaques.splice(flaques.indexOf(f), 1); continue; }
+      if (m < f.a || m > f.b) continue; if (!f.boum) { f.boum = 1; sonAttaque('acide', 1); eclat(f.x, f.y - 20, '#ff9a24', 6, 180); }
+      for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - f.x, (pied(j) - f.y) / .45) < f.r - 4 && (j.laveT || 0) < m) { j.laveT = m + .7; blesserJoueur(7, { x: f.x, y: f.y - 48 }, j); }
+    }
+    for (const f of [...fentes]) {
+      while (f.i < f.n && m >= f.t + f.i * VIT_CUBE) { const x = f.x0 + f.ux * f.i * PAS_CUBE, y = f.y0 + f.uy * f.i * PAS_CUBE; if (f.i % 3 === 0) { eclat(x, y - 20, '#9a9c9a', 5, 220); sonAttaque('piston', 1); } for (const j of M.joueurs) if (!j.mort && !f.vus.has(j) && Math.abs(j.x - x) < 36 && Math.abs(pied(j) - y) < 27) { f.vus.add(j); blesserJoueur(15, { x: x, y: y - 48 }, j); } f.i++; }
+      if (m > f.t + f.n * VIT_CUBE + .8) { oter(f.p); fentes.splice(fentes.indexOf(f), 1); }
+    }
+    for (const b of [...blocs]) {
+      if (b.etat) { if (m > b.t1 + 1.5) { oter(b.p); blocs.splice(blocs.indexOf(b), 1); } continue; }
+      const ouvrir = s => { b.etat = s; b.t1 = T(); b.p.net[5] = s; b.p.net[7] = b.t1; };
+      const q = m > b.t0 + .5 && vivants().find(j => Math.hypot(j.x - b.x, (pied(j) - b.y) / .45) < 44);
+      if (q) {
+        ouvrir(1); son('bigbounce'); eclat(b.x, b.y - 150, '#ffd83a', 12, 260);
+        if (b.quoi === 0) { e.stun = Math.max(e.stun || 0, 1.7); act = null; poses(); M.secousse = 14; son('coGain'); texteFlottant(b.x, b.y - 230, 'ÉTOILE ! IL EST SONNÉ !', '#ffe47c', 22, { pop: 1.6 }); onde(e.x, e.y - 40, '#ffe47c', 180, .4); }
+        else if (b.quoi === 1) { for (const j of vivants()) j.vie = Math.min(j.vieMax, j.vie + j.vieMax * (j === q ? .25 : .1)); son('coGain'); texteFlottant(b.x, b.y - 230, 'CHAMPIGNON ! + VIE', '#5df08a', 20, { pop: 1.6 }); }
+        else { son('stun'); texteFlottant(b.x, b.y - 230, 'PIÈGE ! COURS !', '#ff6a3a', 22, { pop: 1.6 }); danger($, b.x, b.y, 78, 1, 13, '#ff6a1a', 'BOUM !'); }
+      } else if (m > b.t0 + b.dur) { ouvrir(2); setTimeout(() => { if (e.phase === 9) return; for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - b.x, (pied(j) - b.y) / .45) < 70) blesserJoueur(12, { x: b.x, y: b.y - 48 }, j); M.secousse = 10; son('bigbounce'); eclat(b.x, b.y - 20, '#e6a820', 16, 320); onde(b.x, b.y - 48, '#ffd83a', 80, .3); }, 280); }
+    }
+  };
+  e.ia = (e, dt) => {
+    if (e.mort) return;
+    e.dep = { x: 0, y: 0 }; e.x = borne(e.x, XG, XD); e.y = borne(e.y, YH, YB); e.z = 0; e.dashT = Math.max(0, (e.dashT || 0) - dt * .55);
+    if (!M.controle) return;
+    tc += dt; e.plancher = e.vieMax * Math.max(dur ? .03 : .45, 1 - tc / mini); sol();
+    if (!dur && !act && !(e.stun > 0) && e.vie <= e.vieMax * .46) {
+      dur = true; e.throwPoseT = .28; e.cd = 1.4; M.flash = .7; M.flashCouleur = '#ff6a1a'; M.secousse = 20; son('roar'); onde(e.x, e.y - 20, '#ff9a24', 300, .7);
+      for (let i = 0; i < 3 + Math.min(3, nj >> 1); i++) { const a = i * 2.1; flaque(e.x + Math.cos(a) * 230, 460 + Math.sin(a) * 90, 56, 1.3, 3); } toast('TORBJARIO : « CŒUR EN FUSION ! ÇA CHAUFFE ! »', '#ff9a24');
+    }
+    if (act) {
+      act.t += dt;
+      if (act.k === 'marteau') {
+        if (act.t < act.d) { e.charging = true; e.charge = borne(act.t / (act.d * .6), 0, 1); e.forceFr = 'throw'; return; }
+        if (!act.fait) { act.fait = 1; e.charging = false; e.throwPoseT = .28; M.secousse = 26; son('sixpaths'); son('bigbounce'); onde(act.x, act.y - 48, '#ffd83a', 150, .35); eclat(act.x, act.y - 30, '#ffd83a', 24, 380); }
+        // le marteau reste planté : c'est le moment de frapper
+        e.forceFr = 'throw'; e.throwPoseT = Math.max(e.throwPoseT || 0, .19);
+        if (act.t >= act.d + .3 && !act.coince) { act.coince = 1; texteFlottant(e.x, e.y - 190, 'COINCÉ !', '#ffffff', 22, { pop: 1.5 }); }
+        if (act.t >= act.d + (dur ? 1.8 : 2)) { poses(); e.throwPoseT = 0; act = null; }
+      } else if (act.k === 'blocs') {
+        e.charging = act.t < .5; e.charge = borne(act.t / .4, 0, 1); e.forceFr = 'throw'; if (act.t >= .5 && !act.fait) { act.fait = 1; e.throwPoseT = .28; son('superthrow'); M.secousse = 12; }
+        if (act.t >= 1) { poses(); act = null; }
+      } else if (act.k === 'canons') {
+        if (act.t < act.d) { e.charging = false; e.forceFr = null; return; }
+        if (!act.fait) { act.fait = 1; act.vus = new Set(); son('superthrow'); }
+        act.r = (act.r || 0) - dt; if (act.r <= 0) { act.r = .16; e.dashT = .17; e.dashDir = { x: e.face, y: 0 }; M.secousse = Math.max(M.secousse, 7); son('bigbounce'); for (const y of [-92, -22]) eclat(e.x + e.face * 115, e.y + y * .7, '#ffc63e', 4, 240); }
+        e.forceFr = 'dash';
+        for (const j of M.joueurs) if (!j.mort && !act.vus.has(j) && (j.x - act.x) * act.dir > 0 && act.y.some(y => Math.abs(pied(j) - y) < 34)) { act.vus.add(j); blesserJoueur(15, { x: j.x - act.dir * 30, y: j.y }, j); }
+        if (act.t >= act.d + act.du) { poses(); act = null; }
+      } else {   // roquettes, lave : il se cabre, puis tout part
+        e.charging = act.t < .5; e.charge = borne(act.t / .45, 0, 1); e.forceFr = act.t < .5 ? 'throw' : null;
+        if (act.t >= .5 && act.n < act.max && act.t >= .5 + act.n * act.pas) {
+          if (!act.n) { e.throwPoseT = .28; son('superthrow'); M.secousse = 10; } const q = vise(act.n), i = act.n++; if (!q) return;
+          const x = i % 3 === 2 ? 100 + Math.random() * 760 : q.x + (i % 3) * 60 * (Math.random() - .5), y = i % 3 === 2 ? 345 + Math.random() * 220 : pied(q);
+          if (act.k === 'lave') flaque(x, y, dur ? 66 : 58, 1.1, dur ? 4 : 3.2);
+          else { const X = Math.round(borne(x, 70, 890)), Y_ = Math.round(borne(y, 330, 582)), d = dur ? 1.15 : 1.35; eclat(e.x + e.face * 54, e.y - 119, '#ffc63e', 5, 220); danger($, X, Y_, 60, d, 12, '#ff6a1a', 'BOUM !'); const p = garder(propDessine('roquetteSol', [X, Y_, T(), d], { x: X, y: Y_ - 47, brut: true })); setTimeout(() => oter(p), d * 1000 + 60); }
+        }
+        if (act.n >= act.max && act.t >= act.fin) { poses(); act = null; }
+      }
+      return;
+    }
+    if (e.stun > 0) return;
+    const q = cibleProche(e); if (!q) return;
+    e.face = q.x >= e.x ? 1 : -1;
+    const tx = borne(q.x - e.face * 250, XG, XD), ty = borne(q.y - 24, YH, YB), n = Math.hypot(tx - e.x, ty - e.y);
+    if (n > 24) e.dep = { x: (tx - e.x) / n * 85, y: (ty - e.y) / n * 55 };
+    e.cd -= dt * (1 + .07 * Math.max(0, nj - 1));
+    if (e.cd > 0) return;
+    if (!sac.length) sac.push(...['canons', 'roquettes', 'lave'].sort(() => Math.random() - .5));   // chacun son tour : on voit tout
+    const k = nM <= 0 ? 'marteau' : nB <= 0 && !blocs.length ? 'blocs' : sac.pop();
+    nM = k === 'marteau' ? 4 : nM - 1; nB = k === 'blocs' ? 4 : nB - 1; e.der = k; e.cd = dur ? .7 : 1.1;
+    if (k === 'marteau') {
+      const d = dur ? 1.1 : 1.35, x = e.x + e.face * 93, y = pied(e) + 6, n_ = dur ? 3 : nj > 3 ? 2 : 1, a0 = Math.atan2(pied(q) - y, q.x - x); act = { k, t: 0, d, x, y };
+      const a = Math.cos(a0) * e.face > .2 ? a0 : e.face > 0 ? 0 : Math.PI; for (let i = 0; i < n_; i++) { const b = a + (i - (n_ - 1) / 2) * .5; fente(x, y, x + Math.cos(b) * 400, y + Math.sin(b) * 400, d, ['pierre', 'diam', 'terre'][i]); }
+      son('charge'); texteFlottant(e.x, e.y - 180, 'GRAND COUP !', '#ffd83a', 26, { pop: 1.8 });
+    } else if (k === 'blocs') {
+      act = { k, t: 0 }; const L_ = [0, 1, 2].sort(() => Math.random() - .5), nb = nj > 4 ? 4 : 3, larg = 760 / nb; if (nb === 4) L_.push(1);
+      for (let i = 0; i < nb; i++) { const x = Math.round(100 + larg * (i + .5) + (Math.random() - .5) * larg * .4), y = Math.round(360 + Math.random() * 190), t0 = T(), du = dur ? 4.6 : 5.4; blocs.push({ x, y, t0, dur: du, quoi: L_[i], etat: 0, t1: 0, p: garder(propDessine('blocQuest', [x, y, t0, du, 0, L_[i], 0], { x, y: y - 46, brut: true })) }); }
+      son('bell'); texteFlottant(e.x, e.y - 180, 'SURPRISE DU CHEF !', '#ffe47c', 24, { pop: 1.6 });
+    } else if (k === 'canons') {
+      const dir = e.face, d = dur ? 1 : 1.25, du = .8, ys = [Math.round(borne(pied(q), 340, 575))]; const v = vivants().filter(j => j !== q && Math.abs(pied(j) - ys[0]) > 70); if (dur || nj > 1) ys.push(Math.round(v.length ? borne(pied(v[0]), 340, 575) : ys[0] > 455 ? ys[0] - 90 : ys[0] + 90));
+      const x = Math.round(e.x + dir * 69); act = { k, t: 0, d, du, dir, x, y: ys }; for (const y of ys) { const p = garder(propDessine('tourelle3', [x, y, dir, T(), d, du], { x: 480, y: 0, brut: true, sol: true, zone: dir > 0 ? [x, y - 32, 960, y + 32] : [0, y - 32, x, y + 32] })); setTimeout(() => oter(p), (d + du) * 1000 + 80); }
+      sonAttaque('laser', 0); texteFlottant(e.x, e.y - 180, 'TOURELLE NIVEAU 3 !', '#ff7860', 22);
+    }
+    else if (k === 'roquettes') { act = { k, t: 0, n: 0, max: Math.min(11, (dur ? 6 : 4) + nj), pas: .15, fin: 1.7 }; son('charge'); texteFlottant(e.x, e.y - 180, 'ROQUETTES !', '#ffc63e', 22); }
+    else { act = { k, t: 0, n: 0, max: Math.min(8, (dur ? 4 : 3) + (nj >> 1)), pas: .18, fin: 1.6 }; son('charge'); texteFlottant(e.x, e.y - 180, 'LAVE FRAÎCHE !', '#ff9a24', 22); }
+  };
+  await $(quand(() => { barreBoss('LE CHEF-D\'ŒUVRE', Math.max(0, e.vie / e.vieMax)); return e.vie <= e.vieMax * .03; }));
+  e.phase = 9; e.invuln = true; e.ia = () => { }; e.dep = { x: 0, y: 0 }; poses(); e.throwPoseT = 0; e.dashT = 0; flaques.length = fentes.length = blocs.length = 0; for (const p of [...plein]) oter(p);
+  e.x = borne(e.x, XG, XD); calmer(); figer(lu); cine(true); barreBoss(null); cadre(480, 300, 1, 5); e.stun = 60; ralenti(.35, 900); M.secousse = 24; son('sixpaths'); eclat(e.x, e.y - 60, '#ffd83a', 50, 460);
+  await $(attendre(700));
+  // bloc par bloc, tout se démonte
+  for (let i = 0; i < 6; i++) { M.secousse = 8 + i * 2; son(i % 2 ? 'wall' : 'bigbounce'); onde(e.x + (i % 3 - 1) * 60, e.y - 40 - (i % 2) * 70, i % 2 ? '#5adcd0' : '#ffd83a', 80, .3); eclat(e.x + (i % 3 - 1) * 60, e.y - 60 - (i % 2) * 70, ['#5adcd0', '#e6a820', '#7a7c80'][i % 3], 18, 380); await $(attendre(150)); }
+  M.flash = 1; M.flashCouleur = '#ffd83a'; Object.assign(e, dessin('torbjario_felisteve')); e.hd = e.hd || null; e.taille = avant.taille; e.rayon = avant.rayon; e.haut = avant.haut; e.stun = 0; e.nom = 'TORBJARIO FÉLISTEVE';
+}
+
 // ---- SALLE 6 : L'ATELIER — TORBJARIO FÉLISTEVE ------------------------------------------------------
 async function atelier($) {
+  prechargerPerso('torb_ultime');   // sa forme géante, un gros dessin chargé à part
   const S = SALLES.atelier;
   const { lu, e } = await arriver($, S, 'torbjario_felisteve', 'TORBJARIO FÉLISTEVE', 950, [
     N('Un atelier-forge. Des blocs cubiques empilés partout, des étincelles, une enclume qui chante. Derrière, un petit bonhomme trapu, une barbe rousse tressée jusqu\'aux genoux, une casquette rouge. Il martèle sans lever la tête.'),
@@ -778,7 +987,7 @@ async function atelier($) {
     tourelles.push(t); onde(x, y, '#d8263a', 60, .4); texteFlottant(x, y - 70, 'TOURELLE !', '#d8263a', 14);
     return t;
   };
-  e.cd = 1.2; e.sautT = 0;
+  e.cd = 1.2; e.sautT = 0; let geant = false;
   e.ia = (e, dt) => {
     if (!M.controle || e.stun > 0) return;
     if (e.sautT > 0) { e.sautT -= dt; e.dep = { x: 0, y: 0 }; return; }
@@ -801,9 +1010,10 @@ async function atelier($) {
       const y0 = pied(q) - 20, x0 = Math.max(M.salle.bornes[0], q.x - 120), x1 = Math.min(M.salle.bornes[2], q.x + 120);
       bande($, x0, y0, x1, y0 + 40, 1, 10, '#8a6a3a', 'BLOCS !');
       $(attendre(1000)).then(() => {
+        if (geant) return;
         const mur = [x0, y0 - 48, x1, y0 - 8];
         M.salle.murs = [...(M.salle.murs || []), mur];
-        const pr = ajouterProp({ x: (x0 + x1) / 2, y: y0 - 8, brut: true, dessiner(g) { for (let x = x0; x < x1; x += 40) { g.fillStyle = '#5a3a1a'; g.fillRect(x, y0 - 2, 40, 42); g.fillStyle = '#58a838'; g.fillRect(x, y0 - 2, 40, 10); g.fillStyle = '#3a2410'; g.fillRect(x + 6, y0 + 16, 6, 6); g.fillRect(x + 24, y0 + 26, 6, 6); } } });
+        const pr = propDessine('murBlocs', [Math.round(x0), Math.round(x1), Math.round(y0), +M.temps.toFixed(2)], { x: (x0 + x1) / 2, y: y0 - 8, brut: true });
         $(attendre(5000)).then(() => { retirer(pr); M.salle.murs = (M.salle.murs || []).filter(m => m !== mur); }).catch(() => { });
       }).catch(() => { });
     } else {
@@ -812,13 +1022,14 @@ async function atelier($) {
       e.sautT = 1.2; e.invisible = true; texteFlottant(e.x, e.y - 90, 'HOP !', '#d8263a', 20); son('dash');
       danger($, q.x, pied(q), 70, 1.1, 16, '#d8263a', 'BAM !');
       const cx = q.x, cy = q.y;
-      $(attendre(1100)).then(() => { e.x = cx; e.y = cy; e.invisible = false; M.secousse = 12; }).catch(() => { });
+      $(attendre(1100)).then(() => { if (geant) return; e.x = cx; e.y = cy; e.invisible = false; M.secousse = 12; }).catch(() => { });
     }
   };
   poser(260, Y(330)); poser(260, Y(520));
-  e.plancher = e.vieMax * .05;
-  await $(quand(() => { barre(e, 'TORBJARIO FÉLISTEVE', tourelles.some(t => !t.mort) ? 'TOURELLES' : ''); return e.vie <= e.vieMax * .05; }));
-  e.invisible = false;
+  e.plancher = e.vieMax * .48;
+  await $(quand(() => { barre(e, 'TORBJARIO FÉLISTEVE', tourelles.some(t => !t.mort) ? 'TOURELLES' : ''); return e.vie <= e.vieMax * .5; }));
+  geant = true; e.invisible = false;
+  await $(chefOeuvre($, e, lu));
   await $(battu($, e, lu, 'TORBJARIO FÉLISTEVE', [
     N('Le marteau doré roule par terre. Torbjario s\'assoit sur son enclume, la barbe en bataille.'),
     D('torb', 'Pfff. Bon boulot. Vraiment. (il ramasse un bloc cassé, le tourne) Tu sais ce que je construisais, avant ? Des maisons. Des petites. Carrées. Pour les gens.'),
@@ -954,8 +1165,8 @@ async function pneuOmb($, e, lu) {
     D('luminae', 'Il est… parti ? Pour de vrai, cette fois ?'),
     D('usoprat', '(une voix énorme, dans la fumée) TOUS LES PNEUS DU NAVIRE… TOUTE LA POUDRE… ET MOI AU MILIEU !', { fx: 'choc' }),
   ]));
-  if (hdPerso('usoprat_ultime')) { e.ck = 'usoprat_ultime'; e.hd = null; e.taille = .69; } else e.taille = 2.4;
-  e.rayon = 66; e.haut = 170; e.nom = 'LE PNEU-OMB'; e.x = 860; e.y = 440; e.face = -1; e.invisible = false; e.forceFr = 'run1';
+  if (hdPerso('usoprat_ultime')) { e.ck = 'usoprat_ultime'; e.hd = null; e.taille = .53; } else e.taille = 2.4;
+  e.rayon = 53; e.haut = 131; e.nom = 'LE PNEU-OMB'; e.x = 860; e.y = 440; e.face = -1; e.invisible = false; e.forceFr = 'run1';
   // il traverse la salle en roulant, rebondit sur le mur et revient se planter au milieu
   cadre(480, 300, 1, 6); M.flash = .9; M.flashCouleur = '#ff9a24'; son('superthrow'); let sens = -1, tr = 0;
   e.ia = (e, dt) => {
@@ -998,7 +1209,7 @@ async function pneuOmb($, e, lu) {
   const partir = () => {
     act.x = Math.round(act.sens > 0 ? 120 : 840); act.y = Math.round(borne(act.y, YH + 48, YB + 48)); act.L = 720; act.du = act.L / 980; act.vus = new Set(); act.t = 0; act.x0 = e.x; act.y0 = e.y; act.tir = 0; e.face = act.sens;
     const p = garder(propDessine('traceRoue', [act.sens > 0 ? 20 : 940, act.y, act.sens, T(), act.d, +act.du.toFixed(2)], { x: 480, y: 0, brut: true, sol: true, zone: [0, act.y - 48, 960, act.y + 48] })); setTimeout(() => oter(p), (act.d + act.du + .5) * 1000);
-    sonAttaque('charge', 0); texteFlottant(e.x, e.y - 230, act.n ? 'JE REVIENS !' : 'PNEU-BOUM !', '#ffc63e', 24, { pop: 1.6 });
+    sonAttaque('charge', 0); texteFlottant(e.x, e.y - 180, act.n ? 'JE REVIENS !' : 'PNEU-BOUM !', '#ffc63e', 24, { pop: 1.6 });
   };
   e.ia = (e, dt) => {
     if (e.mort) return;
@@ -1020,14 +1231,14 @@ async function pneuOmb($, e, lu) {
         if (w >= 1) {
           M.secousse = 20; son('bigbounce'); onde(e.x + act.sens * 60, e.y, '#ffc63e', 130, .35); eclat(e.x + act.sens * 60, e.y - 30, '#665957', 14, 320); act.n++;
           if (act.n < act.max) { const q = vise(act.n + Math.floor(Math.random() * 5)); act.sens *= -1; act.d = dur ? .8 : .95; act.y = q ? pied(q) : act.y; partir(); return; }
-          poses(); act = null; e.stun = Math.max(e.stun || 0, dur ? 1.7 : 1.9); texteFlottant(e.x, e.y - 210, 'À PLAT ! PFFFT…', '#ffffff', 22); son('stun');
+          poses(); act = null; e.stun = Math.max(e.stun || 0, dur ? 1.7 : 1.9); texteFlottant(e.x, e.y - 185, 'À PLAT ! PFFFT…', '#ffffff', 22); son('stun');
         }
       } else if (act.k === 'mensonge') {
         e.charging = act.t < act.d; e.charge = 1; e.forceFr = act.t < act.d ? 'throw' : null;
         if (act.t >= act.d && !act.fait) {
           act.fait = 1; e.throwPoseT = .3; M.secousse = 26; M.flash = .5; M.flashCouleur = '#ffc63e'; son('sixpaths'); sonAttaque('meche', 1); let nb = 0;
           for (const j of M.joueurs) if (!j.mort && Math.min(2, Math.floor(j.x / 320)) !== act.faux) { nb++; blesserJoueur(15, { x: j.x, y: j.y - 10 }, j); }
-          if (!nb) { e.stun = Math.max(e.stun || 0, 1.5); texteFlottant(e.x, e.y - 220, 'DÉMASQUÉ !', '#7affb0', 24, { pop: 1.6 }); }
+          if (!nb) { e.stun = Math.max(e.stun || 0, 1.5); texteFlottant(e.x, e.y - 185, 'DÉMASQUÉ !', '#7affb0', 24, { pop: 1.6 }); }
         }
         if (act.t >= act.d + .5) { poses(); act = null; }
       } else {   // croix, bob-ombs, boulets : il arme, puis il lance
@@ -1060,11 +1271,11 @@ async function pneuOmb($, e, lu) {
     else if (k === 'mensonge') {
       const d = dur ? 2 : 2.4, faux = (Math.floor(e.x / 320) + 1 + Math.floor(Math.random() * 2)) % 3; act = { k, t: 0, d, faux };   // jamais derrière lui : on doit voir la mèche éteinte
       for (const [nom, o] of [['mensonge', { x: 480, y: 0, brut: true, sol: true }], ['mensongeBombes', { x: 480, y: 620, brut: true }]]) { const p = garder(propDessine(nom, [T(), d, faux], o)); setTimeout(() => oter(p), (d + .9) * 1000); }
-      son('charge'); sonAttaque('meche', 0); texteFlottant(e.x, e.y - 230, 'HUIT MILLE BOMBES !', '#ffc63e', 26, { pop: 1.8 });
+      son('charge'); sonAttaque('meche', 0); texteFlottant(e.x, e.y - 180, 'HUIT MILLE BOMBES !', '#ffc63e', 26, { pop: 1.8 });
     }
-    else if (k === 'croix') { act = { k, t: 0, n: 0, max: (dur ? 3 : 2) + (nj > 4 ? 1 : 0), pas: .3, fin: 1.7 }; son('charge'); texteFlottant(e.x, e.y - 230, 'EN CROIX !', '#f474b2', 22); }
-    else if (k === 'bobombs') { act = { k, t: 0, n: 0, max: 1, nb: Math.min(8, (dur ? 3 : 2) + nj), fin: 1.4 }; son('charge'); texteFlottant(e.x, e.y - 230, 'À L\'ATTAQUE, MES HOMMES !', '#ffc63e', 20); }
-    else { act = { k, t: 0, n: 0, max: dur ? 3 : 2, pas: .55, fin: 1.9 }; son('charge'); texteFlottant(e.x, e.y - 230, 'BOULETS POUR TOUS !', '#c8d2de', 20); }
+    else if (k === 'croix') { act = { k, t: 0, n: 0, max: (dur ? 3 : 2) + (nj > 4 ? 1 : 0), pas: .3, fin: 1.7 }; son('charge'); texteFlottant(e.x, e.y - 180, 'EN CROIX !', '#f474b2', 22); }
+    else if (k === 'bobombs') { act = { k, t: 0, n: 0, max: 1, nb: Math.min(8, (dur ? 3 : 2) + nj), fin: 1.4 }; son('charge'); texteFlottant(e.x, e.y - 180, 'À L\'ATTAQUE, MES HOMMES !', '#ffc63e', 20); }
+    else { act = { k, t: 0, n: 0, max: dur ? 3 : 2, pas: .55, fin: 1.9 }; son('charge'); texteFlottant(e.x, e.y - 180, 'BOULETS POUR TOUS !', '#c8d2de', 20); }
   };
   await $(quand(() => { barreBoss('LE PNEU-OMB', Math.max(0, e.vie / e.vieMax)); return e.vie <= e.vieMax * .03; }));
   e.phase = 9; e.invuln = true; e.ia = () => { }; e.dep = { x: 0, y: 0 }; poses(); e.throwPoseT = 0; marcheurs.length = 0; for (const p of [...plein]) oter(p);
@@ -1332,13 +1543,13 @@ DESSINS_PROPS.finalFlash = (g, p, t, x, y, dir, t0, duree) => {
   g.save();
   [['#5a2006', 1.12, 0], ['#de8814', 1.04, 1], ['#ffb02a', .92, 2], ['#ffe682', .74, 3], ['#fffff2', .5, 4]].forEach(([c, m, k]) => {
     for (let d = 0; d < tete; d += 6) {
-      const o = Math.min(1, d / 230), h = (22 + 54 * o * (2 - o)) * m * env * (1 + .1 * bruit(d, k)), yc = y - 190 + 122 * o * o * (3 - 2 * o); Pk(g, dir > 0 ? x + d : x - d - 6, Math.round((yc - h) / 3) * 3, 6, Math.round(h * 2 / 3) * 3, c);
+      const o = Math.min(1, d / 230), h = (22 + 54 * o * (2 - o)) * m * env * (1 + .1 * bruit(d, k)), yc = y - 146 + 78 * o * o * (3 - 2 * o); Pk(g, dir > 0 ? x + d : x - d - 6, Math.round((yc - h) / 3) * 3, 6, Math.round(h * 2 / 3) * 3, c);
     }
   });
   // la boule entre les mains, ses rayons, et les éclairs qui courent le long
   const R = (30 + 5 * Math.sin(t * 40)) * env;
-  for (const [c, m] of [['#de8814', 1.25], ['#ffe682', 1], ['#fffff2', .7]]) for (let yy = -R * m; yy < R * m; yy += 3) { const w = Math.sqrt(R * R * m * m - yy * yy); Pk(g, x - w, y - 190 + yy, w * 2, 3, c); }
-  for (let i = 0; i < 9; i++) { const a = i * .7 + f * .9, l = R * (1.5 + (i * 3 + f) % 4 * .35); for (let q = R * 1.2; q < l + 14; q += 5) Pk(g, x + Math.cos(a) * q - 2, y - 190 + Math.sin(a) * q - 2, 5, 5, '#fff6c0'); }
+  for (const [c, m] of [['#de8814', 1.25], ['#ffe682', 1], ['#fffff2', .7]]) for (let yy = -R * m; yy < R * m; yy += 3) { const w = Math.sqrt(R * R * m * m - yy * yy); Pk(g, x - w, y - 146 + yy, w * 2, 3, c); }
+  for (let i = 0; i < 9; i++) { const a = i * .7 + f * .9, l = R * (1.5 + (i * 3 + f) % 4 * .35); for (let q = R * 1.2; q < l + 14; q += 5) Pk(g, x + Math.cos(a) * q - 2, y - 146 + Math.sin(a) * q - 2, 5, 5, '#fff6c0'); }
   if (env > .5) for (let i = 0; i < 3; i++) { let yy = y - 70 + (i - 1) * 60; for (let d = 216; d < tete - 12; d += 12) { yy += (((d / 12 | 0) * 13 + f * 7 + i * 5) % 7 - 3) * 3; Pk(g, dir > 0 ? x + d : x - d - 12, yy, 13, 3, i % 2 ? '#cc92fa' : '#fffff2'); } }
   g.restore();
 };
@@ -1402,8 +1613,8 @@ async function asura($, e, lu) {
   }
   for (let i = 0; i < 40 && !hdPerso('rylo_ultime'); i++) await $(attendre(100));
   M.flash = 1; M.flashCouleur = '#fff6c0'; M.secousse = 34; son('sixpaths'); eclat(e.x, e.y - 60, '#ffd04c', 50, 520);
-  if (hdPerso('rylo_ultime')) { e.ck = 'rylo_ultime'; e.hd = null; e.taille = .78; } else e.taille = 2.4;
-  e.rayon = 66; e.haut = 165; e.nom = 'RYLO, L\'ASURA DE L\'ÉCLIPSE'; e.x = 540; e.face = -1;
+  if (hdPerso('rylo_ultime')) { e.ck = 'rylo_ultime'; e.hd = null; e.taille = .6; } else e.taille = 2.4;
+  e.rayon = 53; e.haut = 127; e.nom = 'RYLO, L\'ASURA DE L\'ÉCLIPSE'; e.x = 540; e.face = -1;
   const nj = M.joueurs.length, mini = 14 + nj; let tc = 0;
   e.vie = e.vieMax = vieBoss(1600); e.plancher = e.vieMax;
   for (let i = 0; i < 3; i++) onde(e.x, e.y - 30, ['#ffd04c', '#ffffff', '#8a3ad0'][i], 200 + i * 90, .6 + i * .15);
@@ -1423,9 +1634,9 @@ async function asura($, e, lu) {
     }).catch(() => { });
   };
   const flash = () => {
-    const x = Math.round(e.x + e.face * 118), y = Math.round(pied(e)); act.x = x; act.y = y; act.dir = e.face; act.touche = new Map();
+    const x = Math.round(e.x + e.face * 90), y = Math.round(pied(e)); act.x = x; act.y = y; act.dir = e.face; act.touche = new Map();
     const p = garder(propDessine('flashSol', [x, y, e.face, T(), act.d, act.l], { x: 480, y: 0, brut: true, sol: true })); setTimeout(() => oter(p), (act.d + act.l + .3) * 1000);
-    sonAttaque('flash', 0); texteFlottant(e.x, e.y - 230, act.n ? 'ENCORE… FLAAASH !' : 'FINAL… FLAAASH !', '#ffe060', 26, { pop: 1.8 });
+    sonAttaque('flash', 0); texteFlottant(e.x, e.y - 180, act.n ? 'ENCORE… FLAAASH !' : 'FINAL… FLAAASH !', '#ffe060', 26, { pop: 1.8 });
   };
   e.ia = (e, dt) => {
     if (e.mort) return;
@@ -1444,14 +1655,14 @@ async function asura($, e, lu) {
         const u = act.t - act.d; e.charging = u < 0; e.charge = borne(act.t / act.d * 1.3, 0, 1); e.forceFr = 'throw';
         if (u >= 0 && !act.tir) {
           act.tir = 1; e.throwPoseT = .34; sonAttaque('flash', 1); son('superthrow'); M.flash = .6; M.flashCouleur = '#fff6c0';
-          const p = garder(propDessine('finalFlash', [act.x + act.dir * 66, act.y, act.dir, T(), act.l], { x: 480, y: 3000, brut: true })); setTimeout(() => oter(p), (act.l + .4) * 1000);
+          const p = garder(propDessine('finalFlash', [act.x + act.dir * 51, act.y, act.dir, T(), act.l], { x: 480, y: 3000, brut: true })); setTimeout(() => oter(p), (act.l + .4) * 1000);
         }
         if (u >= 0) {
           if (u < act.l) { e.throwPoseT = Math.max(e.throwPoseT || 0, .1); M.secousse = Math.max(M.secousse, 10); }
           if (u < act.l) for (const j of M.joueurs) if (!j.mort && (j.x - act.x) * act.dir > -20 && Math.abs(pied(j) - act.y) < 48) { const n = act.touche.get(j) || [0, -9]; if (n[0] < 2 && act.t - n[1] > .45) { n[0]++; n[1] = act.t; act.touche.set(j, n); blesserJoueur(15, { x: j.x - act.dir * 30, y: j.y }, j); } }
           if (u >= act.l + .15) {
             poses(); if (dur && !act.n) { const q = vise(Math.floor(Math.random() * 9)); act = { k: 'flash', t: 0, n: 1, d: .95, l: .6, sens: -act.dir, x0: e.x, x1: act.dir > 0 ? XD : XG, y0: e.y, y1: borne(q ? q.y : e.y, YH, YB) }; return; }
-            act = null; e.stun = Math.max(e.stun || 0, dur ? 1.7 : 1.9); texteFlottant(e.x, e.y - 210, 'VIDÉ !', '#ffffff', 22); son('stun');
+            act = null; e.stun = Math.max(e.stun || 0, dur ? 1.7 : 1.9); texteFlottant(e.x, e.y - 185, 'VIDÉ !', '#ffffff', 22); son('stun');
           }
         }
       } else if (act.k === 'asura') {
@@ -1469,7 +1680,7 @@ async function asura($, e, lu) {
       } else if (act.k === 'lames') {
         e.charging = act.t < .5; e.charge = borne(act.t / .5, 0, 1); e.forceFr = act.t < .5 ? 'throw' : null;
         if (act.n < act.max && act.t >= .55 + act.n * .4) {
-          const q = cibleProche(e), x = e.x + e.face * 40, y = e.y - 90; act.n++; e.throwPoseT = .3; son('swish');
+          const q = cibleProche(e), x = e.x + e.face * 30, y = e.y - 59; act.n++; e.throwPoseT = .3; son('swish');
           if (q) { const a0 = Math.atan2(q.y - y, q.x - x), m = dur ? 6 : 4; for (let i = 0; i < m; i++) { const a = a0 + (i - (m - 1) / 2) * .27 + (act.n % 2 ? 0 : .13); tirEnnemi({ x, y, vx: Math.cos(a) * 310, vy: Math.sin(a) * 310, degats: 9, r: 13, forme: 'sabre', couleur: act.n % 2 ? '#ff3a3a' : '#b060ff', vie: 4 }); } }
         }
         if (act.t >= .9 + act.max * .4) { poses(); act = null; }
@@ -1491,13 +1702,13 @@ async function asura($, e, lu) {
     // le Final Flash vient vite (c'est sa signature), puis au plus un coup sur trois
     const L_ = ['asura', 'portails', 'lames', 'ruee'].filter(x => x !== e.der), k = nF <= 0 && e.der ? 'flash' : L_[Math.floor(Math.random() * L_.length)]; nF = k === 'flash' ? 2 : nF - 1; e.der = k; e.cd = dur ? .7 : 1.1;
     if (k === 'flash') { const sens = q.x >= e.x ? 1 : -1; act = { k, t: 0, n: 0, d: dur ? 1.25 : 1.5, l: .8, sens, x0: e.x, x1: sens > 0 ? XG : XD, y0: e.y, y1: borne(q.y, YH, YB) }; son('dash'); }
-    else if (k === 'asura') { act = { k, t: 0, n: 0, max: dur ? 5 : 3, pas: dur ? .26 : .36, del: dur ? .85 : 1, a: Math.random() * Math.PI, s: Math.floor(Math.random() * nj) }; texteFlottant(e.x, e.y - 230, 'ASURA !', '#cc92fa', 24); }
-    else if (k === 'portails') { act = { k, t: 0, n: 0, max: Math.min(12, 5 + nj) }; son('charge'); texteFlottant(e.x, e.y - 230, 'SOUS VOS PIEDS.', '#b07aff', 18); }
+    else if (k === 'asura') { act = { k, t: 0, n: 0, max: dur ? 5 : 3, pas: dur ? .26 : .36, del: dur ? .85 : 1, a: Math.random() * Math.PI, s: Math.floor(Math.random() * nj) }; texteFlottant(e.x, e.y - 180, 'ASURA !', '#cc92fa', 24); }
+    else if (k === 'portails') { act = { k, t: 0, n: 0, max: Math.min(12, 5 + nj) }; son('charge'); texteFlottant(e.x, e.y - 180, 'SOUS VOS PIEDS.', '#b07aff', 18); }
     else if (k === 'lames') { act = { k, t: 0, n: 0, max: dur ? 4 : 3 }; son('charge'); }
     else {
       const dir = e.face, x1 = borne(q.x + dir * 200, XG, XD), y = pied(q), ya = y - 42, yb = y + 28, xa = Math.min(e.x, x1) - 70, xb = Math.max(e.x, x1) + 100;
       const p = garder(propDessine('rueeAsura', [Math.round(xa), Math.round(ya), Math.round(xb), Math.round(yb), T(), .8, dir], { x: (e.x + x1) / 2, y: yb - 48, brut: true, sol: true }));
-      act = { k, t: 0, d: 1.1, p: .7, x0: e.x, x1, y0: e.y, y1: borne(q.y, YH, YB) }; sonAttaque('charge', 0); texteFlottant(e.x, e.y - 230, 'DERRIÈRE TOI.', '#b07aff', 18);
+      act = { k, t: 0, d: 1.1, p: .7, x0: e.x, x1, y0: e.y, y1: borne(q.y, YH, YB) }; sonAttaque('charge', 0); texteFlottant(e.x, e.y - 180, 'DERRIÈRE TOI.', '#b07aff', 18);
       $(attendre(800)).then(() => {
         setTimeout(() => oter(p), 600); if (e.phase !== 1 || e.invuln) return;
         sonAttaque('lame', 1);
