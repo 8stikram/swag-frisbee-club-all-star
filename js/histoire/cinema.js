@@ -13,7 +13,7 @@
 //  - ralenti(k, ms) : le temps ralentit un moment.
 // ---------------------------------------------------------------------------
 import { M, texteFlottant, eclat, onde, CINE_HOOKS } from './moteur.js';
-import { racineHistoire, el, echapper, attendre, UI_HOOKS } from './ui.js';
+import { racineHistoire, el, echapper, attendre, UI_HOOKS, DIFFUSER } from './ui.js';
 import { sfx } from '../audio/audio.js';
 
 // ---- La caméra de cinéma -------------------------------------------------------------
@@ -181,6 +181,7 @@ export async function carton(nom, def = CARTONS[nom] || {}) {
 // LA MORT D'UN BOSS (appelée par le moteur) : gros plan plus serré, ralenti, sa dernière
 // phrase, sa matière qui éclate. Le moteur fait déjà le K.O. et le ralenti de base.
 CINE_HOOKS.mortBoss = e => {
+  if (DIFFUSER.fn) DIFFUSER.fn('mortBoss', [e._u || 0]);
   const nom = e.nomCine || e.nom || '', sg = signe(String(nom).toUpperCase());
   const r = racineHistoire();
   r.classList.add('cineBoss');
@@ -192,6 +193,14 @@ CINE_HOOKS.mortBoss = e => {
   if (sg.mort) setTimeout(() => texteFlottant(e.x, e.y - 190, sg.mort, '#ffffff', 18, { vx: 0, pop: 1.4, vie: 2.2 }), 500);
   setTimeout(() => { r.classList.remove('cineBoss'); if (M.cam.plan === plan) M.cam.plan = avant && avant.p !== e ? avant : null; }, 2600);
 };
+
+// Chez un coéquipier : le même gros plan (les éclats, les mots et le ralenti arrivent de l'hôte)
+export function mortBossInvite(p) {
+  if (!p) return;
+  const r = racineHistoire(), plan = { p, z: 2, v: 2.4 };
+  r.classList.add('cineBoss'); M.cam.plan = plan;
+  setTimeout(() => { r.classList.remove('cineBoss'); if (M.cam.plan === plan) M.cam.plan = null; }, 2600);
+}
 
 // Un boss battu sans mourir (il se rend, il parle) : le même coup final au ralenti
 export function defaiteBoss(e, nom) {
@@ -257,6 +266,7 @@ export async function carteChapitre(n) {
 
 // ---- Les coups qui claquent -------------------------------------------------------------
 export async function impact(texte, couleur = '#ffd83a') {
+  if (DIFFUSER.fn) DIFFUSER.fn('impact', [texte, couleur]);
   const r = racineHistoire();
   const e = el('div', 'hImpact', `<b style="--c:${couleur}">${echapper(texte)}</b>`);
   r.appendChild(e);

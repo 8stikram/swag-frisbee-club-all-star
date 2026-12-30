@@ -23,7 +23,7 @@
 //     déteste Kael. La chaîne casse : Jingle est libre. Une ombre aux cheveux
 //     d'argent regarde tout ça depuis l'écran de la scène.
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, cibleProche, son, selonGroupe, genreZone, sonAttaque } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, frapper, blesserJoueur, cibleProche, son, selonGroupe, genreZone, sonAttaque } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss } from './ui.js';
@@ -184,7 +184,7 @@ function danger($, x, y, r, delai, degats, coul, texte = 'PAF !') {
     M.secousse = Math.max(M.secousse, ['bombe', 'meteore', 'sparte', 'eclair'].includes(genre) ? 12 : 8); son('bigbounce'); sonAttaque(genre, 1);
     onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, coul, 14, 260);
     texteFlottant(x, y - 60, texte, coul, 18);
-    for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10) blesserJoueur(degats, { x, y }, j);
+    frapper(j => Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10, degats, j => ({ x, y }));
   }).catch(() => { });
 }
 function eventail(e, n, ecart, vit, o) {

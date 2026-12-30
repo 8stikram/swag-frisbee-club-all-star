@@ -16,7 +16,7 @@
 // Chaque salle est un script (async). Si le héros tombe, le contrôleur relance
 // la salle depuis son début ; `$()` coupe net un script devenu périmé.
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, pantin, blesserJoueur, cibleProche, son, selonGroupe, zoneRondeAttaque, genreZone, sonAttaque } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, pantin, frapper, blesserJoueur, cibleProche, son, selonGroupe, zoneRondeAttaque, genreZone, sonAttaque } from './moteur.js';
 import { cadre, cadrePerso, impact, onomato, ralenti } from './cinema.js';
 import { debloquerPouvoir } from './pouvoirs.js';
 import * as DCV from './decors-hd/centreville.js';
@@ -218,7 +218,7 @@ export function recevoirDon(quoi, j) {
     const t = caisseConnue(quoi.caisse);
     p.caisses.push(t);
     sfx('coGain');
-    toast('📦 ' + CAISSES[t].nom + ' trouvée — à ouvrir dans le vaisseau', CAISSES[t].couleur);
+    toast('📦 ' + CAISSES[t].nom + ' trouvée — à ouvrir dans le vaisseau', CAISSES[t].couleur, true);
   } else if (quoi.credits) {
     p.monnaie += quoi.credits;
     if (j) texteFlottant(j.x, j.y - 80, '+' + quoi.credits + ' ◈', '#ffd83a', 13);
@@ -226,7 +226,7 @@ export function recevoirDon(quoi, j) {
   } else if (quoi.objet) {
     recevoir(p, quoi.objet);
     const d = OBJETS[quoi.objet];
-    toast((d.type === 'armure' ? '🛡 ' : '✚ ') + d.nom + ' (' + RARETES[d.rarete].nom + ')', RARETES[d.rarete].couleur);
+    toast((d.type === 'armure' ? '🛡 ' : '✚ ') + d.nom + ' (' + RARETES[d.rarete].nom + ')', RARETES[d.rarete].couleur, true);
     sfx('coGain');
   }
   sauver(p);
@@ -300,7 +300,7 @@ function danger($, x, y, r, delai, degats, coul, texte = 'BAM !') {
     M.secousse = Math.max(M.secousse, ['bombe', 'meteore', 'sparte', 'eclair'].includes(genre) ? 12 : 8); son('bigbounce'); sonAttaque(genre, 1);
     onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, coul, 14, 260);
     if (texte) texteFlottant(x, y - 60, texte, coul, 18);
-    for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - x, (j.y + 48 - y) / .45) < r + 10) blesserJoueur(degats, { x, y }, j);
+    frapper(j => Math.hypot(j.x - x, (j.y + 48 - y) / .45) < r + 10, degats, j => ({ x, y }));
   }).catch(() => { });
 }
 // un point libre (pas dans un mur) près de (x, y), en centre de perso

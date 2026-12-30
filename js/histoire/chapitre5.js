@@ -14,7 +14,7 @@
 // Ton : épique et tragique, un peu absurde au début. Mamie Trayette passe en
 // livreuse à la mitraillette. Le Père Noël s'enfuit (on le reverra).
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, cibleProche, son, selonGroupe, zoneRondeAttaque, bandeAttaque, genreZone, sonAttaque, FORMES_ENNEMI } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, frapper, blesserJoueur, cibleProche, son, selonGroupe, zoneRondeAttaque, bandeAttaque, genreZone, sonAttaque, FORMES_ENNEMI } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, choix } from './ui.js';
@@ -92,6 +92,14 @@ if (!DESSINS_PROPS.zoneRond) DESSINS_PROPS.zoneRond = (g, p, t, x, y, r, coul, t
 // Une ancre de la chaîne du Croupier, plantée dans la glace, et sa chaîne
 // tendue jusqu'au cœur de Jingle (on retrouve Jingle dans la liste des
 // ennemis : la coop la dessine aussi chez les coéquipiers)
+// les pancartes du piquet de grève (l = largeur : une lettre pixel fait 6 × 2 px)
+DESSINS_PROPS.pancarte = (g, p, t, px, py, txt) => {
+  const l = txt.length * 12 + 8, bal = Math.round(Math.sin(t * 2 + px));
+  g.fillStyle = '#5a3a22'; g.fillRect(px, py + bal, 3, 40 - bal);
+  g.fillStyle = '#111318'; g.fillRect(px - l / 2, py - 23 + bal, l + 2, 24);
+  g.fillStyle = '#c8bea0'; g.fillRect(px - l / 2 + 1, py - 22 + bal, l, 22);
+  textePixel(g, txt, px + 1, py - 11 + bal, '#a8282a', 7, { ombre: null });
+};
 DESSINS_PROPS.ancreChaine = (g, p, t, x, y) => {
   const jg = M.ennemis.find(e => e.ck === 'jingle' && !e.mort) || M.pnjs.find(q => q.ck === 'jingle' && !q.cache);
   g.save();
@@ -123,7 +131,7 @@ function danger($, x, y, r, delai, degats, coul, texte = 'DING !') {
     M.secousse = Math.max(M.secousse, ['bombe', 'meteore', 'sparte', 'eclair'].includes(genre) ? 12 : 8); son('bigbounce'); sonAttaque(genre, 1);
     onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, coul, 14, 260);
     texteFlottant(x, y - 60, texte, coul, 18);
-    for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10) blesserJoueur(degats, { x, y }, j);
+    frapper(j => Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10, degats, j => ({ x, y }));
   }).catch(() => { });
 }
 const retirer = p => { const i = M.props.indexOf(p); if (i >= 0) M.props.splice(i, 1); };
@@ -350,14 +358,7 @@ async function usine($) {
   propCaisse(860, 520);
   // les pancartes du piquet : rangées avec les persos (on passe derrière)
   for (const [px, py, txt] of DU.PANCARTES) {
-    const l = txt.length * 12 + 8;          // une lettre pixel = 6 × 2 px
-    ajouterProp({ x: px, y: py + 40 - 48, brut: true, dessiner(g, p, tps) {
-      const bal = Math.round(Math.sin(tps * 2 + px) * 1);
-      g.fillStyle = '#5a3a22'; g.fillRect(px, py + bal, 3, 40 - bal);
-      g.fillStyle = '#111318'; g.fillRect(px - l / 2, py - 23 + bal, l + 2, 24);
-      g.fillStyle = '#c8bea0'; g.fillRect(px - l / 2 + 1, py - 22 + bal, l, 22);
-      textePixel(g, txt, px + 1, py - 11 + bal, '#a8282a', 7, { ombre: null });
-    } });
+    propDessine('pancarte', [px, py, txt], { x: px, y: py + 40 - 48, brut: true });
   }
   logoUmbra(700, 120, .7, .5);   // sur une caisse de pièces détachées
   const lutins = [];
@@ -671,7 +672,7 @@ async function archange($, e) {
         setTimeout(() => retirer(p), 600);
         if (e.phase !== 1 || e.invuln) return;
         sonAttaque('charge', 1);
-        for (const j of M.joueurs) if (!j.mort && j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6) blesserJoueur(17, { x: j.x - dir * 20, y: j.y }, j);
+        frapper(j => j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6, 17, j => ({ x: j.x - dir * 20, y: j.y }));
       }).catch(() => { });
     } else if (k === 'croix') {
       const x1 = borne(q.x, XG, XD), y1 = borne(q.y, YH, YB + 20);

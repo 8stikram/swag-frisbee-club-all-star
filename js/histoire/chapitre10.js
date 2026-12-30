@@ -12,7 +12,7 @@
 //  7. LES ÉTOILES : le Zord contre le kaiju (geants10.js).
 // Fin : la fête à bord, les crédits (histoire.js, credits10.js).
 // ---------------------------------------------------------------------------
-import { M, FX, PP, ovaleP, ton, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, cibleProche, son, vivants, bandeAttaque, genreBande, sonAttaque, dessinerCorpsHD, IA } from './moteur.js';
+import { M, FX, PP, ovaleP, ton, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, frapper, blesserJoueur, cibleProche, son, vivants, bandeAttaque, genreBande, sonAttaque, dessinerCorpsHD, IA } from './moteur.js';
 import { L, parler, cine, attendre, entrerSalle, C } from './contexte.js';
 import { hdDe, faceDe, APPARENCES } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss } from './ui.js';
@@ -88,7 +88,7 @@ function bande($, x0, y0, x1, y1, delai, degats, c, texte = '', genre = genreBan
     setTimeout(() => retirer(p), 600);
     M.secousse = Math.max(M.secousse, 11); son('bigbounce'); sonAttaque(genre, 1);
     if (texte) texteFlottant((x0 + x1) / 2, (y0 + y1) / 2 - 70, texte, c, 18);
-    for (const j of M.joueurs) if (TOUCHE(j, x0, y0, x1, y1)) blesserJoueur(degats, { x: j.x - (dir || 0) * 20, y: j.y }, j);
+    frapper(j => TOUCHE(j, x0, y0, x1, y1), degats, j => ({ x: j.x - (dir || 0) * 20, y: j.y }));
   }).catch(() => { });
 }
 const rayon = ($, y, ep, delai, d, c, texte, genre, dir) => bande($, M.salle.bornes[0] - 40, y - ep, M.salle.bornes[2] + 40, y + ep, delai, d, c, texte, genre, dir);

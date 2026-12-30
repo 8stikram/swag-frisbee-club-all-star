@@ -22,7 +22,7 @@
 //     la station. L'Hydre s'enfuit dans le cœur de la station (ch. 10).
 // Fin : l'appel radio pour le raid. On ne sait pas qui viendra.
 // ---------------------------------------------------------------------------
-import { M, attirer, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_ENNEMI, bandeAttaque, genreBande, PP, ovaleP, sonAttaque } from './moteur.js';
+import { M, FX, attirer, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, frapper, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_ENNEMI, bandeAttaque, genreBande, PP, ovaleP, sonAttaque } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle, C } from './contexte.js';
 import { hdDe, faceDe, APPARENCES } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss } from './ui.js';
@@ -158,7 +158,7 @@ function bande($, x0, y0, x1, y1, delai, degats, coul, texte = '', genre = genre
     const n = Math.max(2, Math.round((x1 - x0) / 80));
     for (let i = 0; i < n; i++) eclat(x0 + (i + .5) * (x1 - x0) / n, (y0 + y1) / 2 - 30, coul, 5, 220);
     if (texte) texteFlottant((x0 + x1) / 2, (y0 + y1) / 2 - 70, texte, coul, 18);
-    for (const j of M.joueurs) if (!j.mort && j.x > x0 - 10 && j.x < x1 + 10 && pied(j) > y0 - 8 && pied(j) < y1 + 8) blesserJoueur(degats, { x: j.x, y: j.y }, j);
+    frapper(j => j.x > x0 - 10 && j.x < x1 + 10 && pied(j) > y0 - 8 && pied(j) < y1 + 8, degats, j => ({ x: j.x, y: j.y }));
   }).catch(() => { });
 }
 // une ligne de tir : trait fin qui prévient, puis la décharge (horizontal, sur un sol y)
@@ -669,7 +669,7 @@ async function robotRenne($, e, lu) {
       $(attendre(850)).then(() => {
         setTimeout(() => oter(p), 550); if (e.phase !== 1 || e.invuln) return;
         sonAttaque('charge', 1); son('swish');
-        for (const j of M.joueurs) if (!j.mort && j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6) blesserJoueur(16, { x: j.x - dir * 20, y: j.y }, j);
+        frapper(j => j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6, 16, j => ({ x: j.x - dir * 20, y: j.y }));
       }).catch(() => { });
     }
   };
@@ -1428,7 +1428,7 @@ function iaMonstre(m, i) {
           toast('Cours dans un des COINS dorés !', '#f0c020');
           const b = M.salle.bornes;
           const sauf = [[b[0] + 70, b[3] - 40], [b[2] - 70, b[3] - 40]];
-          const p = ajouterProp({ x: 0, y: 0, brut: true, sol: true, dessiner(g, pp, t) { for (const [x, y] of sauf) { g.save(); g.globalAlpha = .45 + Math.sin(t * 10) * .2; g.fillStyle = '#ffd83a'; g.beginPath(); g.ellipse(x, y + 48, 60, 24, 0, 0, Math.PI * 2); g.fill(); g.restore(); } } });
+          const p = propDessine('coinsOr', [sauf], { x: 0, y: 0, brut: true, sol: true });
           setTimeout(() => {
             retirer(p); M.flash = 1; M.flashCouleur = '#f0c020'; M.secousse = 24; son('special');
             for (const j of vivants()) if (!sauf.some(([x, y]) => Math.hypot(j.x - x, j.y - y) < 70)) blesserJoueur(26, m, j);
@@ -1632,7 +1632,7 @@ async function asura($, e, lu) {
     $(attendre(delai * 1000)).then(() => {
       setTimeout(() => oter(p), 700); if (e.phase !== 1 || e.invuln) return;
       sonAttaque('lame', 1); M.secousse = Math.max(M.secousse, 11); const n = Math.hypot(x1 - x0, y1 - y0);
-      for (const j of M.joueurs) if (!j.mort && Math.abs((j.x - x0) * (y1 - y0) - (pied(j) - y0) * (x1 - x0)) / n < 28) blesserJoueur(14, { x: j.x, y: j.y - 20 }, j);
+      frapper(j => Math.abs((j.x - x0) * (y1 - y0) - (pied(j) - y0) * (x1 - x0)) / n < 28, 14, j => ({ x: j.x, y: j.y - 20 }));
     }).catch(() => { });
   };
   const flash = () => {
@@ -1714,7 +1714,7 @@ async function asura($, e, lu) {
       $(attendre(800)).then(() => {
         setTimeout(() => oter(p), 600); if (e.phase !== 1 || e.invuln) return;
         sonAttaque('lame', 1);
-        for (const j of M.joueurs) if (!j.mort && j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6) blesserJoueur(17, { x: j.x - dir * 20, y: j.y }, j);
+        frapper(j => j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6, 17, j => ({ x: j.x - dir * 20, y: j.y }));
       }).catch(() => { });
     }
   };
@@ -1830,6 +1830,39 @@ async function coque($) {
 // le point de reprise du capitaine : un groupe qui tombe pendant sa forme ultime la reprend
 // directement (sinon il refaisait les quatre phases depuis le début)
 let REPRISE_CAP = false;
+// ses dessins passent tous par le réseau : les coéquipiers les voient aussi
+FX.susanoNoir = (g, e, t, avant) => {
+  if (!avant || e.mort) return;
+  // le Susano noir : une cage thoracique violette autour de lui
+  g.save(); g.globalAlpha = .35 + Math.sin(t * 8) * .1; g.strokeStyle = '#8a3ad0'; g.lineWidth = 6;
+  for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(e.x, e.y - 50, 70 - k * 6, 90 - k * 14, 0, Math.PI * .15, Math.PI * .85); g.stroke(); g.beginPath(); g.ellipse(e.x, e.y - 50, 70 - k * 6, 90 - k * 14, 0, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
+  g.globalAlpha = .18; g.fillStyle = '#3a1a5a'; g.beginPath(); g.ellipse(e.x, e.y - 50, 84, 110, 0, 0, Math.PI * 2); g.fill();
+  g.restore();
+};
+DESSINS_PROPS.trouNoir = (g, p, t, x, y) => {
+  const r = 70 + Math.sin(t * 6) * 6;
+  g.save(); g.globalAlpha = .9; g.fillStyle = '#05030a'; g.beginPath(); g.ellipse(x, y + 48, r, r * .45, 0, 0, Math.PI * 2); g.fill();
+  g.globalAlpha = .6; g.strokeStyle = '#8a3ad0'; g.lineWidth = 3;
+  for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(x, y + 48, r + 10 + k * 16 + ((t * 40) % 16), (r + 10 + k * 16) * .45, 0, 0, Math.PI * 2); g.stroke(); }
+  g.restore();
+};
+// les trois météores-triangles et la Triforce noire qu'ils dessinent au sol
+DESSINS_PROPS.meteoresTri = (g, p, t, pointes, debout) => {
+  g.save();
+  g.globalAlpha = .25 + Math.sin(t * 8) * .1; g.strokeStyle = '#8a3ad0'; g.lineWidth = 4;
+  g.beginPath(); pointes.forEach(([x, y], i) => { if (i) g.lineTo(x, y + 48); else g.moveTo(x, y + 48); }); g.closePath(); g.stroke();
+  g.globalAlpha = 1;
+  pointes.forEach(([x, y], i) => {
+    if (debout[i] === '0') return;
+    const s = 26 + Math.sin(t * 5 + x) * 2;
+    g.fillStyle = '#3a1a0a'; g.beginPath(); g.moveTo(x, y - 30 - s); g.lineTo(x - s, y - 30 + s * .7); g.lineTo(x + s, y - 30 + s * .7); g.closePath(); g.fill();
+    g.fillStyle = '#c86a2a'; g.beginPath(); g.moveTo(x, y - 24 - s * .7); g.lineTo(x - s * .65, y - 30 + s * .45); g.lineTo(x + s * .65, y - 30 + s * .45); g.closePath(); g.fill();
+    g.fillStyle = '#ffd83a'; g.fillRect(x - 3, y - 34, 6, 6);
+  });
+  g.restore();
+};
+// les coins dorés où l'OBLITÉRATION ne touche pas
+DESSINS_PROPS.coinsOr = (g, p, t, sauf) => { for (const [x, y] of sauf) { g.save(); g.globalAlpha = .45 + Math.sin(t * 10) * .2; g.fillStyle = '#ffd83a'; g.beginPath(); g.ellipse(x, y + 48, 60, 24, 0, 0, Math.PI * 2); g.fill(); g.restore(); } };
 async function pont_capitaine($) {
   prechargerPerso('dark_ganondara_ultime');   // le gros dessin de sa forme ultime (chargé à part)
   const S = SALLES.pont_capitaine;
@@ -1847,34 +1880,20 @@ async function pont_capitaine($) {
   ], { x: 640, y: Y(340), rayon: 48 });
   objectif('Bats le capitaine de l\'Hydre !');
   const susano = { t: 0 };
-  const halo = ajouterProp({ x: 0, y: 0, brut: true, dessiner(g, p, t) {
-    if (e.mort || susano.t <= 0) return;
-    // le Susano noir : une cage thoracique violette autour de lui
-    g.save(); g.globalAlpha = .35 + Math.sin(t * 8) * .1; g.strokeStyle = '#8a3ad0'; g.lineWidth = 6;
-    for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(e.x, e.y - 50, 70 - k * 6, 90 - k * 14, 0, Math.PI * .15, Math.PI * .85); g.stroke(); g.beginPath(); g.ellipse(e.x, e.y - 50, 70 - k * 6, 90 - k * 14, 0, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
-    g.globalAlpha = .18; g.fillStyle = '#3a1a5a'; g.beginPath(); g.ellipse(e.x, e.y - 50, 84, 110, 0, 0, Math.PI * 2); g.fill();
-    g.restore();
-  } });
-  let trou = null;   // { x, y, fin }
+  let trou = null, trouProp = null;   // { x, y, fin }, et son dessin (visible aussi chez les coéquipiers)
+  const fermerTrou = () => { trou = null; if (trouProp) { retirer(trouProp); trouProp = null; } };
   const ouvrirTrou = (x, y, s) => {
-    trou = { x, y, fin: M.temps + s }; E.phase = 'trou';
+    fermerTrou(); trou = { x, y, fin: M.temps + s }; E.phase = 'trou';
+    trouProp = propDessine('trouNoir', [Math.round(x), Math.round(y)], { x: 480, y: 0, brut: true, sol: true });
     texteFlottant(x, y - 80, 'KUROUZU !', '#3a1a5a', 22, { pop: 1.6 }); son('sixpaths');
   };
-  const trouProp = ajouterProp({ x: 480, y: 0, brut: true, sol: true, dessiner(g, p, t) {
-    if (!trou) return;
-    const r = 70 + Math.sin(t * 6) * 6;
-    g.save(); g.globalAlpha = .9; g.fillStyle = '#05030a'; g.beginPath(); g.ellipse(trou.x, trou.y + 48, r, r * .45, 0, 0, Math.PI * 2); g.fill();
-    g.globalAlpha = .6; g.strokeStyle = '#8a3ad0'; g.lineWidth = 3;
-    for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(trou.x, trou.y + 48, r + 10 + k * 16 + ((t * 40) % 16), (r + 10 + k * 16) * .45, 0, 0, Math.PI * 2); g.stroke(); }
-    g.restore();
-  } });
   const majTrou = dt => {
     if (!trou) return;
     attirer(trou.x, trou.y, 140, dt);
     // il mange les disques qui passent trop près
     for (const p of M.projectiles) if (p.camp !== 'ennemi' && !p.mort && Math.hypot(p.x - trou.x, p.y - trou.y) < 80) { p.mort = true; eclat(p.x, p.y, '#8a3ad0', 6, 120); }
     for (const q of vivants()) if (Math.hypot(q.x - trou.x, q.y - trou.y) < 50 && (q.trouCd || 0) < M.temps) { q.trouCd = M.temps + .6; blesserJoueur(8, trou, q); }
-    if (M.temps > trou.fin) { trou = null; if (E.phase === 'trou') E.phase = 'normal'; }
+    if (M.temps > trou.fin) { fermerTrou(); if (E.phase === 'trou') E.phase = 'normal'; }
   };
   const etrangler = q => {
     // l'étranglement de Force : le joueur est soulevé, étourdi, il perd de la vie
@@ -1893,7 +1912,7 @@ async function pont_capitaine($) {
   e.cd = 1.4; e.phase = 1; susano.t = 0;
   e.ia = (e, dt) => {
     majTrou(dt);
-    if (susano.t > 0) { susano.t -= dt; if (susano.t <= 0) { e.invuln = false; } }
+    if (susano.t > 0) { susano.t -= dt; if (susano.t <= 0) { e.invuln = false; e.fx = null; } }
     if (!M.controle || e.stun > 0) return;
     const q = cibleProche(e); if (!q) return;
     const dx = q.x - e.x, dy = q.y - e.y, n = Math.hypot(dx, dy) || 1;
@@ -1905,7 +1924,7 @@ async function pont_capitaine($) {
     const r = Math.random();
     if (e.phase === 1) {
       if (r < .3) { e.cd = 1.6; crochet(q); }
-      else if (r < .5 && susano.t <= 0) { e.cd = 2.2; susano.t = 4; e.invuln = true; texteFlottant(e.x, e.y - 130, 'SUSANO NOIR !', '#8a3ad0', 20, { pop: 1.6 }); toast('Il est protégé : ESQUIVE en attendant que le Susano se brise.', '#8a3ad0'); }
+      else if (r < .5 && susano.t <= 0) { e.cd = 2.2; susano.t = 4; e.invuln = true; e.fx = 'susanoNoir'; texteFlottant(e.x, e.y - 130, 'SUSANO NOIR !', '#8a3ad0', 20, { pop: 1.6 }); toast('Il est protégé : ESQUIVE en attendant que le Susano se brise.', '#8a3ad0'); }
       else if (r < .7 && !trou) { e.cd = 2.4; ouvrirTrou(480, Y(400), 5); }
       else { e.cd = 1.1; eventail(e, 3, .2, 380, { degats: 10, r: 10, forme: 'energie', couleur: '#ff3a3a' }); }
     } else if (e.phase === 2) {
@@ -1929,7 +1948,7 @@ async function pont_capitaine($) {
   // PHASE 1 → 2
   await $(quand(() => { barre(e, 'DARK GANONDARA NOIRE', susano.t > 0 ? 'SUSANO NOIR' : 'LE CAPITAINE'); return e.vie <= e.vieMax * .7; }));
   phaseBoss(e, 'LA FORCE !');
-  susano.t = 0; e.invuln = false; e.phase = 2; e.taille = 1.12;
+  susano.t = 0; e.fx = null; e.invuln = false; e.phase = 2; e.taille = 1.12;
   toast('Il soulève les joueurs à distance. Frappez-le à plusieurs !', '#b07aff');
   await $(quand(() => { barre(e, 'DARK GANONDARA NOIRE', 'LA BÊTE'); return e.vie <= e.vieMax * .4; }));
   // LA TRIFORCE TENGAI
@@ -1946,21 +1965,7 @@ async function pont_capitaine($) {
     m.ia = mm => { mm.dep = { x: 0, y: 0 }; };
     return m;
   });
-  const metProp = ajouterProp({ x: 480, y: 0, brut: true, dessiner(g, p, t) {
-    // les trois météores-triangles et la Triforce noire qu'ils dessinent au sol
-    g.save();
-    g.globalAlpha = .25 + Math.sin(t * 8) * .1; g.strokeStyle = '#8a3ad0'; g.lineWidth = 4;
-    g.beginPath(); POINTES.forEach(([x, y], i) => { if (i) g.lineTo(x, y + 48); else g.moveTo(x, y + 48); }); g.closePath(); g.stroke();
-    g.globalAlpha = 1;
-    for (const m of meteores) {
-      if (m.mort) continue;
-      const s = 26 + Math.sin(t * 5 + m.x) * 2;
-      g.fillStyle = '#3a1a0a'; g.beginPath(); g.moveTo(m.x, m.y - 30 - s); g.lineTo(m.x - s, m.y - 30 + s * .7); g.lineTo(m.x + s, m.y - 30 + s * .7); g.closePath(); g.fill();
-      g.fillStyle = '#c86a2a'; g.beginPath(); g.moveTo(m.x, m.y - 24 - s * .7); g.lineTo(m.x - s * .65, m.y - 30 + s * .45); g.lineTo(m.x + s * .65, m.y - 30 + s * .45); g.closePath(); g.fill();
-      g.fillStyle = '#ffd83a'; g.fillRect(m.x - 3, m.y - 34, 6, 6);
-    }
-    g.restore();
-  } });
+  const metProp = propDessine('meteoresTri', [POINTES, '111'], { x: 480, y: 0, brut: true });
   objectif('Brise un MÉTÉORE avant la fin du tic-tac !');
   toast('TIC… TAC… Brisez au moins UN météore !', '#c86a2a');
   // l'étranglement de Force sur un joueur pendant ce temps
@@ -1968,7 +1973,7 @@ async function pont_capitaine($) {
   let tic = 0;
   const ticTac = setInterval(() => { tic++; texteFlottant(480, 140, tic % 2 ? 'TIC…' : 'TAC…', '#5a8a3a', 22); son('throw'); }, 1000);
   const t0 = M.temps;
-  await $(quand(() => { barreBoss('TRIFORCE TENGAI · ' + Math.max(0, Math.ceil(10 - (M.temps - t0))), Math.max(0, 1 - (M.temps - t0) / 10)); return meteores.some(m => m.mort) || M.temps - t0 > 10; }));
+  await $(quand(() => { metProp.net[2] = meteores.map(m => m.mort ? 0 : 1).join(''); barreBoss('TRIFORCE TENGAI · ' + Math.max(0, Math.ceil(10 - (M.temps - t0))), Math.max(0, 1 - (M.temps - t0) / 10)); return meteores.some(m => m.mort) || M.temps - t0 > 10; }));
   clearInterval(ticTac);
   const casse = meteores.some(m => m.mort);
   for (const m of meteores) finir(m);
@@ -1982,7 +1987,7 @@ async function pont_capitaine($) {
     texteFlottant(480, 220, 'TENGAI !!!', '#8a3ad0', 34, { pop: 2.2 });
     for (const j of vivants()) blesserJoueur(30, e, j);
   }
-  trou = null; E.phase = 'normal';
+  fermerTrou(); E.phase = 'normal';
   e.invuln = false; e.ia = ia;
   await $(quand(() => { barre(e, 'DARK GANONDARA NOIRE', 'LA BÊTE'); return e.vie <= e.vieMax * .2; }));
   // L'ULTIME : il fait couler la station
@@ -1997,13 +2002,13 @@ async function pont_capitaine($) {
   M.flash = 1; M.flashCouleur = '#8a3ad0'; son('sixpaths');
   await $(impact('LE NAUFRAGE', '#8a3ad0'));
   cadre(null); cine(false);
-  e.phase = 3; e.taille = 1.35; e.rayon = 60; susano.t = 0; e.invuln = false; e.ia = ia; e.cd = .8;
+  e.phase = 3; e.taille = 1.35; e.rayon = 60; susano.t = 0; e.fx = null; e.invuln = false; e.ia = ia; e.cd = .8;
   objectif('La station coule ! Abats le capitaine !');
   e.plancher = e.vieMax * .03;
   await $(quand(() => { barre(e, 'DARK GANONDARA NOIRE', 'LE NAUFRAGE'); return e.vie <= e.vieMax * .03; }));
   }
   // ---- LA FORME ULTIME : la vie à zéro, il se relève, transformé, avec toute sa vie ----
-  e.ia = () => { majTrou(1 / 60); }; e.dep = { x: 0, y: 0 }; e.invuln = true; nettoyer(); trou = null; for (const l of lames) if (l.p) l.p.mort = true; lames.length = 0;
+  e.ia = () => { majTrou(1 / 60); }; e.dep = { x: 0, y: 0 }; e.invuln = true; nettoyer(); fermerTrou(); for (const l of lames) if (l.p) l.p.mort = true; lames.length = 0;
   if (!direct) { defaiteBoss(e, 'DARK GANONDARA NOIRE'); await $(attendre(1400)); }
   cine(true); cadrePerso(e, 1.5, .9);
   if (direct) await $(parler([N('Les ténèbres remontent du trou et l\'enveloppent à nouveau.')]));
@@ -2088,7 +2093,7 @@ async function pont_capitaine($) {
   e.plancher = e.vieMax * .03;
   await $(quand(() => { barre(e, 'GANONDARA SUPRÊME', e.vie < e.vieMax * .5 ? 'LA RAGE' : 'FORME ULTIME'); return e.vie <= e.vieMax * .03; }));
   for (const l of lames) if (l.p) l.p.mort = true; lames.length = 0;
-  retirer(halo); retirer(trouProp); trou = null; REPRISE_CAP = false;
+  fermerTrou(); REPRISE_CAP = false;
   defaiteBoss(e, 'GANONDARA SUPRÊME');
   e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.invuln = true; e.taille = 1; nettoyer(); figer(lu); barreBoss(null); M.boss = null;
   cine(true);

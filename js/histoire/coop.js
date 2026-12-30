@@ -35,8 +35,9 @@ const SALLES = { ...SALLES1, ...SALLES2, ...SALLES3, ...SALLES4, ...SALLES5, ...
 import {
   UI_ETAT, ecran, el, echapper, fermerEcrans, toast, objectif, barreBoss, modeCine, fondu, titreSalle,
   ligneSpectateur, hud, majHud, couches, VOTE, voterDialogue, SPECTATEUR, PASSE, voterPasse,
-  voterChoix, choixSpectateur, CHOIX_SPECTATEUR, bilanEquipe,
+  voterChoix, choixSpectateur, CHOIX_SPECTATEUR, bilanEquipe, DIFFUSER,
 } from './ui.js';
+import { impact, mortBossInvite } from './cinema.js';
 import { Mouse } from '../game/state.js';
 import { sfx } from '../audio/audio.js';
 import { SANDWICH_NET, recevoirSandwich, ouvrirCuisine } from './sandwich.js';
@@ -65,12 +66,24 @@ const CH = {
   ca: 'cache', B: 'boss', ty: 'type', l: 'lourd', u: 'ulti', tp: 'tp', ta: 'taille', et: 'etat',
   sf: 'susForce', sb: 'sabre', tr: 'trace', se: 'susEchelle', rn: 'reanimT', ko: 'koT', rg: 'rageT', pu: 'puce', z: 'z',
   // les pouvoirs : statue d'or, glace, lenteur, constellation, rollers, Susano, jauge
-  do: 'doreT', gl: 'gelT', le: 'lentT', lt: 'lienT', lg: 'lienG', ro: 'rollers', su: 'susT', jp: 'jp', sF: 'susFrappe',
+  do: 'doreT', gl: 'gelT', le: 'lentT', lt: 'lienT', lg: 'lienG', ro: 'rollers', su: 'susT', jp: 'jp', sF: 'susFrappe', inv: 'invisible',
 };
 // un zéro qui compte (un perso effacé), et ce que vaut un champ absent chez le coéquipier
 const GARDER_ZERO = { alphaHD: 1 };
 const ABSENT = { taille: undefined, etat: undefined, alphaHD: undefined, montrerNom: undefined, forceFr: null, fx: null, nom: null, couleurNom: null, cache: false, boss: false, mort: false, holding: false, charging: false, moving: false };
 let nUid = 0;
+// Ce qui ne change presque jamais (nom, type, taille…) part une fois, sur le canal fiable :
+// dans une grande bataille, ces mots répétés quinze fois par seconde pesaient plus que le jeu.
+const FIXES = ['n', 'cn', 'mn', 'ty', 'vm', 'l', 'B', 'pu', 'ta', 'fx'], FICHES = new Map();
+function fiche(p, o) {
+  const f = { A: o.A }; for (const k of FIXES) if (o[k] !== undefined) { f[k] = o[k]; delete o[k]; }
+  delete o.A;
+  const cle = JSON.stringify(f);
+  if (p._f !== cle || !FICHES.has(o.i)) { p._f = cle; FICHES.set(o.i, f); COOP.G && COOP.G.diffuser({ t: 'fiche', i: o.i, f }, true); }
+  return o;
+}
+// un ennemi tombé et déjà effacé de l'écran n'a plus rien à faire dans la photo
+const visible = e => !(e.mort && !e.boss && (e.mortT || 0) > 2.3);
 function emballerPerso(p) {
   if (!p._u) p._u = ++nUid;
   const o = { i: p._u, A: appId(p) };
@@ -82,7 +95,7 @@ function emballerPerso(p) {
   }
   if (p.joueur) o.id = p.idNet || 'hote';
   if (p.reculNet) o.rc = [p.reculNet.n, Math.round(p.reculNet.x), Math.round(p.reculNet.y)];
-  return o;
+  return fiche(p, o);
 }
 
 // =====================================================================================
@@ -90,7 +103,7 @@ function emballerPerso(p) {
 // =====================================================================================
 export async function ouvrirSalon(partie, nom) {
   COOP.role = 'hote'; COOP.equipe = []; COOP.hote = nom;
-  APPS.clear(); nApps = 0;
+  APPS.clear(); nApps = 0; FICHES.clear(); ENVOIS.clear();
   const G = await heberger({ hote: nom, difficulte: partie.difficulte }, {
     arrivee() { },
     message: (pair, m) => messageHote(pair, m),
@@ -146,6 +159,9 @@ function messageHote(pair, m) {
   if (m.t === 'jeuRes') { const f = JEUX_ATTENTE.get(m.k); if (f) { JEUX_ATTENTE.delete(m.k); f(+m.g || 0); } return; }
   if (!ModeLibre.actif) return;          // l'hôte joue son match : on ne touche à rien
   if (m.t === 'in') {
+    // le temps d'un aller-retour (0,3 s au plus) : l'hôte juge les coups d'après ce que lui voyait
+    const parti = ENVOIS.get(m.pn);
+    if (parti) { const a = Math.max(0, Math.min(.3, (performance.now() - parti - (m.ph || 0)) / 1000)); j.ping = j.ping === undefined ? a : j.ping + (a - j.ping) * .08; }
     // la position, la visée, la charge : on garde le dernier état reçu
     const E = j.entree || (j.entree = { g: {} });
     if ((m.n || 0) < (E.n || 0) && (E.n - m.n) < 120) return;
@@ -182,18 +198,30 @@ export function lancerCoop() {
     jouerChez: (j, id, secours) => jouerChez(j, id, secours),
   };
   // le bilan d'équipe de fin de salle part aussi chez les coéquipiers
+  // les conseils à l'écran, les gros titres et la chute d'un boss : chez toute l'équipe
+  DIFFUSER.fn = (q, a) => { if (COOP.G) COOP.G.diffuser({ t: 'jouer', q, a }, true); };
   M.surBilan = l => { if (COOP.G) COOP.G.diffuser({ t: 'bilan', l }, true); };
   COOP.G.diffuser({ t: 'go' }, true);
 }
 function renvoyerTout(pair) {
   for (const [cle, id] of APPS) envoyerA(pair, { t: 'app', id, app: JSON.parse(cle) }, true);
+  const la = new Set([...M.joueurs, ...M.ennemis, ...M.pnjs].map(p => p._u));
+  for (const [i, f] of FICHES) { if (la.has(i)) envoyerA(pair, { t: 'fiche', i, f }, true); else FICHES.delete(i); }
   envoyerA(pair, { t: 'ui', ...UI_ETAT }, true);
   if (phaseEnCours) envoyerA(pair, phaseEnCours, true);
   dernierProps = '';
 }
 
+// Une invocation (cloche, machine, lapin…) : sa vraie vitesse, mesurée entre deux photos (son « vx »
+// est parfois une portée), et l'état qu'il faut pour la dessiner
+function etatPouvoir(p) {
+  const d = M.temps - (p._tn || 0), v = p._tn && d > 0 ? [Math.round((p.x - p._xn) / d), Math.round((p.y - p._yn) / d)] : [0, 0];
+  p._tn = M.temps; p._xn = p.x; p._yn = p.y;
+  return [...v, r2(p.t || 0), r2(p.vie || 0), p.tombe ? 1 : 0, Math.round(p.ty || 0), p.etat || 0, p.res || 0];
+}
 // Chaque image de l'hôte : la photo du monde, quinze fois par seconde
-let accu = 0, nPhoto = 0, uiEnvoye = -1, dernierProps = '';
+const ENVOIS = new Map();
+let accu = 0, nPhoto = 0, uiEnvoye = -1, dernierProps = '', formeProps = '', propsT = 0;
 export function majHote(dt) {
   if (COOP.role !== 'hote' || !COOP.G || !COOP.lance) return;
   if (!COOP.G.connectes().length) { M.evts.length = 0; return; }
@@ -201,18 +229,24 @@ export function majHote(dt) {
   if (UI_ETAT.n !== uiEnvoye) { uiEnvoye = UI_ETAT.n; COOP.G.diffuser({ t: 'ui', ...UI_ETAT }, true); }
   // les accessoires : rarement changés, envoyés (fiable) quand ils changent
   const props = M.props.filter(p => p.net).map(p => [p.net, Math.round(p.x), Math.round(p.y), p.dy || 0, p.sol ? 1 : 0, p.fait ? 1 : 0, p.brut ? 1 : 0]);
-  const sig = (M.salle ? M.salle.id : '') + JSON.stringify(props);
-  if (sig !== dernierProps) { dernierProps = sig; COOP.G.diffuser({ t: 'props', l: props }, true); }
+  // un accessoire qui arrive ou s'en va part tout de suite ; un accessoire qui bouge, quinze fois
+  // par seconde (à chaque image, il bouchait le canal fiable et retardait tout le reste)
+  const S = M.salle, murs = (S && S.murs) || [], sig = (S ? S.id : '') + JSON.stringify([props, murs, S && S.bornes]);
+  propsT += dt;
+  if (sig !== dernierProps) {
+    const forme = (S ? S.id : '') + murs.length + props.map(p => p[0][0]).join();
+    if (forme !== formeProps || propsT >= 1 / 15) { dernierProps = sig; formeProps = forme; propsT = 0; COOP.G.diffuser({ t: 'props', sa: S && S.id, l: props, m: murs, b: S && S.bornes }, true); }
+  }
   accu += dt;
   if (accu < 1 / 15) return;
-  accu = 0;
+  accu = Math.min(accu - 1 / 15, 1 / 15);   // le reste compte : sinon 12 photos par seconde au lieu de 15
   if (!M.salle) return;
   const photo = {
     t: 's', n: ++nPhoto, sa: M.salle.id, tm: r2(M.temps), ct: M.controle ? 1 : 0, so: M.sortieOuverte ? 1 : 0,
     J: M.joueurs.map(emballerPerso),
-    E: M.ennemis.map(emballerPerso),
+    E: M.ennemis.filter(visible).map(emballerPerso),
     N: M.pnjs.map(emballerPerso),
-    R: M.projectiles.map(p => [p.camp === 'ennemi' ? 0 : p.camp === 'joueur' ? 1 : p.camp === 'nova' ? 2 : 3, Math.round(p.x), Math.round(p.y), p.r, r2(p.rot), p.camp === 'ennemi' ? p.couleur : (p.charge > .5 ? (p.plein ? 2 : 1) : 0), p.forme || 0, r2(p.vx || 0), r2(p.vy || 0), (p.camp !== 'ennemi' && p.owner && p.owner.hd && appId(p.owner)) || 0]),
+    R: M.projectiles.map(p => [p.camp === 'ennemi' ? 0 : p.camp === 'joueur' ? 1 : p.camp === 'nova' ? 2 : 3, Math.round(p.x), Math.round(p.y), p.r, r2(p.rot), p.camp === 'ennemi' ? p.couleur : (p.charge > .5 ? (p.plein ? 2 : 1) : 0), p.forme || 0, r2(p.vx || 0), r2(p.vy || 0), (p.camp !== 'ennemi' && p.owner && p.owner.hd && appId(p.owner)) || 0, p.camp === 'pouvoir' ? etatPouvoir(p) : 0]),
     B: M.butins.map(b => [Math.round(b.x), Math.round(b.y), b.type === 'credits' ? 0 : 1]),
     T: M.textes.map(t => [Math.round(t.x), Math.round(t.y), t.texte, t.couleur, t.taille, r2(t.t), t.vie]),
     fx: [r2(M.secousse), r2(M.flash), M.flashCouleur],
@@ -220,8 +254,11 @@ export function majHote(dt) {
     // ce que les coéquipiers subissent chez eux : commandes inversées (ms restantes), aspirations
     iv: Math.max(0, Math.round((M.inverseFin || 0) - performance.now())),
     X: M.salle.peint ? M.X : 0,
+    // la nuit d'une salle, et les ronds de lumière où l'on y voit
+    nu: M.nuit > 0 ? [r2(M.nuit), (M.lumieres || []).map(q => [Math.round(q.x), Math.round(q.y), q.r])] : 0,
     ga: M.attNet && M.attNet.length ? [M.attNet.splice(0).pop()] : 0,
   };
+  ENVOIS.set(nPhoto, performance.now()); ENVOIS.delete(nPhoto - 40);
   COOP.G.diffuser(photo, false);
 }
 // Les moments que l'hôte joue seul (la visée, le match) : les autres patientent
@@ -239,7 +276,16 @@ export function annoncerKO() {
 }
 export function annoncerFin(info) { if (COOP.role === 'hote' && COOP.G) COOP.G.diffuser({ t: 'fin', ...info }, true); }
 
+// Un onglet fermé en pleine partie : on raccroche tout de suite (sinon les autres attendaient
+// une dizaine de secondes un joueur immobile, que les ennemis continuaient de viser)
+addEventListener('pagehide', () => {
+  try {
+    if (COOP.role === 'invite' && COOP.lien) COOP.lien.fermer();
+    else if (COOP.role === 'hote' && COOP.G) for (const p of COOP.G.connectes()) p.pc.close();
+  } catch (e) { }
+});
 export async function fermerCoop(raison) {
+  DIFFUSER.fn = null;
   if (COOP.role === 'hote' && COOP.G) {
     COOP.G.diffuser({ t: 'quitte', raison }, true);
     const G = COOP.G;
@@ -256,13 +302,13 @@ export async function fermerCoop(raison) {
 // =====================================================================================
 // UN COÉQUIPIER
 // =====================================================================================
-const I = { moi: null, photo: null, persos: new Map(), apps: new Map(), g: { l: 0, d: 0, u: 0, e: 0 }, lance: null, dd: null,
+const I = { moi: null, photo: null, persos: new Map(), fiches: new Map(), apps: new Map(), g: { l: 0, d: 0, u: 0, e: 0 }, lance: null, dd: null,
   n: 0, envoiT: 0, rc: 0, tpVu: 0, uiN: -1, titreN: -1, dlgN: -1, quand: null };
 
 export async function rejoindrePartie(code, partie, quand) {
   COOP.role = 'invite';
   I.quand = quand;
-  I.persos.clear(); I.apps.clear(); I.photo = null; I.g = { l: 0, d: 0, u: 0, e: 0 }; I.tpVu = 0; I.uiN = -1; I.titreN = -1; I.dlgN = -1;
+  I.persos.clear(); I.fiches.clear(); I.apps.clear(); I.photo = null; I.g = { l: 0, d: 0, u: 0, e: 0 }; I.tpVu = 0; I.uiN = -1; I.titreN = -1; I.dlgN = -1;
   const lien = await rejoindre(code, {
     message: (pair, m) => messageInvite(m),
     depart: () => { if (COOP.vaisseau) { fermerCoop(); return; } if (COOP.role === 'invite' && I.quand) I.quand.quitte('L\'hôte a fermé la partie.'); },
@@ -291,9 +337,11 @@ function messageInvite(m) {
       if (surEquipe.fn) surEquipe.fn(m.liste, m.diff);
       break;
     case 'app': I.apps.set(m.id, m.app); for (const p of I.persos.values()) if (p._A === m.id) Object.assign(p, persona(m.id)); break;
+    case 'fiche': I.fiches.set(m.i, m.f); break;
     case 'go': if (I.quand) I.quand.go(); break;
-    case 's': if (!I.photo || m.n > I.photo.n || I.photo.n - m.n > 60) I.photo = m, I.photoNeuve = true; break;
-    case 'props': propsInvite(m.l); break;
+    case 's': if (!I.photo || m.n > I.photo.n || I.photo.n - m.n > 60) I.photo = m, I.photoNeuve = true, I.photoT = performance.now(); break;
+    case 'props': propsInvite(m); break;
+    case 'jouer': jouerInvite(m.q, m.a || []); break;
     case 'ui': uiInvite(m); break;
     case 'don': recevoirDon(m.quoi, null); majHud({ credits: C.partie.monnaie }); break;
     case 'phase': phaseInvite(m.p, m.texte); break;
@@ -306,9 +354,15 @@ function messageInvite(m) {
     case 'quitte': if (COOP.vaisseau) { fermerCoop(); toast('Le vaisseau de ton équipe s\'est déconnecté', '#ff5340'); break; } if (I.quand) I.quand.quitte(m.raison || 'L\'hôte a quitté la partie.'); break;
   }
 }
-function propsInvite(l) {
-  // les briques posées de Pac-Mickelix sont des murs : chez l'invité aussi
-  if (M.salle && M.salle.id === 'ecran') M.salle.murs = l.filter(p => p[0][0] === 'briquesPosees').flatMap(p => p[0][2].map(([x, y]) => [x, y, x + 40, y + 40]));
+function jouerInvite(q, a) {
+  if (q === 'toast') toast(String(a[0]), a[1]);
+  else if (q === 'impact') impact(String(a[0]), a[1]).catch(() => { });
+  else if (q === 'mortBoss') mortBossInvite(I.persos.get(a[0]));
+}
+function propsInvite({ l, sa, m, b }) {
+  // les murs qui apparaissent en plein combat et les bords de la salle : les mêmes que chez l'hôte
+  const S = SALLES[sa];
+  if (S) { S.murs = m || []; if (b) S.bornes = b; }
   M.props = l.map(([net, x, y, dy, sol, fait, brut]) => {
     const [nom, ...args] = net;
     // brut : dessiné tel quel, comme chez l'hôte (sinon un grand dessin sort de sa fenêtre et disparaît)
@@ -408,7 +462,13 @@ export function majInvite(dt) {
     else { p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; }
   }
   // les projectiles avancent entre deux photos
-  for (const p of M.projectiles) { p.rot += dt * 18; }
+  for (const p of M.projectiles) {
+    if (p.pouvoir) { p.x += p.ix * dt; p.y += p.iy * dt; p.t += dt; p.vie -= dt; }
+    else { p.rot += dt * 18; p.x += p.vx * dt; p.y += p.vy * dt; }
+  }
+  // les ondes de choc s'ouvrent puis disparaissent (oubliées, elles s'empilaient toute la partie)
+  for (const o of M.ondes) o.t += dt;
+  M.ondes = M.ondes.filter(o => o.t < o.vie);
   for (const p of M.particules) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; }
   M.particules = M.particules.filter(p => p.t < p.vie);
   for (const t of M.textes) { t.t += dt; t.y -= 36 * dt; }
@@ -429,7 +489,7 @@ export function majInvite(dt) {
   if (I.envoiT <= 0 && COOP.lien) {
     I.envoiT = 1 / 30;
     const d = dirLocale();
-    const m = { t: 'in', n: ++I.n, x: Math.round(j.x), y: Math.round(j.y), f: j.face, b: j.moving ? 1 : 0, c: j.charging ? 1 : 0, k: r2(j.charge || 0),
+    const m = { t: 'in', n: ++I.n, pn: I.photo ? I.photo.n : 0, ph: Math.round(performance.now() - (I.photoT || 0)), x: Math.round(j.x), y: Math.round(j.y), f: j.face, b: j.moving ? 1 : 0, c: j.charging ? 1 : 0, k: r2(j.charge || 0),
       dx: d.x, dy: d.y, vx: Math.round(sourisMonde().x), vy: Math.round(sourisMonde().y), tp: I.tpVu, g: I.g };
     if (I.lance) { m.lc = r2(I.lance.c); m.lx = Math.round(I.lance.x); m.ly = Math.round(I.lance.y); }
     if (I.dd) { m.ddx = r2(I.dd.x); m.ddy = r2(I.dd.y); }
@@ -450,7 +510,9 @@ function appliquerPhoto(P) {
   if (S && (!M.salle || M.salle.id !== P.sa)) { M.salle = S; M.particules = []; for (const ck of GROS_DESSINS[P.sa] || []) prechargerPerso(ck); }
   if (!S) return;
   const vus = new Set();
-  const lire = (o, liste) => {
+  const lire = (brut, liste) => {
+    const F = I.fiches.get(brut.i);
+    const o = F ? { ...F, ...brut } : brut;
     let p = I.persos.get(o.i);
     if (o.id && o.id === COOP.monId) p = I.moi;
     if (!p) { p = pantin({}); I.persos.set(o.i, p); }
@@ -472,6 +534,7 @@ function appliquerPhoto(P) {
   M.ennemis = P.E.map(o => lire(o, 'E'));
   M.pnjs = P.N.map(o => lire(o, 'N'));
   for (const id of [...I.persos.keys()]) if (!vus.has(id)) I.persos.delete(id);
+  if (I.fiches.size > 300) for (const id of [...I.fiches.keys()]) { if (I.fiches.size <= 150) break; if (!vus.has(id)) I.fiches.delete(id); }
   // moi : ce que l'hôte décide (vie, ultime, disque en main, à terre, placé)
   const moiP = P.J.find(o => o.id === COOP.monId);
   const j = I.moi;
@@ -488,14 +551,16 @@ function appliquerPhoto(P) {
   }
   if (!M.joueurs.includes(j)) M.joueurs.unshift(j);
   // le disque d'un joueur : celui de son lanceur (A = le numéro de son apparence)
-  M.projectiles = P.R.map(([c, x, y, r, rot, x2, forme, vx, vy, A]) => ({
+  M.projectiles = P.R.map(([c, x, y, r, rot, x2, forme, vx, vy, A, pv]) => ({
     camp: ['ennemi', 'joueur', 'nova', 'meteore'][c], x, y, r, rot, vx: vx || 0, vy: vy || 0, forme: forme || null,
     couleur: c === 0 ? x2 : '#ffd83a', charge: c === 1 && x2 ? 1 : 0, plein: x2 === 2,
     disqueHeros: A && I.apps.has(A) ? I.apps.get(A).disque : undefined,
+    ...(pv ? { pouvoir: true, ix: pv[0], iy: pv[1], t: pv[2], vie: pv[3], tombe: !!pv[4], ty: pv[5], etat: pv[6] || null, res: pv[7] || null } : null),
   }));
   M.butins = P.B.map(([x, y, t]) => ({ x, y, type: t ? 'objet' : 'credits' }));
   M.textes = P.T.map(([x, y, texte, couleur, taille, t, vie]) => ({ x, y, texte, couleur, taille, t, vie }));
   M.secousse = Math.max(M.secousse, P.fx[0]); M.flash = Math.max(M.flash, P.fx[1]); M.flashCouleur = P.fx[2];
+  M.nuit = P.nu ? P.nu[0] : 0; M.lumieres = P.nu ? P.nu[1].map(([x, y, r]) => ({ x, y, r })) : null;
   M.inverseFin = P.iv > 0 ? performance.now() + P.iv : 0;
   if (P.ga) { I.att = P.ga; I.attFin = performance.now() + 140; }
   for (const e of P.ev || []) {
@@ -531,6 +596,7 @@ function relaisCuisine(de, m) {
 }
 export function passerAuVaisseau() {
   if (!COOP.role) return;
+  DIFFUSER.fn = null;
   COOP.vaisseau = true; COOP.lance = false; COOP.phase = null; phaseEnCours = null;
   VOTE.total = () => 1; PASSE.total = () => 1; SPECTATEUR.voter = null; SPECTATEUR.ligne = null; CHOIX_SPECTATEUR.voter = null; M.surBilan = null; choixSpectateur(null);
   M.reseau = null; M.evts.length = 0;

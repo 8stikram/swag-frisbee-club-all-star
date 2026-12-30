@@ -21,7 +21,7 @@
 //     son camp), BRIQUES (les blocs tombent et restent en murs), LABYRINTHE
 //     (il est invincible… sauf après une super-pastille).
 // ---------------------------------------------------------------------------
-import { M, FORMES_ENNEMI, attirer, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ, genreZone, sonAttaque } from './moteur.js';
+import { M, FORMES_ENNEMI, attirer, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, frapper, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ, genreZone, sonAttaque } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, choix } from './ui.js';
@@ -298,7 +298,7 @@ function danger($, x, y, r, delai, degats, coul, texte = 'PAF !', genre = genreZ
     M.secousse = Math.max(M.secousse, ['bombe', 'meteore', 'sparte', 'eclair'].includes(genre) ? 12 : 8); son('bigbounce'); sonAttaque(genre, 1);
     onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, coul, 14, 260);
     texteFlottant(x, y - 60, texte, coul, 18);
-    for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10) blesserJoueur(degats, { x, y }, j);
+    frapper(j => Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10, degats, j => ({ x, y }));
   }).catch(() => { });
 }
 function eventail(e, n, ecart, vit, o) {
@@ -553,8 +553,9 @@ async function rue_8bit($) {
 // ---- SALLE 4 : LA VILLE CARTOON — le souvenir -----------------------------------------------------
 // la bobine de film posée sur le pavé, qui brille doucement
 function bobine(x, y) {
-  const p = ajouterProp({ x, y, portee: 90, h: 70, invite: 'REGARDER LA BOBINE', brut: true, sol: false,
-    dessiner(g, pp, t) {
+  return propDessine('bobine', [], { x, y, portee: 90, h: 70, invite: 'REGARDER LA BOBINE', brut: true, sol: false });
+}
+DESSINS_PROPS.bobine = (g, pp, t) => {
       if (pp.fait) return;
       const yy = pp.y + 30;
       g.save();
@@ -565,9 +566,7 @@ function bobine(x, y) {
       g.fillStyle = '#0c0c0c'; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + t; g.beginPath(); g.arc(Math.cos(a) * 9, Math.sin(a) * 9, 4, 0, Math.PI * 2); g.fill(); }
       g.fillStyle = '#f0ede4'; g.fillRect(-2, -2, 4, 4);
       g.restore();
-    } });
-  return p;
-}
+};
 export const C8 = { defendue: null };
 async function ville_toon($) {
   const S = SALLES.ville_toon;

@@ -16,7 +16,7 @@
 // et les combats sont posés à la main le long du chemin (des POINTS DE PASSAGE :
 // si l'équipe tombe, elle repart du dernier, pas du début de la salle).
 // ---------------------------------------------------------------------------
-import { M, ajouterPnj, ajouterEnnemi, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, zoneRondeAttaque, bandeAttaque, FX, sonAttaque } from './moteur.js';
+import { M, ajouterPnj, ajouterEnnemi, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, frapper, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, zoneRondeAttaque, bandeAttaque, FX, sonAttaque } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle, C as CTX } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss } from './ui.js';
@@ -152,7 +152,7 @@ function danger($, x, y, r, delai, degats, coul, quoi = 'piston') {
     M.secousse = Math.max(M.secousse, quoi === 'eau' ? 6 : 10); son('bigbounce'); sonAttaque(genre, 1);
     onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, quoi === 'eau' ? '#bfe6ff' : '#d8262c', 14, 260);
     texteFlottant(x, y - 60, quoi === 'piston' ? 'PLOP !' : quoi === 'poing' ? 'BOUM !' : 'SPLASH !', quoi === 'eau' ? '#bfe6ff' : '#ff6a6a', 20);
-    for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10) blesserJoueur(degats, { x, y }, j);
+    frapper(j => Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10, degats, j => ({ x, y }));
   }).catch(() => { });
 }
 
@@ -1183,7 +1183,7 @@ async function megaLapin($, e, amis = []) {
         setTimeout(() => { const i = M.props.indexOf(p); if (i >= 0) M.props.splice(i, 1); }, 600);
         if (e.phase !== 3 || e.invuln) return;
         sonAttaque('charge', 1);
-        for (const j of M.joueurs) if (!j.mort && j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6) blesserJoueur(18, { x: j.x - dir * 20, y: j.y }, j);
+        frapper(j => j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6, 18, j => ({ x: j.x - dir * 20, y: j.y }));
       }).catch(() => { });
     } else act = { k, t: 0, d: .8 };
   };

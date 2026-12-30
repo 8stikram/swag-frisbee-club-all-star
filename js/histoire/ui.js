@@ -142,7 +142,11 @@ export async function fondu(noir) {
   changer('fondu', !!noir);
   await attendre(480);
 }
-export function toast(texte, couleur) {
+// En coop, l'hôte fait aussi jouer ces moments chez ses coéquipiers (coop.js le branche).
+export const DIFFUSER = { fn: null };
+// perso : un message qui ne regarde que ce joueur (son butin)
+export function toast(texte, couleur, perso) {
+  if (!perso && DIFFUSER.fn) DIFFUSER.fn('toast', [texte, couleur]);
   couches();
   const t = el('div', 'hToast', echapper(texte));
   if (couleur) t.style.borderColor = couleur;

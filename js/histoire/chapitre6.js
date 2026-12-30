@@ -20,7 +20,7 @@
 // Ton : chaos absolu, absurde, épique déjanté. À la fin, les quatre montent
 // dans le vaisseau.
 // ---------------------------------------------------------------------------
-import { M, FORMES_ENNEMI, bandeAttaque, ajouterPnj, ajouterEnnemi, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ, genreZone, sonAttaque } from './moteur.js';
+import { M, FORMES_ENNEMI, bandeAttaque, ajouterPnj, ajouterEnnemi, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, frapper, blesserJoueur, blesserEnnemi, cibleProche, son, selonGroupe, FORMES_PROJ, genreZone, sonAttaque } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
 import { objectif, titreSalle, fondu, toast, barreBoss, choix } from './ui.js';
@@ -181,7 +181,7 @@ function danger($, x, y, r, delai, degats, coul, texte = 'PAF !', genre = genreZ
     M.secousse = Math.max(M.secousse, ['bombe', 'meteore', 'sparte', 'eclair'].includes(genre) ? 12 : 8); son('bigbounce'); sonAttaque(genre, 1);
     onde(x, y - 10, coul, r * 1.1, .4); eclat(x, y - 20, coul, 14, 260);
     texteFlottant(x, y - 60, texte, coul, 18);
-    for (const j of M.joueurs) if (!j.mort && Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10) blesserJoueur(degats, { x, y }, j);
+    frapper(j => Math.hypot(j.x - x, (j.y + 40 - y) / .45) < r + 10, degats, j => ({ x, y }));
   }).catch(() => { });
 }
 const retirer = p => { const i = M.props.indexOf(p); if (i >= 0) M.props.splice(i, 1); };
@@ -781,7 +781,7 @@ async function surchauffe($, e, bande) {
         setTimeout(() => retirer(p), 600);
         if (e.phase !== 1 || e.invuln) return;
         sonAttaque('charge', 1);
-        for (const j of M.joueurs) if (!j.mort && j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6) blesserJoueur(18, { x: j.x - dir * 20, y: j.y }, j);
+        frapper(j => j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6, 18, j => ({ x: j.x - dir * 20, y: j.y }));
       }).catch(() => { });
     }
   };
@@ -1127,7 +1127,7 @@ async function maitre($, e, bande) {
     $(attendre((delai + .1) * 1000)).then(() => {
       setTimeout(() => oter(p), 900); if (e.phase !== 1 || e.invuln) return;
       sonAttaque('charge', 1); M.secousse = 12; const L = Math.hypot(x1 - x0, y1 - y0);
-      for (const j of M.joueurs) if (!j.mort && Math.abs((j.x - x0) * (y1 - y0) - (pied(j) - y0) * (x1 - x0)) / L < 30) blesserJoueur(15, { x: j.x, y: j.y - 20 }, j);
+      frapper(j => Math.abs((j.x - x0) * (y1 - y0) - (pied(j) - y0) * (x1 - x0)) / L < 30, 15, j => ({ x: j.x, y: j.y - 20 }));
     }).catch(() => { });
   };
   e.ia = (e, dt) => {
@@ -1202,7 +1202,7 @@ async function maitre($, e, bande) {
       $(attendre(850)).then(() => {
         setTimeout(() => oter(p), 600); if (e.phase !== 1 || e.invuln) return;
         sonAttaque('charge', 1);
-        for (const j of M.joueurs) if (!j.mort && j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6) blesserJoueur(18, { x: j.x - dir * 20, y: j.y }, j);
+        frapper(j => j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6, 18, j => ({ x: j.x - dir * 20, y: j.y }));
       }).catch(() => { });
     }
   };

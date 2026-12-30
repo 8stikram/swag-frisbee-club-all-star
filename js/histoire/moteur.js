@@ -275,6 +275,16 @@ function blesserJoueur(d, depuis, j = M.joueur) {
   return true;
 }
 export { blesserJoueur };
+// Une zone qui frappe : elle touche ceux que « test » trouve dedans. Un coéquipier en ligne la
+// voit frapper un peu plus tard, et sa position met du temps à revenir : on le juge après un
+// aller-retour, là où il se tenait quand le coup est tombé SUR SON ÉCRAN.
+export function frapper(test, degats, depuis) {
+  const S = M.salle, coup = j => { if (!j.mort && test(j)) blesserJoueur(degats, depuis(j), j); };
+  for (const j of [...M.joueurs]) {
+    if (j.distant && j.ping > .02) setTimeout(() => { if (M.salle === S && M.controle && M.joueurs.includes(j)) coup(j); }, j.ping * 1000);
+    else coup(j);
+  }
+}
 
 export function blesserEnnemi(e, d, depuis) {
   if (e.mort || e.invuln) return false;
@@ -582,7 +592,7 @@ function majPantin(p, dt) {
     const v = p.cible.v || 140;
     // coincé (bord de salle, mur) : il n'avance plus → on n'attend pas pour
     // toujours, la marche se termine là où il est (sinon la scène se bloque)
-    if (p._mx !== undefined && dt > 0 && Math.hypot(p.x - p._mx, p.y - p._my) < v * dt * .25) p._coince = (p._coince || 0) + dt; else p._coince = 0;
+    if (p._mx !== undefined && dt > 0 && Math.hypot(p.x - p._mx, p.y - p._my) < v * dt * .25) p._coince = (p._coince || 0) + dt; else if (dt > 0) p._coince = 0;   // (une image de durée nulle ne compte pas)
     p._mx = p.x; p._my = p.y;
     if (p._coince > .5) { const fin = p.cible.fin; p.cible = null; p._coince = 0; p._mx = undefined; p.mvx = p.mvy = 0; p.moving = false; if (fin) fin(); return; }
     if (d < v * dt + 1) { p.x = p.cible.x; p.y = p.cible.y; const fin = p.cible.fin; p.cible = null; p._mx = undefined; p.mvx = p.mvy = 0; p.moving = false; if (fin) fin(); }
@@ -933,7 +943,9 @@ function majProjectiles(dt) {
       const b = M.salle.bornes;
       if (p.x < b[0] - 80 || p.x > b[2] + 80 || p.y < b[1] - 120 || p.y > b[3] + 80) p.mort = true;
       for (const j of M.joueurs) {
-        if (p.mort || j.mort || Math.hypot(j.x - p.x, j.y - 12 - p.y) >= 15 + p.r) continue;
+        // pour un coéquipier en ligne, le tir est encore là où il le voyait il y a un aller-retour
+        const rec = j.distant ? j.ping || 0 : 0;
+        if (p.mort || j.mort || Math.hypot(j.x - p.x + p.vx * rec, j.y - 12 - p.y + p.vy * rec) >= 15 + p.r) continue;
         if (blesserJoueur(p.degats, p, j)) { p.mort = true; eclat(p.x, p.y, p.couleur, 8); }
       }
     }
@@ -1278,7 +1290,16 @@ function dessinerRang(g) {
   g.restore();
 }
 
+function barreEnnemi(g, p) {
+  if (!p.ennemi || p.mort || p.boss || p.vie >= p.vieMax) return;
+  const l = 40, k = p.vie / p.vieMax;
+  const hy = p.y - 88 - ((p.taille || 1) - 1) * 80;
+  g.fillStyle = 'rgba(10,8,16,.8)'; g.fillRect(p.x - l / 2 - 1, hy, l + 2, 6);
+  g.fillStyle = p.type === 'robot' ? '#ffd83a' : p.type === 'costaud' ? '#ff9a2a' : '#ff5340'; g.fillRect(p.x - l / 2, hy + 1, l * k, 4);
+}
 function dessinerPerso(g, p) {
+  // parti en l'air, dans un portail, ou remplacé par son accessoire : il ne reste que sa jauge
+  if (p.invisible) { barreEnnemi(g, p); return; }
   // ombre
   const ow = p.lourd ? 30 : 24, oz = p.z ? Math.max(.55, 1 - p.z / 160) : 1;   // en l'air, l'ombre rétrécit
   g.fillStyle = 'rgba(0,0,20,.32)';
@@ -1351,12 +1372,7 @@ function dessinerPerso(g, p) {
     }
   }
   // la barre de vie des ennemis
-  if (p.ennemi && !p.mort && !p.boss && p.vie < p.vieMax) {
-    const l = 40, k = p.vie / p.vieMax;
-    const hy = p.y - 88 - ((p.taille || 1) - 1) * 80;
-    g.fillStyle = 'rgba(10,8,16,.8)'; g.fillRect(p.x - l / 2 - 1, hy, l + 2, 6);
-    g.fillStyle = p.type === 'robot' ? '#ffd83a' : p.type === 'costaud' ? '#ff9a2a' : '#ff5340'; g.fillRect(p.x - l / 2, hy + 1, l * k, 4);
-  }
+  barreEnnemi(g, p);
   // l'arme qui se lève : un éclat rouge prévient du coup
   if (p.ennemi && p.charging && p.charge > .4) {
     g.save(); g.globalAlpha = .5 + .5 * Math.sin(M.temps * 30);

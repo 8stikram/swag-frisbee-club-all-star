@@ -395,7 +395,7 @@ export const PEINT = {
     // les ombres
     for (const [x, l] of [[X.z.x, 130], [X.k.x + 15, 135]]) for (let i = 0; i < 4; i++) { g.globalAlpha = .16; g.fillStyle = '#05020c'; g.beginPath(); g.ellipse(x, SOL + 4, l - i * 22, 15 - i * 3, 0, 0, TAU); g.fill(); }
     g.globalAlpha = 1;
-    for (const f of X.F) if (f.k === 'cible') EFFETS.cible(g, f, (t - f.t0) / f.d, t, X);
+    for (const f of X.F) if (f.k === 'cible') EFFETS.cible(g, f, Math.max(0, (t - f.t0) / f.d), t, X);
     // le kaiju, tourné vers nous
     if (X.m === 'poussiere') desintegrer(g, X, t);
     else if (X.m !== 'fini' && X.m !== 'seul') {
