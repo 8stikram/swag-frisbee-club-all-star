@@ -35,9 +35,16 @@ export const DECORS_HD = new Set([
 
 const etat = new Map();   // id -> { r, toile canvas, t } | 'charge' | 'echec'
 
+// L'ÉTAT d'un décor (alarme, écran, phase…) : le script de l'hôte le change, la coop le lit
+// ici et le recopie chez les invités (sinon ils gardent le décor du début)
+const ETATS = new Map(), ATTENTE = new Map();
+export const etatDecor = id => ETATS.get(id) || null;
+export function poserEtatDecor(id, e) { const E = ETATS.get(id); if (E) Object.assign(E, e); else ATTENTE.set(id, e); }
+
 function charger(id) {
   etat.set(id, 'charge');
   import('./' + id + '.js').then(m => {
+    if (m.ETAT) { ETATS.set(id, m.ETAT); if (ATTENTE.has(id)) { Object.assign(m.ETAT, ATTENTE.get(id)); ATTENTE.delete(id); } }
     // un décor fait de morceaux d'autres décors (le patchwork du ch. 10) se dessine lui-même
     if (m.dessiner) { etat.set(id, { dessiner: m.dessiner }); return; }
     // un décor peut être plus large que l'écran (le vaisseau : trois écrans)

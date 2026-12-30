@@ -30,11 +30,16 @@
 // ---------------------------------------------------------------------------
 import { W, H, PAL, C, VELOURS, OR, MARBRE, texte, halo, forme, tube, texteNeon, vignette, ombreSol, remplir, cone, N_MIKU, N_ROSE, Toile, fbm, hacher, lisse } from './casino.js';
 import { calque, champ, fumee } from './vivant.js';
+import * as ARES from './penthouse_ares.js';
+import { mix, plus, hx, blit, gerbe, halo as haloKit, flamme, braises } from './umbra_kit.js';
 
 export const BORNES = [50, 262, 910, 588];
 export const SORTIE = null;
 export const OBSTACLES = [];
-export const ETAT = { phase: 1 };
+// phase : 1 le concert · 'mue' le passage (commencé à t0) · 2 le temple d'Arès (penthouse_ares.js)
+// ecran : ce que montrent les écrans du temple ; yeux : ceux du colosse
+export const ETAT = { phase: 1, t0: 0, ecran: 'rage', yeux: 1 };
+export const MUE = 7.2;   // durée du passage, en secondes
 export const BPM = 140 / 60;
 const SOL = 236;
 
@@ -67,6 +72,7 @@ function peindreVille(t) {
   for (let y = 10; y < SOL; y++) for (let x = 0; x < W; x++) { const b = ((x + y * .6) % 120 + 120) % 120; if (b > 30 && b < 36 || b > 40 && b < 42) t.teinte(x, y, PAL, C.c4, .1); }
   t.rect(0, 0, W, 10, C.m1);
 }
+const COLS = [48, 188, 728, 868];
 function colonne(t, x0) {
   forme(t, x0, 20, x0 + 44, SOL + 10, (x, y) => {
     if (y < 34) return (y & 1) ? C.o4 : C.o5;                                 // le chapiteau
@@ -187,14 +193,15 @@ function nuages(t, temps) {
   }
 }
 
-let FOND = null, LUEUR = null;
+let FOND = null, LUEUR = null, NU = null;   // NU : la salle sans ses colonnes
 function peindreFond() {
   const t = new Toile(W, H);
   peindreVille(t);
   const ville = t.px.slice(0, W * SOL);
   peindreArene(t);
   peindreScene(t);
-  for (const x of [48, 188, 728, 868]) colonne(t, x);
+  NU = new Toile(W, H); NU.copier(t); vignette(NU, C.n0, .45);
+  for (const x of COLS) colonne(t, x);
   // ce qui est encore la ville, derrière les vitres (les nuages ne passent que là)
   CIEL = new Uint8Array(W * SOL);
   for (let k = 0; k < W * SOL; k++) CIEL[k] = t.px[k] === ville[k] ? 1 : 0;
@@ -204,10 +211,90 @@ function peindreFond() {
   const lueur = c0 => calque(t, c => { halo(c, 480, 143, 230, c0, .22); halo(c, 480, 300, 260, c0, .12, 2.4); });
   LUEUR = { miku: lueur(C.q3), rage: lueur(C.r3) };
 }
+// ---- LE PASSAGE : tout casse, une chose après l'autre ------------------------------------
+//  0,0 → 1,7  l'ÉCRAN : l'image déraille, il se fend, il explose
+//  1,7 → 3,5  les COLONNES : elles cassent une par une et s'effondrent
+//  3,5 → 5,4  le MUR : des fêlures de lumière rouge, puis il tombe par plaques
+//  4,5 → 5,6  le SOL : une onde partie du pied de la scène change le marbre
+//  5,7 → 7,2  les YEUX du colosse s'allument
+const T_COL = [1.7, 2.1, 2.5, 2.9], ORDRE_COL = [1, 2, 0, 3];
+let PLAQUES = null;
+function plaques() {
+  // le mur découpé en éclats (chaque pixel va au germe le plus proche) ; ceux du centre partent d'abord
+  const G = []; for (let j = 0; j < 5; j++) for (let i = 0; i < 13; i++) G.push([(i + .15 + hacher(i, j, 771) * .7) * W / 13, (j + .1 + hacher(i, j, 772) * .8) * (SOL + 16) / 5]);
+  const N = W * (SOL + 14), A = new Uint8Array(N), BORD = [];
+  for (let y = 0; y < SOL + 14; y++) for (let x = 0; x < W; x++) { let m = 1e9, k = 0; const X = x + (fbm(x * .05, y * .05, 2, 773) - .5) * 26, Y = y + (fbm(x * .05, y * .05, 2, 774) - .5) * 26; for (let n = 0; n < G.length; n++) { const d = (G[n][0] - X) ** 2 + (G[n][1] - Y) ** 2; if (d < m) { m = d; k = n; } } A[y * W + x] = k; }
+  for (let y = 1; y < SOL + 13; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (A[i] !== A[i - 1] || A[i] !== A[i - W]) BORD.push(i); }
+  PLAQUES = { BORD: Int32Array.from(BORD), L: G.map(([gx, gy], n) => {
+    let x0 = W, x1 = 0, y0 = H, y1 = 0; for (let y = 0; y < SOL + 14; y++) for (let x = 0; x < W; x++) if (A[y * W + x] === n) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const s = new Toile(Math.max(1, x1 - x0 + 1), Math.max(1, y1 - y0 + 1)); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (A[y * W + x] === n) s.px[(y - y0) * s.l + x - x0] = NU.px[y * W + x];
+    return { s, x0, y0, t: 3.95 + Math.hypot((gx - 480) / 480, (gy - 110) / 260) * .95 + hacher(n, 1, 775) * .25, vx: (gx - 480) * .16 + (hacher(n, 2, 775) - .5) * 40, g: n };
+  }) };
+}
+const ROUGE = hx('#ff4a2a'), CHAUD = hx('#ffd890'), POUS = hx('#8a7a80');
+// un nuage de poussière qui gonfle et s'efface
+function poussiere(t, x, y, r, u, g) {
+  if (u <= 0 || u >= 1) return; const R = r * (.35 + Math.sqrt(u) * .75), k = (1 - u) * .6;
+  for (let j = -R; j <= R * .5; j++) for (let i = -R; i <= R; i++) { const d = Math.hypot(i / R, j / (R * .7)) + (fbm((x + i) * .05 + g, (y + j) * .05 - u * 2, 3, 776) - .5) * .9; if (d > .8) continue; const X = Math.round(x + i), Y = Math.round(y + j); if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const n = Y * W + X; t.px[n] = mix(t.px[n], POUS, d < .45 ? k : k * .5); }
+}
+function mue(t, u, temps, ares) {
+  if (!PLAQUES) plaques();
+  // le dessous : l'ancienne salle, ou déjà le temple là où le mur est tombé
+  const yeux = Math.max(0, Math.min(1, (u - 5.7) / .35)) * (u < 6.3 && hacher(Math.floor(u * 22), 1, 777) < .3 ? .4 : 1);
+  if (u > 3.9) {
+    t.copier(ares.image(temps, yeux, u < 6 ? 'noir' : 'rage'));
+    // le sol : l'onde qui change le marbre
+    const r = Math.max(0, (u - 4.5) / 1.1) * 640;
+    for (let y = SOL + 14; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.hypot(x - 480, (y - 280) * 2.1) + (fbm(x * .04, y * .06, 2, 778) - .5) * 40, i = y * W + x; if (d > r) t.px[i] = NU.px[i]; else if (d > r - 9) t.px[i] = CHAUD; else if (d > r - 34) t.px[i] = plus(t.px[i], ROUGE, .6 * (1 - (r - d) / 34)); }
+  } else t.copier(NU);
+  if (u < 3.95) { nuages(t, temps); braseros(t, temps); }
+  // l'écran : il déraille, se fend, saute
+  if (u < 1.25) { ecran(t, temps + (hacher(Math.floor(u * 18), 2, 779) < u * .6 ? u * 40 : 0)); }
+  if (u > .35 && u < 3.95) {
+    const n = Math.min(1, (u - .35) / .8);
+    for (let k = 0; k < 9; k++) { let x = 500, y = 138, a = k / 9 * 6.283 + hacher(k, 3, 780); for (let i = 0; i < 14 * n; i++) { const X = x + Math.cos(a) * 13, Y = y + Math.sin(a) * 9; if (X < 334 || X > 626 || Y < 99 || Y > 187) break; t.ligne(x, y, X, Y, u < 1.25 ? C.w || 0xffffffff : C.m4); x = X; y = Y; a += (hacher(i, k, 781) - .5) * 1.1; } }
+    if (u > 1.25) for (let y = 98; y < 190; y += 3) for (let x = 332; x < 630; x += 3) if (hacher(x, y + Math.floor(temps * 9) * 1000, 782) > .985) t.rect(x, y, 2, 2, C.q3);
+  }
+  if (u > 1.22 && u < 1.4) haloKit(t, 480, 143, 260, 0xffffffff, (1.4 - u) * 5);
+  if (u > 1.25 && u < 2.9) { // les morceaux de verre et de LED qui volent
+    const q = u - 1.25; for (let i = 0; i < 190; i++) { const a = hacher(i, 0, 783) * 6.283, v = 60 + hacher(i, 1, 783) * 330, x = 480 + (hacher(i, 2, 783) - .5) * 260 + Math.cos(a) * v * q, y = 143 + (hacher(i, 3, 783) - .5) * 70 + Math.sin(a) * v * q * .6 + 330 * q * q; if (y > 420) continue; const r = 2 + (i % 4); t.rect(Math.round(x), Math.round(y), r, 1 + (i + Math.floor(temps * 12)) % r, i % 3 ? C.q4 : i % 2 ? C.q2 : C.m5); }
+  }
+  // les colonnes
+  if (u < 3.95 + .6) COLS.forEach((cx, n) => {
+    const q = u - T_COL[ORDRE_COL.indexOf(n)], s = COL_S;
+    if (q < 0) { if (u < 3.95) blit(t, s, cx - 8 + (u > 1.5 ? Math.round(Math.sin(temps * 70 + n)) : 0), 8); return; }
+    // cassée en trois tronçons, qui basculent chacun de leur côté
+    for (let k = 0; k < 3; k++) { const c = COL_T[k], d = Math.max(0, q - k * .1), sg = (n + k) % 2 ? 1 : -1, y = c.y + 380 * d * d * (1.2 - k * .1), a = sg * d * (1.1 + k * .5), bas = SOL + 36 + k * 6; if (y > bas || d > 1.1) continue; tourne(t, c.s, cx + 22 + sg * d * 46, y, a); }
+    poussiere(t, cx + 22, SOL + 14, 74, (q - .35) / 1.1, n); if (q < .1) haloKit(t, cx + 22, 120, 60, CHAUD, .7 - q * 6);
+  });
+  // le mur : les fêlures s'allument, puis chaque plaque tombe
+  if (u > 3.4) {
+    for (const p of PLAQUES.L) { const q = u - p.t; if (q < 0) { if (u > 3.9) blit(t, p.s, p.x0 + Math.round(Math.sin(temps * 60 + p.g) * Math.min(1, (u - 3.4))), p.y0); continue; } const y = p.y0 + 420 * q * q, x = p.x0 + p.vx * q; if (y > SOL + 60 || q > .95) continue; tourne(t, p.s, x + p.s.l / 2, y + p.s.h / 2, (p.g % 2 ? 1 : -1) * q * .9, 1 - q * .25); }
+    const k = Math.min(1, (u - 3.4) / .55); if (u < 4.6) { const B = PLAQUES.BORD, v = plus(ROUGE, CHAUD, Math.max(0, k - .4)); for (let i = 0; i < B.length; i++) { const p = B[i], x = p % W, d = Math.abs(x - 480) / 480; if (d > k * 1.2) continue; const L = PLAQUES.L; void L; if (t.px[p] === NU.px[p] || u < 3.95) { t.px[p] = v; t.px[p + W] = mix(t.px[p + W], ROUGE, .5); } } }
+    for (let i = 0; i < 9; i++) poussiere(t, 60 + i * 105, SOL + 6, 96, (u - 4.3 - Math.abs(i - 4) * .13) / 1.7, i + 9);
+  }
+  braises(t, 50, 40, 920, SOL + 40, 260, temps, 784);
+}
+// un morceau posé tourné autour de son centre
+function tourne(t, s, cx, cy, a, k = 1) {
+  const c = Math.cos(a) / k, q = Math.sin(a) / k, D = Math.ceil(Math.hypot(s.l, s.h) * k / 2) + 1; cx = Math.round(cx); cy = Math.round(cy);
+  for (let y = -D; y <= D; y++) { const Y = cy + y; if (Y < 0 || Y >= H) continue; for (let x = -D; x <= D; x++) { const X = cx + x; if (X < 0 || X >= W) continue; const u = Math.floor(x * c + y * q + s.l / 2), v = Math.floor(-x * q + y * c + s.h / 2); if (u < 0 || v < 0 || u >= s.l || v >= s.h) continue; const p = s.px[v * s.l + u]; if (p) t.px[Y * W + X] = p; } }
+}
+let COL_S = null, COL_T = null;
+function morceaux() {
+  const p = new Toile(W, H); colonne(p, COLS[0]);
+  COL_S = new Toile(60, SOL + 4); for (let y = 0; y < SOL + 4; y++) for (let x = 0; x < 60; x++) { const c = p.px[(y + 8) * W + x + 40]; COL_S.px[y * 60 + x] = c || 0; }
+  COL_T = [0, 1, 2].map(k => { const h = 80, s = new Toile(60, h); for (let y = 0; y < h; y++) for (let x = 0; x < 60; x++) { const e = (fbm(x * .16, k, 3, 785) - .5) * 16; if (y < e + 4 && k || y > h - 6 + e) continue; s.px[y * 60 + x] = COL_S.px[Math.min(SOL + 3, y + k * 78) * 60 + x]; } return { s, y: 8 + k * 78 + h / 2 }; });
+}
 export function creer() {
   if (!FOND) peindreFond();
-  const t = new Toile(W, H);
+  if (!COL_S) morceaux();
+  if (!PLAQUES) plaques();
+  const t = new Toile(W, H), ares = ARES.creer();
+  ares.image(0);   // une première image tout de suite : sinon l'à-coup tombe en pleine cinématique
   function image(temps) {
+    if (ETAT.phase === 2) return ares.image(temps, ETAT.yeux, ETAT.ecran);
+    if (ETAT.phase === 'mue') { mue(t, Math.max(0, temps - ETAT.t0), temps, ares); return t; }
     t.copier(FOND);
     (ETAT.phase > 1 ? LUEUR.rage : LUEUR.miku).poser(t, .45 + battement(temps) * .55);
     nuages(t, temps);

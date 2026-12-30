@@ -18,6 +18,7 @@ import { heberger, rejoindre, envoyerA } from '../reseau/groupe.js';
 import { persoHeros, portraitHeros } from './heros-hd.js';
 import { prechargerPerso } from '../render/hd/persos-hd.js';
 import { C, QUI } from './contexte.js';
+import { etatDecor, poserEtatDecor } from './decors-hd/index.js';
 import { apparenceComplete } from './machines.js';
 import { statsEffectives, sauver, DIFFICULTES } from './sauvegarde.js';
 import { OBJETS } from './donnees/objets.js';
@@ -209,7 +210,7 @@ function renvoyerTout(pair) {
   for (const [i, f] of FICHES) { if (la.has(i)) envoyerA(pair, { t: 'fiche', i, f }, true); else FICHES.delete(i); }
   envoyerA(pair, { t: 'ui', ...UI_ETAT }, true);
   if (phaseEnCours) envoyerA(pair, phaseEnCours, true);
-  dernierProps = '';
+  dernierProps = ''; dernierDecor = '';
 }
 
 // Une invocation (cloche, machine, lapin…) : sa vraie vitesse, mesurée entre deux photos (son « vx »
@@ -221,7 +222,7 @@ function etatPouvoir(p) {
 }
 // Chaque image de l'hôte : la photo du monde, quinze fois par seconde
 const ENVOIS = new Map();
-let accu = 0, nPhoto = 0, uiEnvoye = -1, dernierProps = '', formeProps = '', propsT = 0;
+let accu = 0, nPhoto = 0, uiEnvoye = -1, dernierProps = '', formeProps = '', propsT = 0, dernierDecor = '', decorT = 0;
 export function majHote(dt) {
   if (COOP.role !== 'hote' || !COOP.G || !COOP.lance) return;
   if (!COOP.G.connectes().length) { M.evts.length = 0; return; }
@@ -237,6 +238,10 @@ export function majHote(dt) {
     const forme = (S ? S.id : '') + murs.length + props.map(p => p[0][0]).join();
     if (forme !== formeProps || propsT >= 1 / 15) { dernierProps = sig; formeProps = forme; propsT = 0; COOP.G.diffuser({ t: 'props', sa: S && S.id, l: props, m: murs, b: S && S.bornes }, true); }
   }
+  // l'état du décor (alarme, lasers, écran, mur qui tombe) ; la rue 8-bit envoie déjà ses dalles
+  decorT += dt;
+  const ed = S && S.decor !== 'rue_8bit' && etatDecor(S.decor), sd = ed ? S.decor + JSON.stringify(ed) : '';
+  if (sd && sd !== dernierDecor && decorT >= 1 / 15) { dernierDecor = sd; decorT = 0; COOP.G.diffuser({ t: 'decor', id: S.decor, e: ed }, true); }
   accu += dt;
   if (accu < 1 / 15) return;
   accu = Math.min(accu - 1 / 15, 1 / 15);   // le reste compte : sinon 12 photos par seconde au lieu de 15
@@ -341,6 +346,7 @@ function messageInvite(m) {
     case 'go': if (I.quand) I.quand.go(); break;
     case 's': if (!I.photo || m.n > I.photo.n || I.photo.n - m.n > 60) I.photo = m, I.photoNeuve = true, I.photoT = performance.now(); break;
     case 'props': propsInvite(m); break;
+    case 'decor': if (m.id && m.e) poserEtatDecor(m.id, m.e); break;
     case 'jouer': jouerInvite(m.q, m.a || []); break;
     case 'ui': uiInvite(m); break;
     case 'don': recevoirDon(m.quoi, null); majHud({ credits: C.partie.monnaie }); break;

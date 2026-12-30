@@ -26,7 +26,7 @@
 import { M, ajouterPnj, ajouterEnnemi, ajouterProp, tousVaincus, sortir, ouvrirSortie, quand, tirEnnemi, eclat, onde, texteFlottant, frapper, blesserJoueur, cibleProche, son, selonGroupe, genreZone, sonAttaque } from './moteur.js';
 import { L, parler, cine, marcher, attendre, entrerSalle } from './contexte.js';
 import { APPARENCES, hdDe, faceDe } from './personnages.js';
-import { objectif, titreSalle, fondu, toast, barreBoss } from './ui.js';
+import { objectif, titreSalle, fondu, toast, barreBoss, PASSE } from './ui.js';
 import { DESSINS_PROPS, propDessine, logoUmbra, donner } from './chapitre1.js';
 import { appelerBande, lacher, figer } from './chapitre6.js';
 import { SALLE_VAISSEAU } from './vaisseau.js';
@@ -554,7 +554,7 @@ async function coffre($) {
 // ---- SALLE 4 : LE PENTHOUSE — MIKRATOS ------------------------------------------------------------
 async function penthouse($) {
   const S = SALLES.penthouse;
-  DP.ETAT.phase = 1;
+  DP.ETAT.phase = 1; DP.ETAT.ecran = 'rage'; DP.ETAT.yeux = 1;
   const j = entrerSalle(S); objectif('');
   const bande = appelerBande(j);
   cine(true);
@@ -609,10 +609,24 @@ async function penthouse($) {
   onde(mk.x, mk.y, '#ff2a5a', 220, .6);
   if (hdPerso('mikratos_skin')) { mk.ck = 'mikratos_skin'; mk.hd = null; } else { mk.hd = hdDe(SECOURS.mikratos_skin); mk.ck = null; }
   mk.taille = 1.08;
-  DP.ETAT.phase = 2;
+  // la salle casse, une chose après l'autre (le déroulé est dessiné par decors-hd/penthouse.js)
+  await $(attendre(700));
+  DP.ETAT.t0 = M.temps; DP.ETAT.phase = 'mue';
+  const jusqua = async t => { while (!PASSE.actif && M.temps - DP.ETAT.t0 < t) await $(attendre(25)); };
+  const choc = (s, k, f = 0, c = '#fff4e0') => { if (PASSE.actif) return; son(s); M.secousse = Math.max(M.secousse, k); if (f) { M.flash = f; M.flashCouleur = c; } };
+  cadre(480, 170, 1.7, 1.4);
+  await jusqua(.35); choc('stun', 6); await jusqua(.8); choc('wall', 9);
+  await jusqua(1.25); choc('superthrow', 24, .7);
+  await jusqua(1.55); cadre(480, 230, 1.12, 1.4);
+  for (const t of [1.7, 2.1, 2.5, 2.9]) { await jusqua(t); choc('wall', 12); await jusqua(t + .33); choc('bigbounce', 18); }
+  await jusqua(3.4); cadre(480, 260, 1, 1.2); choc('charge', 14);
+  await jusqua(4); choc('superthrow', 34, .6, '#ff6a3a'); await jusqua(4.55); choc('bigbounce', 26);
+  await jusqua(5.35); cadre(480, 150, 1.9, .9);
+  await jusqua(5.75); choc('roar', 16, .35, '#ff7a2a'); await jusqua(DP.MUE);
+  DP.ETAT.phase = 2; cadrePerso(mk, 1.6, 1);
   await $(impact('RAGE DE SPARTE', '#ff2a5a'));
   await $(parler([
-    N('Les couettes se raidissent comme des chaînes. La peinture rouge s\'embrase. Les braseros devant les colonnes prennent feu tout seuls. L\'idole a disparu. Il reste le guerrier.'),
+    N('Les couettes se raidissent comme des chaînes. La peinture rouge s\'embrase. Le mur n\'est plus là. À la place, un ciel rouge, un temple en ruine, et quelque chose de très grand qui regarde. L\'idole a disparu. Il reste le guerrier.'),
     D('mikratos2', 'FINI LE CONCERT.'),
     D('massine', 'Je fais le mort. Je fais TRÈS fort le mort.'),
   ]));
@@ -656,7 +670,7 @@ async function penthouse($) {
   mk.invuln = true; mk.ia = () => { }; mk.dep = { x: 0, y: 0 }; mk.ruee = null; mk.charging = false; mk.forceFr = null;
   nettoyer(); figer(bande); barreBoss(null); M.boss = null;
   cine(true);
-  DP.ETAT.phase = 1;
+  DP.ETAT.yeux = 0; DP.ETAT.ecran = 'noir';   // le colosse s'éteint avec lui
   cadrePerso(mk, 1.7, .8);
   await $(parler([
     N('Mikratos tombe à genoux. La peinture rouge coule. Les couettes retombent, toutes molles.'),
@@ -681,14 +695,14 @@ async function penthouse($) {
     D('mikratos', 'Vas-y. Je ne me défendrai pas. Je n\'ai même plus de chanson.'),
     D('jingle', '…Non. Tu es une chaîne, toi aussi. Je ne frappe pas les chaînes. Je les casse.'),
   ]));
-  // l'ombre sur l'écran de la scène
-  cadre(480, 140, 1.6, .6);
+  // l'ombre sur l'écran arraché
+  cadre(260, 150, 2, .6); DP.ETAT.ecran = 'ombre';
   M.flash = .4; M.flashCouleur = '#3a0a4a'; son('sixpaths');
   await $(parler([
-    N('L\'écran géant de la scène grésille. Les couettes turquoise disparaissent. À leur place : une silhouette. Un très long manteau. Des cheveux d\'argent. Une seule aile, noire. Elle ne bouge presque pas.'),
+    N('Un écran arraché, qui pend au bout de son câble, se rallume tout seul. Violet. Dessus : une silhouette. Un très long manteau. Des cheveux d\'argent. Une seule aile, noire. Elle ne bouge presque pas.'),
     D('ombre', 'Tu joues bien. (une voix calme, froide, presque douce) Mais à ma table, on ne joue qu\'une fois.'),
     D('ombre', 'Mikratos. Tu as perdu la maison.'),
-    N('L\'écran s\'éteint. Mikratos regarde le sol. Pour la première fois de la soirée, il ne sourit plus.'),
+    N('L\'écran s\'éteint pour de bon. Mikratos regarde le sol. Pour la première fois de la soirée, il ne sourit plus.'),
     D('jingle', '(la main sur l\'épaule du héros) Lui. C\'était lui, derrière la vitre. Mille ans que je n\'avais pas vu son visage. Je ne l\'ai toujours pas vu.'),
   ]));
   finir(mk);
