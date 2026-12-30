@@ -53,7 +53,7 @@ export { son };
 // Un boss qui remplit l'écran (Jingle, forme ultime) : la caméra prend toute la salle et ne
 // bouge plus, et il se dessine derrière tout le monde (ses ailes ne cachent aucun joueur).
 // D'après son dessin (ck) : vrai aussi chez les invités en ligne.
-const PLEIN_ECRAN = new Set(['jingle_ultime', 'kyubi_ultime', 'duolinguo_ultime', 'pac_ultime', 'rylo_ultime']);
+const PLEIN_ECRAN = new Set(['jingle_ultime', 'kyubi_ultime', 'duolinguo_ultime', 'pac_ultime', 'rylo_ultime', 'doc_ultime']);
 const geantLa = () => M.ennemis.some(e => !e.mort && PLEIN_ECRAN.has(e.ck));
 // l'écart en hauteur entre un tir et un ennemi ; e.haut : un géant se touche aussi au torse
 export function ecartHaut(e, y) { const bas = e.y - 14, d = bas - y; return d > 0 && e.haut ? Math.max(0, d - e.haut) : d; }
@@ -1924,6 +1924,8 @@ function flaque(g, x, y, r, k, t, pal, graine) {
 // Les thèmes des zones rondes : g, x, y (le sol), r, couleur, k (0 → 1 : le temps),
 // t, u (null avant le coup ; sinon le temps depuis le coup, pour l'image d'impact)
 const ZR = {
+  // une gélule qui tombe : seulement son ombre, qui se resserre
+  gelule(g, x, y, r, c, k, t, u) { if (u === null) { g.globalAlpha = .2 + .4 * k; ovaleP(g, x, y, r * (.9 - .45 * k), r * (.4 - .2 * k), '#0c0814'); } },
   // le sol se fend (piétinement, saut-écrasement, coup de poing au sol)
   seisme(g, x, y, r, c, k, t, u) {
     fissures(g, x, y, r, u === null ? k * .9 : 1, c, x * .7 + y * 1.3, 6);

@@ -140,11 +140,14 @@ const nettoyer = () => { for (const e of M.ennemis) if (!e.mort && !e.boss) { e.
 const finir = e => { e.vie = 0; e.mort = true; e.cache = true; e.invisible = true; };
 const debout = () => M.ennemis.filter(e => !e.mort && !e.boss).length;
 const pied = j => j.y + 48;
+const Pk = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.ceil(w), Math.ceil(h)); };
 // une bande au sol (rectangle, coordonnées du sol) qui frappe après un délai ; le dessin dit
 // l'attaque (genre : voir bandeAttaque dans moteur.js ; o : la bombe, le sens de la charge…)
+// (propDessine : l'invité de la coop la voit aussi)
+DESSINS_PROPS.bande9 = (g, p, t, x0, y0, x1, y1, c, t0, d, genre, dir, cx, cy) => bandeAttaque(g, [x0, y0, x1, y1], c, t0, d, genre, t, { ...(dir ? { dir } : {}), ...(cx == null ? {} : { cx, cy }) });
 function bande($, x0, y0, x1, y1, delai, degats, coul, texte = '', genre = genreBande(texte), o = {}) {
   const t0 = M.temps, B = [x0, y0, x1, y1]; sonAttaque(genre, 0);
-  const p = ajouterProp({ x: (x0 + x1) / 2, y: y1 - 48, brut: true, sol: true, zone: B, dessiner(g, pp, t) { bandeAttaque(g, B, coul, t0, delai, genre, M.temps, o); } });
+  const p = propDessine('bande9', [...B.map(Math.round), coul, +t0.toFixed(2), delai, genre, o.dir || 0, o.cx ?? null, o.cy ?? null], { x: (x0 + x1) / 2, y: y1 - 48, brut: true, sol: true, zone: B });
   return $(attendre(delai * 1000)).then(() => {
     // le dessin garde l'image du coup un instant (aucun effet de jeu)
     setTimeout(() => retirer(p), 600);
@@ -434,8 +437,252 @@ async function cuisine($) {
   await $(sortieSalle($, 'L\'infirmerie ►'));
 }
 
+// ---- DR MARIEGGBOULER, LE ROBOT-RENNE : ses attaques, en pixel art -----------------------------------
+// (propDessine : les invités de la coop les redessinent chez eux)
+// une gélule deux tons, tournée ; r : son rayon, l : sa demi-longueur
+const PILULES = [['#e0303a', '#8a141e', '#ff9a8c'], ['#f4c02c', '#9a5c0c', '#fff0a0'], ['#3a8ae0', '#164078', '#a8e0ff']];
+function gelule(g, x, y, r, l, a, c) {
+  const [m, o, h] = PILULES[c % 3], q = Math.max(2, Math.round(r / 7)); g.save(); g.translate(Math.round(x), Math.round(y)); g.rotate(a);
+  for (let v = -r - q; v < r + q; v += q) {
+    const w = l - r + Math.sqrt(Math.max(0, (r + q) * (r + q) - v * v)); Pk(g, -w, v, w * 2, q + 1, '#14101c'); if (Math.abs(v) >= r) continue;
+    const n = l - r + Math.sqrt(Math.max(0, r * r - v * v)), k = v / r; Pk(g, -n, v, n, q + 1, k > .45 ? o : k < -.35 && k > -.7 ? h : m); Pk(g, 0, v, n, q + 1, k > .45 ? '#8c96b4' : k < -.35 && k > -.7 ? '#ffffff' : '#dce2ee');
+  }
+  Pk(g, -q / 2, -r, q, r * 2, '#14101c'); g.restore();
+}
+// les organes de l'OPÉRATION : [x, y, avancement, fait]
+DESSINS_PROPS.organes = (g, p, t, L_) => {
+  L_.forEach(([x, y, v, fait], i) => {
+    if (fait) return;
+    g.save(); g.globalAlpha = .55 + Math.sin(t * 6) * .15; g.strokeStyle = '#e04040'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y + 48, 46, 20, 0, 0, Math.PI * 2); g.stroke();
+    g.globalAlpha = .92; for (let k = -12; k < 12; k += 3) { const w = 34 * Math.sqrt(1 - k * k / 150); Pk(g, x - w, y + 48 + k, w * 2, 3, k < -6 ? '#3a0a10' : '#7a1420'); }
+    const h = y + 42 - v * 26 + Math.sin(t * 4 + i) * 2;
+    if (i === 0) { for (const [a, b, w, c] of [[-12, -10, 10, '#ff5a5a'], [2, -10, 10, '#ff5a5a'], [-15, -6, 30, '#e0303a'], [-12, 0, 24, '#e0303a'], [-7, 6, 14, '#a01824'], [-3, 11, 6, '#a01824'], [-9, -7, 5, '#ffd0c0']]) Pk(g, x + a, h + b, w, 6, c); }
+    else if (i === 1) { Pk(g, x - 14, h - 3, 28, 6, '#f6eed8'); for (const [a, b] of [[-19, -8], [-19, 0], [11, -8], [11, 0]]) Pk(g, x + a, h + b, 9, 8, '#fffaf0'); Pk(g, x - 14, h + 3, 28, 2, '#b8a888'); }
+    else { for (const [a, b, w, c] of [[-13, -10, 26, '#ffb0cc'], [-17, -5, 34, '#f48ab4'], [-17, 1, 34, '#f48ab4'], [-12, 7, 22, '#c05a88']]) Pk(g, x + a, h + b, w, 6, c); for (const [a, b] of [[-1, -10], [-10, -4], [6, -3], [-6, 2], [10, 3]]) Pk(g, x + a, h + b, 2, 7, '#a04070'); }
+    if (v > 0) { Pk(g, x - 25, y - 2, 50, 9, '#14101c'); Pk(g, x - 23, y, 46 * v, 5, '#5aff9a'); }
+    g.restore();
+  });
+};
+// LE CANON : le couloir qui prévient, puis la gélule géante qui le remonte en tournant
+DESSINS_PROPS.piluleSol = (g, p, t, x, y, dir, t0, delai, c) => {
+  const u = t - t0; if (u < 0 || u > delai) return;
+  const v = u / delai, L_ = dir > 0 ? 960 - x : x, X = (d, w) => dir > 0 ? x + d : x - d - w, cl = v > .6 && Math.sin(t * 34) > 0, [m, o, h] = PILULES[c];
+  g.save(); g.globalAlpha = .18 + .2 * v; Pk(g, X(0, L_), y - 46, L_, 92, cl ? '#ffffff' : m); g.globalAlpha = .3; Pk(g, X(0, L_ * v), y - 46, L_ * v, 92, h);
+  g.globalAlpha = .95; for (const yy of [y - 48, y + 43]) { Pk(g, X(0, L_), yy, L_, 5, o); Pk(g, X(0, L_), yy + 1, L_, 2, h); }
+  for (let d = (t * 200) % 90; d < L_ - 40; d += 90) gelule(g, X(d + 20, 0), y, 8, 17, 0, c);
+  g.restore();
+};
+DESSINS_PROPS.piluleGeante = (g, p, t, x, y, dir, t0, c) => {
+  const u = t - t0, L_ = (dir > 0 ? 930 - x : x - 30), d = u * 1050; if (u < 0) return;
+  const xx = x + dir * Math.min(d, L_), yy = y - 44;
+  if (d < L_) {
+    g.save(); g.globalAlpha = .35; Pk(g, xx - 56, y - 8, 112, 18, '#0c0814'); g.globalAlpha = 1;
+    for (let i = 0; i < 14; i++) { const q = i * 22 + (t * 400) % 22; if (q < d) Pk(g, xx - dir * (60 + q), yy + Math.sin(i * 2.3 + t * 9) * (34 - i * 1.6), 14 - i * .7, 6, PILULES[c][i % 3]); }
+    g.restore(); gelule(g, xx, yy, 42, 72, dir * u * 9, c);
+  } else {
+    const v = u - L_ / 1050; if (v > .5) return; g.save(); g.globalAlpha = 1 - v / .5;
+    for (let i = 0; i < 34; i++) { const a = i * 2.4, q = (40 + (i * 37) % 130) * Math.sqrt(v / .5), s = 12 - v * 14; Pk(g, xx + Math.cos(a) * q, yy + Math.sin(a) * q * .8, s, s, i % 3 ? '#f4f6ff' : PILULES[c][0]); } g.restore();
+  }
+};
+// DOCTEUR MABOUL : tout le sol est le patient ; on se met dans un trou, ou BZZZT
+DESSINS_PROPS.maboul = (g, p, t, t0, delai, trous) => {
+  const u = t - t0, v = u - delai; if (u < 0 || v > .55) return;
+  const k = Math.min(1, u / .25), f = Math.floor(t * 20), cl = v < 0 && u / delai > .65 && Math.sin(t * 36) > 0; g.save();
+  g.globalAlpha = (v < 0 ? .3 + .2 * u / delai : .7 * (1 - v / .55)) * k; Pk(g, 0, 290, 960, 310, v < 0 ? (cl ? '#ff6a6a' : '#f0b428') : (f % 2 ? '#ffffff' : '#ffe24a'));
+  g.globalAlpha = .28 * k; for (let x = 0; x < 960; x += 48) for (let y = 290; y < 600; y += 48) if ((x + y - 290) / 48 % 2 < 1) Pk(g, x, y, 48, 48, '#a05a08');
+  if (v >= 0) { g.globalAlpha = 1 - v / .55; for (let i = 0; i < 9; i++) { let y = 310 + i * 32; for (let x = 0; x < 960; x += 14) { const n = ((x / 14 | 0) * 13 + f * 7 + i * 5) % 9 - 4, y2 = y + n * 4; Pk(g, x, Math.min(y, y2), 5, Math.abs(y2 - y) + 4, i % 2 ? '#ffffff' : '#7ad8ff'); Pk(g, x, y2, 14, 4, i % 2 ? '#ffffff' : '#7ad8ff'); y = 310 + i * 32 + n * 2; } } }
+  g.restore(); g.save(); g.globalAlpha = k * (v < 0 ? 1 : 1 - v / .55);
+  trous.forEach(([x, y, r], i) => {
+    const h = r * .45; for (let q = -h; q < h; q += 3) { const w = r * Math.sqrt(1 - q * q / (h * h)); Pk(g, x - w, y + q, w * 2, 3, q < -h * .5 ? '#2a060c' : q < h * .1 ? '#5a101a' : '#84202c'); }
+    for (let a = 0; a < 40; a++) { const b = a / 40 * Math.PI * 2; Pk(g, x + Math.cos(b) * r - 4, y + Math.sin(b) * h - 2, 8, 5, a % 2 ? '#dce2ee' : '#8c96b4'); }
+    const b = y - 74 - Math.abs(Math.sin(t * 5 + i)) * 12; for (let q = 0; q < 5; q++) Pk(g, x - 15 + q * 3, b + q * 4, 30 - q * 6, 4, '#5aff9a');
+  });
+  g.restore();
+};
+// LES SCIES : une roue dentée part dans un couloir, touche le mur, et revient
+const posScie = (u, delai, aller) => { const v = u - delai; return v < 0 ? 0 : v < aller ? v / aller : Math.max(0, 1 - (v - aller) / aller); };
+DESSINS_PROPS.scieRoule = (g, p, t, x, y, dir, t0, delai, aller) => {
+  const u = t - t0, fin = delai + aller * 2; if (u < 0 || u > fin) return;
+  const L_ = (dir > 0 ? 920 - x : x - 40), xx = x + dir * L_ * posScie(u, delai, aller), x0 = Math.min(x, x + dir * L_), f = Math.floor(t * 24); g.save();
+  g.globalAlpha = u < delai ? .2 + .2 * u / delai : .16; Pk(g, x0, y - 26, L_, 52, Math.sin(t * 30) > 0 && u < delai ? '#ffffff' : '#c03040');
+  g.globalAlpha = .9; for (let d = 0; d < L_; d += 28) { Pk(g, x0 + d, y - 28, 16, 3, '#ffe0e0'); Pk(g, x0 + d, y + 25, 16, 3, '#ffe0e0'); }
+  if (u >= delai) {
+    g.globalAlpha = .4; Pk(g, xx - 34, y - 4, 68, 10, '#0c0814'); g.globalAlpha = 1; g.translate(Math.round(xx), Math.round(y - 32)); g.rotate(t * 16);
+    for (let i = 0; i < 12; i++) { g.save(); g.rotate(i * Math.PI / 6); Pk(g, -7, -44, 14, 14, '#14101c'); Pk(g, -4, -41, 9, 12, '#dce6f4'); g.restore(); }
+    for (const [r, c] of [[36, '#14101c'], [33, '#c4d0e2'], [26, '#8c9ab2'], [22, '#e4ecf8'], [13, '#14101c'], [10, '#e0303a'], [4, '#ffb0a0']]) for (let q = -r; q < r; q += 3) { const w = Math.sqrt(r * r - q * q); Pk(g, -w, q, w * 2, 3, c); }
+    g.rotate(-t * 16);
+    for (let i = 0; i < 8; i++) Pk(g, -dir * ((i * 13 + f * 9) % 60), 24 - ((i * 7 + f * 5) % 26), 6, 4, i % 2 ? '#ffd04c' : '#fffff2');
+  }
+  g.restore();
+};
+// L'ORDONNANCE : les bois tirent en l'air, les gélules retombent
+DESSINS_PROPS.piluleChute = (g, p, t, x, y, t0, delai, c) => {
+  const u = t - t0, v = u - delai; if (u < 0 || v > .35) return;
+  if (v < 0) { const k = Math.max(0, (u - delai * .35) / (delai * .65)); if (k > 0) gelule(g, x + (1 - k) * 30, y - 22 - (1 - k * k) * 560, 19, 34, .5 + u * 5, c); return; }
+  g.save(); g.globalAlpha = 1 - v / .35; for (let i = 0; i < 16; i++) { const a = i * 2.4, q = (14 + (i * 23) % 50) * Math.sqrt(v / .35); Pk(g, x + Math.cos(a) * q, y - 14 + Math.sin(a) * q * .6, 8, 8, i % 2 ? '#ffffff' : PILULES[c][0]); } g.restore();
+};
+// LA PIQÛRE : le couloir où il va passer, avec la seringue dessinée au sol
+DESSINS_PROPS.piqureDoc = (g, p, t, x0, y0, x1, y1, t0, delai, dir) => {
+  const u = t - t0; if (u < 0 || u > delai + .45) return;
+  const v = u / delai, w = x1 - x0, h = y1 - y0, m = (y0 + y1) / 2; g.save(); g.globalAlpha = v < 1 ? .22 + .2 * v : Math.max(0, .5 - (u - delai)); Pk(g, x0, y0, w, h, Math.sin(t * 30) > 0 && v > .55 ? '#ffffff' : '#f070b0');
+  g.globalAlpha = Math.min(1, u * 6, (delai + .45 - u) * 4); for (const yy of [y0, y1 - 4]) { Pk(g, x0, yy, w, 4, '#4a1034'); Pk(g, x0, yy + 1, w, 2, '#ffb8d8'); }
+  if (v < 1) { const L_ = w * .7 * v, a = dir > 0 ? x0 + 10 : x1 - 10, R = (d, l, yy, hh, c) => Pk(g, dir > 0 ? a + d : a - d - l, m + yy, l, hh, c); R(0, L_, -11, 22, '#164078'); R(2, Math.max(0, L_ - 4), -8, 16, '#a8e0ff'); R(2, Math.max(0, L_ * .7), -5, 10, '#f070b0'); R(L_, 44, -2, 4, '#ffffff'); }
+  else for (let i = 0; i < 9; i++) Pk(g, x0, y0 + 6 + i * (h - 12) / 9, w, i % 3 ? 2 : 4, i % 2 ? '#ff8cc0' : '#ffffff');
+  g.restore();
+};
+
+// Après la 2e opération, vexé, il appelle son robot. Vrai combat, vie à lui. Battu, le robot
+// explose, il se retrouve dans sa capsule et la suite (les bandages) ne change pas.
+async function robotRenne($, e, lu) {
+  const [XG, YH, XD, YB] = [210, 392, 750, 500], borne = (v, a, c) => Math.max(a, Math.min(c, v)), plein = [], avant = { taille: e.taille, rayon: e.rayon, haut: e.haut };
+  const garder = p => { plein.push(p); return p; }, oter = p => { retirer(p); const i = plein.indexOf(p); if (i >= 0) plein.splice(i, 1); };
+  e.ia = () => { }; e.dep = { x: 0, y: 0 }; e.chargePoseT = 0; e.invuln = true; phaseBoss(e, 'CONTRE-VISITE !');
+  nettoyer(); figer(lu); barreBoss(null); cine(true);
+  marcher(lu, 150, 470, 320).then(() => { lu.face = 1; }); if (M.joueur && !M.joueur.mort) marcher(M.joueur, 235, 500, 340).then(() => { M.joueur.face = 1; });
+  await $(marcher(e, 540, 410, 280)); e.face = -1; cadrePerso(e, 1.6, .7);
+  await $(parler([
+    N('Le petit renne se palpe. Il manque un os. Et un bout de cerveau. Son nez clignote, de plus en plus vite.'),
+    D('doc', 'Vous m\'avez opéré DEUX FOIS. MOI. Sans anesthésie ! Sans DIPLÔME ! (il appuie sur un gros bouton rose)', { fx: 'choc' }),
+    D('doc', 'INFIRMIÈRE ! …Ah oui. J\'ai pas d\'infirmière. J\'ai MIEUX.'),
+    D('luminae', 'Le plafond ! RECULEZ !'),
+  ]));
+  for (let i = 0; i < 6; i++) {
+    M.secousse = 6 + i * 3; onde(e.x, e.y + 30, i % 2 ? '#e04080' : '#f0d020', 60 + i * 34, .35); eclat(e.x, e.y - 60, ['#e0303a', '#f4c02c', '#3a8ae0'][i % 3], 8 + i * 3, 280);
+    M.flash = .1 + i * .06; M.flashCouleur = i % 2 ? '#e04080' : '#ffffff'; son(i % 2 ? 'bigbounce' : 'charge'); await $(attendre(300));
+  }
+  for (let i = 0; i < 40 && !hdPerso('doc_ultime'); i++) await $(attendre(100));
+  M.flash = 1; M.flashCouleur = '#ffffff'; M.secousse = 34; son('sixpaths'); eclat(e.x, e.y - 60, '#ff8cc0', 50, 520);
+  if (hdPerso('doc_ultime')) { e.ck = 'doc_ultime'; e.hd = null; e.taille = .69; } else e.taille = 2.4;
+  e.rayon = 66; e.haut = 170; e.nom = 'LE ROBOT-RENNE'; e.x = 540; e.face = -1;
+  const nj = M.joueurs.length, mini = 14 + nj; let tc = 0;
+  e.vie = e.vieMax = vieBoss(1500); e.plancher = e.vieMax;
+  for (let i = 0; i < 3; i++) onde(e.x, e.y - 30, ['#e0303a', '#f4c02c', '#3a8ae0'][i], 200 + i * 90, .6 + i * .15);
+  cadre(480, 300, 1, 6); e.charging = true; e.charge = 1; await $(attendre(850)); e.charging = false; e.throwPoseT = .3; son('roar'); M.secousse = 24;
+  await $(impact('LE ROBOT-RENNE', '#ff8cc0'));
+  await $(parler([D('doc', '(la voix sort de la moustache) DITES « AAAH » !')]));
+  cadre(null); cine(false); lacher(lu); M.boss = e; e.invuln = false; e.phase = 1; e.cd = 1; e.der = '';
+  objectif('Démonte le robot-renne !'); toast('« DOCTEUR MABOUL » : cours dans un TROU ! Après son GROS CANON, il recharge : frappe !', '#ff8cc0');
+  let act = null, dur = false, nC = 0, nM = 1;
+  const poses = () => { e.charging = false; e.forceFr = null; }, vise = i => { const v = vivants(); return v.length ? v[i % v.length] : null; }, T = () => +M.temps.toFixed(2);
+  const ordonnance = n => {
+    for (let i = 0; i < n; i++) $(attendre(i * 110)).then(() => {
+      if (e.phase !== 1) return;
+      const q = i % 2 ? null : vise(i / 2), x = Math.round(q ? borne(q.x, 70, 890) : 90 + Math.random() * 780), y = Math.round(q ? pied(q) : 330 + Math.random() * 250), c = i % 3;
+      danger($, x, y, 50, 1.05, 12, PILULES[c][0], '', 'gelule'); const p = garder(propDessine('piluleChute', [x, y, T(), 1.05, c], { x, y: y - 40, brut: true })); setTimeout(() => oter(p), 1600);
+    }).catch(() => { });
+  };
+  const scie = (y, dir) => {
+    const x = Math.round(e.x + dir * 70), y0 = Math.round(borne(y, 325, 580)), t0 = T(), de = .85, al = dur ? .62 : .75, L_ = dir > 0 ? 920 - x : x - 40, vus = new Map(); if (L_ < 60) return;
+    const p = garder(propDessine('scieRoule', [x, y0, dir, t0, de, al], { x: 480, y: y0 - 40, brut: true, zone: [Math.min(x, x + dir * L_), y0 - 26, Math.max(x, x + dir * L_), y0 + 26] })); sonAttaque('lame', 0);
+    act.scies.push({ p, x, y: y0, dir, t0, de, al, L_, vus });
+  };
+  const tirer = () => {
+    act.x = Math.round(e.x + act.sens * 40); act.y = Math.round(pied(e)); act.c = act.n % 3; act.vus = new Set(); e.face = act.sens;
+    const p = garder(propDessine('piluleSol', [act.x, act.y, act.sens, T(), act.d, act.c], { x: 480, y: 0, brut: true, sol: true, zone: act.sens > 0 ? [act.x - 20, act.y - 48, 960, act.y + 48] : [0, act.y - 48, act.x + 20, act.y + 48] })); setTimeout(() => oter(p), (act.d + .7) * 1000);
+    sonAttaque('flash', 0); texteFlottant(e.x, e.y - 230, act.n ? 'ET ENCORE UNE !' : 'AVALEZ ÇA !', '#ff8cc0', 24, { pop: 1.6 });
+  };
+  e.ia = (e, dt) => {
+    if (e.mort) return;
+    e.dep = { x: 0, y: 0 }; e.x = borne(e.x, XG, XD); e.y = borne(e.y, YH, YB); e.z = 0;
+    if (!M.controle) return;
+    tc += dt; e.plancher = e.vieMax * Math.max(dur ? .03 : .45, 1 - tc / mini);
+    if (!dur && !act && e.vie <= e.vieMax * .46) {
+      dur = true; e.throwPoseT = .3; e.stun = 0; e.cd = 1.2; M.flash = .7; M.flashCouleur = '#ff8cc0'; M.secousse = 20; son('roar'); onde(e.x, e.y - 20, '#ff8cc0', 300, .7);
+      ordonnance(5 + nj); toast('DR MARIEGGBOULER : « DOUBLE DOSE ! »', '#ff8cc0');
+    }
+    if (act) {
+      act.t += dt;
+      if (act.k === 'canon') {
+        if (!act.pose) { const v = Math.min(1, act.t / .6); e.x = act.x0 + (act.x1 - act.x0) * v; e.y = act.y0 + (act.y1 - act.y0) * v; e.dep = { x: Math.sign(act.x1 - act.x0) * .01, y: 0 }; if (v >= 1) { act.pose = 1; act.t = 0; tirer(); } return; }
+        const u = act.t - act.d; e.charging = u < 0; e.charge = borne(act.t / act.d * 1.3, 0, 1); e.forceFr = 'throw';
+        if (u >= 0 && !act.tir) {
+          act.tir = 1; e.throwPoseT = .3; sonAttaque('flash', 1); son('superthrow'); M.secousse = 20; M.flash = .35; M.flashCouleur = '#ffffff';
+          act.bx = Math.round(e.x + act.sens * 90); act.L = act.sens > 0 ? 930 - act.bx : act.bx - 30;
+          const p = garder(propDessine('piluleGeante', [act.bx, act.y, act.sens, T(), act.c], { x: 480, y: act.y - 30, brut: true })); setTimeout(() => oter(p), 1700);
+        }
+        if (u >= 0) {
+          const d = u * 1050, xx = act.bx + act.sens * Math.min(d, act.L);
+          if (d < act.L) { for (const j of M.joueurs) if (!j.mort && !act.vus.has(j) && Math.abs(j.x - xx) < 74 && Math.abs(pied(j) - act.y) < 50) { act.vus.add(j); blesserJoueur(18, { x: j.x - act.sens * 30, y: j.y }, j); } }
+          else if (!act.boum) {
+            act.boum = 1; M.secousse = 18; son('bigbounce'); onde(xx, act.y - 40, PILULES[act.c][0], 130, .4);
+            const m = dur ? 7 : 5; for (let i = 0; i < m; i++) { const a = (act.sens > 0 ? Math.PI : 0) + (i - (m - 1) / 2) * .36; tirEnnemi({ x: xx - act.sens * 24, y: borne(act.y - 60, 290, 540), vx: Math.cos(a) * 250, vy: Math.sin(a) * 250, degats: 9, r: 12, forme: 'pilule|#f4f4f4', couleur: PILULES[i % 3][0], couleur2: '#f4f4f4', vie: 4 }); }
+          }
+          if (act.boum && u > act.L / 1050 + .25) {
+            poses(); if (dur && !act.n) { const q = vise(Math.floor(Math.random() * 9)); act = { k: 'canon', t: 0, n: 1, d: .9, sens: -act.sens, x0: e.x, x1: act.sens > 0 ? XD : XG, y0: e.y, y1: borne(q ? q.y : e.y, YH, YB) }; return; }
+            act = null; e.stun = Math.max(e.stun || 0, dur ? 1.7 : 1.9); texteFlottant(e.x, e.y - 210, 'IL RECHARGE !', '#ffffff', 22); son('stun');
+          }
+        }
+      } else if (act.k === 'maboul') {
+        e.charging = act.t < act.d; e.charge = 1; e.forceFr = act.t < act.d ? 'throw' : null;
+        if (act.t >= act.d && !act.fait) {
+          act.fait = 1; e.throwPoseT = .3; M.secousse = 22; M.flash = .5; M.flashCouleur = '#ffe24a'; son('stun'); sonAttaque('flash', 1); let nb = 0;
+          for (const j of M.joueurs) if (!j.mort && !act.trous.some(([x, y, r]) => Math.hypot(j.x - x, (pied(j) - y) / .45) < r + 12)) { nb++; blesserJoueur(15, { x: j.x, y: j.y - 10 }, j); texteFlottant(j.x, j.y - 80, 'BZZZT !', '#ffe24a', 20); }
+          if (!nb) { e.stun = Math.max(e.stun || 0, 1.5); texteFlottant(e.x, e.y - 220, 'COURT-CIRCUIT !', '#7ad8ff', 24, { pop: 1.6 }); }
+        }
+        if (act.t >= act.d + .5) { poses(); act = null; }
+      } else if (act.k === 'scies') {
+        e.charging = act.t < .85; e.charge = borne(act.t / .7, 0, 1); e.forceFr = act.t < .85 ? 'throw' : null; if (act.t >= .85 && !act.lance) { act.lance = 1; e.throwPoseT = .3; sonAttaque('lame', 1); son('swish'); }
+        let fini = true;
+        for (const s of act.scies) {
+          const u = M.temps - s.t0; if (u > s.de + s.al * 2) { oter(s.p); continue; } fini = false; if (u < s.de) continue;
+          const xx = s.x + s.dir * s.L_ * posScie(u, s.de, s.al), r = u > s.de + s.al ? 1 : 0;
+          for (const j of M.joueurs) if (!j.mort && s.vus.get(j) !== r && Math.abs(j.x - xx) < 44 && Math.abs(pied(j) - s.y) < 30) { s.vus.set(j, r); blesserJoueur(12, { x: j.x - s.dir * (r ? -20 : 20), y: j.y }, j); }
+        }
+        if (fini) { poses(); act = null; }
+      } else if (act.k === 'pluie') {
+        e.charging = act.t < .5; e.charge = 1; e.forceFr = act.t < .5 ? 'throw' : null;
+        if (!act.tir && act.t >= .5) { act.tir = 1; e.throwPoseT = .3; son('superthrow'); M.secousse = 10; ordonnance(act.max); }
+        if (act.t >= .8 + act.max * .11) { poses(); act = null; }
+      } else {
+        const v = borne((act.t - act.p) / (act.d - act.p), 0, 1);
+        e.charging = act.t < act.p; e.charge = borne(act.t / act.p, 0, 1); e.forceFr = act.t < act.p ? 'throw' : 'dash';
+        e.x = act.x0 + (act.x1 - act.x0) * v * v; e.y = act.y0 + (act.y1 - act.y0) * Math.min(1, act.t / act.p);
+        if (act.t >= act.d) { poses(); act = null; M.secousse = 14; e.stun = Math.max(e.stun || 0, .5); }
+      }
+      return;
+    }
+    if (e.stun > 0) return;
+    const q = cibleProche(e); if (!q) return;
+    e.face = q.x >= e.x ? 1 : -1;
+    const tx = borne(q.x - e.face * 210, XG, XD), ty = borne(q.y - 24, YH, YB), n = Math.hypot(tx - e.x, ty - e.y);
+    if (n > 24) e.dep = { x: (tx - e.x) / n * 80, y: (ty - e.y) / n * 55 };
+    e.cd -= dt * (1 + .07 * Math.max(0, M.joueurs.length - 1));
+    if (e.cd > 0) return;
+    // le canon et le DOCTEUR MABOUL sont ses signatures : ils viennent vite, puis au plus un coup sur trois
+    const L_ = ['scies', 'pluie', 'piqure'].filter(x => x !== e.der), k = nC <= 0 ? 'canon' : nM <= 0 ? 'maboul' : L_[Math.floor(Math.random() * L_.length)];
+    nC = k === 'canon' ? 3 : nC - 1; nM = k === 'maboul' ? 3 : nM - 1; e.der = k; e.cd = dur ? .7 : 1.1;
+    if (k === 'canon') { const sens = q.x >= e.x ? 1 : -1; act = { k, t: 0, n: 0, d: dur ? 1.1 : 1.35, sens, x0: e.x, x1: sens > 0 ? XG : XD, y0: e.y, y1: borne(q.y, YH, YB) }; }
+    else if (k === 'maboul') {
+      // des trous bien répartis, assez près de chacun ; un de plus à partir de quatre joueurs
+      const m = nj > 3 ? 4 : 3, d = dur ? 2 : 2.4, r = 74, g_ = [...Array(m)].map((_, i) => [Math.round(130 + 700 * (i + .5) / m + (Math.random() - .5) * 90), Math.round((i + (tc | 0)) % 2 ? 390 + Math.random() * 40 : 500 + Math.random() * 40), r]);
+      act = { k, t: 0, d, trous: g_ }; const p = garder(propDessine('maboul', [T(), d, g_], { x: 480, y: 0, brut: true, sol: true })); setTimeout(() => oter(p), (d + .7) * 1000);
+      son('charge'); sonAttaque('flash', 0); texteFlottant(e.x, e.y - 230, 'DOCTEUR MABOUL !', '#ffe24a', 26, { pop: 1.8 });
+    }
+    else if (k === 'scies') { act = { k, t: 0, scies: [] }; const m = (dur ? 3 : 2) + (nj > 4 ? 1 : 0), y = pied(q); for (let i = 0; i < m; i++) scie(m < 3 && i ? y + (y > 450 ? -95 : 95) : i ? 330 + ((y - 330 + i * 250 / m) % 250) : y, e.face * (i === 2 ? -1 : 1)); texteFlottant(e.x, e.y - 230, 'ON VA COUPER !', '#dce6f4', 20); if (!act.scies.length) act = null; }
+    else if (k === 'pluie') { act = { k, t: 0, max: Math.min(13, 6 + nj) }; son('charge'); texteFlottant(e.x, e.y - 230, 'ORDONNANCE !', '#f4c02c', 22); }
+    else {
+      const dir = e.face, x1 = borne(q.x + dir * 200, XG, XD), y = pied(q), ya = y - 42, yb = y + 28, xa = Math.min(e.x, x1) - 70, xb = Math.max(e.x, x1) + 110;
+      const p = garder(propDessine('piqureDoc', [Math.round(xa), Math.round(ya), Math.round(xb), Math.round(yb), T(), .85, dir], { x: (e.x + x1) / 2, y: yb - 48, brut: true, sol: true, zone: [xa, ya, xb, yb] }));
+      act = { k, t: 0, d: 1.15, p: .75, x0: e.x, x1, y0: e.y, y1: borne(q.y, YH, YB) }; sonAttaque('charge', 0); texteFlottant(e.x, e.y - 230, 'ÇA VA PIQUER !', '#ff8cc0', 20);
+      $(attendre(850)).then(() => {
+        setTimeout(() => oter(p), 550); if (e.phase !== 1 || e.invuln) return;
+        sonAttaque('charge', 1); son('swish');
+        for (const j of M.joueurs) if (!j.mort && j.x > xa && j.x < xb && pied(j) > ya - 6 && pied(j) < yb + 6) blesserJoueur(16, { x: j.x - dir * 20, y: j.y }, j);
+      }).catch(() => { });
+    }
+  };
+  await $(quand(() => { barreBoss('LE ROBOT-RENNE', Math.max(0, e.vie / e.vieMax)); return e.vie <= e.vieMax * .03; }));
+  e.phase = 9; e.invuln = true; e.ia = () => { }; e.dep = { x: 0, y: 0 }; poses(); e.throwPoseT = 0; for (const p of [...plein]) oter(p);
+  e.x = borne(e.x, XG, XD); calmer(); figer(lu); cine(true); barreBoss(null); cadre(480, 300, 1, 5); e.stun = 60; ralenti(.35, 900); M.secousse = 24; son('sixpaths'); eclat(e.x, e.y - 60, '#ff8cc0', 50, 460);
+  await $(attendre(700));
+  // le robot se démonte : boulons, gélules, fumée
+  for (let i = 0; i < 6; i++) { M.secousse = 14; son('bigbounce'); onde(e.x + (i % 3 - 1) * 60, e.y - 40 - (i % 2) * 70, i % 2 ? '#ffb02a' : '#ffffff', 80, .3); eclat(e.x + (i % 3 - 1) * 60, e.y - 60 - (i % 2) * 70, ['#e0303a', '#f4c02c', '#3a8ae0'][i % 3], 16, 380); await $(attendre(150)); }
+  M.flash = 1; M.flashCouleur = '#ffffff'; Object.assign(e, dessin('dr_marieggbouler')); e.hd = e.hd || null; e.taille = avant.taille; e.rayon = avant.rayon; e.haut = avant.haut; e.stun = 0; e.nom = 'DR MARIEGGBOULER';
+}
+
 // ---- SALLE 5 : L'INFIRMERIE — DR MARIEGGBOULER -----------------------------------------------------
 async function infirmerie($) {
+  prechargerPerso('doc_ultime');   // son robot, un gros dessin chargé à part
   const S = SALLES.infirmerie;
   const { lu, e } = await arriver($, S, 'dr_marieggbouler', 'DR MARIEGGBOULER', 1050, [
     N('Une infirmerie qui sent l\'éther et le plastique. Au mur, un patient géant en plateau de jeu, avec des trous à la place des organes. Une capsule volante descend du plafond. Dedans, un petit renne en blouse, un chapeau rose trop grand.'),
@@ -472,17 +719,7 @@ async function infirmerie($) {
     texteFlottant(e.x, e.y - 120, 'OPÉRATIIION !', '#e04080', 24, { pop: 1.8 });
     const b = M.salle.bornes;
     const ORG = ['CŒUR', 'OS', 'CERVEAU'].map((nom, i) => ({ nom, x: b[0] + 140 + i * ((b[2] - b[0] - 280) / 2), y: b[1] + 120 + (i % 2) * 120, t: 0, fait: false }));
-    const prop = ajouterProp({ x: 480, y: 0, brut: true, sol: true, dessiner(g, p, t) {
-      for (const o of ORG) {
-        if (o.fait) continue;
-        g.save();
-        g.globalAlpha = .5 + Math.sin(t * 6) * .15; g.strokeStyle = '#e04040'; g.lineWidth = 3;
-        g.beginPath(); g.ellipse(o.x, o.y + 48, 46, 20, 0, 0, Math.PI * 2); g.stroke();
-        g.globalAlpha = .9; g.fillStyle = '#f0e8d0'; g.beginPath(); g.ellipse(o.x, o.y + 48, 22, 10, 0, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#e04080'; g.fillRect(o.x - 18, o.y + 44 - 30 * o.t, 36 * o.t, 6);
-        g.restore();
-      }
-    } });
+    const vus = ORG.map(o => [Math.round(o.x), Math.round(o.y), 0, 0]), prop = propDessine('organes', [vus], { x: 480, y: 0, brut: true, sol: true });   // (les invités suivent l'avancement)
     const fini = await $(new Promise(res => {
       const deb = M.temps;
       const t = setInterval(() => {
@@ -497,6 +734,7 @@ async function infirmerie($) {
             }
           }
         }
+        ORG.forEach((o, i) => { vus[i][2] = Math.round(o.t * 8) / 8; vus[i][3] = o.fait ? 1 : 0; });
         if (ORG.every(o => o.fait) || M.temps - deb > 16) { clearInterval(t); res(ORG.filter(o => o.fait).length); }
       }, 50);
     }));
@@ -510,9 +748,8 @@ async function infirmerie($) {
   await operation(); e.ia = combat;
   await $(quand(() => { barre(e, 'DR MARIEGGBOULER'); return e.vie <= e.vieMax * .4; }));
   phaseBoss(e, 'DEUXIÈME OPÉRATION !');
-  await operation(); e.ia = combat; e.cd = .8;
-  e.plancher = e.vieMax * .05;
-  await $(quand(() => { barre(e, 'DR MARIEGGBOULER', 'URGENCES'); return e.vie <= e.vieMax * .05; }));
+  await operation();
+  await robotRenne($, e, lu);
   await $(battu($, e, lu, 'DR MARIEGGBOULER', [
     N('La capsule fume, se pose de travers. Le petit renne en sort, le chapeau sur les yeux, et se met à se bander lui-même avec beaucoup trop de bandages.'),
     D('doc', 'Je… je vais très bien ! Diagnostic : défaite temporaire ! (il renifle) Le patron va me recoudre. Il recoud toujours.'),
@@ -885,7 +1122,6 @@ async function menagerie($) {
 
 // ---- RYLO, FORME ULTIME « L'ASURA DE L'ÉCLIPSE » : ses attaques, en pixel art ------------------------
 // (propDessine : les invités de la coop les redessinent chez eux)
-const Pk = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.ceil(w), Math.ceil(h)); };
 // le sol qui prévient du FINAL FLASH : un couloir d'or qui se remplit vers le bord
 DESSINS_PROPS.flashSol = (g, p, t, x, y, dir, t0, delai, duree) => {
   const u = t - t0; if (u < 0 || u > delai + duree) return;
